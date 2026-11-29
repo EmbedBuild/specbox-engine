@@ -122,6 +122,28 @@ test('pantalla limpia: sin hallazgos ni desbordamiento', needsPlaywright, async 
   }
 });
 
+test('táctil: un botón que crece con pointer: coarse se mide como en el móvil, no después de la captura', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    // El botón mide 36 px con ratón y 44 px en táctil. Tras una captura de página completa el
+    // navegador deja de emular el táctil: si la regla midiera después, lo daría por pequeño.
+    const html = readFileSync(join(fixtures, 'limpia.html'), 'utf8')
+      .replace('.boton { min-height: 44px;', '.boton { min-height: 36px;')
+      .replace('</style>', '  @media (pointer: coarse) { .boton { min-height: 44px; } }\n</style>');
+    assert.match(html, /min-height: 36px[\s\S]*pointer: coarse/);
+    const target = join(out, 'tactil.html');
+    writeFileSync(target, html);
+    const r = await verify({ target, out, name: 'tactil', playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.deepEqual(r.hallazgos.filter((f) => f.regla === 'area-pulsacion'), []);
+    // Y sin esa regla de táctil, el mismo botón sí se da por pequeño.
+    writeFileSync(target, html.replace(/ {2}@media \(pointer: coarse\)[^\n]*\n/, ''));
+    const small = await verify({ target, out, name: 'tactil', playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(small.hallazgos.filter((f) => f.regla === 'area-pulsacion').length, 1);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('pantalla quieta: espera a que acabe la animación de entrada antes de medir', needsPlaywright, async () => {
   const out = mkdtempSync(join(tmpdir(), 'verify-'));
   try {

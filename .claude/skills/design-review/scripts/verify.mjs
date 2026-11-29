@@ -416,10 +416,12 @@ export async function verify({ target, out, name = 'pantalla', widths = [1440, 3
       if (medidas.desborda) {
         report.hallazgos.push({ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: `el documento mide ${medidas.scrollWidth} px en una ventana de ${w}`, sobresalen: medidas.sobresalen });
       }
+      // Las reglas, antes de la captura: tras una captura de página completa el navegador deja de
+      // emular el táctil (pointer: coarse) y un botón que crece en táctil se mediría pequeño.
+      const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: i === 0 });
       const shot = `${name}-${w}.${jpeg ? 'jpg' : 'png'}`;
       await page.screenshot({ path: join(out, shot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
       report.capturas[w] = shot;
-      const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: i === 0 });
       add(res.hallazgos, w);
       report.numeros = [...new Set([...(report.numeros || []), ...numbersIn(res.texto)])];
       for (const [regla, n] of Object.entries(res.omitidos)) report.omitidos = { ...report.omitidos, [regla]: Math.max(n, report.omitidos?.[regla] || 0) };

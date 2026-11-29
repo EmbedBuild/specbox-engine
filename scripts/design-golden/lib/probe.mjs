@@ -15,6 +15,35 @@ import { pathToFileURL } from 'node:url';
 
 import { launch, loadPlaywright, settle, verify } from '../../../.claude/skills/design-review/scripts/verify.mjs';
 
+// Una captura de página completa en JPEG pesa el doble que en WebP, y el conjunto se clona con el
+// engine. Una imagen WebP no pasa de 16 383 px de lado.
+const CAPTURE_QUALITY = 70;
+const WEBP_MAX = 16383;
+
+const VIEWPORT_HEIGHT = 900;
+
+/**
+ * La captura de una página, en PNG. Si cabe en la ventana se captura la ventana: una captura de
+ * página completa deja de emular el táctil (pointer: coarse) mientras se hace. No se usa la captura
+ * directa de Chrome «más allá de la ventana», que además pinta con el ancho real de la ventana y no
+ * con el emulado.
+ */
+const screenshot = (page, height) => page.screenshot({ fullPage: height > VIEWPORT_HEIGHT });
+
+/** Pasa un PNG a WebP con el propio navegador (Playwright solo guarda PNG o JPEG). */
+async function toWebp(page, png, quality = CAPTURE_QUALITY / 100) {
+  const base64 = await page.evaluate(async ({ data, q }) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: q })).arrayBuffer());
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(text);
+  }, { data: png.toString('base64'), q: quality });
+  return Buffer.from(base64, 'base64');
+}
+
 // La pantalla se compara quieta: una animación a medias daría dos capturas distintas sin defecto.
 const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }';
 
@@ -33,25 +62,55 @@ const compact = (report) => report.hallazgos.map((f) => ({
 }));
 
 /** Captura una pantalla del conjunto y guarda lo que dicen las reglas medidas en reglas.json. */
-export async function captureScreen(set, id, { group = 'limpias', playwright } = {}) {
+export async function captureScreen(set, id, { group = 'limpias', playwright, images = group === 'limpias' } = {}) {
   requirePlaywright(playwright);
   const folder = join(set.dir, group, id);
   const file = join(folder, 'pantalla.html');
   if (!existsSync(file)) throw new Error(`No existe ${file}`);
-  const report = await verify({ target: file, out: folder, name: 'pantalla', widths: set.widths, format: 'jpeg', playwright });
+  const pw = requirePlaywright(playwright);
+  // Las reglas las mide verify, en una carpeta aparte: sus capturas JPEG pesan el doble.
+  const tmp = mkdtempSync(join(tmpdir(), 'golden-captura-'));
+  let report;
+  try {
+    report = await verify({ target: file, out: tmp, name: 'pantalla', widths: set.widths, playwright });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
   const summary = {
-    anchos: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, { scrollWidth: m.scrollWidth, desborda: m.desborda }])),
+    anchos: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, { scrollWidth: m.scrollWidth, alto: m.alto, desborda: m.desborda }])),
     por_regla: report.resumen.por_regla,
     hallazgos: compact(report),
   };
   writeFileSync(join(folder, 'reglas.json'), `${JSON.stringify(summary, null, 2)}\n`);
-  rmSync(join(folder, 'pantalla-verify.json'), { force: true });
+
+  // Las capturas del conjunto, en WebP, una por ancho. Las anclas no las guardan: se valoran
+  // abriendo su HTML y el revisor las captura al medir.
+  if (!images) return summary;
+  const browser = await launch(pw);
+  try {
+    const converter = await browser.newPage();
+    for (const width of set.widths) {
+      const touch = width <= 480 ? { isMobile: true, hasTouch: true } : {};
+      const page = await browser.newPage({ viewport: { width, height: VIEWPORT_HEIGHT }, deviceScaleFactor: 1, ...touch });
+      try {
+        await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 60000 });
+        await page.evaluate(settle);
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        if (height > WEBP_MAX) throw new Error(`${group}/${id} mide ${height} px de alto a ${width} px: una captura WebP no pasa de ${WEBP_MAX}`);
+        writeFileSync(join(folder, `pantalla-${width}.webp`), await toWebp(converter, await screenshot(page, height)));
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
   return summary;
 }
 
 async function shoot(browser, file, width, focus) {
   const touch = width <= 480 ? { isMobile: true, hasTouch: true } : {};
-  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1, ...touch });
+  const page = await browser.newPage({ viewport: { width, height: VIEWPORT_HEIGHT }, deviceScaleFactor: 1, ...touch });
   try {
     await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 60000 });
     await page.addStyleTag({ content: STILL });
@@ -65,7 +124,7 @@ async function shoot(browser, file, width, focus) {
         await page.locator(focus).first().focus();
       }
     }
-    return { image: await page.screenshot({ fullPage: true }), matched };
+    return { image: await screenshot(page, await page.evaluate(() => document.documentElement.scrollHeight)), matched };
   } finally {
     await page.close();
   }

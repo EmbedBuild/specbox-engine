@@ -133,6 +133,8 @@ test('AC-02 · un defecto mal definido se rechaza en vez de dar una variante sin
   bad({ tipo: 'contraste', selector: '.nota', color: 'gris' }, /color/);
   bad({ tipo: 'desbordamiento', selector: '.fila', ancho: -4 }, /píxeles/);
   bad({ tipo: 'cifra-sin-fuente', desde: '9.999 €', hasta: '1 €' }, /aparece 0 veces/);
+  bad({ tipo: 'cifra-sin-fuente', desde: '860 €', hasta: '900 €', veces: 2 }, /aparece 1 vez en la pantalla: se esperaban 2/);
+  bad({ tipo: 'cifra-sin-fuente', desde: '860 €', hasta: '900 €', veces: 0 }, /entero de 1 a 4/);
   bad({ tipo: 'cifra-sin-fuente', desde: '€', hasta: '$' }, /aparece 3 veces/);
   bad({ tipo: 'cifra-sin-fuente', desde: '860 €', hasta: '860 €' }, /iguales/);
   assert.throws(() => applyDefect('<p>sin cabecera</p>', { tipo: 'contraste', selector: 'p' }), /<\/head>/);
@@ -144,6 +146,8 @@ test('AC-02 · una pantalla sin hoja de estilos recibe una, y el texto con «$»
   assert.match(appendRule(bare, 'p { color: red; }'), /<style>\np \{ color: red; \}\n<\/style>\n<\/head>/);
   assert.equal(replaceFigure(bare, { desde: '1 €', hasta: '$& y $1' }), bare.replace('1 €', () => '$& y $1'));
   assert.equal(defectElement({ tipo: 'cifra-sin-fuente', desde: '1 €', hasta: '2 €' }), '«1 €» → «2 €»');
+  // Una pantalla con sus dos disposiciones lleva la cifra dos veces: se cambian las dos.
+  assert.equal(replaceFigure('<p>7 h</p><p>7 h</p>', { desde: '7 h', hasta: '9 h', veces: 2 }), '<p>9 h</p><p>9 h</p>');
   assert.equal(defectElement({ tipo: 'contraste', selector: ' .nota ' }), '.nota');
 });
 

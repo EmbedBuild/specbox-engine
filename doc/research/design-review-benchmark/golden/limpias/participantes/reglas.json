@@ -1,0 +1,28 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 390,
+      "alto": 6385,
+      "desborda": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 1909,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 0,
+    "texto-degradado": 0,
+    "borde-lateral": 0,
+    "eyebrow": 0,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 0,
+    "cifras-tabulares": 0,
+    "estados-controles": 0,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": []
+}

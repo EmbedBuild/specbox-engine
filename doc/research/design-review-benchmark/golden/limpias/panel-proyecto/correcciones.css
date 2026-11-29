@@ -1,0 +1,5 @@
+@media (pointer: coarse) {
+  button, input, a.inline-flex, a.rounded-sm, a.text-body-md { min-width: 44px; min-height: 44px; }
+  a.rounded-sm, a.text-body-md { display: inline-flex; align-items: center; }
+}
+li.contents > span.truncate { font-variant-numeric: tabular-nums; }

@@ -7,7 +7,11 @@
 //   node scripts/design-golden/golden.mjs probe   [<id>…] [--set <dir>] [--playwright <ruta>]
 //   node scripts/design-golden/golden.mjs capture <id> [--set <dir>] [--grupo limpias|anclas] [--playwright <ruta>]
 //   node scripts/design-golden/golden.mjs freeze  <URL | fichero.html> --id <id> [--set <dir>] [--grupo limpias|anclas]
-//                                                 [--replace "antes=>después"]… [--playwright <ruta>]
+//                                                 [--replace "antes=>después"]… [--remove <selector>]…
+//                                                 [--allow-write <trozo de dirección>]… [--block <trozo>]…
+//                                                 [--css <correcciones.css>] [--dos-vistas [--corte <px>]]
+//                                                 [--wait <ms>]
+//                                                 [--playwright <ruta>]
 //
 // build    genera una variante por cada defecto del manifiesto (conjunto.json), en variantes/<id>/,
 //          y apunta en variantes.json el tipo, el elemento y la huella de cada una. Con --check no
@@ -19,7 +23,10 @@
 //          qué reglas saltan de más respecto a la pantalla limpia. Con ids, solo esas variantes (o
 //          las de esas pantallas).
 // capture  captura una pantalla a los anchos del conjunto y guarda lo que dicen las reglas medidas.
-// freeze   congela una página en un HTML sin scripts, con sus recursos al lado (lib/freeze.mjs).
+// freeze   congela una página en un HTML sin scripts, con sus recursos al lado (lib/freeze.mjs). Si la
+//          pantalla tiene un `correcciones.css` a su lado, lo añade al final de su hoja de estilos. Con
+//          --dos-vistas guarda la disposición ancha y la estrecha en el mismo HTML, cada una visible en
+//          su ancho: para las aplicaciones que cambian de disposición con código y no solo con CSS.
 //
 // Sin dependencias: build y check solo usan Node. probe, capture y freeze usan el Playwright que se
 // les indique (--playwright o SPECBOX_PLAYWRIGHT), como verify.
@@ -73,6 +80,13 @@ export function loadSet(setDir = DEFAULT_SET) {
 }
 
 const screenFile = (set, group, id) => join(set.dir, group, id, 'pantalla.html');
+
+/** Los anchos de un conjunto, aunque todavía no tenga manifiesto (al congelar su primera pantalla). */
+function loadWidths(setDir) {
+  const manifest = join(resolve(setDir), 'conjunto.json');
+  const widths = existsSync(manifest) ? readJson(manifest).anchos : null;
+  return Array.isArray(widths) && widths.length ? widths : [1440, 390];
+}
 
 /**
  * Calcula las variantes del conjunto, sin escribir nada.
@@ -144,7 +158,8 @@ export function buildVariants(setDir = DEFAULT_SET, { checkOnly = false } = {}) 
 // ── Comprobación del conjunto ────────────────────────────────────────────
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
-const PHONE_RE = /(?<![\d.,])(?:\+34[ .-]?|0034[ .-]?)?[6789]\d{2}(?:[ .-]?\d{3}){2}(?![\d.,])/g;
+// Un teléfono español de nueve cifras; no un importe ni un identificador más largo.
+const PHONE_RE = /(?<!\d)(?<!\d[.,])(?:\+34[ .-]?|0034[ .-]?)?[6789]\d{2}(?:[ .-]?\d{3}){2}(?!\d)(?![.,]\d)/g;
 
 /** El texto que ve una persona: sin hojas de estilo, sin scripts, sin etiquetas y sin URI de datos. */
 export function visibleText(html) {
@@ -198,9 +213,11 @@ function probeErrors(set, registry, catalog) {
       errors.push(`variantes/${variant.id}: sin sondear desde su último cambio (ejecuta probe)`);
       continue;
     }
-    if (!Array.isArray(p.visible) || p.visible.length === 0) errors.push(`variantes/${variant.id}: el defecto no cambia la pantalla a ningún ancho`);
     const expected = catalog.get(variant.tipo)?.regla_esperada || null;
     const fired = Object.keys(p.reglas_nuevas || {});
+    // Un defecto que no se ve (un área de pulsación pequeña en un botón sin borde) vale si lo mide su regla.
+    const seen = Array.isArray(p.visible) && p.visible.length > 0;
+    if (!seen && !(expected && fired.includes(expected))) errors.push(`variantes/${variant.id}: el defecto no cambia la pantalla a ningún ancho ni lo mide ninguna regla`);
     if (expected && !fired.includes(expected)) errors.push(`variantes/${variant.id}: no salta la regla «${expected}» que su tipo espera`);
     const extra = fired.filter((r) => r !== expected);
     if (extra.length) errors.push(`variantes/${variant.id}: el defecto dispara además ${extra.map((r) => `«${r}»`).join(', ')}: no es un único defecto`);
@@ -220,13 +237,14 @@ function checkScreen(set, group, screen, errors) {
     return null;
   }
   const html = readFileSync(file, 'utf8');
-  if (/<script\b/i.test(html)) errors.push(`${where}: la vista congelada lleva scripts`);
+  if (/<script\b/i.test(html.replace(/<!--[\s\S]*?-->/g, ''))) errors.push(`${where}: la vista congelada lleva scripts`);
   const loads = externalLoads(html);
   if (loads.length) errors.push(`${where}: la vista congelada carga recursos de fuera: ${loads.slice(0, 3).join(', ')}${loads.length > 3 ? '…' : ''}`);
   const brief = join(set.dir, group, screen.id, 'brief.md');
   if (!existsSync(brief) || readFileSync(brief, 'utf8').trim().length < 200) errors.push(`${where}: falta su brief (brief.md)`);
-  for (const w of set.widths) {
-    if (!existsSync(join(set.dir, group, screen.id, `pantalla-${w}.jpg`))) errors.push(`${where}: falta la captura a ${w} px`);
+  // Las capturas se guardan con las pantallas limpias; una ancla se valora abriendo su HTML.
+  for (const w of group === 'limpias' ? set.widths : []) {
+    if (!existsSync(join(set.dir, group, screen.id, `pantalla-${w}.webp`))) errors.push(`${where}: falta la captura a ${w} px`);
   }
   if (!screen.origen || !String(screen.origen.producto || '').trim() || !String(screen.origen.version || '').trim()) {
     errors.push(`${where}: falta de qué producto y de qué versión sale (origen)`);
@@ -315,7 +333,7 @@ export function checkSet(setDir = DEFAULT_SET, { minClean = 12, minAnchors = 6, 
 // ── CLI ──────────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  const args = { replace: [] };
+  const args = { replace: [], remove: [], allowWrites: [], block: [] };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -323,10 +341,18 @@ function parseArgs(argv) {
     if (a === '--set') args.set = next();
     else if (a === '--check') args.check = true;
     else if (a === '--json') args.json = true;
+    else if (a === '--all') args.all = true;
     else if (a === '--id') args.id = next();
     else if (a === '--grupo') args.group = next();
     else if (a === '--playwright') args.playwright = next();
     else if (a === '--replace') args.replace.push(next());
+    else if (a === '--remove') args.remove.push(next());
+    else if (a === '--allow-write') args.allowWrites.push(next());
+    else if (a === '--block') args.block.push(next());
+    else if (a === '--css') args.css = next();
+    else if (a === '--dos-vistas') args.views = 2;
+    else if (a === '--corte') args.cut = Number(next());
+    else if (a === '--wait') args.wait = Number(next());
     else if (a === '--min-limpias') args.minClean = Number(next());
     else if (a === '--min-anclas') args.minAnchors = Number(next());
     else rest.push(a);
@@ -380,8 +406,12 @@ async function main() {
     const { captureScreen } = await import('./lib/probe.mjs');
     const r = await captureScreen(loadSet(set), args.target, { group, playwright });
     const total = r.hallazgos.length;
-    console.log(`${group}/${args.target} · capturas a ${Object.keys(r.anchos).join(' y ')} px · ${total} hallazgo${total === 1 ? '' : 's'} de las reglas`);
-    for (const f of r.hallazgos) console.log(`  ${f.regla} · ${f.selector} · ${f.detalle || ''}`);
+    console.log(`${group}/${args.target} · medida a ${Object.keys(r.anchos).join(' y ')} px · ${total} hallazgo${total === 1 ? '' : 's'} de las reglas`);
+    // Por regla, con los tres primeros sitios: una pantalla real puede dar decenas del mismo tipo.
+    for (const [regla, n] of Object.entries(r.por_regla).filter(([, count]) => count)) {
+      console.log(`  ${regla}: ${n}`);
+      for (const f of r.hallazgos.filter((x) => x.regla === regla).slice(0, args.all ? Infinity : 3)) console.log(`    ${f.selector} · ${f.detalle || ''}`);
+    }
     return;
   }
   if (args.command === 'freeze') {
@@ -393,8 +423,17 @@ async function main() {
       return [r.slice(0, at), r.slice(at + 2)];
     });
     const folder = join(resolve(set), group, args.id);
-    const r = await freeze({ target: args.target, out: folder, playwright, replacements });
-    console.log(`${group}/${args.id} · congelada en ${r.file} · ${r.bytes} bytes · ${r.recursos} recursos incrustados${r.avisos.length ? ` · avisos: ${r.avisos.join('; ')}` : ''}`);
+    // Las correcciones de la pantalla: las que se indiquen o las que ya tenga guardadas a su lado.
+    const fixes = args.css ? resolve(args.css) : join(folder, 'correcciones.css');
+    const css = existsSync(fixes) ? readFileSync(fixes, 'utf8') : '';
+    if (args.css && !css) throw new Error(`No existe ${args.css}`);
+    const r = await freeze({
+      target: args.target, out: folder, playwright, replacements, remove: args.remove, allowWrites: args.allowWrites, block: args.block, css,
+      views: args.views || 1, ...(Number.isFinite(args.cut) ? { cut: args.cut } : {}),
+      wait: Number.isFinite(args.wait) ? args.wait : 0, widths: [...loadWidths(set)].reverse(),
+    });
+    console.log(`${group}/${args.id} · congelada en ${r.file} · ${r.bytes} bytes de HTML · ${r.recursos} recursos (${Math.round(r.peso_recursos / 1024)} KB)`);
+    for (const aviso of r.avisos) console.log(`  · ${aviso}`);
     return;
   }
   throw new Error(USAGE);

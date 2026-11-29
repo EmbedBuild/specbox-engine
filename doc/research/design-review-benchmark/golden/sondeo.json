@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "variantes": {
+    "panel-actividad--desbordamiento": {
+      "sha256": "4c602f6d432d82903503a82fa6c3b344dc2b5dac1cb78758e7c70344f2eeb775",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "desbordamiento": 2
+      }
+    },
+    "panel-actividad--foco-no-visible": {
+      "sha256": "a1eab7bf1e895cb5498b26a39a4d035e8cdb8c9aa137546048fa057374379e74",
+      "visible": [
+        1440
+      ],
+      "reglas_nuevas": {},
+      "elementos_con_foco": 9
+    },
+    "panel-adopcion--desalineado": {
+      "sha256": "89b49f0a1807496adba3980ebea7108367dde529b4b00dfd73203c94873e3ebf",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "panel-adopcion--texto-cortado": {
+      "sha256": "3f0b1b1063f503c223a64698b7b80966facd9d8cb6a0a4a6f50bf296cd5ce20c",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "panel-conexion--area-pulsacion": {
+      "sha256": "78bf175302edc3de8a34f2114be2326321c854ecd85807b683e6d93c6f925784",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "area-pulsacion": 1
+      }
+    },
+    "panel-conexion--desbordamiento": {
+      "sha256": "61c2cd53bb7a54a43d7c011106ba25f7a526540b4187ae35d36e38d9c28bfe13",
+      "visible": [
+        390
+      ],
+      "reglas_nuevas": {
+        "desbordamiento": 1
+      }
+    },
+    "panel-proyecto--area-pulsacion": {
+      "sha256": "b8e8379de2268d42b54f6d1f805847c1d90987074eccbb028d6ad1a1677de1e3",
+      "visible": [],
+      "reglas_nuevas": {
+        "area-pulsacion": 4
+      }
+    },
+    "panel-proyecto--contraste": {
+      "sha256": "2fec6a36d52095961321452b97036f048b4866839f66507231fdcd38bdcf1d13",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "contraste": 2
+      }
+    },
+    "participantes--area-pulsacion": {
+      "sha256": "5d334f1867eddb723f952befe7d15fbc8055b2c67d7162cf60fffb7f3201a029",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "area-pulsacion": 1
+      }
+    },
+    "participantes--cifra-sin-fuente": {
+      "sha256": "445aef1dafc80a130a73d3eca12dff521eee0d2ec52de3a5e6e7a642049afbdb",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "portal-proyectos--cifra-sin-fuente": {
+      "sha256": "87ab913698875dddcbcac1dff06481eb1b4d1e2172f7dc13f3107a054490aa07",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "portal-proyectos--contraste": {
+      "sha256": "38b03ee51553aaf5dff2ac39998e4ccc6cc6caeac197cba0a9db66efd43edbda",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "contraste": 1
+      }
+    },
+    "portal-resumen--marca-plantilla": {
+      "sha256": "58a76cc61ad7f0408c3c8c67c2ca37d2c96f72b07a81d985068d5bc9e23dd628",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "texto-degradado": 1
+      }
+    },
+    "portal-resumen--texto-cortado": {
+      "sha256": "03c2d1e44628383bfd0e93f96715ff93a77cd1c560117dcdf74da38181df804e",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "portal-roadmap--desalineado": {
+      "sha256": "6fd6017518f638c5d6d342012c116e1677c5a57ed5da92c9dbbc124c82f890cf",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "portal-roadmap--foco-no-visible": {
+      "sha256": "62c27721f88a83561ccea54306c84c4d22e0cfbbf9a35d0a75b8a8d17f2cf517",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {},
+      "elementos_con_foco": 2
+    },
+    "propuestas--foco-no-visible": {
+      "sha256": "92831a3f0435c778efdd78bdde41a7f1265aac34fc3c5545ab7117193e7ab07b",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {},
+      "elementos_con_foco": 1
+    },
+    "propuestas--marca-plantilla": {
+      "sha256": "459b61146e8011b715c2879dd52bb586fe7ce7cb9ba3974d5d603731177058fa",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "texto-degradado": 1
+      }
+    },
+    "site-actividad--cifra-sin-fuente": {
+      "sha256": "5df4830a6bf83d7e26e3075d45b4e3f531bff715d25c1a5804b856cb0cf1b811",
+      "visible": [
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "site-actividad--desalineado": {
+      "sha256": "6ec13523801b161169c0fc04406e71b55f7a7304eb59ab8b6875d490c30010aa",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "site-contacto--contraste": {
+      "sha256": "e78e3408394509e8b4c42d96c3fe2943407fc79585d7bb9cf861a9b474db077a",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "contraste": 1
+      }
+    },
+    "site-contacto--texto-cortado": {
+      "sha256": "00d695a2c2b582012917bddbcbbe0ac84ad8622a6a74d6e385f500b5c1884240",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {}
+    },
+    "site-inicio--desbordamiento": {
+      "sha256": "86cf237360c981a99c1aaf16acaa260258b4c1c5d401f0a4f4bded18aa3d2773",
+      "visible": [
+        390
+      ],
+      "reglas_nuevas": {
+        "desbordamiento": 1
+      }
+    },
+    "site-inicio--marca-plantilla": {
+      "sha256": "d05d10e23910acbc4e0ab94677ecd2dc5e382e63723c280a8893a83dfab6fc9c",
+      "visible": [
+        1440,
+        390
+      ],
+      "reglas_nuevas": {
+        "texto-degradado": 1
+      }
+    }
+  }
+}

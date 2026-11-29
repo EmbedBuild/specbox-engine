@@ -1,0 +1,405 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 390,
+      "alto": 7812,
+      "desborda": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 2836,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 0,
+    "texto-degradado": 0,
+    "borde-lateral": 1,
+    "eyebrow": 0,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 40,
+    "cifras-tabulares": 0,
+    "estados-controles": 1,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "estados-controles",
+      "selector": "a.skip",
+      "anchos": [
+        1440
+      ],
+      "detalle": "ningún estilo :active: los controles no responden al pulsarlos",
+      "linea": 307
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "main.page > section.deadline:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(21, 23, 28)",
+      "linea": 358
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "a.skip",
+      "anchos": [
+        390
+      ],
+      "detalle": "240×42 px (mínimo 44 en táctil)",
+      "linea": 307
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.topbar > div.topbar__in > a.brand",
+      "anchos": [
+        390
+      ],
+      "detalle": "177×28 px (mínimo 44 en táctil)",
+      "linea": 311
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.topbar > div.topbar__in > div.topbar__actions:nth-of-type(2) > button.tbtn:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "40×40 px (mínimo 44 en táctil)",
+      "linea": 321
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.topbar > div.topbar__in > div.topbar__actions:nth-of-type(2) > button.user:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "40×40 px (mínimo 44 en táctil)",
+      "linea": 322
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.topbar > div.topbar__in > div.topbar__actions:nth-of-type(2) > button.tbtn:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "40×40 px (mínimo 44 en táctil)",
+      "linea": 321
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "nav.crumbs > ol > li:nth-of-type(1) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "67×14 px (mínimo 44 en táctil)",
+      "linea": 344
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "nav.crumbs > ol > li:nth-of-type(2) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "76×14 px (mínimo 44 en táctil)",
+      "linea": 345
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "main.page > div.pagehead:nth-of-type(1) > div.pagehead__actions:nth-of-type(2) > button.btn:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "40×40 px (mínimo 44 en táctil)",
+      "linea": 353
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "main.page > div.pagehead:nth-of-type(1) > div.pagehead__actions:nth-of-type(2) > button.btn:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "310×40 px (mínimo 44 en táctil)",
+      "linea": 354
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.seg:nth-of-type(1) > button:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "78×35 px (mínimo 44 en táctil)",
+      "linea": 409
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.seg:nth-of-type(1) > button:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "78×35 px (mínimo 44 en táctil)"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.seg:nth-of-type(1) > button:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "78×35 px (mínimo 44 en táctil)"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.seg:nth-of-type(1) > button:nth-of-type(4)",
+      "anchos": [
+        390
+      ],
+      "detalle": "78×35 px (mínimo 44 en táctil)"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "input#buscar",
+      "anchos": [
+        390
+      ],
+      "detalle": "324×40 px (mínimo 44 en táctil)",
+      "linea": 417
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.chips:nth-of-type(3) > button.chip:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "135×32 px (mínimo 44 en táctil)",
+      "linea": 420
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.chips:nth-of-type(3) > button.chip:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "99×32 px (mínimo 44 en táctil)",
+      "linea": 421
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.chips:nth-of-type(3) > button.chip:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "123×32 px (mínimo 44 en táctil)",
+      "linea": 422
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.chips:nth-of-type(3) > button.chip:nth-of-type(4)",
+      "anchos": [
+        390
+      ],
+      "detalle": "144×32 px (mínimo 44 en táctil)",
+      "linea": 423
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section#lista > div.toolbar:nth-of-type(2) > div.chips:nth-of-type(3) > button.chip:nth-of-type(5)",
+      "anchos": [
+        390
+      ],
+      "detalle": "135×32 px (mínimo 44 en táctil)",
+      "linea": 424
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(2) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(3) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(4) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(5) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(6) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(7) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(8) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(9) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(1) > tr:nth-of-type(10) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(2) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(3) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(4) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(5) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(6) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(7) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(8) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(2) > tr:nth-of-type(9) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(3) > tr:nth-of-type(2) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(3) > tr:nth-of-type(3) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(3) > tr:nth-of-type(4) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody:nth-of-type(3) > tr:nth-of-type(5) > td.c-act:nth-of-type(6) > a.rowbtn",
+      "anchos": [
+        390
+      ],
+      "detalle": "36×36 px (mínimo 44 en táctil)",
+      "linea": 447
+    }
+  ]
+}

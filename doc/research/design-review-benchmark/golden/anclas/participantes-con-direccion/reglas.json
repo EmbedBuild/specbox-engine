@@ -1,0 +1,252 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 390,
+      "alto": 6255,
+      "desborda": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 2242,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 0,
+    "texto-degradado": 0,
+    "borde-lateral": 1,
+    "eyebrow": 0,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 15,
+    "cifras-tabulares": 6,
+    "estados-controles": 2,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "estados-controles",
+      "selector": "a.saltar",
+      "anchos": [
+        1440
+      ],
+      "detalle": "ningún estilo :active: los controles no responden al pulsarlos",
+      "linea": 280
+    },
+    {
+      "regla": "estados-controles",
+      "selector": "input#q",
+      "anchos": [
+        1440
+      ],
+      "detalle": "ningún estilo :disabled: un control desactivado parece activo",
+      "linea": 297
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.estados:nth-of-type(5) > div.muestras > figure.muestra:nth-of-type(3) > div.error",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(179, 38, 30)",
+      "linea": 564
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(3) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«15» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(4) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«21» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(5) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«21» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(6) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«39» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(7) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«44» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "tbody#filas > tr:nth-of-type(8) > td.c-dorsal:nth-of-type(1) > span.dorsal",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«67» sin font-variant-numeric: tabular-nums",
+      "linea": 407
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "input#q",
+      "anchos": [
+        390
+      ],
+      "detalle": "358×42 px (mínimo 44 en táctil)",
+      "linea": 297
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "ul.filas-ex > li:nth-of-type(1) > div > button.enlace",
+      "anchos": [
+        390
+      ],
+      "detalle": "137×36 px (mínimo 44 en táctil)",
+      "linea": 332
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "ul.filas-ex > li:nth-of-type(2) > div > button.enlace",
+      "anchos": [
+        390
+      ],
+      "detalle": "137×36 px (mínimo 44 en táctil)",
+      "linea": 332
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "button#ver-dup",
+      "anchos": [
+        390
+      ],
+      "detalle": "151×36 px (mínimo 44 en táctil)",
+      "linea": 348
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "select#f-cat",
+      "anchos": [
+        390
+      ],
+      "detalle": "358×42 px (mínimo 44 en táctil)",
+      "linea": 361
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "select#f-orden",
+      "anchos": [
+        390
+      ],
+      "detalle": "358×42 px (mínimo 44 en táctil)",
+      "linea": 384
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(1) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "148×20 px (mínimo 44 en táctil)",
+      "linea": 408
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr.sel:nth-of-type(2) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "148×20 px (mínimo 44 en táctil)",
+      "linea": 418
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(3) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "154×20 px (mínimo 44 en táctil)",
+      "linea": 428
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(4) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "167×20 px (mínimo 44 en táctil)",
+      "linea": 438
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(5) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "146×20 px (mínimo 44 en táctil)",
+      "linea": 448
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(6) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "137×20 px (mínimo 44 en táctil)",
+      "linea": 458
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(7) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "151×20 px (mínimo 44 en táctil)",
+      "linea": 468
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "tbody#filas > tr:nth-of-type(8) > td.c-piloto:nth-of-type(2) > button.nombre",
+      "anchos": [
+        390
+      ],
+      "detalle": "134×20 px (mínimo 44 en táctil)",
+      "linea": 478
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div#detalle > a.volver",
+      "anchos": [
+        390
+      ],
+      "detalle": "119×24 px (mínimo 44 en táctil)",
+      "linea": 536
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 399,
+      "alto": 8597,
+      "desborda": true
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 6208,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 1,
+    "texto-degradado": 0,
+    "borde-lateral": 1,
+    "eyebrow": 0,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 2,
+    "cifras-tabulares": 0,
+    "estados-controles": 0,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "desbordamiento",
+      "selector": "html",
+      "anchos": [
+        390
+      ],
+      "detalle": "el documento mide 399 px en una ventana de 390"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.dos-col__texto > div.conmutador > div.conmutador__grupo > button.conmutador__boton:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "102×40 px (mínimo 44 en táctil)",
+      "linea": 451
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.dos-col__texto > div.conmutador > div.conmutador__grupo > button.conmutador__boton:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "98×40 px (mínimo 44 en táctil)",
+      "linea": 452
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "figure.escena > div.hoja > div.hoja__sec:nth-of-type(3) > p.comentario",
+      "anchos": [
+        390
+      ],
+      "detalle": "border-left: 2px rgb(28, 42, 110)",
+      "linea": 405
+    }
+  ]
+}

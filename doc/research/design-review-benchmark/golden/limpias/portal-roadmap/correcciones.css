@@ -1,0 +1,5 @@
+.transition-all { transition-property: color, background-color, border-color, opacity, transform, width; }
+@media (pointer: coarse) {
+  button, a.inline-flex { min-width: 44px; min-height: 44px; }
+  a.inline-flex { align-items: center; }
+}

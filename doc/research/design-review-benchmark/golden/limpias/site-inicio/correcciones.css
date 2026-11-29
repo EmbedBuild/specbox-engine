@@ -1,0 +1,5 @@
+@media (pointer: coarse) {
+  header nav a, .sb-footer__link, main a.w-fit, main p > a.inline-flex, main li a.text-body-md { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  header nav button, #privacy-dismiss, astro-island button.inline-flex { min-width: 44px; min-height: 44px; }
+}
+a:active, button:active { opacity: .8; }

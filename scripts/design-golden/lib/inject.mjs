@@ -99,14 +99,19 @@ function countOccurrences(text, needle) {
   return n;
 }
 
-/** Cambia una cifra visible por otra. `desde` tiene que aparecer una sola vez: un único cambio. */
-export function replaceFigure(html, { desde, hasta }) {
+/**
+ * Cambia una cifra visible por otra. `desde` tiene que aparecer una sola vez: un único cambio. En una
+ * pantalla congelada con sus dos disposiciones la misma cifra está en las dos: `veces` dice cuántas
+ * veces se espera, y se cambian todas.
+ */
+export function replaceFigure(html, { desde, hasta, veces = 1 }) {
   if (typeof desde !== 'string' || !desde) fail('«cifra-sin-fuente» necesita «desde»');
   if (typeof hasta !== 'string' || !hasta) fail('«cifra-sin-fuente» necesita «hasta»');
   if (desde === hasta) fail('«desde» y «hasta» son iguales: no habría defecto');
+  if (!Number.isInteger(veces) || veces < 1 || veces > 4) fail('«veces» es un entero de 1 a 4');
   const n = countOccurrences(html, desde);
-  if (n !== 1) fail(`«${desde}» aparece ${n} veces en la pantalla: tiene que aparecer una sola`);
-  return html.replace(desde, () => hasta);
+  if (n !== veces) fail(`«${desde}» aparece ${n} ${n === 1 ? 'vez' : 'veces'} en la pantalla: ${veces === 1 ? 'tiene que aparecer una sola' : `se esperaban ${veces}`}`);
+  return html.split(desde).join(hasta);
 }
 
 /**

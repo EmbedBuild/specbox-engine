@@ -11,7 +11,7 @@
 #   inventario    el inventario que publica el site, contra el tools/list real              ← site-inventory.yml
 #   extension     extensión de VS Code: dependencias, compilar, textos y pruebas            ← oauth-e2e.yml
 #   cli           CLI specbox: espera de npm, pruebas y contenido del paquete               ← specbox-cli.yml
-#   hooks         hooks, documentos, design-review, visual-setup y comprobaciones del MCP   ← hooks.yml, mcp-hosts.yml
+#   hooks         hooks, documentos, design-review, conjunto dorado, visual-setup y el MCP  ← hooks.yml, mcp-hosts.yml
 #   contenedor    la imagen del servidor arranca sana y su proceso no es root (Docker)     ← container-nonroot.yml
 #   desviacion    puerta de desviación (specbox drift): cada fichero de la rama con su UC o «sin UC»  ← UC-12602
 # Requisitos: uv, node ≥ 22, npm, docker y gitleaks. Las pruebas en Windows (extension-windows.yml) y la
@@ -160,7 +160,8 @@ cli() {
 hooks() {
   cd "$ROOT" || return 1
   ci_paso "Hooks, documentos y diseño" node --test tests/hooks/*.test.mjs tests/docs/*.test.mjs \
-    tests/design-review/*.test.mjs tests/visual-setup/*.test.mjs .claude/hooks/lib/*.test.mjs &&
+    tests/design-review/*.test.mjs tests/design-golden/*.test.mjs tests/visual-setup/*.test.mjs \
+    .claude/hooks/lib/*.test.mjs &&
     ci_paso "test-hooks" node .claude/hooks/test-hooks.mjs &&
     ci_paso "Comprobaciones del MCP" node --test scripts/check-mcp-hosts.test.mjs scripts/smoke-freeform-remote.test.mjs
 }

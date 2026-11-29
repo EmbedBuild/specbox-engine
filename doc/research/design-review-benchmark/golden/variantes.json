@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "variantes": [
+    {
+      "id": "participantes--cifra-sin-fuente",
+      "limpia": "participantes",
+      "tipo": "cifra-sin-fuente",
+      "nombre": "Cifra que no sale del brief",
+      "elemento": "«Faltan 25 por verificar» → «Faltan 31 por verificar»",
+      "fichero": "variantes/participantes--cifra-sin-fuente/pantalla.html",
+      "sha256": "445aef1dafc80a130a73d3eca12dff521eee0d2ec52de3a5e6e7a642049afbdb",
+      "bytes": 43056
+    },
+    {
+      "id": "participantes--area-pulsacion",
+      "limpia": "participantes",
+      "tipo": "area-pulsacion",
+      "nombre": "Área de pulsación pequeña",
+      "elemento": "button.btn-pri",
+      "fichero": "variantes/participantes--area-pulsacion/pantalla.html",
+      "sha256": "5d334f1867eddb723f952befe7d15fbc8055b2c67d7162cf60fffb7f3201a029",
+      "bytes": 43185
+    },
+    {
+      "id": "propuestas--marca-plantilla",
+      "limpia": "propuestas",
+      "tipo": "marca-plantilla",
+      "nombre": "Marca de plantilla",
+      "elemento": "#t-hero",
+      "fichero": "variantes/propuestas--marca-plantilla/pantalla.html",
+      "sha256": "459b61146e8011b715c2879dd52bb586fe7ce7cb9ba3974d5d603731177058fa",
+      "bytes": 45571
+    },
+    {
+      "id": "propuestas--foco-no-visible",
+      "limpia": "propuestas",
+      "tipo": "foco-no-visible",
+      "nombre": "Foco no visible",
+      "elemento": "#enviar",
+      "fichero": "variantes/propuestas--foco-no-visible/pantalla.html",
+      "sha256": "92831a3f0435c778efdd78bdde41a7f1265aac34fc3c5545ab7117193e7ab07b",
+      "bytes": 45477
+    },
+    {
+      "id": "site-contacto--contraste",
+      "limpia": "site-contacto",
+      "tipo": "contraste",
+      "nombre": "Contraste insuficiente",
+      "elemento": "#channels-title",
+      "fichero": "variantes/site-contacto--contraste/pantalla.html",
+      "sha256": "e78e3408394509e8b4c42d96c3fe2943407fc79585d7bb9cf861a9b474db077a",
+      "bytes": 60817
+    },
+    {
+      "id": "site-contacto--texto-cortado",
+      "limpia": "site-contacto",
+      "tipo": "texto-cortado",
+      "nombre": "Texto cortado",
+      "elemento": "#page-title",
+      "fichero": "variantes/site-contacto--texto-cortado/pantalla.html",
+      "sha256": "00d695a2c2b582012917bddbcbbe0ac84ad8622a6a74d6e385f500b5c1884240",
+      "bytes": 60844
+    },
+    {
+      "id": "site-actividad--cifra-sin-fuente",
+      "limpia": "site-actividad",
+      "tipo": "cifra-sin-fuente",
+      "nombre": "Cifra que no sale del brief",
+      "elemento": "«16.886» → «19.204»",
+      "fichero": "variantes/site-actividad--cifra-sin-fuente/pantalla.html",
+      "sha256": "5df4830a6bf83d7e26e3075d45b4e3f531bff715d25c1a5804b856cb0cf1b811",
+      "bytes": 148892
+    },
+    {
+      "id": "site-actividad--desalineado",
+      "limpia": "site-actividad",
+      "tipo": "desalineado",
+      "nombre": "Elementos desalineados",
+      "elemento": "#pace-title",
+      "fichero": "variantes/site-actividad--desalineado/pantalla.html",
+      "sha256": "6ec13523801b161169c0fc04406e71b55f7a7304eb59ab8b6875d490c30010aa",
+      "bytes": 148961
+    },
+    {
+      "id": "site-inicio--marca-plantilla",
+      "limpia": "site-inicio",
+      "tipo": "marca-plantilla",
+      "nombre": "Marca de plantilla",
+      "elemento": "#hero-title",
+      "fichero": "variantes/site-inicio--marca-plantilla/pantalla.html",
+      "sha256": "d05d10e23910acbc4e0ab94677ecd2dc5e382e63723c280a8893a83dfab6fc9c",
+      "bytes": 177417
+    },
+    {
+      "id": "site-inicio--desbordamiento",
+      "limpia": "site-inicio",
+      "tipo": "desbordamiento",
+      "nombre": "Desbordamiento horizontal",
+      "elemento": "#story-title",
+      "fichero": "variantes/site-inicio--desbordamiento/pantalla.html",
+      "sha256": "86cf237360c981a99c1aaf16acaa260258b4c1c5d401f0a4f4bded18aa3d2773",
+      "bytes": 177269
+    },
+    {
+      "id": "panel-proyecto--contraste",
+      "limpia": "panel-proyecto",
+      "tipo": "contraste",
+      "nombre": "Contraste insuficiente",
+      "elemento": "h1.text-display-xl",
+      "fichero": "variantes/panel-proyecto--contraste/pantalla.html",
+      "sha256": "2fec6a36d52095961321452b97036f048b4866839f66507231fdcd38bdcf1d13",
+      "bytes": 149354
+    },
+    {
+      "id": "panel-proyecto--area-pulsacion",
+      "limpia": "panel-proyecto",
+      "tipo": "area-pulsacion",
+      "nombre": "Área de pulsación pequeña",
+      "elemento": "button.size-6",
+      "fichero": "variantes/panel-proyecto--area-pulsacion/pantalla.html",
+      "sha256": "b8e8379de2268d42b54f6d1f805847c1d90987074eccbb028d6ad1a1677de1e3",
+      "bytes": 149432
+    },
+    {
+      "id": "panel-adopcion--texto-cortado",
+      "limpia": "panel-adopcion",
+      "tipo": "texto-cortado",
+      "nombre": "Texto cortado",
+      "elemento": "h1.text-display-xl",
+      "fichero": "variantes/panel-adopcion--texto-cortado/pantalla.html",
+      "sha256": "3f0b1b1063f503c223a64698b7b80966facd9d8cb6a0a4a6f50bf296cd5ce20c",
+      "bytes": 347535
+    },
+    {
+      "id": "panel-adopcion--desalineado",
+      "limpia": "panel-adopcion",
+      "tipo": "desalineado",
+      "nombre": "Elementos desalineados",
+      "elemento": "#_r_3_-q",
+      "fichero": "variantes/panel-adopcion--desalineado/pantalla.html",
+      "sha256": "89b49f0a1807496adba3980ebea7108367dde529b4b00dfd73203c94873e3ebf",
+      "bytes": 347520
+    },
+    {
+      "id": "panel-actividad--foco-no-visible",
+      "limpia": "panel-actividad",
+      "tipo": "foco-no-visible",
+      "nombre": "Foco no visible",
+      "elemento": "button.h-row",
+      "fichero": "variantes/panel-actividad--foco-no-visible/pantalla.html",
+      "sha256": "a1eab7bf1e895cb5498b26a39a4d035e8cdb8c9aa137546048fa057374379e74",
+      "bytes": 158859
+    },
+    {
+      "id": "panel-actividad--desbordamiento",
+      "limpia": "panel-actividad",
+      "tipo": "desbordamiento",
+      "nombre": "Desbordamiento horizontal",
+      "elemento": "h2.text-label",
+      "fichero": "variantes/panel-actividad--desbordamiento/pantalla.html",
+      "sha256": "4c602f6d432d82903503a82fa6c3b344dc2b5dac1cb78758e7c70344f2eeb775",
+      "bytes": 158800
+    },
+    {
+      "id": "panel-conexion--area-pulsacion",
+      "limpia": "panel-conexion",
+      "tipo": "area-pulsacion",
+      "nombre": "Área de pulsación pequeña",
+      "elemento": "a.text-accent",
+      "fichero": "variantes/panel-conexion--area-pulsacion/pantalla.html",
+      "sha256": "78bf175302edc3de8a34f2114be2326321c854ecd85807b683e6d93c6f925784",
+      "bytes": 80039
+    },
+    {
+      "id": "panel-conexion--desbordamiento",
+      "limpia": "panel-conexion",
+      "tipo": "desbordamiento",
+      "nombre": "Desbordamiento horizontal",
+      "elemento": "#ways",
+      "fichero": "variantes/panel-conexion--desbordamiento/pantalla.html",
+      "sha256": "61c2cd53bb7a54a43d7c011106ba25f7a526540b4187ae35d36e38d9c28bfe13",
+      "bytes": 79950
+    },
+    {
+      "id": "portal-proyectos--cifra-sin-fuente",
+      "limpia": "portal-proyectos",
+      "tipo": "cifra-sin-fuente",
+      "nombre": "Cifra que no sale del brief",
+      "elemento": "«0 preguntas» → «4 preguntas»",
+      "fichero": "variantes/portal-proyectos--cifra-sin-fuente/pantalla.html",
+      "sha256": "87ab913698875dddcbcac1dff06481eb1b4d1e2172f7dc13f3107a054490aa07",
+      "bytes": 96557
+    },
+    {
+      "id": "portal-proyectos--contraste",
+      "limpia": "portal-proyectos",
+      "tipo": "contraste",
+      "nombre": "Contraste insuficiente",
+      "elemento": "h1.text-display-lg",
+      "fichero": "variantes/portal-proyectos--contraste/pantalla.html",
+      "sha256": "38b03ee51553aaf5dff2ac39998e4ccc6cc6caeac197cba0a9db66efd43edbda",
+      "bytes": 96607
+    },
+    {
+      "id": "portal-resumen--texto-cortado",
+      "limpia": "portal-resumen",
+      "tipo": "texto-cortado",
+      "nombre": "Texto cortado",
+      "elemento": "h1.text-display-xl",
+      "fichero": "variantes/portal-resumen--texto-cortado/pantalla.html",
+      "sha256": "03c2d1e44628383bfd0e93f96715ff93a77cd1c560117dcdf74da38181df804e",
+      "bytes": 108665
+    },
+    {
+      "id": "portal-resumen--marca-plantilla",
+      "limpia": "portal-resumen",
+      "tipo": "marca-plantilla",
+      "nombre": "Marca de plantilla",
+      "elemento": "h1.text-display-xl",
+      "fichero": "variantes/portal-resumen--marca-plantilla/pantalla.html",
+      "sha256": "58a76cc61ad7f0408c3c8c67c2ca37d2c96f72b07a81d985068d5bc9e23dd628",
+      "bytes": 108785
+    },
+    {
+      "id": "portal-roadmap--desalineado",
+      "limpia": "portal-roadmap",
+      "tipo": "desalineado",
+      "nombre": "Elementos desalineados",
+      "elemento": "h1.text-display-xl",
+      "fichero": "variantes/portal-roadmap--desalineado/pantalla.html",
+      "sha256": "6fd6017518f638c5d6d342012c116e1677c5a57ed5da92c9dbbc124c82f890cf",
+      "bytes": 122634
+    },
+    {
+      "id": "portal-roadmap--foco-no-visible",
+      "limpia": "portal-roadmap",
+      "tipo": "foco-no-visible",
+      "nombre": "Foco no visible",
+      "elemento": "a.inline-flex.items-center",
+      "fichero": "variantes/portal-roadmap--foco-no-visible/pantalla.html",
+      "sha256": "62c27721f88a83561ccea54306c84c4d22e0cfbbf9a35d0a75b8a8d17f2cf517",
+      "bytes": 122692
+    }
+  ]
+}

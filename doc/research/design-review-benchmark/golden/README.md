@@ -11,7 +11,7 @@
 |---|---|---|
 | **Limpias** (`limpias/`) | 12 | Bien hechas: las reglas medidas no dan ningún hallazgo. Si el revisor las frena, es una falsa alarma. |
 | **Variantes** (`variantes/`, se generan) | 24 | Una pantalla limpia con **un único defecto** inyectado. Si el revisor no lo ve, es un defecto sin detectar. |
-| **Anclas** (`anclas/`) | 7 candidatas | Las valora el propietario del producto: «excelente», «aceptable» o «mala», con una línea de motivo. |
+| **Anclas** (`anclas/`) | 7 | Las valoró el propietario del producto el 2026-11-30: «excelente», «aceptable» o «mala», con una línea de motivo (en `conjunto.json`). |
 
 Las limpias salen de cuatro productos: la comparativa de diseño del propio engine (UC-9001), el site
 público `specbox.build`, el panel SpecBox Cloud y el portal SpecBox Projects. Hay pantallas de operar

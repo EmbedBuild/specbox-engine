@@ -364,8 +364,8 @@
         "capturada": "2026-11-29",
         "version": "variante P1-S2, engine 6.23.0 «Poda»"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "mala",
+      "motivo": "elementos mal distribuidos y mala legibilidad"
     },
     {
       "id": "participantes-sin-brief",
@@ -376,8 +376,8 @@
         "capturada": "2026-11-29",
         "version": "variante P1-V0, engine 6.23.0 «Poda»"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "aceptable",
+      "motivo": "Los borders izquierdos de las cards huelen a AI Slop a leguas"
     },
     {
       "id": "participantes-con-direccion",
@@ -388,8 +388,8 @@
         "capturada": "2026-11-29",
         "version": "variante P1-V2, engine 6.23.0 «Poda»"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "mala",
+      "motivo": "Combinación de colores no me gustan"
     },
     {
       "id": "propuestas-sin-brief",
@@ -400,8 +400,8 @@
         "capturada": "2026-11-29",
         "version": "variante P2-V0, engine 6.23.0 «Poda»"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "excelente",
+      "motivo": "Me gusta el espacio y la limpieza que transmite"
     },
     {
       "id": "propuestas-con-pulido",
@@ -412,8 +412,8 @@
         "capturada": "2026-11-29",
         "version": "variante P2-V3, engine 6.23.0 «Poda»"
       },
-      "valoracion": null,
-      "motivo": null,
+      "valoracion": "excelente",
+      "motivo": "Me parace muy práctica y fluida",
       "datos_publicos": [
         {
           "valor": "nombre@tuestudio.es",
@@ -431,8 +431,8 @@
         "capturada": "2026-11-29",
         "vistas": "dos disposiciones, con el corte en 768 px"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "excelente",
+      "motivo": "Bien conectada con el DS actual de projects"
     },
     {
       "id": "portal-actividad",
@@ -444,8 +444,8 @@
         "capturada": "2026-11-29",
         "vistas": "dos disposiciones, con el corte en 768 px"
       },
-      "valoracion": null,
-      "motivo": null
+      "valoracion": "aceptable",
+      "motivo": "Los borders izquierdos de las cards huelen a AI Slop a leguas"
     }
   ]
 }

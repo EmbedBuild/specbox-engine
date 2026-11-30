@@ -109,8 +109,14 @@ que la pantalla se ve distinta de su limpia o que lo mide su regla, y que no sal
   Las reglas se miden antes de capturar (arreglado en `verify` en esta misma UC), pero la captura a
   390 px de una página más alta que la ventana enseña los tamaños de ratón. Queda pendiente para
   `/design-review`.
+- **El elemento de una variante es un selector** y puede abarcar varios controles (`button.size-6`
+  afecta a cuatro botones del panel). Para saber si el revisor encontró el defecto hay que emparejar
+  por selector, no por un único nodo.
 - **Las anclas no guardan capturas**: se valoran abriendo su `pantalla.html`, y el revisor las captura
   al medir.
+- **Lo que no se ve también cuenta.** El revisor lee el HTML entero: `check` busca correos y teléfonos
+  en el texto y, además, perfiles personales de redes y correos en los enlaces. Una cifra inyectada no
+  puede estar ya en el brief ni en su pantalla, porque entonces tendría fuente.
 - **El portal se congeló desde su compilación de diseño del 2026-10-25**, no desde la última versión
   del código.
 - El conjunto pesa unos 8 MB y viaja con el engine. Antes de ampliarlo, conviene decidir si los datos

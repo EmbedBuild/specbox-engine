@@ -32,7 +32,7 @@
         1440
       ],
       "detalle": "transition: all 0.3s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -41,7 +41,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -50,7 +50,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -59,7 +59,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -68,7 +68,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -77,7 +77,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -86,7 +86,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "transition-all",
@@ -95,7 +95,7 @@
         1440
       ],
       "detalle": "transition: all 0.15s",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "borde-lateral",
@@ -105,7 +105,7 @@
         390
       ],
       "detalle": "border-left: 4px rgb(26, 27, 30)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "borde-lateral",
@@ -115,7 +115,7 @@
         390
       ],
       "detalle": "border-left: 4px rgb(85, 88, 94)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "borde-lateral",
@@ -125,7 +125,7 @@
         390
       ],
       "detalle": "border-left: 4px rgb(85, 88, 94)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "borde-lateral",
@@ -135,7 +135,7 @@
         390
       ],
       "detalle": "border-left: 2px rgb(225, 224, 220)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -144,7 +144,7 @@
         390
       ],
       "detalle": "109×20 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -153,7 +153,7 @@
         390
       ],
       "detalle": "116×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -162,7 +162,7 @@
         390
       ],
       "detalle": "117×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -171,7 +171,7 @@
         390
       ],
       "detalle": "116×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -180,7 +180,7 @@
         390
       ],
       "detalle": "120×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -189,7 +189,7 @@
         390
       ],
       "detalle": "169×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -198,7 +198,7 @@
         390
       ],
       "detalle": "98×36 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -207,7 +207,7 @@
         390
       ],
       "detalle": "24×24 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -216,7 +216,7 @@
         390
       ],
       "detalle": "326×42 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     },
     {
       "regla": "area-pulsacion",
@@ -225,7 +225,7 @@
         390
       ],
       "detalle": "230×40 px (mínimo 44 en táctil)",
-      "linea": 144
+      "linea": 143
     }
   ]
 }

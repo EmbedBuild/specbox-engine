@@ -139,6 +139,12 @@ test('AC-05 · correos y teléfonos del texto visible, salvo los declarados con 
   assert.deepEqual(personalData(html).sort(), ['612 345 678', 'compras@almenara.example']);
   assert.deepEqual(personalData(clean), [], 'un importe como «2.100 €» no es un teléfono');
   assert.deepEqual(personalData('<style>.a{content:"x@y.example"}</style><p data-m="z@y.example">Hola</p>'), [], 'solo cuenta lo que se lee');
+  // Un enlace no se ve, pero el revisor lee el HTML: un perfil personal o un mailto cuentan.
+  assert.deepEqual(
+    personalData('<a href="https://www.linkedin.com/in/ana-ejemplo/">LinkedIn</a> <a href="mailto:ana@y.example?subject=Hola">Escríbeme</a>').sort(),
+    ['ana@y.example', 'https://www.linkedin.com/in/ana-ejemplo/'],
+  );
+  assert.deepEqual(personalData('<a href="https://x.com/intent/tweet?text=hola">Compartir</a> <a href="https://github.com/acme/app">Código</a>'), [], 'compartir o un repositorio no son un perfil personal');
   assert.doesNotMatch(visibleText('<p>uno</p><script>dos()</script><style>.tres{}</style><!-- cuatro -->'), /dos|tres|cuatro/);
   const personal = (f, dir) => writeFileSync(join(dir, 'limpias/pedidos/pantalla.html'), html);
   assert.match(errorsWith(personal).join('\n'), /posibles datos personales sin declarar: .*compras@almenara\.example/);
@@ -166,6 +172,18 @@ test('AC-02 · las variantes están al día y sondeadas: se ven y solo salta la 
   assert.deepEqual(errorsWith(probe((p) => { p['pedidos--contraste'].visible = []; })), []);
   const unknown = errorsWith((f) => { f.manifest.limpias[0].defectos[0] = { tipo: 'sombra-rara', selector: 'h1' }; });
   assert.ok(unknown.some((e) => /variantes: pedidos · sombra-rara: tipo de defecto desconocido/.test(e)), unknown.join('\n'));
+});
+
+test('AC-02 · la cifra inyectada no puede estar ya en el brief ni en la pantalla: entonces tendría fuente', () => {
+  // «1.240 €» ya está en la pantalla limpia: cambiar el total a esa cifra no es una cifra sin fuente.
+  const known = errorsWith((f) => { f.manifest.limpias[0].defectos[1] = { tipo: 'cifra-sin-fuente', desde: '2.100 €', hasta: '1.240 €' }; });
+  assert.ok(known.some((e) => /pedidos: la cifra inyectada 1240€ ya está en el brief o en la pantalla/.test(e)), known.join('\n'));
+  // Y una que solo está en el brief, tampoco (como «31» en «08:31»).
+  const inBrief = errorsWith((f, dir) => {
+    f.manifest.limpias[0].defectos[1] = { tipo: 'cifra-sin-fuente', desde: '2.100 €', hasta: '2.100 € a las 08:31' };
+    writeFileSync(join(dir, 'limpias/pedidos/brief.md'), `${BRIEF}\nEl cierre de caja es a las 08:31.\n`);
+  });
+  assert.ok(inBrief.some((e) => /la cifra inyectada (08|31) ya está/.test(e)), inBrief.join('\n'));
 });
 
 test('AC-04 · una ancla cuenta cuando lleva una valoración válida y su línea de motivo', () => {

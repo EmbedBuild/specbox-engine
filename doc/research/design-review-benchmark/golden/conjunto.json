@@ -26,7 +26,7 @@
         {
           "tipo": "cifra-sin-fuente",
           "desde": "Faltan 25 por verificar",
-          "hasta": "Faltan 31 por verificar"
+          "hasta": "Faltan 37 por verificar"
         },
         {
           "tipo": "area-pulsacion",
@@ -77,7 +77,9 @@
         "correcciones": [
           "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px",
           "Los enlaces y los botones tienen un estado al pulsarlos",
-          "El nombre de la persona que responde se cambió por uno ficticio"
+          "El nombre de la persona que responde se cambió por uno ficticio",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
         ],
         "tema": "oscuro, el que trae el site por defecto"
       },
@@ -112,7 +114,9 @@
         "capturada": "2026-11-29",
         "correcciones": [
           "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px",
-          "Los enlaces y los botones tienen un estado al pulsarlos"
+          "Los enlaces y los botones tienen un estado al pulsarlos",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
         ],
         "tema": "oscuro, el que trae el site por defecto"
       },
@@ -142,7 +146,9 @@
         "correcciones": [
           "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px, y también los botones del relato de una entrega",
           "Los enlaces y los botones tienen un estado al pulsarlos",
-          "El nombre de la persona que verifica en el ejemplo se cambió por uno ficticio"
+          "El nombre de la persona que verifica en el ejemplo se cambió por uno ficticio",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
         ],
         "tema": "oscuro, el que trae el site por defecto"
       },

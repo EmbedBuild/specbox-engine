@@ -82,7 +82,7 @@
       }
     },
     "participantes--cifra-sin-fuente": {
-      "sha256": "445aef1dafc80a130a73d3eca12dff521eee0d2ec52de3a5e6e7a642049afbdb",
+      "sha256": "3147ebfd003c8fa95f5331265faaafc7c5a0d969d633b6cd5a7da448712919e9",
       "visible": [
         1440,
         390
@@ -162,14 +162,15 @@
       }
     },
     "site-actividad--cifra-sin-fuente": {
-      "sha256": "5df4830a6bf83d7e26e3075d45b4e3f531bff715d25c1a5804b856cb0cf1b811",
+      "sha256": "f838718b07bc5477261fa14e87795f23ee10710c1361b0d7339165596de3ea64",
       "visible": [
+        1440,
         390
       ],
       "reglas_nuevas": {}
     },
     "site-actividad--desalineado": {
-      "sha256": "6ec13523801b161169c0fc04406e71b55f7a7304eb59ab8b6875d490c30010aa",
+      "sha256": "abc8e51746f5064229de0806f22abffd4a82d5796427920b407026e8b2f8d392",
       "visible": [
         1440,
         390
@@ -177,7 +178,7 @@
       "reglas_nuevas": {}
     },
     "site-contacto--contraste": {
-      "sha256": "e78e3408394509e8b4c42d96c3fe2943407fc79585d7bb9cf861a9b474db077a",
+      "sha256": "8218a154abea39cce0b189658441a0fdf3f0741af0df0d9277d5a31d1653b22a",
       "visible": [
         1440,
         390
@@ -187,7 +188,7 @@
       }
     },
     "site-contacto--texto-cortado": {
-      "sha256": "00d695a2c2b582012917bddbcbbe0ac84ad8622a6a74d6e385f500b5c1884240",
+      "sha256": "cbfa0e4b7f984ac59bf09c86035cb067b8b98a810957c8949e67e178e055f8b7",
       "visible": [
         1440,
         390
@@ -195,7 +196,7 @@
       "reglas_nuevas": {}
     },
     "site-inicio--desbordamiento": {
-      "sha256": "86cf237360c981a99c1aaf16acaa260258b4c1c5d401f0a4f4bded18aa3d2773",
+      "sha256": "8ccf9a64a69551478b3104e082c591061e75669e6aca68e1135b3924fd1a79cb",
       "visible": [
         390
       ],
@@ -204,7 +205,7 @@
       }
     },
     "site-inicio--marca-plantilla": {
-      "sha256": "d05d10e23910acbc4e0ab94677ecd2dc5e382e63723c280a8893a83dfab6fc9c",
+      "sha256": "700ac990b6b3f2056b94a1ec36b0c107293898f8d2f13f1e427153900e1dcce4",
       "visible": [
         1440,
         390

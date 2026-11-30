@@ -39,6 +39,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { TYPES, applyDefect, defectElement } from './lib/inject.mjs';
+import { numbersIn } from '../../.claude/skills/design-review/scripts/verify.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SET = resolve(HERE, '../../doc/research/design-review-benchmark/golden');
@@ -174,10 +175,17 @@ export function visibleText(html) {
     .replace(/\s+/g, ' ');
 }
 
-/** Correos y teléfonos que aparecen en el texto visible de una pantalla. */
+// Lo que un enlace lleva aunque no se vea: el revisor lee el HTML entero. Un perfil personal en una
+// red social y el correo de un `mailto:`; no las páginas de compartir de esas redes.
+const PROFILE_RE = /https?:\/\/(?:[a-z]+\.)?(?:linkedin\.com\/(?:in|pub)\/|(?:twitter|x|instagram|facebook|threads)\.(?:com|net)\/(?!(?:share|sharer|intent|home)\b)|tiktok\.com\/@)[^\s"'<>)]+/gi;
+const MAILTO_RE = /mailto:([^"'?\s>]+)/gi;
+
+/** Correos y teléfonos del texto visible, y perfiles personales y correos de los enlaces de una pantalla. */
 export function personalData(html) {
   const text = visibleText(html);
-  return [...new Set([...(text.match(EMAIL_RE) || []), ...(text.match(PHONE_RE) || [])].map((s) => s.trim()))];
+  const markup = html.replace(/<style\b[\s\S]*?<\/style\s*>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
+  const links = [...(markup.match(PROFILE_RE) || []), ...[...markup.matchAll(MAILTO_RE)].map((m) => m[1])];
+  return [...new Set([...(text.match(EMAIL_RE) || []), ...(text.match(PHONE_RE) || []), ...links].map((s) => s.trim()))];
 }
 
 /**
@@ -289,6 +297,16 @@ export function checkSet(setDir = DEFAULT_SET, { minClean = 12, minAnchors = 6, 
     } else {
       for (const f of unjustified(readJson(rules).hallazgos, screen.justificados)) {
         errores.push(`limpias/${screen.id}: hallazgo sin justificar · ${f.regla} en ${f.selector}`);
+      }
+    }
+    // Una cifra inyectada que ya está en el brief o en la pantalla sí tendría fuente: no sería el defecto.
+    const briefPath = join(set.dir, 'limpias', screen.id, 'brief.md');
+    const htmlPath = join(set.dir, 'limpias', screen.id, 'pantalla.html');
+    for (const d of defects.filter((x) => x.tipo === 'cifra-sin-fuente' && existsSync(briefPath) && existsSync(htmlPath))) {
+      const known = new Set([...numbersIn(readFileSync(briefPath, 'utf8')), ...numbersIn(visibleText(readFileSync(htmlPath, 'utf8')))]);
+      const injected = numbersIn(d.hasta || '').filter((n) => !numbersIn(d.desde || '').includes(n));
+      for (const n of injected.filter((x) => known.has(x))) {
+        errores.push(`limpias/${screen.id}: la cifra inyectada ${n} ya está en el brief o en la pantalla, así que tendría fuente`);
       }
     }
   }

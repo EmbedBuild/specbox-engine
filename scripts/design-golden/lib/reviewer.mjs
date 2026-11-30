@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -212,9 +213,13 @@ async function pool(items, size, fn) {
  * @param {string[]} [o.only]   ids de los casos que se miden
  * @param {number} [o.parallel] casos a la vez
  * @param {object} [o.meta]     lo que se apunta de la medición (modelo pedido, runner…)
+ * @param {string} [o.casesRoot] dónde van las carpetas del revisor: por defecto, fuera del repositorio
+ *                               (la carpeta temporal del sistema), para que ni la ruta ni git le digan
+ *                               al revisor que lo están midiendo
  */
-export async function measure({ set, registry, out, runner, rules, only, parallel = 2, meta = {}, log = () => {}, skillDir = SKILL_DIR }) {
-  mkdirSync(join(out, 'casos'), { recursive: true });
+export async function measure({ set, registry, out, runner, rules, only, parallel = 2, meta = {}, log = () => {}, skillDir = SKILL_DIR, casesRoot }) {
+  const casos = casesRoot || join(tmpdir(), 'specbox-golden-casos', sha256(resolve(out)).slice(0, 12));
+  mkdirSync(casos, { recursive: true });
   mkdirSync(join(out, 'revisiones'), { recursive: true });
   const brief = loadBrief(skillDir);
   const rubric = rubricVersion(skillDir);
@@ -239,7 +244,7 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
   const cases = listCases(set, registry).filter((c) => (!only || only.includes(c.id)) && !done.has(c.id));
   log(`${cases.length} casos por medir${done.size ? ` (${done.size} ya medidos)` : ''}`);
   await pool(cases, parallel, async (caso) => {
-    const dir = prepareCase(caso, join(out, 'casos'), skillDir);
+    const dir = prepareCase(caso, casos, skillDir);
     let reglas = null;
     let sinCapturas = false;
     if (rules) {
@@ -280,5 +285,5 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
     segundos: Math.round(results.reduce((a, r) => a + (r.segundos || 0), 0)),
   };
   writeFileSync(metaPath, JSON.stringify(finalMeta, null, 2) + '\n');
-  return { meta: finalMeta, results };
+  return { meta: finalMeta, results, casos };
 }

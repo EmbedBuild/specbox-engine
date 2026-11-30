@@ -38,20 +38,25 @@ function section(lines, test) {
 }
 
 function parseVerdict(lines) {
-  // «Total: 32/40 · Veredicto: Needs changes» o «**Veredicto: Block**».
+  // 1. El veredicto pegado a su etiqueta: «Total: 32/40 · Veredicto: Needs changes», «**Veredicto: Block**».
+  const LABELLED = /(?:veredicto|verdict)\s*\**\s*[:：]\s*\**\s*(Approve|Needs[ -]changes|Block)\b/i;
   for (const line of lines) {
-    if (!/veredicto|verdict/i.test(line)) continue;
-    const after = line.slice(line.search(/veredicto|verdict/i));
-    const m = after.match(VERDICT_RE);
+    const m = line.match(LABELLED);
     if (m) return normVerdict(m[1]);
   }
-  // «## 2. Veredicto» y, debajo, «**Needs changes.** …».
+  // 2. «## 2. Veredicto» y, debajo, «**Needs changes.** …».
   const body = section(lines, (l) => /veredicto|verdict/i.test(l));
   if (body) {
     for (const line of body) {
       const m = line.match(VERDICT_RE);
       if (m) return normVerdict(m[1]);
     }
+  }
+  // 3. Como último recurso, una línea que hable del veredicto y nombre uno.
+  for (const line of lines) {
+    if (!/veredicto|verdict/i.test(line)) continue;
+    const m = line.slice(line.search(/veredicto|verdict/i)).match(VERDICT_RE);
+    if (m) return normVerdict(m[1]);
   }
   return null;
 }
@@ -104,6 +109,12 @@ function parseDefects(lines) {
       const severidad = SEVERITIES.includes(get(iSev).toLowerCase()) ? get(iSev).toLowerCase() : severityOf(get(iSev));
       const item = { severidad, donde: get(iWhere), que: get(iWhat), hacer: get(iFix) };
       item.texto = [item.donde, item.que, item.hacer].filter(Boolean).join(' · ');
+      // Cabeceras que no se reconocen: la fila entera es el defecto, para no perderla.
+      if (iWhere < 0 && iWhat < 0 && iFix < 0) {
+        item.texto = c.map(plain).filter(Boolean).join(' · ');
+        item.que = item.texto;
+        item.severidad = item.severidad || severityOf(item.texto);
+      }
       if (item.texto) defects.push(item);
     }
     return defects;

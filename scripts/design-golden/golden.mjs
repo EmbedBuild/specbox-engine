@@ -514,7 +514,7 @@ async function main() {
       log: (line) => console.log(line),
     });
     const { metrics } = await writeReport(out, { set });
-    console.log(`medición en ${out} · ${r.meta.casos.total} casos · ${r.meta.tokens.total.toLocaleString('es-ES')} tokens`);
+    console.log(`medición en ${out} · ${r.meta.casos.total} casos · ${r.meta.tokens.total.toLocaleString('es-ES')} tokens · carpetas del revisor en ${r.casos}`);
     console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
     return;
   }

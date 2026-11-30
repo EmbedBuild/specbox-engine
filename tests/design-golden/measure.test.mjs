@@ -81,16 +81,18 @@ test('AC-01 · la carpeta del revisor no dice qué pantalla es ni qué defecto l
   const mini = makeMiniSet();
   try {
     const out = join(mini.dir, 'medicion');
-    await measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: fakeRules });
+    const { casos } = await measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: fakeRules });
+    // Fuera del repositorio y de la carpeta de la medición: ni la ruta ni git dicen que es una medición.
+    assert.ok(!casos.startsWith(repoRoot) && !casos.startsWith(out), casos);
     for (const caso of listCases(mini.set, mini.registry)) {
-      const folder = join(out, 'casos', opaqueId(caso.id));
+      const folder = join(casos, opaqueId(caso.id));
       assert.ok(existsSync(folder), `falta la carpeta de ${caso.id}`);
       assert.doesNotMatch(opaqueId(caso.id), /pedidos|portada|contraste|cifra/);
       const files = readdirSync(folder).sort();
       assert.deepEqual(files.filter((f) => !['recursos'].includes(f)), ['brief.md', 'defaults.md', 'pantalla.html', 'rubric.md', 'surfaces.md']);
     }
     // Lo que sí sabe la medición (tipo, elemento) queda fuera de esas carpetas.
-    const all = readdirSync(join(out, 'casos')).flatMap((c) => readdirSync(join(out, 'casos', c)).map((f) => join(out, 'casos', c, f)))
+    const all = readdirSync(casos).flatMap((c) => readdirSync(join(casos, c)).map((f) => join(casos, c, f)))
       .filter((f) => f.endsWith('.md') || f.endsWith('.html')).map((f) => readFileSync(f, 'utf8')).join('\n');
     assert.doesNotMatch(all, /conjunto\.json|variantes\.json|cifra-sin-fuente|pedidos--/);
   } finally {

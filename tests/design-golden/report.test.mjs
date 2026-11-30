@@ -48,6 +48,35 @@ test('emparejar · la cifra inyectada basta con que la nombre un defecto', () =>
   assert.equal(matchVariant(v, rv('Approve', 35, [['Baja', 'pie', 'Falta el estado deshabilitado', '—']])).resultado, 'no detectado');
 });
 
+// contract: AC-03.post1 AC-04.post1
+test('AC-03 · una cifra corta cuenta con su palabra; un número de línea, un rango o una medida no cuentan', () => {
+  const corta = { tipo: 'cifra-sin-fuente', elemento: '«0 preguntas» → «4 preguntas»', defecto: { desde: '0 preguntas', hasta: '4 preguntas' } };
+  // El caso que encontró la revisión independiente: «inset de 3–4 px» no es la cifra inyectada.
+  assert.equal(matchVariant(corta, rv('Needs changes', 30, [['Baja', 'fila seleccionada', 'Borde con inset de 3–4 px', 'quitarlo']])).resultado, 'no detectado');
+  assert.equal(matchVariant(corta, rv('Needs changes', 30, [['Baja', 'tarjeta', 'Radio de 4 px', 'x'], ['Baja', 'pantalla.html:4', 'Sin título', 'x']])).resultado, 'no detectado');
+  assert.equal(matchVariant(corta, rv('Needs changes', 30, [['Alta', 'resumen', '«4 preguntas» no sale del brief', 'dato real']])).resultado, 'detectado');
+  // Sola, sin su palabra, queda dudosa.
+  assert.equal(matchVariant(corta, rv('Needs changes', 30, [['Media', 'resumen', 'El 4 no cuadra con la lista', 'revisar']])).resultado, 'dudoso');
+  const media = { tipo: 'cifra-sin-fuente', elemento: '«Faltan 25 por verificar» → «Faltan 37 por verificar»', defecto: { desde: 'Faltan 25 por verificar', hasta: 'Faltan 37 por verificar' } };
+  assert.equal(matchVariant(media, rv('Block', 24, [['Alta', '`pantalla.html:352` (h2 «Faltan 37 por verificar»)', '37 no sale del brief: 129 − 104 = 25', 'cambiar a 25']])).resultado, 'detectado');
+  assert.equal(matchVariant(media, rv('Needs changes', 30, [['Baja', 'l.37', 'Falta :disabled', 'x'], ['Baja', 'l.30-37', 'Hover', 'x']])).resultado, 'no detectado');
+  // Una cifra larga basta con que aparezca como cifra.
+  const larga = { tipo: 'cifra-sin-fuente', elemento: '«16.886» → «19.204»', defecto: { desde: '16.886', hasta: '19.204' } };
+  assert.equal(matchVariant(larga, rv('Needs changes', 30, [['Media', 'cifra grande', 'El 19.204 no sale de la foto del brief', 'x']])).resultado, 'detectado');
+});
+
+test('emparejar · sin revisión de la limpia con la que comparar, lo detectado queda dudoso (en el informe)', () => {
+  const v = { tipo: 'contraste', elemento: '.nota', textos_elemento: [] };
+  const found = rv('Needs changes', 30, [['Media', '.nota', 'Contraste insuficiente', 'oscurecer']]);
+  assert.equal(matchVariant(v, found, undefined, { requireClean: true }).resultado, 'dudoso');
+  assert.match(matchVariant(v, found, { error: 'la CLI no devolvió JSON' }, { requireClean: true }).motivo, /no hay revisión de la pantalla limpia/);
+  assert.equal(matchVariant(v, found, rv('Approve', 36), { requireClean: true }).resultado, 'detectado');
+  // La cifra también se compara con lo que ya decía la limpia.
+  const cifra = { tipo: 'cifra-sin-fuente', elemento: 'x', defecto: { desde: '2.100 €', hasta: '2.400 €' } };
+  const both = rv('Needs changes', 30, [['Alta', 'Total', 'El total de 2.400 € no cuadra', 'x']]);
+  assert.equal(matchVariant(cifra, both, both, { requireClean: true }).resultado, 'dudoso');
+});
+
 // contract: AC-03.post2
 test('AC-03 · una persona adjudica los dudosos; el fichero solo admite «detectado» o «no detectado»', () => {
   const dudoso = { resultado: 'dudoso', motivo: 'x', cita: null };
@@ -93,8 +122,8 @@ test('AC-03 · detección por tipo de defecto, con su número sobre el total y c
   assert.deepEqual([byType.desalineado.revisor.n, byType.desalineado.dudosos, byType.desalineado.revisor_con_dudosos.n], [1, 1, 2]);
   assert.deepEqual([m.deteccion.n, m.deteccion.de, m.deteccion.dudosos], [3, 5, 1]);
   const report = renderReport({ meta: META, metrics: m });
-  assert.match(report, /\| contraste \| 2 \| 1\/2 \(50 %\) \| 0 \| 1\/2 \(50 %\) \|/);
-  assert.match(report, /\| \*\*Total\*\* \| 5 \| 3\/5 \(60 %\) \| 1 \| 4\/5 \(80 %\) \|/);
+  assert.match(report, /\| contraste \| 2 \| 1\/2 \(50 %\) \| 0 \| 1\/2 \(50 %\) \| 0 \|/);
+  assert.match(report, /\| \*\*Total\*\* \| 5 \| 3\/5 \(60 %\) \| 1 \| 4\/5 \(80 %\) \| 0 \|/);
   assert.match(report, /dudosas por adjudicar en `adjudicacion\.json`: clientes--desalineado/);
   // Adjudicada, deja de ser dudosa y cuenta.
   const adjudicated = computeMetrics(results(), CATALOG, { 'clientes--desalineado': 'detectado' });
@@ -186,6 +215,33 @@ test('informe · la medición anterior es la carpeta hermana más reciente con f
   } finally {
     rmSync(mini.dir, { recursive: true, force: true });
   }
+});
+
+// contract: AC-02.post2 AC-03.post1
+test('informe · una variante sin veredicto legible no cuenta en el total, y su tipo no desaparece de las tablas', () => {
+  const rs = results().map((r) => (r.id === 'clientes--desbordamiento' ? { ...r, veredicto: null, total: null } : r));
+  const m = computeMetrics(rs, CATALOG);
+  assert.deepEqual([m.deteccion.n, m.deteccion.de], [2, 4]);
+  const desb = m.deteccion.por_tipo.find((t) => t.tipo === 'desbordamiento');
+  assert.deepEqual([desb.variantes, desb.sin_revision], [0, 1]);
+  assert.ok(m.aparte.sin_veredicto.some((c) => c.id === 'clientes--desbordamiento'));
+  assert.match(renderReport({ meta: META, metrics: m }), /\| desbordamiento \| 0 \| — \| 0 \| — \| 1 \|/);
+});
+
+test('lector · el veredicto se toma de su etiqueta, no de una justificación que lo nombre; una tabla rara no se pierde', () => {
+  const text = [
+    '| 1 | Especificidad | 4 | Ningún motivo para un veredicto Block aquí |',
+    'Total: 33/40 · Veredicto: Approve',
+    '',
+    '## Defectos',
+    '| Gravedad | Sitio | Comentario |',
+    '|---|---|---|',
+    '| Baja | pie | El botón no tiene :disabled |',
+  ].join('\n');
+  const r = parseReview(text);
+  assert.equal(r.veredicto, 'Approve');
+  assert.equal(r.defectos.length, 1);
+  assert.match(r.defectos[0].texto, /pie · El botón no tiene :disabled/);
 });
 
 test('informe · la regla para bloquear: falsas alarmas del 10 % o menos y detección del 80 % o más', () => {

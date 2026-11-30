@@ -39,25 +39,27 @@ export function computeMetrics(results, catalog, adjudication = {}) {
   const cleanJudged = clean.filter(withVerdict);
   const alarms = cleanJudged.filter((r) => r.veredicto !== 'Approve');
 
-  // Detección. Una variante sin revisión (error de la CLI) va aparte y no cuenta en el total.
+  // Detección. Una variante sin revisión (error de la CLI, o una revisión sin veredicto legible) va
+  // aparte y no cuenta en el total; su tipo sigue en las tablas, con cuántas quedaron sin revisión.
   const variants = results.filter((r) => r.grupo === 'variante').map((v) => {
     const cleanReview = byId.get(v.limpia);
     const rule = expectedRule[v.tipo];
     const reglas = v.reglas ? Boolean(rule && (v.reglas[rule] || 0) > (cleanReview?.reglas?.[rule] || 0)) : null;
     const base = { id: v.id, tipo: v.tipo, elemento: v.elemento, regla: rule, reglas };
-    if (v.error) return { ...base, revisor: 'sin revisión', motivo: v.error, cita: null, adjudicado: false, sin_revision: true };
-    const m = adjudicate(matchVariant(v, v, cleanReview), v.id, adjudication);
+    if (!withVerdict(v)) return { ...base, revisor: 'sin revisión', motivo: v.error || 'la revisión no trae un veredicto legible', cita: null, adjudicado: false, sin_revision: true };
+    const m = adjudicate(matchVariant(v, v, cleanReview, { requireClean: true }), v.id, adjudication);
     return { ...base, revisor: m.resultado, motivo: m.motivo, cita: m.cita, adjudicado: m.adjudicado, sin_revision: false };
   });
   const judged = variants.filter((v) => !v.sin_revision);
   const types = [...new Set([...(catalog.defectos || []).map((d) => d.id), ...variants.map((v) => v.tipo)])];
-  const porTipo = types.map((tipo) => {
+  const porTipo = types.filter((tipo) => variants.some((v) => v.tipo === tipo)).map((tipo) => {
     const vs = judged.filter((v) => v.tipo === tipo);
     const det = vs.filter((v) => v.revisor === 'detectado').length;
     const dud = vs.filter((v) => v.revisor === 'dudoso').length;
     const rev = (v) => v.revisor === 'detectado';
     return {
       tipo, regla: expectedRule[tipo] || null, variantes: vs.length,
+      sin_revision: variants.filter((v) => v.tipo === tipo && v.sin_revision).length,
       revisor: ratio(det, vs.length), dudosos: dud, revisor_con_dudosos: ratio(det + dud, vs.length),
       reglas: vs.some((v) => v.reglas === null) ? null : vs.filter((v) => v.reglas).length,
       los_dos: vs.filter((v) => v.reglas && rev(v)).length,
@@ -66,7 +68,7 @@ export function computeMetrics(results, catalog, adjudication = {}) {
       ninguno: vs.filter((v) => v.reglas === false && !rev(v)).length,
       sin_reglas_medidas: vs.filter((v) => v.reglas === null).length,
     };
-  }).filter((t) => t.variantes > 0);
+  });
   const detTotal = judged.filter((v) => v.revisor === 'detectado').length;
   const dudTotal = judged.filter((v) => v.revisor === 'dudoso').length;
 
@@ -142,9 +144,11 @@ export function renderReport({ meta, metrics, previous }) {
   for (const r of m.falsas_alarmas.limpias) L.push(`| ${r.id} | ${r.veredicto || 'sin veredicto'} | ${r.total ?? '—'}/40 |`);
   L.push('');
 
-  L.push('## Detección por tipo de defecto', '', '| Tipo | Variantes | Señaladas por el revisor | Dudosas | Con las dudosas |', '|---|---|---|---|---|');
-  for (const t of m.deteccion.por_tipo) L.push(`| ${t.tipo} | ${t.variantes} | ${pctCell(t.revisor)} | ${t.dudosos} | ${pctCell(t.revisor_con_dudosos)} |`);
-  L.push(`| **Total** | ${m.deteccion.de} | ${pctCell(m.deteccion)} | ${m.deteccion.dudosos} | ${pctCell(m.deteccion.con_dudosos)} |`, '');
+  L.push('## Detección por tipo de defecto', '', '| Tipo | Variantes revisadas | Señaladas por el revisor | Dudosas | Con las dudosas | Sin revisión |', '|---|---|---|---|---|---|');
+  for (const t of m.deteccion.por_tipo) L.push(`| ${t.tipo} | ${t.variantes} | ${pctCell(t.revisor)} | ${t.dudosos} | ${pctCell(t.revisor_con_dudosos)} | ${t.sin_revision} |`);
+  const sinRevision = m.deteccion.variantes.filter((v) => v.sin_revision).length;
+  L.push(`| **Total** | ${m.deteccion.de} | ${pctCell(m.deteccion)} | ${m.deteccion.dudosos} | ${pctCell(m.deteccion.con_dudosos)} | ${sinRevision} |`, '');
+  L.push('Las variantes sin revisión (error o veredicto ilegible) no cuentan en el total: están en «Aparte».', '');
 
   L.push('## Quién detecta cada tipo: las reglas, el revisor, los dos o ninguno', '');
   L.push('| Tipo | Regla que lo mide | Las reglas | El revisor | Los dos | Solo las reglas | Solo el revisor | Ninguno |', '|---|---|---|---|---|---|---|---|');

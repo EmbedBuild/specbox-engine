@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.50.0] — "Vara"
+
+- No changes in the extension itself. The version follows the engine, which now measures its design
+  reviewer with a golden set of screens; the design verdict stays in warn until a measurement meets
+  the rule.
+
 ## [6.49.0] — "Cláusula"
 
 - No changes in the extension itself. The version follows the engine, where AG-09a writes the contract

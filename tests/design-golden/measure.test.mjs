@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseReview } from '../../scripts/design-golden/lib/parse-review.mjs';
 import {
-  CASE_PATHS, SKILL_DIR, cliRunner, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
+  CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
 } from '../../scripts/design-golden/lib/reviewer.mjs';
 import { fakeRules, makeMiniSet, review } from './fixtures/mini-set.mjs';
 
@@ -95,6 +95,10 @@ test('AC-01 · la carpeta del revisor no dice qué pantalla es ni qué defecto l
     const all = readdirSync(casos).flatMap((c) => readdirSync(join(casos, c)).map((f) => join(casos, c, f)))
       .filter((f) => f.endsWith('.md') || f.endsWith('.html')).map((f) => readFileSync(f, 'utf8')).join('\n');
     assert.doesNotMatch(all, /conjunto\.json|variantes\.json|cifra-sin-fuente|pedidos--/);
+    const someBrief = readFileSync(join(casos, opaqueId('pedidos--contraste'), 'brief.md'), 'utf8');
+    assert.ok(someBrief.endsWith(`${FROZEN_NOTE}\n`), 'el brief del caso no lleva la nota de vista congelada');
+    assert.match(someBrief, /^# Brief: pedidos de la semana/);
+    assert.doesNotMatch(casos, /golden|caso/, 'la ruta de las carpetas dice que es una medición');
   } finally {
     rmSync(mini.dir, { recursive: true, force: true });
   }
@@ -124,6 +128,8 @@ test('AC-01 · una orden recorre el conjunto y registra veredicto, nota y defect
     assert.match(meta.fecha, /^\d{4}-\d{2}-\d{2}T/);
     assert.equal(meta.tokens.total, 5 * 1350);
     assert.equal(meta.engine, '6.49.0');
+    // La nota de vista congelada va en el brief de cada caso y su huella, en meta.json.
+    assert.equal(meta.nota_vista_congelada.sha256.length, 64);
     // Reanudar: los casos ya medidos no se repiten.
     let calls = 0;
     const counting = async (args) => { calls++; return recordedRunner(mini.recorded)(args); };
@@ -150,7 +156,7 @@ test('medición · un caso sin revisión queda con su error y se vuelve a intent
     // Otra rúbrica u otro encargo no se mezclan en la misma carpeta.
     const meta = JSON.parse(readFileSync(join(out, 'meta.json'), 'utf8'));
     writeFileSync(join(out, 'meta.json'), JSON.stringify({ ...meta, encargo: { sha256: 'otro' } }));
-    await assert.rejects(measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: fakeRules }), /otro encargo u otra rúbrica/);
+    await assert.rejects(measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: fakeRules }), /otro encargo, otra rúbrica/);
   } finally {
     rmSync(mini.dir, { recursive: true, force: true });
   }
@@ -163,6 +169,12 @@ test('medición · sin reglas (sin navegador) cada caso queda marcado sin captur
     const { results, meta } = await measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: null });
     assert.ok(results.every((r) => r.sin_capturas && r.reglas === null));
     assert.equal(meta.casos.sin_capturas, 5);
+    // Sin la nota de vista congelada, la medición lo apunta y no se mezcla con otra que la llevaba.
+    const plain = join(mini.dir, 'sin-nota');
+    const r2 = await measure({ set: mini.set, registry: mini.registry, out: plain, runner: recordedRunner(mini.recorded), rules: null, frozenNote: false });
+    assert.equal(r2.meta.nota_vista_congelada, null);
+    assert.ok(!readFileSync(join(r2.casos, opaqueId('pedidos'), 'brief.md'), 'utf8').includes(FROZEN_NOTE));
+    await assert.rejects(measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: null, frozenNote: false }), /otra nota de vista congelada/);
   } finally {
     rmSync(mini.dir, { recursive: true, force: true });
   }

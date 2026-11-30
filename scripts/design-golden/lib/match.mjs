@@ -79,12 +79,13 @@ export function figureMentions(text, figure) {
   return out;
 }
 
-// Las palabras pegadas a la cifra en el texto inyectado («faltan 37 por…» → faltan, por).
+// Las palabras pegadas a la cifra en el texto inyectado («faltan 37 por…» → faltan). Desde cuatro
+// letras: «por», «de» o «con» van con cualquier cifra y no dicen de cuál se habla.
 function neighbours(textFolded, figure) {
   const words = new Set();
   for (const { before, after } of figureMentions(textFolded, figure)) {
-    const prev = before.match(/([a-zñ]{3,})\W*$/);
-    const next = after.match(/^\W*([a-zñ]{3,})/);
+    const prev = before.match(/([a-zñ]{4,})\W*$/);
+    const next = after.match(/^\W*([a-zñ]{4,})/);
     if (prev) words.add(prev[1]);
     if (next) words.add(next[1]);
   }
@@ -105,8 +106,8 @@ function judgeFigure(itemsText, variant) {
     const words = neighbours(hasta, figure);
     for (const t of itemsText) {
       for (const { before, after } of figureMentions(t, figure)) {
-        const prev = (before.match(/([a-zñ]{3,})\W*$/) || [])[1];
-        const next = (after.match(/^\W*([a-zñ]{3,})/) || [])[1];
+        const prev = (before.match(/([a-zñ]{4,})\W*$/) || [])[1];
+        const next = (after.match(/^\W*([a-zñ]{4,})/) || [])[1];
         const nivel = long || words.has(prev) || words.has(next) ? 2 : 1;
         if (nivel > best.nivel) best = { nivel, cita: t };
       }

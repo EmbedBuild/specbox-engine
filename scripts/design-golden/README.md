@@ -50,8 +50,9 @@ node scripts/design-golden/golden.mjs measure --model claude-opus-5-5 --parallel
 ## Coste
 
 Cada caso lee la pantalla congelada entera (decenas o cientos de KB de HTML y CSS) y sus dos capturas.
-En la prueba de humo salieron unos 123.000 tokens y unos 2,5 minutos por caso, casi todo caché. La
-medición completa (43 casos) ronda los 5 millones de tokens. `meta.json` guarda el consumo real.
+La primera medición con `claude-opus-5-5` gastó unos 200.000 tokens y 1,6 minutos de revisor por caso,
+casi todo caché: 8,6 millones de tokens (25,49 USD a precio de lista) para los 43 casos. Con un modelo
+pequeño, en la prueba de humo, fueron unos 123.000 por caso. `meta.json` guarda el consumo real.
 
 ## Límites
 

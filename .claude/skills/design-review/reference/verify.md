@@ -140,16 +140,20 @@ con el conjunto dorado del engine (`doc/research/design-review-benchmark/golden/
 | Falsas alarmas: pantallas limpias con un veredicto distinto de «Approve» | **10 % o menos** |
 | Detección: defectos inyectados que el revisor señala | **80 % o más** |
 
-La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga. El acuerdo con las
-anclas que valoró el propietario se mide y se publica, pero no entra en la regla. Un revisor que frena
+La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga. La detección que
+cuenta es la segura: una variante en la que no está claro si el revisor vio el defecto («dudosa») solo
+suma cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
+se mide y se publica, pero no entra en la regla. Un revisor que frena
 pantallas buenas o deja pasar los defectos no puede detener una entrega.
 
 **Cuándo se repite la medición.** Siempre que cambie una de las tres cosas que deciden lo que dice el
 revisor: **el modelo del revisor**, **la rúbrica** ([rubric.md](rubric.md), [defaults.md](defaults.md)
 o [surfaces.md](surfaces.md)) o **el encargo que recibe** ([reviewer-brief.md](reviewer-brief.md)).
-Cada medición guarda el modelo y la huella de la rúbrica y del encargo, y su informe se compara con la
-anterior: una medición hecha con otro modelo, otra rúbrica u otro encargo no vale para el revisor de
-hoy.
+También al cambiar cómo prepara la medición cada caso, como la nota de vista congelada que lleva su
+brief. Cada medición guarda el modelo y la huella de la rúbrica, del encargo y de esa nota, y su
+informe se compara con la anterior: una medición hecha con otro modelo, otra rúbrica u otro encargo no
+vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo;
+en `/implement` es un subagente del modelo de la sesión, así que vale para ese modelo.
 
 **La medición vigente** es la primera, del 2026-11-30 con `claude-opus-5-5`
 (`doc/research/design-review-benchmark/golden/mediciones/2026-11-30-claude-opus-5-5/report.md` del

@@ -129,10 +129,11 @@ Detección por tipo de defecto (las reglas, a la izquierda; el revisor, a la der
 **Lo que dice.**
 
 - **El revisor encuentra los defectos.** Ve todo lo que no mide ninguna regla salvo el foco y la
-  alineación: los tres textos cortados y las tres cifras inventadas (en una, «37 no sale del brief: 129 −
-  104 = 25»). Las reglas y el revisor se complementan: lo que se mide, lo miden las reglas; lo que hay
+  alineación: los tres textos cortados y las tres cifras inventadas (en una: «“Faltan 37 por verificar” no
+  sale de ningún dato: 129 − 104 = 25»). Las reglas y el revisor se complementan: lo que se mide, lo miden las reglas; lo que hay
   que leer, lo lee el revisor.
-- **No aprueba nunca.** Las 12 limpias reciben «Needs changes» o «Block», cada una con unos 8 defectos.
+- **No aprueba nunca.** Las 12 limpias reciben «Needs changes» o «Block», todas con 8 defectos, el tope
+  de la rúbrica (puede que el revisor tienda a llenar el cupo).
   Pesan dos cosas. La primera es del conjunto: 18 de los 21 defectos de severidad alta que ve en las
   limpias citan el brief. Los briefs no recogen todas las cifras que la pantalla enseña (la regla 1 de
   la rúbrica las castiga), el de `site-contacto` todavía pide el aviso de privacidad que se quitó al

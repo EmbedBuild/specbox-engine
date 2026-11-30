@@ -192,10 +192,12 @@ Entre las dos solo cambió el conjunto:
   variante; no hay mediciones repetidas con la misma entrada para saber cuánto varía el revisor.
 - **Las anclas siguen sin cuadrar** (1 de 7, 8 de 16 pares: lo mismo que al azar). Las tres
   «excelentes» vuelven a recibir «Block».
-- **Aún quedaban citas legítimas al brief** (3 de los 4 defectos altos y parte de los medios): contenido
-  que solo aparece a 390 px, como los recuentos por tipo de `panel-actividad`, las pestañas «Inicio» y
-  «Perfil» del portal o el texto de ejemplo y los estados de `panel-proyecto`; y, en `propuestas`, dos
-  estados que la página trae ocultos y el brief no nombraba.
+- **Aún quedaban huecos en el brief, en los defectos medios**: contenido que solo aparece a 390 px, como
+  los recuentos por tipo de `panel-actividad`, las pestañas «Inicio» y «Perfil» del portal o el texto
+  de ejemplo y los estados de `panel-proyecto`; y, en `propuestas`, dos estados que la página trae
+  ocultos y el brief no nombraba. Los 3 defectos altos que citan el brief no son huecos: son juicios de
+  diseño que se apoyan en él (vocabulario técnico donde el brief pide evitarlo, un texto cortado a
+  390 px y una sección sin titular).
 
 **Después de esta medición** (hecha con el conjunto del commit `613d17b`), los briefs se completaron
 con la disposición estrecha entera, los textos de ejemplo de los campos y esos estados ocultos, y su

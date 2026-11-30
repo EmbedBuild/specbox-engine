@@ -1,0 +1,35 @@
+He leído todo el material sin editar ningún fichero.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 4 | Todas las cifras visibles salen del brief: 64 %, 1/3, 2/5, 7/11, los recuentos de los filtros, las fechas relativas y los UC. «6 eventos» lo justifica la nota del brief, y «Acme» y los «·» de `Acme/portal-clientes` y del pie están en el propio brief, así que no cuentan como tell. La copy es del producto (US/UC/AC, reservó, verificó). Solo resta un detalle: el `<head>` (l. 10-32) trae copy de marketing que no sale del brief («torre de control», «MCP-ready», «sin vendor lock-in»). |
+| 2 | Jerarquía | 3 | La primera pregunta se contesta al instante con la tarjeta del 64 % arriba a la derecha. La tercera también: Sesión y Actividad están a la vista. La segunda no: a 1440 las filas US-12/13/14 no tienen estado (l. 161, solo id, título, UC y barra), así que no se sabe qué historia está en curso o en revisión. A 390 sí lo enseñan (l. 166). Además, el h2 «ACTIVIDAD RECIENTE» compite con el h1. |
+| 3 | Tells | 3 | Hay dos tells claros. (a) Etiquetas en mayúsculas: `uppercase` en SUPERADMIN, ORDEN, SESIÓN y ACTIVIDAD RECIENTE (l. 161). El brief las transcribe en mayúsculas, pero también dice que «no dice nada de cómo se pinta». (b) Gris con un único acento: `--accent: var(--ink-900)` (l. 145), y a 1440 el color de estado solo aparece en 6 puntos de 8 px. La métrica héroe del 64 % queda justificada por la primera pregunta y los datos del brief. |
+| 4 | Tipografía | 3 | La elección es deliberada: IBM Plex Sans para el texto y Plex Mono solo en ids, tiempos y slug. Las cifras llevan `tabular-nums` (l. 145, 156). Pero la escala se invierte: el h2 de actividad usa `text-display-lg` (24 px) en mayúsculas, a un paso del h1. Y a 1440 la descripción se trunca («sus facturas y …») aunque sobra ancho. |
+| 5 | Color | 3 | Los neutros están entonados (`#f7f6f4`, `#1a1b1e`) y la paleta de estados tiene un color por significado (l. 145). El contraste es AA: el texto y el placeholder `ink-500` dan unos 4,9:1. Pero «hecho» es verde en la actividad y negro en la barra de US-12, y el árbol de escritorio no usa ningún color de estado. |
+| 6 | Estados y acabado | 3 | Están definidos `hover`, `focus-visible`, `active:` y `disabled:`. Con puntero táctil, los controles miden 44 px (l. 152-155). En escritorio no llegan a 40 px: los segmentos de estado y de orden miden unos 28-30 px, los botones «Qué es…» unos 16 px y los enlaces US/UC de la actividad unos 16 px de alto. El vacío de sesión está en su sitio pero no orienta, y no conviene añadir copy sin fuente. El skeleton y el error no se pueden juzgar en una vista congelada. |
+| 7 | Responsive | 3 | El `scrollWidth` es 390 a 390 px, así que no hay scroll horizontal de página. La lista sale antes que la actividad, que va plegada; el resumen ocupa unos 440 px antes de la primera fila y hay navegación inferior. Pero la tira de filtros (l. 166, `overflow-x-auto flex-nowrap`) llega hasta 650 px: Revisión, Hecho, Orden y el botón de info quedan fuera sin ninguna señal, y «En curso» aparece cortado («En»). |
+| 8 | Movimiento | 4 | Las duraciones son de 120-180 ms con `cubic-bezier(.2,0,0,1)` (ease-out), sin `transition: all` ni `ease-in`. `prefers-reduced-motion` anula las transiciones y las animaciones, también los bucles (l. 145). Fallan dos cosas: la barra lateral anima `width` (`transition-[width] duration-200`, l. 161) y `sb-state-flash` dura 1,5 s. |
+
+**Total: 26/40 · Veredicto: Needs changes**
+
+Sobre las mediciones del JSON: los elementos de «sobresalen» a 390 son la tira de filtros. Están recortados en su propio contenedor con scroll, así que no es desbordamiento de página, pero sí un defecto de usabilidad (criterio 7). La lista de «hallazgos» está vacía, y los recuentos por regla en 0 no detectaron las mayúsculas ni los tamaños de pulsación que se ven en el código.
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | 1440, filas del árbol (l. 161, `US-12`…`US-14`) | No hay estado por historia, así que a 1440 no se contesta «¿qué está en curso, en revisión o en cola?». La versión de 390 sí lo enseña (l. 166). | Llevar a la fila de escritorio el mismo chip de estado (icono y «hecho», «en curso» o «backlog») que ya existe en móvil. |
+| Media | 390, tira de filtros (l. 166, `flex-nowrap overflow-x-auto`) | Revisión, Hecho, Orden y el botón de info quedan fuera de la pantalla (right 650 px) sin ninguna señal, y «En curso» aparece cortado. | Usar `flex-wrap` como en escritorio, o poner la búsqueda en su propia línea y el segmentado y Orden debajo, para que quepan los cinco filtros. |
+| Media | 1440, h2 «Actividad reciente» (l. 161, `text-display-lg … uppercase`) | Un título de 24 px en mayúsculas y gris compite con el h1 y rompe la escala frente a «SESIÓN». | Usar `text-label` como en la versión móvil (l. 166) y como la tarjeta de Sesión. |
+| Media | 1440: segmentos de estado y orden, botones «Qué es…», enlaces US/UC de la actividad | Las áreas de pulsación son de unos 16-30 px, por debajo de los 40 px de escritorio. La regla de 44 px solo se aplica con `pointer: coarse` (l. 152). | Ampliar el área de pulsación (`min-h-10` o un pseudo-elemento) sin cambiar el tamaño visual. |
+| Baja | Barra de progreso de US-12 y de la tarjeta del 64 % | «Hecho» se pinta en negro (`accent`) en el árbol y en verde (`--status-done-text`) en la actividad: un mismo significado con dos colores. | Pintar las barras completas o el tramo hecho con `--status-done-text`. |
+| Baja | 1440, descripción del proyecto bajo el h1 | Se trunca («sus facturas y …») aunque la columna tiene ancho de sobra. | Usar `line-clamp-2` en lugar de `truncate`, o dejar que el slug pase a la línea siguiente. |
+| Baja | Etiquetas SUPERADMIN, ORDEN y SESIÓN (l. 161 y 166) | Son eyebrows en mayúsculas por defecto, un tell de defaults.md. | Quitar `uppercase` y escribirlas con mayúscula solo inicial, en `font-medium`. |
+| Baja | Barra lateral `transition-[width] duration-200` (l. 161) y `sb-state-flash 1.5s` (l. 145) | Anima `width` en lugar de `transform`, y el destello de estado supera los 300 ms. | Colapsar la barra con `transform` (o sin transición) y dejar el destello en 300 ms o menos. |
+
+## Tres problemas prioritarios
+
+1. **Estado en cada fila de historia a 1440** (`pantalla.html:161`, filas US-12/13/14): añadir el chip de estado que ya existe en la versión de 390 para que la pantalla conteste la segunda pregunta del brief.
+2. **Filtros completos a 390** (`pantalla.html:166`, contenedor `tree-filters` con `flex-nowrap`): dejar que la tira pase a dos líneas para que Revisión, Hecho y Orden se vean sin scroll escondido.
+3. **Escala del encabezado de actividad** (`pantalla.html:161`, h2 «Actividad reciente» con `text-display-lg uppercase`): bajarlo a `text-label` como Sesión para que no compita con el título del proyecto.

@@ -151,6 +151,55 @@ Las palancas sobre el revisor son la rúbrica como lista de comprobación y la c
 contra las anclas (US-132 y US-133 de EP-21). Las 6 variantes dudosas siguen sin adjudicar
 (`adjudicacion.json`): con ellas, la detección queda entre 16 y 22 de 24.
 
+## Segunda medición: con los briefs completos (UC-13004)
+
+> `mediciones/2026-11-30-claude-opus-5-5-briefs-completos/`, del 2026-11-30 · el mismo revisor que la
+> primera (`claude-opus-5-5`, rúbrica `3840502aff2d`, encargo `b375bede2afa`, nota de vista congelada) ·
+> 43 casos sin errores · 10.894.973 tokens (27,24 USD a precio de lista).
+
+Entre las dos solo cambió el conjunto:
+
+- Cada brief de pantalla limpia recoge ahora su pantalla parte por parte (el texto de la disposición
+  ancha con sus titulares) y notas de la versión: la serie de la gráfica de actividad, el enlace de
+  ejemplo de LinkedIn, que el portal se presentaba como «Embed Projects» y que la cuenta de la
+  demostración tiene permisos de administración.
+- El brief de `site-contacto` ya no pide el aviso de privacidad.
+- `panel-actividad` deja de contradecirse: 3 eventos hoy en la tarjeta y en la lista, la serie de la
+  semana suma 6, y la foto es de las 21:36 en los dos anchos.
+- `check` exige que cada cifra visible de una limpia esté en su brief.
+
+| Cifra | Primera | Segunda | Regla |
+|---|---|---|---|
+| Falsas alarmas: limpias sin «Approve» | 12 de 12 | **12 de 12** | 10 % o menos |
+| Defectos inyectados que señala el revisor | 16 de 24 (22 con los dudosos) | **17 de 24** (22 con los dudosos) | 80 % o más |
+| Anclas en las que coincide con el propietario | 2 de 7 | **1 de 7** (pares: 8 de 16) | — |
+| Defectos de severidad alta en las limpias que citan el brief | 18 de 21 | **3 de 4** | — |
+
+**Sigue sin cumplir la regla: el veredicto de diseño sigue en aviso.**
+
+**Lo que dice.**
+
+- **El ruido del conjunto era el de los defectos graves.** Con los briefs completos, los defectos de
+  severidad alta en las limpias bajan de 21 a 4, ninguna limpia recibe «Block» (antes, 3) y la nota
+  media sube de 25,8 a 27,6 sobre 40.
+- **Pero el revisor sigue sin aprobar ninguna.** Las 12 limpias reciben «Needs changes», con 2 a 5
+  defectos de severidad media cada una y, salvo una, 8 defectos en total: el tope de la rúbrica. La
+  rúbrica solo da «Approve» sin defectos altos ni medios, y el revisor llena el cupo con defectos
+  medios de diseño (jerarquía, áreas de pulsación, eyebrows). Con eso, la falsa alarma ya no es del
+  conjunto: es de cómo la rúbrica convierte los defectos en veredicto.
+- **Detecta lo mismo.** 17 de 24 defectos frente a 16; con los dudosos, 22 de 24 en las dos. Las
+  diferencias entre tipos de una medición a otra (contraste 2 → 1, desalineado 0 → 1) son de una
+  variante y están dentro de lo que varía el revisor entre ejecuciones.
+- **Las anclas siguen sin cuadrar** (1 de 7, 8 de 16 pares: lo mismo que al azar). Las tres
+  «excelentes» vuelven a recibir «Block».
+- En las pantallas de la comparativa (`participantes`, `propuestas`), el revisor aún cita datos que no
+  están en la lista de datos original del brief, aunque sí en la pantalla parte por parte: esos briefs
+  tienen dos listas, la del encargo de diseño y la del contenido.
+
+**Siguiente.** La palanca ya no está en el conjunto sino en la rúbrica: un veredicto que no dependa de
+llenar un cupo de defectos, por ejemplo la rúbrica como lista de comprobación (US-133). Las 5
+variantes dudosas siguen sin adjudicar.
+
 ## Cómo se hizo cada cosa
 
 ### Congelar una pantalla

@@ -1,0 +1,33 @@
+Todas las cifras de la pantalla salen del brief. No hay desbordamiento: a 390 y a 1440, `scrollWidth` coincide con el ancho de la ventana, y lo he comprobado en las capturas. El JSON no trae hallazgos (`hallazgos: []`), así que los defectos de abajo salen de mirar las capturas y el código. El nombre «Embed Projects», la sección «Administración», «Inbox», «Admin Dashboard», «Audit Log», las pestañas «Admin» y «Usuarios» y las mayúsculas de «VER TODAS» y «ADMINISTRACIÓN» los justifica el brief; no los penalizo.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 4 | Las cifras (3, 1, 2, 0, 30 sept, v1.1.0), los nombres y los estados coinciden con el brief. Pero la barra móvil añade una pestaña «Inicio» (`href="/"`, l.148/153) que no sale del brief ni de la navegación ancha. Además, «30 sept» aparece sin decir que es la fecha del último movimiento, que es lo que pide el brief. |
+| 2 | Jerarquía | 3 | Las dos preguntas tienen respuesta en el primer viewport. Pero el aviso, que es la respuesta principal, es la franja más apagada de la pantalla: gris `accent-soft #e9e8e4` (captura 1440, y≈150) y se lee como deshabilitado. Las filas de colores de la tarjeta llaman más la atención que él. Las acciones pendientes van a 12 px (`text-caption`), el tamaño más pequeño de la pantalla. |
+| 3 | Tells | 4 | Hay uno: el mismo radio de 10 px (`rounded-lg`) y la misma `shadow-sm` en el aviso, las tarjetas, las filas internas y los ítems de navegación (l.148). No hay texto con degradado, emojis, bordes laterales de color ni `transition: all`. El `.transition-all` está redefinido con propiedades concretas en l.139. |
+| 4 | Tipografía | 3 | IBM Plex Sans + Mono, una elección razonable y con escala clara (h1 display-lg, h3 display-sm, cuerpo de 14 y caption de 12). Pero el dato clave va a 12 px. La monoespaciada solo aparece en «30 sept» y lo desconecta del resto. Los títulos saltan de h1 a h3 sin h2. |
+| 5 | Color | 3 | Hay contraste AA en todos los pares que he medido: ink-500 sobre blanco ≈5,1:1, ámbar `#92400e` sobre `#fbf0dc` y azul `#1d4ed8` sobre `#e8eefc` por encima de 4,5. Pero el ámbar significa a la vez «pregunta para ti» y «En pausa». Las dos clases de «te toca» (pregunta y decisión) llevan colores distintos, ámbar y azul. Y el acento de la marca es negro sobre gris, así que el aviso no tiene color propio. |
+| 6 | Estados y acabado | 3 | Hay `hover` en las tarjetas, el aviso y la navegación, y un `:focus-visible` global en l.132; en táctil se fuerzan 44 px (l.140-143). Fallos: en escritorio, el botón de contraer mide unos 24 px (`p-1` + `size-4`) y los de tema y cerrar sesión unos 32 px, por debajo de 40. Las tarjetas y el aviso no tienen `:active`. Las filas interiores repiten el radio de 10 px dentro de una tarjeta de 10 px con 24 px de padding, así que los radios no son concéntricos. Las filas «0 preguntas / 0 decisiones» llevan el mismo relleno que las pendientes. |
+| 7 | Responsive | 4 | Sin scroll horizontal (390 = 390, medido). Las tarjetas se apilan, la lista va antes que cualquier resumen y la barra inferior tiene pestañas de 44 px. Pero ninguna pestaña está marcada como actual (ningún `aria-current` en la barra móvil) y «Proyectos» lleva a `/admin/projects`, aunque se lee como si fuera «Mis proyectos». |
+| 8 | Movimiento | 4 | Anima solo colores y `translate-x-1` (`transform`) en «Ver todas», con `--dur-fast` 120 ms y `--dur-base` 140 ms y curva de salida `cubic-bezier(.2,0,0,1)`. Respeta `prefers-reduced-motion` (l.132, con `!important`). Pega: la barra lateral usa `duration-300` (l.148), que está justo en el límite y no por debajo. |
+
+**Total: 28/40 · Veredicto: Needs changes**
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Media | Aviso «Tienes 3 acciones pendientes», l.148/153 (`bg-accent-soft border-line-200`) | La respuesta a «¿tengo algo pendiente?» va en el gris más neutro de la pantalla y parece desactivada. | Darle el color de «pendiente de ti» (el mismo de las filas de pregunta y decisión) y dejar el gris solo para cuando haya 0. |
+| Media | Insignia «En pausa» y fila «1 pregunta para ti» (`bg-warning-bg text-warning-text`); fila «2 decisiones pendientes» (`bg-info-bg`) | El ámbar significa dos cosas, y dos cosas que significan lo mismo («te toca») tienen colores distintos. | Un color para «pendiente de ti» en preguntas y decisiones, y otro distinto para el estado «En pausa». |
+| Media | Barra inferior móvil, l.148/153 (`href="/"` «Inicio», `href="/admin/projects"` «Proyectos») | «Inicio» no sale del brief, ninguna pestaña marca la página actual y «Proyectos» (la de administración) se confunde con «Mis proyectos». | Cambiar «Inicio» por «Mis proyectos» (`/projects`, `aria-current="page"` y estado activo visible) y dejar el «Proyectos» de administración dentro de «Admin». |
+| Media | Pie de cada tarjeta, `text-data-sm font-mono text-ink-500` «30 sept» | La fecha no lleva etiqueta: el brief dice que es el último movimiento y la pantalla no lo dice. | Escribir «Último movimiento: 30 sept» en la sans del cuerpo. |
+| Baja | Filas de pendientes, `text-caption` (12 px) | Lo que la persona viene a buscar está al tamaño más pequeño de la pantalla. | Pasar «1 pregunta para ti» y «2 decisiones pendientes» a `text-body-md` (14 px). |
+| Baja | Filas «0 preguntas / 0 decisiones» (`bg-paper-200 rounded-lg px-3 py-2`) | Una fila vacía pesa lo mismo que una pendiente y añade ruido a la tarjeta en pausa. | Quitarles el relleno y dejarlas como texto `ink-500` sin caja. |
+| Baja | Barra lateral: contraer (`p-1`, unos 24 px), tema y cerrar sesión (`p-2`, unos 32 px) | Áreas de pulsación por debajo de 40 px en escritorio. | Subirlas a `size-10` (40 px). |
+| Baja | Radios, l.148 (`rounded-lg` 10 px en tarjeta, filas, aviso y navegación) | El mismo radio en todo, sin jerarquía; las filas no son concéntricas con la tarjeta. | Dejar 10 px en las tarjetas y el aviso y bajar las filas internas a 6 px. |
+
+## Tres problemas prioritarios
+
+1. **Aviso de acciones pendientes** (l.148/153, `bg-accent-soft`): darle el color de «pendiente de ti», para que lo primero que se lea sea que hay 3 cosas esperando.
+2. **Un color por significado en las tarjetas** (insignia «En pausa» y filas de pregunta y decisión): unificar preguntas y decisiones en un mismo color y sacar «En pausa» del ámbar.
+3. **Barra inferior móvil** (l.148/153): cambiar «Inicio» por «Mis proyectos» marcada con `aria-current`, y llevar el «Proyectos» de administración dentro de «Admin» para que en el móvil se sepa dónde se está.

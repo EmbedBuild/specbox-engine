@@ -1,0 +1,35 @@
+Ya he leído el brief, la rúbrica, las capturas, el JSON y los puntos clave del código. Te paso la revisión.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 1 | **Falta la rama**, que el brief pide de forma explícita («la persona, el caso de uso, su historia, su rama y desde cuándo»). En el código no aparece ni la columna ni ningún valor de rama, y aun así el placeholder dice «UC-085, branch…» (l. 149). Hay cifras que no salen del brief: «0 Huérfanas», «NaNh Antigüedad media» y «3 Developers activos» (l. 149/154). La que más pesa: «Colgadas (>24h)» aparece en el brief **sin cifra**, y la pantalla pone **0** cuando sus propias filas enseñan dos reservas de «hace 1 d» y «hace 2 d». También hay texto ajeno al producto: «Native Backend · Postgres» en el pie y «Viendo todas las reservas del ecosistema». La columna «Proyecto» repite «Portal de clientes» en cada fila aunque ya está dentro del grupo con ese nombre. |
+| 2 | Jerarquía | 2 | A «¿quién trabaja en qué?» responde bien: tabla con persona, UC e historia. A «¿qué lleva más de un día parado?» responde mal. El KPI dice 0 y las filas viejas no se distinguen: «hace 1 d» y «hace 2 d» van en gris de 12 px dentro de la columna Hora. El chip «activa» sale igual en las tres filas, así que no aporta nada, y la fila 2 está resaltada con `bg-accent-soft` fijo (l. 149) sin que nada lo explique. Una fila de 5 KPI ocupa el sitio más visible para enseñar datos sin fuente. |
+| 3 | Tells | 1 | Encuentro cuatro: (a) la plantilla de métrica héroe, con cinco tarjetas de número grande y etiqueta pequeña (l. 149, `text-metric`); (b) gris con un solo acento, porque solo el chip morado «activa» y los enlaces llevan color; (c) metadatos con punto medio en «Native Backend · Postgres» (l. 149, pie). «· 3 reservas» sí viene del brief, así que no cuenta; (d) la etiqueta «SUPERADMIN» en mayúsculas y espaciada en la barra lateral. Es casi una etiqueta de sección (eyebrow). La monoespaciada de los UC está justificada porque es un dato. |
+| 4 | Tipografía | 3 | IBM Plex Sans y Plex Mono forman una pareja razonable para una herramienta técnica (l. 47–138). `tabular-nums` está aplicado a métricas y horas (l. 149/154) y la escala es clara: H1, cuerpo y caption. Pierde puntos por las cabeceras mezcladas en inglés y castellano («Developer», «User Story», «UC»), por la etiqueta «SUPERADMIN» y por el «hace N d» de 12 px, que en esta pantalla es el dato clave y va como texto secundario. |
+| 5 | Color | 2 | La paleta es gris con un acento morado que se gasta en un chip sin información. No hay ningún color de estado para «colgada», que es justo el significado que el brief necesita. El contraste de `text-ink-500` sobre `paper` es de **4,17:1** en «hace 1 d» y en las etiquetas `dt` de las tarjetas móviles (JSON, l. 149/154). No llega a AA para 12 px; lo confirmo en la captura. |
+| 6 | Estados y acabado | 2 | **«NaNh» es un estado roto visible** (l. 149/154, captura 1440 y 390). No hay estado vacío ni de error en su sitio. «Liberar» tiene `hover` y `focus-visible`, pero no `:active` ni `disabled`, y mide 60×26 px: por debajo de 40 en escritorio y de 44 en táctil (JSON). En 390 px, «Filtrar», «Proyecto» y «Developer» miden 32 px de alto, los iconos de información 24×24 y el enlace de historia 20 px (JSON). Los radios y las sombras (`shadow-sm`) son correctos. |
+| 7 | Responsive | 2 | `scrollWidth` 390 = 390, sin desbordamiento (medido). Pero la lista empieza por debajo de ~600 px: hay 5 KPI y una barra de filtros antes de la primera fila, y «Antigüedad me…» sale truncado. La tabla pasa a tarjetas de unos 250 px con 6 pares etiqueta-valor; «Proyecto» se repite y «hace N d» queda abajo del todo. La barra inferior es fija y tapa el final de la tarjeta UC-1302 en la captura, con su «Liberar» y su «hace 5 h». Puede deberse a la captura de página completa, pero hay que comprobar el `padding-bottom` del contenido. |
+| 8 | Movimiento | 3 | No hay `transition: all`; se usa `transition-colors` con `--dur-fast`. `prefers-reduced-motion` anula las animaciones con `animation:none!important` (l. 138). En contra: `sb-state-flash` dura 1,5 s y el bucle `sb-pulse` de 1,6 s empieza en `scale(.6)` (l. 138). Las dos superan los 300 ms. |
+
+**Total: 16/40 · Veredicto: Block**
+
+El veredicto es Block porque la pantalla incumple el brief (falta la rama), enseña un valor roto («NaNh») y se contradice con sus propios datos (0 colgadas frente a dos filas de más de 24 h).
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | Tabla (l. 149) y tarjetas móviles (l. 154) | Falta la rama de cada reserva, que el brief pide. | Añadir la columna/campo «Rama» en monoespaciada. El brief no da valores, así que hay que mostrar `[DATO REAL: rama]` y no inventarlos. |
+| Alta | KPI «Colgadas (>24h)» (l. 149/154) | Pone 0 cuando las filas UC-1301 y UC-1401 llevan 1 d y 2 d. | Calcularlo desde las propias filas o marcarlo como `[DATO REAL: …]`. El brief no da la cifra. |
+| Alta | KPI «Antigüedad media» (l. 149/154) | «NaNh» visible: es un fallo de cálculo. | Quitar el KPI; el brief no lo pide. Si se queda, mostrar «—» con su explicación. |
+| Media | KPI «Huérfanas» y «Developers activos» (l. 149/154) | Son cifras y funciones que no salen del brief. | Quitarlas y dejar como mucho «3 reservas · 2 colgadas». |
+| Media | Columna Hora / «hace N d» y fila 2 con `bg-accent-soft` (l. 149) | No se ve qué reserva está colgada. Hay un resaltado sin significado y un chip «activa» que no informa. | Mostrar un estado «colgada» con color propio y texto en las filas de más de 24 h, quitar el `bg-accent-soft` fijo y quitar el chip «activa», que sale igual en todas las filas. |
+| Media | `text-ink-500` en captions y `dt` (l. 149/154) | Contraste de 4,17:1 en 12 px. | Oscurecer `ink-500` hasta ≥ 4,5:1 o usar `ink-700` en «hace N d» y en las etiquetas. |
+| Media | «Liberar» (l. 149/154) y controles móviles | 60×26 px, y 32 px en filtros/agrupar a 390. Faltan `:active` y `disabled`. | Darle a «Liberar» un alto mínimo de 40 px en escritorio y 44 px en táctil (usar el `h-row` del sistema y ampliarlo en táctil), y definir `active:` y `disabled:`. |
+| Baja | Columna «Proyecto», pie «Native Backend · Postgres», «SUPERADMIN» | Hay datos repetidos y copy ajena al producto. | Quitar la columna «Proyecto» dentro del grupo, quitar el texto técnico del pie y poner «Superadmin» en caja normal. |
+
+## Tres problemas prioritarios
+
+1. **KPI (l. 149/154):** quitar «NaNh», «Huérfanas» y «Developers activos» y dejar solo el número de colgadas, que tiene que coincidir con las filas (2, no 0) o ir como `[DATO REAL]`.
+2. **Tabla y tarjetas móviles (l. 149/154):** añadir la columna «Rama», que el brief pide, como `[DATO REAL: rama]`, en el hueco que deja la columna redundante «Proyecto».
+3. **Filas de más de 24 h (columna Hora, l. 149/154):** marcarlas con un estado «colgada» con color y texto con contraste AA, en lugar del `bg-accent-soft` fijo de la fila 2 y del chip «activa» repetido.

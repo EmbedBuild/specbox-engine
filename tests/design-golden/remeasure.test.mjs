@@ -1,0 +1,71 @@
+/**
+ * UC-13004 (US-130) · las limpias sin contradicciones propias, y la segunda medición con los briefs
+ * completos junto a la primera. Cita su contrato (.quality/evidence/UC-13004/acceptance/contract.json).
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { DEFAULT_SET, loadSet, visibleText } from '../../scripts/design-golden/golden.mjs';
+import { screensFingerprint } from '../../scripts/design-golden/lib/reviewer.mjs';
+
+const MEASUREMENTS = join(DEFAULT_SET, 'mediciones');
+const readJson = (...p) => JSON.parse(readFileSync(join(...p), 'utf8'));
+
+function measurements() {
+  if (!existsSync(MEASUREMENTS)) return [];
+  return readdirSync(MEASUREMENTS, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(MEASUREMENTS, d.name, 'metricas.json')))
+    .map((d) => ({ name: d.name, dir: join(MEASUREMENTS, d.name), meta: readJson(MEASUREMENTS, d.name, 'meta.json'), cifras: readJson(MEASUREMENTS, d.name, 'metricas.json') }))
+    .sort((a, b) => a.meta.fecha.localeCompare(b.meta.fecha));
+}
+
+// contract: AC-02.pre1 AC-02.post1
+test('UC-13004 AC-02 · la pantalla de actividad del panel da un único valor a cada dato, en sus dos anchos', () => {
+  const text = visibleText(readFileSync(join(DEFAULT_SET, 'limpias/panel-actividad/pantalla.html'), 'utf8'));
+  // Los eventos de hoy de la tarjeta son los de la lista, y la foto tiene la misma hora en los dos anchos.
+  assert.equal((text.match(/\b3 Eventos hoy/g) || []).length, 2);
+  assert.doesNotMatch(text, /\b2 Eventos hoy/);
+  assert.equal((text.match(/Foto a las 21:36/g) || []).length, 2);
+  assert.doesNotMatch(text, /21:35/);
+});
+
+// contract: AC-03.pre1 AC-03.post1 AC-03.post2
+test('UC-13004 AC-03 · la segunda medición queda junto a la primera, con el mismo revisor y la huella de lo que midió', () => {
+  const all = measurements();
+  assert.ok(all.length >= 2, `hay ${all.length} mediciones y hacen falta dos`);
+  const [first] = all;
+  const second = all.at(-1);
+  assert.deepEqual(second.meta.modelos, first.meta.modelos, 'otro modelo del revisor');
+  assert.equal(second.meta.rubrica.sha256, first.meta.rubrica.sha256, 'otra rúbrica');
+  assert.equal(second.meta.encargo.sha256, first.meta.encargo.sha256, 'otro encargo');
+  assert.equal(second.meta.nota_vista_congelada?.sha256, first.meta.nota_vista_congelada?.sha256, 'otra nota de vista congelada');
+  // La huella de pantallas y briefs es la del conjunto de hoy: se midió con los briefs completos.
+  assert.equal(second.meta.conjunto.pantallas_y_briefs, screensFingerprint(loadSet(DEFAULT_SET)));
+  assert.equal(second.meta.casos.total, first.meta.casos.total);
+  assert.equal(second.meta.casos.con_error, 0);
+  assert.match(readFileSync(join(second.dir, 'report.md'), 'utf8'), new RegExp(`Anterior \\(${first.meta.fecha.slice(0, 10)}\\)`));
+});
+
+// contract: AC-04.pre1 AC-04.post1 AC-04.post2
+test('UC-13004 AC-04 · el README da las tres cifras de las dos mediciones y los defectos altos que citan el brief', () => {
+  const all = measurements();
+  assert.ok(all.length >= 2, `hay ${all.length} mediciones y hacen falta dos`);
+  const [first] = all;
+  const second = all.at(-1);
+  const readme = readFileSync(join(DEFAULT_SET, 'README.md'), 'utf8');
+  const start = readme.indexOf('## Segunda medición');
+  assert.ok(start >= 0, 'el README no tiene la sección de la segunda medición');
+  const end = readme.indexOf('\n## ', start + 5);
+  const part = readme.slice(start, end > 0 ? end : undefined);
+  assert.ok(part.includes(second.name), 'la sección no dice qué medición es');
+  for (const m of [first, second]) {
+    const { falsas_alarmas: fa, deteccion: de, anclas: an, altas_limpias: al } = m.cifras.cifras;
+    for (const [what, r] of [['falsas alarmas', fa], ['detección', de], ['anclas', an]]) {
+      assert.ok(part.includes(`${r.n} de ${r.de}`), `${m.name} · ${what}: falta «${r.n} de ${r.de}»`);
+    }
+    assert.ok(al && part.includes(`${al.citan_brief} de ${al.total}`), `${m.name}: faltan los defectos altos que citan el brief`);
+  }
+});

@@ -1,0 +1,35 @@
+## Revisión: Contacto (specbox.build, modo Persuade)
+
+**Las mediciones.** El JSON no muestra scroll horizontal a ningún ancho (`scrollWidth` 390/390 y 1440/1440) y no tiene hallazgos (`hallazgos: []`). Pero la captura a 1440 muestra un fallo que la medición no detecta: el titular **«Hablemos.» sale cortado por la mitad**. El detector no lo ve porque el corte es contenido oculto, no desbordamiento. La causa está en `pantalla.html:112`: `#page-title { max-height: 30px !important; overflow: hidden !important; }`. En escritorio el h1 usa `md:text-display-hero-sm`, de 48/52 px, así que queda cortado a 30 px. En móvil usa `text-display-xl`, de 30/36 px: también se corta, pero no se nota porque «Hablemos.» no tiene letras que bajen de la línea. He comprobado el contraste a mano y pasa: `--ink-700` #a7a9ae sobre #121315 da unas 7,8:1 y `--ink-500` sobre el mismo fondo, unas 5,8:1.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 3 | El texto visible es literal del brief: Marta Robledo, el correo, la línea de qué contar, los tres canales con su motivo y © 2026. No hay cifras inventadas. Pero la meta description y `og:description` (l. 2) dicen «agencias, equipos y fundadores…», un público que no sale del brief. Y la composición (etiqueta, h1, correo y tres tarjetas) es la de cualquier página de contacto: si se cambia el nombre del producto, sirve para otro. |
+| 2 | Jerarquía | 2 | A 1440 el titular se ve cortado y es lo primero que se lee (zona y≈210–235). Responde a las dos preguntas (quién contesta y qué canal usar para cada cosa), pero el h2 «Para todo lo demás.» mide 44 px (`md:text-display-section`), lo mismo que el correo (l. 113). La acción principal y el bloque secundario pesan igual. |
+| 3 | Tells | 3 | Hay dos. (a) Una etiqueta en monoespaciada sobre cada título, «Contacto» y «Otros canales» (`font-mono text-data-md`, l. 113): el texto viene del brief, pero la mono no se usa aquí para código ni datos. (b) Tres tarjetas idénticas (título, texto y botón) como estructura del bloque de canales (l. 113, `li … rounded-lg border bg-paper-100 p-7`). El desenfoque de la cabecera (`backdrop-blur-md`) no lo cuento: es la cabecera común del site, como pide el brief. La raya «—» del pie también sale del brief. |
+| 4 | Tipografía | 3 | La elección es deliberada (IBM Plex Sans para el texto y Plex Mono aparte) y la medida de línea es buena (`max-w-[40em]`). Pero el h1 se pinta roto, la escala de escritorio es plana (h1 48, correo 44, h2 44) y la mono se usa en etiquetas. No hay cifras que necesiten `tabular-nums`. |
+| 5 | Color | 4 | Los neutros están entonados (tinta #f2f1ee sobre #121315) y el contraste es AA de sobra en cuerpo, secundario y byline. El monocromo total es coherente, pero la página no aprovecha nada del color de un modo Persuade. |
+| 6 | Estados y acabado | 3 | No hay formularios, así que no hacen falta estados de vacío ni de error. `focus-visible` está definido (capa base), igual que `:active` (l. 111), `disabled` (`.sb-btn:disabled`) y `hover`. Las áreas de pulsación de escritorio no llegan a 40 px: el botón de tema mide ≈36, «EN» ≈26, los enlaces de navegación ≈20 y los del pie ≈18. La regla de 44 px (l. 107–110) solo se aplica con `pointer: coarse`. Los radios no son concéntricos (botón de 6 px dentro de una tarjeta de 10 px con 28 px de padding). |
+| 7 | Responsive | 4 | Sin scroll horizontal (medido), tarjetas en una columna y menú hamburguesa. Pero «Instalar» desaparece por debajo de 640 px (`hidden sm:inline-flex`, l. 113) y el `#mobile-menu` no lo incluye: en móvil falta un control del brief. |
+| 8 | Movimiento | 4 | Solo hay transiciones de color de 120–150 ms. `prefers-reduced-motion` se respeta (l. 106), no hay animación al cargar ni `transition: all`. Dos pegas: los enlaces de navegación usan `transition-colors` con la curva por defecto `cubic-bezier(.4,0,.2,1)` en vez de `--ease-standard`, y se anima `color`/`background-color` en lugar de solo `transform`/`opacity`. |
+
+**Total: 26/40 · Veredicto: Block.** El titular de la página se pinta cortado a 1440 px.
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | `pantalla.html:112`, h1 `#page-title`. Captura 1440, y≈210 | `max-height: 30px; overflow: hidden !important` corta «Hablemos.» por la mitad en escritorio y 6 px en móvil. El JSON no lo detecta. | Borrar la regla `#page-title` de la l. 112. |
+| Media | l. 113, `h2#channels-title` (`md:text-display-section`) | El h2 de los canales secundarios (44 px) pesa lo mismo que el correo, que es la acción principal. | Dejar el h2 en `text-display-section-sm` o `text-display-lg` a todos los anchos, para que el correo sea lo más grande después del h1. |
+| Media | l. 113, enlace «Instalar» (`hidden sm:inline-flex`) y `#mobile-menu` | A 390 px el CTA «Instalar», que pide el brief, no existe ni en la cabecera ni en el menú. | Añadir «Instalar» como último elemento de `#mobile-menu`, o mostrarlo por debajo de `sm`. |
+| Media | l. 113, botón de tema (`p-2`), «EN» (`px-3 py-1`), enlaces de navegación y `.sb-footer__link` | En escritorio, las áreas de pulsación miden 18–36 px, por debajo del mínimo de 40. | Ampliar la regla de las l. 107–110 con `min-height: 40px` (y `min-width` en el botón de tema) para `pointer: fine`. |
+| Media | l. 113, `p[data-page-eyebrow]` y la `p` de «Otros canales» | Tell: monoespaciada como etiqueta sobre cada título, sin código ni datos. | Pasar las dos etiquetas a `font-sans text-label`. El texto se mantiene porque sale del brief. |
+| Baja | l. 113, los tres `li` de canales | Tell: tres tarjetas idénticas. «Seguridad», que lleva una instrucción distinta («no abras una issue»), pesa lo mismo que LinkedIn. | Quitar `border bg-paper-100 rounded-lg p-7` de los `li` y separarlos con `border-t border-line-100 pt-6`. |
+| Baja | l. 2, `meta description`, `og:description` y `twitter:description` | «agencias, equipos y fundadores» es un público que no sale del brief. | Usar la frase del brief: «Si construyes con agentes de código y tienes que demostrar qué se construyó, escríbenos.» |
+| Baja | l. 113, enlaces de navegación (`transition-colors`) | Usan la curva por defecto `cubic-bezier(.4,0,.2,1)` en vez de la `ease-out` del sistema. | Añadir `ease-standard duration-(--dur-fast)` a esos enlaces. |
+
+## Tres problemas prioritarios
+
+1. **`pantalla.html:112`, `#page-title`:** quitar el `max-height: 30px; overflow: hidden` que corta el titular, porque es lo único que hoy bloquea la pantalla.
+2. **l. 113, `h2#channels-title`:** bajar el h2 a `text-display-section-sm` para que el correo vuelva a ser la acción dominante y la página responda a «a quién escribo» de un vistazo.
+3. **l. 107–113, cabecera y pie:** dar 40 px de área de pulsación a los controles de cabecera y pie en escritorio y añadir «Instalar» al menú móvil, para que todos los controles del brief existan y se puedan pulsar a los dos anchos.

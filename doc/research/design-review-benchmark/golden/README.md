@@ -98,6 +98,59 @@ una larga («19.204», «2.400 €») basta con que la nombre como cifra; una co
 palabra («4 preguntas», «Faltan 37»). Un número de línea, un rango o una medida («l.37», «3–4 px») no
 cuenta.
 
+## Primera medición (UC-13003)
+
+> `mediciones/2026-11-30-claude-opus-5-5/`, del 2026-11-30 · revisor `claude-opus-5-5`, el modelo de
+> las sesiones de hoy · rúbrica `3840502aff2d` · encargo `b375bede2afa` · con la nota de vista
+> congelada · engine 6.49.0 · 43 casos sin errores · 8.585.535 tokens (25,49 USD a precio de lista) ·
+> 69 minutos de revisor en total, con tres casos a la vez.
+
+| Cifra | Resultado | Regla para que el veredicto pueda bloquear |
+|---|---|---|
+| Falsas alarmas: limpias sin «Approve» | **12 de 12** (100 %) | 10 % o menos |
+| Defectos inyectados que señala el revisor | **16 de 24** (66,7 %); con los dudosos, 22 de 24 (91,7 %) | 80 % o más |
+| Anclas en las que coincide con el propietario | **2 de 7** (28,6 %); pares en el mismo orden: 9 de 16 | — |
+
+**No cumple la regla: el veredicto de diseño sigue en aviso.**
+
+Detección por tipo de defecto (las reglas, a la izquierda; el revisor, a la derecha):
+
+| Tipo | Lo mide su regla | Lo señala el revisor | Dudosas |
+|---|---|---|---|
+| desbordamiento | 3 de 3 | 3 de 3 | 0 |
+| contraste | 3 de 3 | 2 de 3 | 1 |
+| area-pulsacion | 3 de 3 | 2 de 3 | 1 |
+| marca-plantilla | 3 de 3 | 2 de 3 | 1 |
+| texto-cortado | sin regla | 3 de 3 | 0 |
+| cifra-sin-fuente | sin regla | 3 de 3 | 0 |
+| foco-no-visible | sin regla | 1 de 3 | 1 |
+| desalineado | sin regla | 0 de 3 | 2 |
+
+**Lo que dice.**
+
+- **El revisor encuentra los defectos.** Ve todo lo que no mide ninguna regla salvo el foco y la
+  alineación: los tres textos cortados y las tres cifras inventadas (en una: «“Faltan 37 por verificar” no
+  sale de ningún dato: 129 − 104 = 25»). Las reglas y el revisor se complementan: lo que se mide, lo miden las reglas; lo que hay
+  que leer, lo lee el revisor.
+- **No aprueba nunca.** Las 12 limpias reciben «Needs changes» o «Block», todas con 8 defectos, el tope
+  de la rúbrica (puede que el revisor tienda a llenar el cupo).
+  Pesan dos cosas. La primera es del conjunto: 18 de los 21 defectos de severidad alta que ve en las
+  limpias citan el brief. Los briefs no recogen todas las cifras que la pantalla enseña (la regla 1 de
+  la rúbrica las castiga), el de `site-contacto` todavía pide el aviso de privacidad que se quitó al
+  congelarla, y el portal se llama «Embed Projects» donde su brief dice «SpecBox Projects». La segunda
+  es del revisor: incluso las dos limpias sin ningún defecto alto (`propuestas` y `site-actividad`)
+  reciben «Needs changes» por defectos de severidad media, y la rúbrica solo da «Approve» sin defectos
+  altos ni medios.
+- **No coincide con el propietario.** Da «Block» a las tres anclas valoradas como «excelentes» y
+  «Needs changes» a una «mala». Ordena las anclas igual que el propietario en 9 de 16 pares, poco más
+  que al azar.
+
+**Antes de la siguiente medición.** Completar los briefs de las limpias con lo que enseñan (y quitar
+el aviso de privacidad del de `site-contacto`) separaría el ruido del conjunto del juicio del revisor.
+Las palancas sobre el revisor son la rúbrica como lista de comprobación y la comparación por pares
+contra las anclas (US-132 y US-133 de EP-21). Las 6 variantes dudosas siguen sin adjudicar
+(`adjudicacion.json`): con ellas, la detección queda entre 16 y 22 de 24.
+
 ## Cómo se hizo cada cosa
 
 ### Congelar una pantalla

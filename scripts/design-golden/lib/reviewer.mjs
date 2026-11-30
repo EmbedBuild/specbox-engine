@@ -44,8 +44,22 @@ export function rubricVersion(skillDir = SKILL_DIR) {
   return { ficheros: RUBRIC_FILES, sha256: sha256(texts.join('\n\u0000\n')) };
 }
 
-/** Un nombre de carpeta que no dice qué pantalla ni qué defecto lleva. */
-export const opaqueId = (id) => `caso-${sha256(`golden:${id}`).slice(0, 10)}`;
+/** Un nombre de carpeta que no dice qué pantalla ni qué defecto lleva, ni que es una medición. */
+export const opaqueId = (id) => `pantalla-${sha256(`golden:${id}`).slice(0, 10)}`;
+
+/**
+ * La nota que se añade al brief de cada caso (decisión de Jesús, 2026-11-30): las pantallas del
+ * conjunto están congeladas sin scripts, y un revisor que no lo sepa penaliza que los controles no
+ * respondan, que es un efecto de congelar y no del diseño. No dice nada del defecto. Su huella va en
+ * meta.json: una medición con nota no se compara a ciegas con una sin ella.
+ */
+export const FROZEN_NOTE = [
+  '---',
+  '',
+  'Nota sobre esta pantalla: es una vista congelada de la página, guardada sin scripts. Los controles no',
+  'responden y lo que depende de código (buscar, filtrar, abrir un menú) aquí no funciona. Juzga lo que',
+  'se ve, su HTML y su CSS, no si los controles hacen algo.',
+].join('\n');
 
 /**
  * Los casos del conjunto: las limpias, las variantes del registro y las anclas valoradas. Cada uno con
@@ -70,14 +84,15 @@ export function listCases(set, registry) {
   return cases;
 }
 
-/** Prepara la carpeta aislada de un caso: la pantalla con sus recursos, su brief y la rúbrica. */
-export function prepareCase(caso, root, skillDir = SKILL_DIR) {
+/** Prepara la carpeta aislada de un caso: la pantalla con sus recursos, su brief (con la nota de vista congelada) y la rúbrica. */
+export function prepareCase(caso, root, skillDir = SKILL_DIR, { frozenNote = true } = {}) {
   if (!existsSync(caso.html)) throw new Error(`${caso.id}: no existe ${caso.html} (¿falta ejecutar build?)`);
   const dir = join(root, opaqueId(caso.id));
   mkdirSync(dir, { recursive: true });
   cpSync(caso.html, join(dir, 'pantalla.html'));
   if (existsSync(join(caso.dir, 'recursos'))) cpSync(join(caso.dir, 'recursos'), join(dir, 'recursos'), { recursive: true });
-  cpSync(caso.brief, join(dir, 'brief.md'));
+  const brief = readFileSync(caso.brief, 'utf8');
+  writeFileSync(join(dir, 'brief.md'), frozenNote ? `${brief.trimEnd()}\n\n${FROZEN_NOTE}\n` : brief);
   for (const f of RUBRIC_FILES) cpSync(join(skillDir, 'reference', f), join(dir, f));
   return dir;
 }
@@ -217,16 +232,18 @@ async function pool(items, size, fn) {
  *                               (la carpeta temporal del sistema), para que ni la ruta ni git le digan
  *                               al revisor que lo están midiendo
  */
-export async function measure({ set, registry, out, runner, rules, only, parallel = 2, meta = {}, log = () => {}, skillDir = SKILL_DIR, casesRoot }) {
-  const casos = casesRoot || join(tmpdir(), 'specbox-golden-casos', sha256(resolve(out)).slice(0, 12));
+export async function measure({ set, registry, out, runner, rules, only, parallel = 2, meta = {}, log = () => {}, skillDir = SKILL_DIR, casesRoot, frozenNote = true }) {
+  const casos = casesRoot || join(tmpdir(), `rev-${sha256(resolve(out)).slice(0, 12)}`);
   mkdirSync(casos, { recursive: true });
   mkdirSync(join(out, 'revisiones'), { recursive: true });
   const brief = loadBrief(skillDir);
   const rubric = rubricVersion(skillDir);
   const metaPath = join(out, 'meta.json');
   const previousMeta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : null;
-  if (previousMeta && (previousMeta.encargo.sha256 !== brief.sha256 || previousMeta.rubrica.sha256 !== rubric.sha256)) {
-    throw new Error('esta carpeta se empezó con otro encargo u otra rúbrica: mide en una carpeta nueva');
+  const note = frozenNote ? { sha256: sha256(FROZEN_NOTE) } : null;
+  if (previousMeta && (previousMeta.encargo.sha256 !== brief.sha256 || previousMeta.rubrica.sha256 !== rubric.sha256
+    || (previousMeta.nota_vista_congelada?.sha256 || null) !== (note?.sha256 || null))) {
+    throw new Error('esta carpeta se empezó con otro encargo, otra rúbrica u otra nota de vista congelada: mide en una carpeta nueva');
   }
   const base = {
     version: 1,
@@ -236,6 +253,7 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
     engine: meta.engine ?? previousMeta?.engine ?? null,
     encargo: { fichero: 'reference/reviewer-brief.md', sha256: brief.sha256 },
     rubrica: { ...rubric, version: rubric.sha256.slice(0, 12) },
+    nota_vista_congelada: note,
     conjunto: { sha256: sha256(readFileSync(join(set.dir, 'conjunto.json'), 'utf8') + readFileSync(join(set.dir, 'variantes.json'), 'utf8')) },
   };
   writeFileSync(metaPath, JSON.stringify(base, null, 2) + '\n');
@@ -244,7 +262,7 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
   const cases = listCases(set, registry).filter((c) => (!only || only.includes(c.id)) && !done.has(c.id));
   log(`${cases.length} casos por medir${done.size ? ` (${done.size} ya medidos)` : ''}`);
   await pool(cases, parallel, async (caso) => {
-    const dir = prepareCase(caso, casos, skillDir);
+    const dir = prepareCase(caso, casos, skillDir, { frozenNote });
     let reglas = null;
     let sinCapturas = false;
     if (rules) {

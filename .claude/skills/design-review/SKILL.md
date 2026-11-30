@@ -117,7 +117,8 @@ Esta skill es la base de EP-16 y la consumen:
   un subagente aislado, con una sola ronda de corrección.
 - `/implement` (Paso 6.5, UC-9102): `verify` de cada pantalla implementada, con una ronda de
   corrección y el veredicto en la PR y en la evidencia. `specbox.design_review.mode` decide si un
-  «Block» solo avisa (`warn`, por defecto) o para el paso a revisión (`block`).
+  «Block» solo avisa (`warn`, por defecto) o para el paso a revisión (`block`). No se pasa a `block`
+  sin una medición del revisor que cumpla la regla de [reference/verify.md](reference/verify.md) §5.
 - `/visual-setup` (UC-9002): proceso de dirección y lista de lo que se rehúsa, a nivel de proyecto.
 
 ## Lo que esta skill no hace

@@ -1,0 +1,33 @@
+Puntúo la página por su bloque principal, que es de lectura e información (Read). Las mediciones del JSON se confirman: no hay desbordamiento a ningún ancho (`scrollWidth` 390/390 y 1440/1440), no hay hallazgos automáticos y las cifras cuadran entre sí: 3400 + 76 + 94 + 799 = 4369; 3400/4369 da 77,8 %, que redondea al 78 %; 916/1408 da el 65,1 %. Todo el marcado está en la línea 115 de `pantalla.html` y el CSS en la 106; por eso las citas de código apuntan casi siempre a esas dos líneas.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 3 | El muro (una casilla por caso de uso), el ritmo semanal y la sección de método son propios del producto y usan las cifras del brief. Pero el bloque «Lo que aún no publicamos» (columna derecha del método, a 1440) dice «seis métricas», una cifra que no está en el brief, y lista cinco puntos de los que solo el 4 sale del brief (hooks bloqueados, coste en tokens, tiempo de revisión de PR y proyectos abandonados no tienen fuente). La copy además alterna «boards» con el «tableros» del brief. |
+| 2 | Jerarquía | 4 | La primera pregunta se contesta en segundos (4369 y 78 %) y la fecha de la foto va en el hero. La segunda queda partida: la sección «Velocidad que sobrevive a la revisión» solo enseña barras de casos cerrados, y la supervivencia a la revisión (65,1 %) está en el bloque siguiente. Hay dos porcentajes con bases distintas (78 % y 65,1 %) y ninguna frase los relaciona. |
+| 3 | Tells | 2 | Hay tres sin justificar: (a) una etiqueta pequeña en monoespaciada encima de cada uno de los cinco títulos (l.115: `font-mono text-data-md` en «Actividad en producción», «SpecBox se construye con SpecBox», «Velocidad…», «Métrica norte» y «Método»); (b) la plantilla de métrica héroe repetida en dos filas, 57/35/953/16.886/78 % y 1408/1312/916: el brief pide las cifras, no ese tratamiento; (c) la lista numerada 1-5 de «Lo que aún no publicamos», que no es una secuencia. El punto medio de «UTC· Datos agregados» y la raya del pie vienen del brief: no cuentan. |
+| 4 | Tipografía | 4 | IBM Plex Sans con Mono, con una escala clara y `tabular-nums` en todas las cifras (l.115). La mono queda bien en fechas y ejes, pero hace de disfraz en las etiquetas. Hay viudas en los títulos: «cifras.» sola en el h1 y «semana.» sola en el h2 del ritmo a 1440. A 1440 y a 390, el h2 «Casos de uso cerrados…» aparece desplazado a la derecha respecto a su etiqueta y su párrafo. |
+| 5 | Color | 4 | Paleta casi negra con neutros cálidos (`--ink-900:#f2f1ee`, `--paper-000:#121315`). Cada color tiene un solo significado: blanco para hecho o cerrado, ámbar para revisión, azul para en curso y contorno para cola. El contraste AA se cumple: secundario #a7a9ae y notas #8e9197 sobre #121315. Pero la semana 11-16, que sigue en curso, se pinta igual que las cerradas y además es la barra más alta. |
+| 6 | Estados y acabado | 3 | Los botones tienen `focus-visible`, `:disabled`, `:active` (l.113) y hover, con 52 px de alto (`--row-spacious`) y 44 px en táctil (l.109-111). Faltan dos estados con sitio real: la barra de una semana en curso y lo que se ve cuando un dato de la foto falta o está desfasado. Es una página congelada, así que no hay más estados que juzgar. |
+| 7 | Responsive | 3 | No hay scroll horizontal (medido). Pero a 390 el muro mantiene celdas fijas de 10 px con 4 px de hueco (l.108): salen 24 columnas × 183 filas, unos 2.500 px seguidos, casi un tercio de los 7.873 px de la página. La leyenda queda al final, así que los colores no se pueden leer mientras se baja. Las etiquetas de las semanas van muy apretadas bajo las barras, y «Seguridad» se queda sola en una línea del pie. |
+| 8 | Movimiento | 4 | Solo transiciones de color de unos 150 ms, sin `transition: all` ni animación al cargar, y `prefers-reduced-motion` anula transiciones y `pulse` (l.106). Lo único que reprochar: los enlaces de la navegación usan la curva por defecto de Tailwind, `cubic-bezier(.4,0,.2,1)`, que es ease-in-out y no ease-out. |
+
+**Total: 27/40 · Veredicto: Needs changes**
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | Método › «Lo que aún no publicamos» (l.115, `<ol>`) | «seis métricas» y los puntos 1, 2, 3 y 5 no salen del brief, y la cuenta tampoco cuadra (dice seis y lista cinco). | Dejar solo la métrica que da el brief (instalaciones activadas y retenidas a 30 días) y cambiar el resto, cifra incluida, por `[DATO REAL: …]`. |
+| Media | Muro a 390 (`.sb-wall`, l.108) | Unos 2.500 px de casillas antes del ritmo y del método, con la leyenda al final. | Bajar celda y hueco por debajo de 40rem (por ejemplo 6 px y 2 px) y subir la leyenda encima del muro. |
+| Media | Sección «Velocidad que sobrevive a la revisión» | La etiqueta promete supervivencia a la revisión y el gráfico solo enseña casos cerrados; la respuesta está en otra sección. | Renombrar la etiqueta o añadir bajo el gráfico una frase que remita al 65,1 % del bloque siguiente. |
+| Media | Barra 11-16 (`data-pace-bars`) | La semana en curso se pinta como si estuviera cerrada y es la más alta. | Darle contorno o un tono atenuado y añadir «en curso» a su etiqueta. |
+| Media | Etiquetas mono sobre los cinco títulos (l.115) | Tell de eyebrow repetido en todas las secciones, con la monoespaciada como disfraz técnico. | Quitarlas o dejar solo la del hero; donde aporten algo, pasarlas al subtítulo en Sans. |
+| Baja | Filas de KPI (57/35/953/16.886/78 % y 1408/1312/916) | La plantilla de métrica héroe aparece dos veces. | Mantener las cifras, pero bajar el tamaño de la segunda fila o integrarla en una frase o una tabla corta. |
+| Baja | h2 del ritmo y h1 | El h2 sale desplazado respecto a la etiqueta y al párrafo, y los dos títulos dejan una palabra sola en la última línea. | Igualar el margen inicial del h2 y aplicar `text-wrap: balance` a h1 y h2. |
+| Baja | Copy del hero y del método | «boards» mezclado con español, cuando el brief dice «tableros». | Usar «tableros» en toda la página. |
+
+## Tres problemas prioritarios
+
+1. **Columna derecha del método («Lo que aún no publicamos», `<ol>` en l.115):** hay que quitar «seis métricas» y los cuatro puntos sin fuente, dejar solo el de instalaciones y marcar el resto como `[DATO REAL: …]`.
+2. **`.sb-wall` a 390 px (l.108):** con celdas y huecos más pequeños en móvil y la leyenda arriba, el muro pasaría de unos 2.500 px a menos de la mitad, y sus colores se entenderían desde la primera fila.
+3. **Sección del ritmo (`data-pace-bars` y su etiqueta):** hay que marcar la semana 11-16 como en curso y unir el gráfico con el 65,1 %, para que la pregunta «¿aguanta la velocidad en revisión?» se conteste en el mismo sitio.

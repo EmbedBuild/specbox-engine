@@ -1,0 +1,35 @@
+# Revisión: Actividad del equipo (SpecBox Cloud, modo Operate)
+
+El JSON no trae ningún hallazgo (`hallazgos: []`). Las mediciones de desbordamiento se confirman: `scrollWidth` es 390 a 390 px y 1440 a 1440 px. Pero el detector se dejó al menos tres cosas que sí están en el código: los rótulos en mayúsculas (`uppercase`), los botones de información de 24 px y los datos que se contradicen entre sí. Las incluyo abajo con su línea.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 2 | La copy y los datos son del producto: Ana, Tina y Leo, los UC-1302/1301/1202/1401, «portal-clientes» y «Acme», que viene del brief. Pero hay cifras sin fuente. Las alturas de las barras de «Actividad por día» (2, 1, 3, 4, 2, 1, 5, 3, 2, 4, 2) y el eje 0/2/4/6/8 no salen del brief, que solo da las etiquetas 11/16…11/29. «Foto a las 21:35» en móvil (l.178) contradice el 21:36 del brief (l.154). El placeholder «UC-809» (l.154) y «Native Backend · Postgres» del pie (l.173) no tienen fuente. Además, las cifras se contradicen: «2 Eventos hoy» frente a 3 eventos bajo HOY, y «6 Esta semana» frente a unas barras que suman unos 17 en los últimos 7 días. |
+| 2 | Jerarquía | 3 | Contesta rápido quién hizo qué y en qué UC, con la lista agrupada por día en la columna principal y los filtros arriba. Tiene una tarjeta para el proyecto más activo. Pero a la pregunta «¿qué ha pasado hoy?» da dos respuestas distintas (2 en la tarjeta y 3 en la lista), y eso anula la lectura en segundos. La densidad es adecuada para Operate. |
+| 3 | Tells | 3 | Hay dos sin justificar en el brief. (a) Rótulos en mayúsculas sobre cada bloque: «HOY», «AYER», «TENDENCIA» y «SUPERADMIN» usan `text-label uppercase` (l.154). «TENDENCIA» encima de «Actividad por día» es un eyebrow de manual. (b) Puntos medios: «Native Backend · Postgres» (l.173). La fila de 4 KPI iguales se parece a la plantilla de métrica héroe, pero el brief pide esos recuentos, así que no la cuento. «Acme» también viene del brief. |
+| 4 | Tipografía | 3 | IBM Plex Sans + Plex Mono es una elección deliberada, con `tabular-nums` en las cifras (l.138, 154, 178) y una escala clara (título, KPI, cuerpo). En contra: la mono se usa para «hace 1 h» dentro de una frase en sans, con lo que el tiempo queda con espaciado de máquina y se rompe el ritmo de la línea. Las etiquetas del eje X a 1440 px van pegadas («11/16 11/18 11/20»). Y las cabeceras de grupo están en mayúsculas sin necesidad. |
+| 5 | Color | 3 | Los neutros papel/tinta están entonados y la paleta de estados está comprometida: morado para reservó, azul para actualizó y verde para verificó. El JSON no da fallos de contraste. Pero **verificó y completó comparten el mismo verde**, tanto en los puntos de la lista como en las barras de «Por tipo de acción», y se rompe la regla de un color por significado. Las barras de tendencia son negras, sin relación con esa paleta. |
+| 6 | Estados y acabado | 3 | `hover`, `focus-visible` y `disabled:opacity-60` están definidos (l.154). No se ve ningún estado vacío de filtro, skeleton ni error en su sitio. Los botones de información (`inline-flex size-6`, l.154/178) miden 24 px, por debajo de los 40 px de escritorio y los 44 px táctiles. Las pastillas «Hoy / 7 días / 30 días» de escritorio también se ven bajas. A 1440 px, «Por tipo de acción» pinta barras sin cifra, cuando a 390 px sí las lleva (3/1/1/1). |
+| 7 | Responsive | 4 | Sin scroll horizontal (medido). Los filtros se pliegan en «Filtrar», la lista va antes que las gráficas y hay barra de navegación inferior. Los 4 KPI ocupan unos 200 px antes de la primera fila, que es aceptable. La línea del evento parte «en portal-clientes» a una segunda línea, lo que encarece cada fila pero se lee bien. |
+| 8 | Movimiento | 3 | No hay `transition: all`: las transiciones son de color a 150–200 ms con `cubic-bezier(.2,0,0,1)`. Existe `prefers-reduced-motion` con `animation:none!important` (l.138). En contra: `sb-state-flash 1.5s` y `sb-pulse 1.6s infinite` superan los 300 ms en la interfaz (l.138). La barra lateral se anima con `transition-[width] duration-200` (l.154), es decir, anima una propiedad de layout en vez de `transform`. |
+
+**Total: 24/40 · Veredicto: Needs changes**
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | KPI «Eventos hoy» frente a la sección HOY (l.154/178) | La tarjeta dice 2 y la lista enseña 3 eventos de hoy (hace 1 h, 5 h y 9 h). La pantalla se contradice en la primera pregunta del brief. | Sacar la cifra de la misma lista (3) o, si no hay fuente, marcarla `[DATO REAL: eventos hoy]`. |
+| Alta | «Actividad por día» (aside, l.154) | La serie diaria y el eje 0–8 no salen del brief, y su suma de 7 días (~17) contradice «6 Esta semana». | Quitar las alturas inventadas y mostrar la gráfica como pendiente `[DATO REAL: serie diaria]`, o derivarla solo de los 6 eventos listados. |
+| Media | «Foto a las 21:35» (l.178) | La versión móvil enseña otra hora que la de escritorio y el brief (21:36). | Usar 21:36 en las dos. |
+| Media | Puntos y barras de verificó/completó | Dos acciones distintas comparten el mismo verde. | Dar a «completó» un color propio de la paleta de estados, distinto del de «verificó». |
+| Media | Botones de información junto a «Eventos hoy», «Acción» y «Foto» (`size-6`, l.154) | Área de pulsación de 24 px. | Ampliar la zona de pulsación a ≥40 px en escritorio y ≥44 px en táctil (padding o pseudo-elemento) sin cambiar el icono. |
+| Media | Placeholder «UC-809, actor…» y pie «Native Backend · Postgres» (l.154, l.173) | Son un UC y un texto técnico sin fuente, y el pie además lleva punto medio. | Poner como ejemplo un UC del brief (p. ej. «UC-1302, Ana…») y quitar la línea técnica del pie. |
+| Baja | «Por tipo de acción» a 1440 px | Las barras no llevan cifra, cuando a 390 px sí. | Añadir el recuento (3/1/1/1) al final de cada barra, como en móvil. |
+| Baja | `h2.text-label uppercase` «HOY / AYER / TENDENCIA» (l.154) y `sb-state-flash 1.5s` (l.138) | Eyebrow en mayúsculas sobre un título de tarjeta, y una animación de estado de 1,5 s. | Quitar el rótulo «TENDENCIA» (el título de la tarjeta ya basta), dejar las fechas en caja normal y acortar el flash a ≤300 ms con `opacity`. |
+
+## Tres problemas prioritarios
+
+1. **KPI «Eventos hoy» (l.154/178):** hay que alinearlo con la lista, que enseña 3 eventos hoy, para que la pantalla no dé dos respuestas a «¿qué ha pasado hoy?».
+2. **Gráfica «Actividad por día» (aside, l.154):** hay que retirar la serie diaria inventada, o derivarla de los 6 eventos reales, para que no contradiga «6 Esta semana» ni meta cifras sin fuente.
+3. **Color de «completó» (puntos de la lista y barras de «Por tipo de acción»):** hay que darle un color distinto del de «verificó» para que cada acción tenga un solo significado visual.

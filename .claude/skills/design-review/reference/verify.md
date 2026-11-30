@@ -126,3 +126,37 @@ Con «Needs changes» o «Block», se aplican los defectos con las reglas de la 
 con motivo escrito para lo que no se aplique. Después se vuelve a medir con `--previous` y
 `--sources`, se revisa otra vez en un subagente nuevo y el `.verify.md` se actualiza con la ronda 1.
 No hay ronda 2: lo que quede va al veredicto y a la evidencia.
+
+## 5. Cuándo puede bloquear el veredicto
+
+El veredicto empieza y sigue **en aviso**: con `specbox.design_review.mode` en `warn`, el valor por
+defecto, un «Block» va a la PR y a la evidencia pero no para nada. Pasarlo a `block` es decisión de
+cada proyecto, y **no se pasa a bloqueo sin una medición del revisor que cumpla esta regla**, medida
+con el conjunto dorado del engine (`doc/research/design-review-benchmark/golden/`, orden
+`node scripts/design-golden/golden.mjs measure`):
+
+| Cifra de la medición | Para poder bloquear |
+|---|---|
+| Falsas alarmas: pantallas limpias con un veredicto distinto de «Approve» | **10 % o menos** |
+| Detección: defectos inyectados que el revisor señala | **80 % o más** |
+
+La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga. La detección que
+cuenta es la segura: una variante en la que no está claro si el revisor vio el defecto («dudosa») solo
+suma cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
+se mide y se publica, pero no entra en la regla. Un revisor que frena
+pantallas buenas o deja pasar los defectos no puede detener una entrega.
+
+**Cuándo se repite la medición.** Siempre que cambie una de las tres cosas que deciden lo que dice el
+revisor: **el modelo del revisor**, **la rúbrica** ([rubric.md](rubric.md), [defaults.md](defaults.md)
+o [surfaces.md](surfaces.md)) o **el encargo que recibe** ([reviewer-brief.md](reviewer-brief.md)).
+También al cambiar cómo prepara la medición cada caso, como la nota de vista congelada que lleva su
+brief. Cada medición guarda el modelo y la huella de la rúbrica, del encargo y de esa nota, y su
+informe se compara con la anterior: una medición hecha con otro modelo, otra rúbrica u otro encargo no
+vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo;
+en `/implement` es un subagente del modelo de la sesión, así que vale para ese modelo.
+
+**La medición vigente** es la primera, del 2026-11-30 con `claude-opus-5-5`
+(`doc/research/design-review-benchmark/golden/mediciones/2026-11-30-claude-opus-5-5/report.md` del
+engine): falsas alarmas en 12 de 12 limpias y detección de 16 de 24 defectos (22 de 24 con los
+dudosos). No cumple la regla, así que el veredicto sigue en aviso. El revisor encuentra los defectos,
+pero no aprueba ninguna pantalla limpia.

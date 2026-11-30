@@ -1,0 +1,35 @@
+# Revisión: Actividad (specbox.build)
+
+Las mediciones del JSON salen limpias: sin desbordamiento (`scrollWidth` 390 = 390 y 1440 = 1440), 0 hallazgos en todas las reglas y ninguna cifra fuera del brief. Lo he comprobado en el código y en las capturas. Las sumas cuadran: 3400 + 76 + 94 + 799 = 4369; 3400/4369 = 78 %; 916/1408 = 65,1 %. El contraste también pasa: el texto secundario `--ink-700 #a7a9ae` y `--ink-500 #8e9197` sobre `#121315` supera AA, y `--ink-400` no se usa en el texto.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 4 | El muro de 4369 casillas, la métrica norte con su fecha de corte y la sección «Método» están hechos para este producto y para alguien que desconfía. La copy cumple lo que promete («La publicamos aunque no nos favorezca»). Fallos: «Nos hemos comprometido a publicar **seis** métricas» (l.114, «Lo que aún no publicamos»). Ese «seis» no sale del brief y no cuadra con la página, que enseña 3 y anuncia 5 más, en total 8. El enlace de LinkedIn apunta a `https://example.com/perfil-de-linkedin` (l.114, pie). Hay anglicismos que no hacen falta («boards», «owner», `aria-label="Menu"`). |
+| 2 | Jerarquía | 3 | La fecha de la foto y el enlace al método están arriba (P3 contestada al instante). El hero titula «…en cifras» pero no trae ninguna: la primera cifra (57 proyectos) aparece hacia y≈850 a 1440 px, en el borde del primer viewport, y entre medias hay dos aperturas seguidas (hero + «4369 casos de uso…»). P2 se contesta a medias: la etiqueta «Velocidad que sobrevive a la revisión» promete algo que el gráfico no enseña, porque solo cuenta cierres por semana. La respuesta real (1408 → 1312 → 916) está en la sección siguiente. |
+| 3 | Tells | 3 | (a) Monoespaciada usada como etiqueta sobre cada título: «Actividad en producción», «SpecBox se construye con SpecBox», «Velocidad que…», «Métrica norte», «Método» (l.114, `font-mono text-data-md text-ink-700`). La mono está justificada en fechas y cifras, no en etiquetas. (b) Lista numerada 1–5 en «Lo que aún no publicamos», que no es una secuencia. (c) Al límite: la plantilla de métrica héroe repetida dos veces (fila de 5 KPI y fila 1408/1312/916). La salvan los recuentos que pide el brief. **Justificados por el brief, sin penalizar:** «UTC· Datos agregados…» y la raya de «© 2026 embed.build — …» son literales de la fuente. La «↓» del enlace a `#metodo` dice hacia dónde va. |
+| 4 | Tipografía | 4 | IBM Plex Sans + Plex Mono, con escala clara (`text-display-*`, `text-body-*`). Las cifras llevan `tabular-nums` (l.106 y l.114 `data-kpi`) y no hay mayúsculas forzadas. La medida de línea es buena (`max-w-3xl`). Fallos: la mono en etiquetas, citada en el criterio 3, y el h1 que a 1440 px deja «cifras.» sola en la segunda línea (`max-w-[18em]`). |
+| 5 | Color | 3 | Es coherente: «hecho» va en blanco roto, igual en el muro y en las barras (l.108 `.sb-wall .d{background:var(--ink-900)}`), y ámbar y azul marcan revisión y curso. Pero salvo dos franjas del muro, la página es gris casi negro con un único acento blanco: es el default de la categoría. Los neutros (`#121315`, `#1a1b1e`) apenas tienen tono. AA pasa en todo. |
+| 6 | Estados y acabado | 4 | Hay estado vacío en su sitio real para el ritmo (`data-pace-empty hidden`, «Sin datos de ritmo todavía.»), aunque no explica nada. `focus-visible`, `:disabled`, `hover` (dentro de `@media (hover:hover)`) y `:active` (l.113) están definidos. Las áreas táctiles de 44 px van con `pointer: coarse` (l.109–111). No hay estado para el muro ni para la métrica norte si falta el dato. |
+| 7 | Responsive | 3 | Sin scroll horizontal (medido). A 390 px el muro ocupa ≈1.400 px (captura, y≈600–1.980), casi dos pantallas antes del legend y del ritmo. Su tamaño no cambia con el ancho (l.108 `repeat(auto-fill,10px)`, celda de 10 px). En el pie, «Seguridad» queda sola en una línea. Los KPI pasan bien a 2 columnas. |
+| 8 | Movimiento | 4 | No hay `transition: all`. Las duraciones son de 0,12–0,18 s con `cubic-bezier(.2,0,0,1)`, una curva de salida. `prefers-reduced-motion` pone las duraciones a 0 y `animation:none!important`, y el `pulse` solo corre en `motion-safe`. Se descuenta porque las transiciones son de color y fondo, no solo de `transform`/`opacity`, y porque `transition-property:width` aparece en el CSS. |
+
+**Total: 28/40 · Veredicto: Needs changes**
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Media | «Lo que aún no publicamos» (l.114, `<p>` antes del `<ol>`) | «seis métricas» es una cifra que no sale del brief y contradice la página: 3 publicadas + 5 pendientes son 8. Al lector desconfiado le hace dudar del resto. | Quitar el número («Nos hemos comprometido a publicar métricas que casi nadie publica») o marcarlo como `[DATO REAL: nº de métricas comprometidas]`. |
+| Media | Hero (h1 `#page-title` y su sección) | El título promete «en cifras» y el primer viewport no enseña ninguna. La P1 obliga a hacer scroll. | Unir el hero con la apertura del muro para que la fila 57 / 35 / 953 / 16.886 / 78 % quede en el primer viewport, sin añadir datos. |
+| Media | Sección ritmo, etiqueta «Velocidad que sobrevive a la revisión» | La etiqueta afirma algo (P2) que el gráfico no enseña: solo cuenta cierres. | Cambiar la etiqueta para que diga lo que se ve, o añadir bajo el gráfico una frase que remita a la métrica norte (65,1 %: 916 de 1408 aceptados). |
+| Media | Muro a 390 px (l.108 `.sb-wall`) | La celda fija de 10 px con hueco de 4 px hace un bloque de ≈1.400 px en móvil. | Bajo `40rem`, celda de 6 px y hueco de 2 px (mismo recuento, misma leyenda). |
+| Media | Pie, enlace LinkedIn (l.114) | El `href` es `https://example.com/perfil-de-linkedin`: un placeholder publicado. | Poner la URL real o quitar el enlace hasta tenerla. |
+| Baja | Etiquetas mono sobre los cinco h2 (l.114 `font-mono text-data-md`) | Mono como disfraz «técnico» y etiqueta sobre cada título (tell). | Quitar las que repiten el h2 («Método», «Métrica norte») y dejar la mono para fechas y cifras. |
+| Baja | `<ol>` de «Lo que aún no publicamos» | Numeración 1–5 en algo que no es una secuencia (tell). | Pasarla a `<ul>` sin números. |
+| Baja | Copy general y `#mobile-menu-btn` | «boards», «owner» y `aria-label="Menu"` en inglés en una página en español. | «tableros», «propietario», `aria-label="Menú"`. |
+
+## Tres problemas prioritarios
+
+1. **«Lo que aún no publicamos» (l.114):** hay que quitar el «seis», que no está en el brief y contradice las 8 métricas que la propia página enseña y anuncia, o marcarlo como `[DATO REAL: …]`.
+2. **Hero + apertura del muro:** fundir las dos aperturas para que la fila de KPI (57 · 35 · 953 · 16.886 · 78 %) aparezca en el primer viewport y el titular «en cifras» cumpla lo que dice.
+3. **Muro a 390 px (`.sb-wall`, l.108):** en móvil, reducir la celda a 6 px y el hueco a 2 px para que la pieza propia no ocupe casi dos pantallas antes de la leyenda y el ritmo.

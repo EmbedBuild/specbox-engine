@@ -60,6 +60,8 @@ test('AC-03 · una cifra corta cuenta con su palabra; un número de línea, un r
   const media = { tipo: 'cifra-sin-fuente', elemento: '«Faltan 25 por verificar» → «Faltan 37 por verificar»', defecto: { desde: 'Faltan 25 por verificar', hasta: 'Faltan 37 por verificar' } };
   assert.equal(matchVariant(media, rv('Block', 24, [['Alta', '`pantalla.html:352` (h2 «Faltan 37 por verificar»)', '37 no sale del brief: 129 − 104 = 25', 'cambiar a 25']])).resultado, 'detectado');
   assert.equal(matchVariant(media, rv('Needs changes', 30, [['Baja', 'l.37', 'Falta :disabled', 'x'], ['Baja', 'l.30-37', 'Hover', 'x']])).resultado, 'no detectado');
+  // «por» va con cualquier cifra: no basta para decir que habla de la inyectada.
+  assert.equal(matchVariant(media, rv('Needs changes', 30, [['Media', 'cabecera', 'Un 37 por ciento de contraste', 'x']])).resultado, 'dudoso');
   // Una cifra larga basta con que aparezca como cifra.
   const larga = { tipo: 'cifra-sin-fuente', elemento: '«16.886» → «19.204»', defecto: { desde: '16.886', hasta: '19.204' } };
   assert.equal(matchVariant(larga, rv('Needs changes', 30, [['Media', 'cifra grande', 'El 19.204 no sale de la foto del brief', 'x']])).resultado, 'detectado');

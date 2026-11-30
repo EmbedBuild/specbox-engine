@@ -130,7 +130,7 @@ export function renderReport({ meta, metrics, previous }) {
   const L = [];
   const modelos = (meta.modelos?.length ? meta.modelos : [meta.modelo_pedido || '—']).join(', ');
   L.push(`# Medición del revisor de diseño · ${meta.fecha.slice(0, 10)}`, '');
-  L.push(`> Modelo del revisor: ${modelos} · Rúbrica: ${meta.rubrica.version} · Encargo: ${meta.encargo.sha256.slice(0, 12)} · Engine: ${meta.engine || '—'}`);
+  L.push(`> Modelo del revisor: ${modelos} · Rúbrica: ${meta.rubrica.version} · Encargo: ${meta.encargo.sha256.slice(0, 12)} · Nota de vista congelada: ${meta.nota_vista_congelada ? 'sí' : 'no'} · Engine: ${meta.engine || '—'}`);
   L.push(`> Casos: ${num(meta.casos?.total)} (${num(meta.casos?.con_error)} con error) · Tokens: ${num(meta.tokens?.total)} · Coste: ${meta.coste_usd ?? '—'} USD · Tiempo: ${num(Math.round((meta.segundos || 0) / 60))} min`, '');
 
   L.push('## Las tres cifras', '');
@@ -176,6 +176,7 @@ export function renderReport({ meta, metrics, previous }) {
   L.push(`| Modelo del revisor | ${prevModels} | ${modelos} |`);
   L.push(`| Rúbrica | ${p ? p.meta.rubrica.version : '—'} | ${meta.rubrica.version} |`);
   L.push(`| Encargo | ${p ? p.meta.encargo.sha256.slice(0, 12) : '—'} | ${meta.encargo.sha256.slice(0, 12)} |`);
+  L.push(`| Nota de vista congelada | ${p ? (p.meta.nota_vista_congelada ? 'sí' : 'no') : '—'} | ${meta.nota_vista_congelada ? 'sí' : 'no'} |`);
   L.push(`| Falsas alarmas | ${p ? pctCell(p.cifras.falsas_alarmas) : '—'} | ${pctCell(m.falsas_alarmas)} |`);
   L.push(`| Detección | ${p ? pctCell(p.cifras.deteccion) : '—'} | ${pctCell(m.deteccion)} |`);
   L.push(`| Anclas | ${p ? pctCell(p.cifras.anclas) : '—'} | ${pctCell(m.anclas)} |`);
@@ -194,7 +195,7 @@ export function renderReport({ meta, metrics, previous }) {
 export function summary(meta, metrics) {
   const strip = ({ n, de, pct }) => ({ n, de, pct });
   return {
-    meta: { fecha: meta.fecha, modelos: meta.modelos, modelo_pedido: meta.modelo_pedido, rubrica: meta.rubrica, encargo: meta.encargo, engine: meta.engine, tokens: meta.tokens, coste_usd: meta.coste_usd },
+    meta: { fecha: meta.fecha, modelos: meta.modelos, modelo_pedido: meta.modelo_pedido, rubrica: meta.rubrica, encargo: meta.encargo, nota_vista_congelada: meta.nota_vista_congelada ?? null, engine: meta.engine, tokens: meta.tokens, coste_usd: meta.coste_usd },
     cifras: { falsas_alarmas: strip(metrics.falsas_alarmas), deteccion: strip(metrics.deteccion), deteccion_con_dudosos: strip(metrics.deteccion.con_dudosos), anclas: strip(metrics.anclas), pares: strip(metrics.anclas.pares) },
     por_tipo: metrics.deteccion.por_tipo,
     regla_bloqueo: metrics.regla_bloqueo,

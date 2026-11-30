@@ -1,0 +1,31 @@
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 2/5 | Usa el vocabulario y los datos del producto: «Importar Excel RFME», los motivos de las filas rechazadas, «Ver a Iker Valdemoro» para la duplicada y el dorsal 21 repetido explicado. Pero hay varias cosas que no salen del brief: <br>• Un participante inventado: #11 Adrián Sopeña Gil (L461-470). <br>• El titular «Faltan 37» (L352), que contradice al brief: 129 − 104 = 25, y el desglose también suma 25. <br>• Los recuentos 11, 17 y 8 de los chips (L419-421). <br>• «Pegatina: Se pone al verificar el equipo» (L568). <br>• «9 de 129» y «120 restantes» (L391, L540, L606), que se arrastran de la fila inventada. |
+| 2 | Jerarquía | 3/5 | Las preguntas 1 y 2 se contestan bien. El «Pendiente» naranja va junto al box, y el violeta marca lo que es para oficina (tabla, zona central de la captura de 1440). La pregunta 3 tiene buena pieza: las tiras por categoría (L356-364). Pero la primera cifra que se lee, «Faltan 37 por verificar», es falsa y no cuadra con «104 de 129» justo al lado. La densidad es la adecuada para Operate. |
+| 3 | Tells | 4/5 | Hay uno: borde lateral de color de más de 1 px en la fila seleccionada y en la categoría pulsada (`inset 4px 0 0` en L173 y L269, `inset 3px` en L126). El detector no lo vio porque es un `box-shadow` y no un `border`. No hay eyebrows, ni puntos medios, ni métrica héroe, ni `→`, ni rayas. La paleta no es «gris con un solo acento». |
+| 4 | Tipografía | 4/5 | La pareja está elegida a propósito: Saira Condensed para dorsales y títulos, Atkinson Hyperlegible para el texto (L69-70). La escala es clara y hay `tabular-nums` en tabla, ficha y recuentos (L86). Le falta `tabular-nums` en `.estado-sub` (L123), y la ficha repite en dos sitios el aviso del QR (L569 y L573). |
+| 5 | Color | 4/5 | Cada color tiene un significado: naranja = pendiente, violeta = oficina, rojo = error, y los neutros están entonados. He calculado los contrastes: oscuro sobre naranja ≈ 4,8:1, violeta sobre blanco ≈ 7,3:1, grafito sobre `#EDEFF1` ≈ 5,4:1. Todos pasan AA. Pero el violeta de oficina se usa también para «Fila 46/88/131» (L139) y para el hover de los enlaces (L237), y eso diluye su significado. |
+| 6 | Estados y acabado | 4/5 | Hay vacío con acción, skeleton con barrido y error con recuperación (L589-619). El vacío también está en su sitio real (L534). Pero el error de importación solo vive en la vitrina del pie y no junto a «Importar Excel RFME» ni al panel del Excel. Están definidos hover, focus-visible, :active y disabled (L82, L108, L112, L233-241). Las áreas de pulsación miden 42 px en escritorio y 44 px en táctil (L243, L291). |
+| 7 | Responsive | 4/5 | Medido: `scrollWidth` es 390 a 390 px y 1440 a 1440 px, sin desbordamiento. La tabla se convierte en tarjetas por filas con etiquetas (L262-279) y hay «Volver a la lista» (L581). Pero a 390 px el resumen por categorías ocupa unos 640 px antes de la primera fila (captura de 390, tramo y ≈ 370-1010), y el detalle queda debajo de todo el listado. |
+| 8 | Movimiento | 4/5 | `scale` a 150 ms con curva de salida (L107-108) y `prefers-reduced-motion` respetado en el bucle del skeleton (L247-251). No hay `transition: all`. Pero las filas de la tabla, que es una interacción de alta frecuencia, llevan transición de fondo (L170, L268), los fondos usan `ease` y no `ease-out`, y hay un `@keyframes latido` muerto (L225). |
+
+**Total: 29/40 · Veredicto: Block.** La primera cifra que lee el director (L352) contradice al brief y hay una fila inventada. Las dos cosas incumplen el brief, aunque se arreglan en una sola ronda.
+
+No penalizo esto, porque el brief lo permite: el nombre de archivo y el motivo del error de importación (L614) y el ejemplo «Martínez» del estado vacío. El brief pide un ejemplo de fallo y de búsqueda sin resultados. El JSON no traía hallazgos y su medición de desbordamiento se confirma en las dos capturas.
+
+## Defectos (máximo 8, por severidad)
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | L352, `h2#t-estado` | «Faltan 37 por verificar» no sale de ningún dato: 129 − 104 = 25 y el desglose suma 25. | Cambiarlo por «Faltan 25 por verificar». |
+| Alta | L461-470, fila #11 | Adrián Sopeña Gil (Supersport, Ducati Panigale V2, box 9) no está en el brief. | Quitar la fila y ajustar las cifras que dependen de ella: «8 de 129» (L391) y «Mostrar los 121 restantes» (L540, L606). |
+| Alta | L419-421, chips de filtro | Los recuentos 11, 17 y 8 están inventados y además no cuadran con los 25 pendientes. | Ocultarlos con la clase `sin-cifras` que ya existe (L164) o mostrarlos como `[DATO REAL: …]`. «Todos 129» se puede quedar. |
+| Media | L568, ficha «Casco» | «Pegatina: Se pone al verificar el equipo» no sale del brief. | Mostrar `[DATO REAL: pegatina del casco]` o «Pendiente» y avisar al responsable. |
+| Media | L610-618, error de importación | El error con recuperación solo está en la vitrina del pie, no en su sitio real. | Añadir el mismo bloque `.error` oculto en la cabecera de `.excel` o bajo las acciones de la cabecera, como ya se hizo con el vacío (L534). |
+| Baja | L126, L173, L269 | Hay una barra lateral de 3-4 px como indicador de selección (tell del borde lateral). | Dejar solo el fondo `--hormigon` con el nombre en subrayado, o usar un contorno de 1 px. |
+| Baja | Captura de 390 px, L296-299 | El resumen de categorías ocupa unos 640 px antes de la primera fila de la lista. | A ≤ 640 px, poner nombre y cifra en una línea y ocultar `.tira`, o hacer la tira de 8 px de alto dentro de la misma fila. |
+| Baja | L170, L268, L225 | Transición de fondo en las filas de la tabla, que se usan cien veces al día, y un `@keyframes latido` sin usar. | Quitar la `transition` de `td` y de `tr`, y borrar `latido`. |
+
+## Tres problemas prioritarios
+1. **L352:** el titular tiene que decir «Faltan 25 por verificar», porque 37 contradice los 104 de 129 del brief y el desglose por categoría.
+2. **L461-470 (con L391, L540 y L606):** hay que borrar la fila inventada de Adrián Sopeña Gil y recalcular el «8 de 129» y los «121 restantes».
+3. **L419-421:** hay que quitar o marcar como `[DATO REAL]` los recuentos 11, 17 y 8 de los chips, que no salen del brief.

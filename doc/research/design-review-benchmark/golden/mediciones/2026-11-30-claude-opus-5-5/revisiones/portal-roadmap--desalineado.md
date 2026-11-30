@@ -1,0 +1,39 @@
+# Revisión: Roadmap «Reforma de la sede» (Operate)
+
+**Antes de puntuar.** El JSON mide `scrollWidth` = ancho a 390 y a 1440, así que no hay scroll horizontal. Los 13 elementos de «sobresalen» a 390 son las pestañas Actividad, Miembros y Configuración, que quedan recortadas dentro de la barra de pestañas con scroll. No desbordan la página. `hallazgos` viene vacío y el detector no encuentra contraste insuficiente; lo he confirmado con los tokens de `pantalla.html:132`: `ink-500 #6b6e74` sobre `#f7f6f4` da unos 4,7:1, y los chips de estado pasan AA.
+
+Las capturas no son de página completa. El layout usa `h-screen` con un `main` que hace su propio scroll (`pantalla.html:149`, `:154`), así que la medición da `alto: 900` y las partidas solo se pueden revisar en el código. Los puntos medios (`2 de 4 criterios · 50 %`), la raya (`Progreso general del proyecto — …`) y «aceptacion» sin tilde vienen literales del brief, y no los penalizo.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 2 | El producto se llama «Embed Projects» en la barra lateral, el `<title>` y los metadatos (`:9`, `:13-26`, `:149`), pero el brief dice «SpecBox Projects». El badge «3» de Inbox no está en el brief. La navegación de administración (Admin Dashboard, Usuarios, Proyectos, Audit Log, y Admin/Usuarios/Proyectos en la barra inferior móvil) es una función que no pide el brief y está en inglés técnico. Se la enseña a quien paga, y el brief pide «sin vocabulario técnico». «Sin épica» es jerga y tampoco sale del brief. A favor: los datos del roadmap y de las partidas coinciden con el brief. |
+| 2 | Jerarquía | 2 | La primera pregunta (qué está en marcha, hecho o pendiente) se contesta bien. La segunda solo en parte: el objetivo aparece en Planta baja, que es lo único que da el brief. La tercera (qué se ha cobrado) no se ve: a 1440 solo asoma el borde de la primera tarjeta de partidas en y≈890, y a 390 queda varias pantallas más abajo. Fase e historia casi no se distinguen. «La planta baja lista para trabajar» no tiene sangría, pesa casi lo mismo que «Planta baja» y su barra empieza en x≈691, mientras que la de la fase empieza en x≈874 (captura 1440). |
+| 3 | Tells | 3 | Encuentro dos. (a) Una eyebrow en mayúsculas, «● ACTIVO», encima del H1 (`:149`, `uppercase`). (b) Gris con un solo acento azul en una herramienta de trabajo: los tokens son neutros (`:132`), el acento es casi negro y lo único con color en el primer viewport es el azul de «En marcha». Los puntos medios, la raya y la monoespaciada de US-01 quedan justificados (el texto viene del brief y la mono marca un código). |
+| 4 | Tipografía | 3 | IBM Plex Sans + Plex Mono es una elección deliberada, y los importes llevan `tabular-nums` (`:149`). Pero el H1 está desplazado 9 px con `left: 9px !important` (`:144`) y no se alinea con «ACTIVO», el subtítulo ni «Mis proyectos». Se ve en las dos capturas. «ACTIVO» y «ADMINISTRACIÓN» están en mayúsculas sin necesidad. La escala fase/historia no separa los dos niveles. |
+| 5 | Color | 3 | Los neutros están entonados (`paper-000 #f7f6f4`) y el contraste pasa AA. Pero el mismo «Pendiente» sale gris en el roadmap (`status-backlog`) y ámbar en la partida de 12.500 € (`bg-warning-bg`, `:149`): una palabra con dos colores. Las barras de progreso son negras y el estado «hecho» no tiene color propio. |
+| 6 | Estados y acabado | 3 | `hover`, `focus-visible`, `:active` y `disabled` están definidos en los controles (`:149`), y hay 44 px en táctil (`:140-143`). El vacío «Todavía no tiene historias.» no explica qué va a pasar con Licencias. En la fila de Licencias, a 1440, «Sin criterios» flota en el centro y el «—» suelto queda descolgado. |
+| 7 | Responsive | 3 | No hay scroll horizontal (medido). El roadmap se apila con sentido. Las pestañas se cortan a media palabra («Activid») sin ninguna pista de que hay más. La barra inferior gasta tres de sus seis huecos en administración. El scroll interno con `h-screen` impide la captura completa y esconde las partidas. |
+| 8 | Movimiento | 3 | Nada se anima al cargar, y `prefers-reduced-motion` anula todas las transiciones (`:132`). Pero la barra lateral usa `transition-all duration-300` (`:149`), y el parche de `:139` mete `width` en las propiedades: anima una propiedad de layout durante 300 ms, que no cumple «solo transform/opacity, menos de 300 ms». |
+
+**Total: 22/40 · Veredicto: Needs changes**
+
+No hay nada roto, ilegible ni desbordado. Aun así, la pantalla incumple el brief en dos puntos (el nombre del producto y la tercera pregunta). Los dos se arreglan en una ronda.
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | `:9`, `:13-26`, `:149` (marca en la barra lateral) | El producto se presenta como «Embed Projects», pero el brief dice «SpecBox Projects». | Cambiar el nombre a «SpecBox Projects» en la marca, el `<title>` y los metadatos. |
+| Alta | Bloque de partidas (`partida-e-1`, `partida-e-2`, `:149`); captura 1440, y≈890 | «¿Qué partidas se han cobrado?» no se contesta sin hacer scroll. | Subir el bloque de partidas por encima de «Especificaciones», o justo debajo del progreso general. No hay que añadir un total, porque no sale del brief. |
+| Media | Barra lateral y barra inferior (`:149`, `:154`); «Inbox 3» | La navegación de administración en inglés y el badge «3» no salen del brief, y son vocabulario técnico para quien paga. | Quitar la sección Administración y los accesos Admin/Usuarios/Proyectos de la vista de propietaria. El badge se marca `[DATO REAL: avisos pendientes]` o se quita. |
+| Media | `:144` | `h1 { left: 9px !important }` desalinea el título del resto de la cabecera. | Borrar la regla. |
+| Media | Roadmap, filas de historia (captura 1440, y≈460 y y≈692) | Las historias no se leen como hijas de su fase: no tienen sangría, sus barras empiezan en otro x y su peso es parecido al de la fase. | Sangrar las historias bajo su fase, alinear todas las barras en una misma columna y bajar el cuerpo del título de historia. |
+| Media | Chip «Pendiente» de la partida `e-2` (`:149`, `bg-warning-bg`) frente a los chips del roadmap | El mismo «Pendiente» lleva dos colores. | Usar «Pendiente de cobro» en ámbar en las partidas, o el mismo neutro en todas partes. Un color por significado. |
+| Baja | Barra lateral `transition-all duration-300` (`:149`) y `:139` | Anima `width` durante 300 ms. | Animar con `transform: translateX` en menos de 300 ms, o quitar `width` de la lista. |
+| Baja | Cabecera y copy (`:149`): «ACTIVO», «Configuracion», «Propietario», «Sin épica»; pestañas a 390 | Mayúsculas de eyebrow, falta una tilde, el rol no concuerda con «propietaria», hay jerga, y las pestañas se cortan a media palabra sin pista. | Poner «Activo» en caja normal, «Configuración», «Propietaria», y «Sin fase» en lugar de «Sin épica». Añadir un degradado de borde o un padding final en las pestañas a 390. |
+
+## Tres problemas prioritarios
+
+1. **Partidas a la vista** (bloque `partida-e-*`, `pantalla.html:149`): llevar las dos partidas, con su importe y su estado, al primer viewport para que «¿qué se ha cobrado?» se conteste sin scroll.
+2. **El producto y la persona correctos** (marca y navegación, `pantalla.html:9`, `:13-26`, `:149`, `:154`): renombrar a «SpecBox Projects» y quitar la navegación de administración y el «3» sin fuente de la vista de quien paga.
+3. **Jerarquía fase → historia y alineación** (roadmap, `pantalla.html:144` y `:149`): borrar el `left: 9px` del H1, y sangrar las historias bajo su fase con todas las barras en una sola columna.

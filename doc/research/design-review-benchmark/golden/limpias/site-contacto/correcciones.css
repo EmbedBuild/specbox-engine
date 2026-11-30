@@ -1,0 +1,5 @@
+@media (pointer: coarse) {
+  header nav a, .sb-footer__link, main a.w-fit, main p > a.inline-flex { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  header nav button, #privacy-dismiss { min-width: 44px; min-height: 44px; }
+}
+a:active, button:active { opacity: .8; }

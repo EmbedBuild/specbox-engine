@@ -1,0 +1,495 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 808,
+      "alto": 2692,
+      "desborda": true
+    },
+    "1440": {
+      "scrollWidth": 1511,
+      "alto": 1153,
+      "desborda": true
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 2,
+    "texto-degradado": 0,
+    "borde-lateral": 12,
+    "eyebrow": 0,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 9,
+    "area-pulsacion": 19,
+    "cifras-tabulares": 6,
+    "estados-controles": 1,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "desbordamiento",
+      "selector": "html",
+      "anchos": [
+        1440
+      ],
+      "detalle": "el documento mide 1511 px en una ventana de 1440"
+    },
+    {
+      "regla": "estados-controles",
+      "selector": "header.w-full > nav.hidden > a.text-primary:nth-of-type(1)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "ningún estilo :active: los controles no responden al pulsarlos",
+      "linea": 215
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(1) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 293
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(2) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 305
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(3)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(3) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 317
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(4)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(4) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 317
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(5)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(5) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 339
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(6)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(6) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 350
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(7)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(7) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 361
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(8)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(8) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 372
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.grid > div.col-span-12:nth-of-type(1) > div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(9)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(30, 35, 41)",
+      "linea": 290
+    },
+    {
+      "regla": "contraste",
+      "selector": "div.grid:nth-of-type(2) > div.border-l-2:nth-of-type(9) > div.flex:nth-of-type(1) > span.text-label-sm:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "3,33:1 (necesita 4,5:1, 11 px)",
+      "linea": 383
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "div.flex-1 > table.w-full > tbody.divide-y > tr.h-8:nth-of-type(4)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(197, 198, 203)",
+      "linea": 476
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "aside.w-full > div.p-3:nth-of-type(2) > div.space-y-2:nth-of-type(2) > div.bg-rfme-paper:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(242, 92, 5)",
+      "linea": 269
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "aside.w-full > div.p-3:nth-of-type(2) > div.space-y-2:nth-of-type(2) > div.bg-rfme-paper:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(242, 92, 5)",
+      "linea": 269
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(2) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#39» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(3) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#21» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(4) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#21» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(5) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#15» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(7) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#67» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "cifras-tabulares",
+      "selector": "table.w-full > tbody.divide-y > tr.h-8:nth-of-type(8) > td.py-1:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "«#44» sin font-variant-numeric: tabular-nums",
+      "linea": 490
+    },
+    {
+      "regla": "desbordamiento",
+      "selector": "html",
+      "anchos": [
+        390
+      ],
+      "detalle": "el documento mide 808 px en una ventana de 390"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.w-full > div.flex:nth-of-type(2) > button.p-1.5:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "32×32 px (mínimo 44 en táctil)",
+      "linea": 242
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.w-full > div.flex:nth-of-type(2) > button.p-1.5:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "32×32 px (mínimo 44 en táctil)",
+      "linea": 242
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section.grid > div.col-span-12:nth-of-type(2) > div.flex:nth-of-type(2) > button.flex-1:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "164×36 px (mínimo 44 en táctil)",
+      "linea": 427
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "section.grid > div.col-span-12:nth-of-type(2) > div.flex:nth-of-type(2) > button.flex-1:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "166×24 px (mínimo 44 en táctil)",
+      "linea": 427
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-asphalt:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "81×24 px (mínimo 44 en táctil)",
+      "linea": 443
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "99×24 px (mínimo 44 en táctil)",
+      "linea": 444
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "81×24 px (mínimo 44 en táctil)",
+      "linea": 445
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(4)",
+      "anchos": [
+        390
+      ],
+      "detalle": "66×24 px (mínimo 44 en táctil)",
+      "linea": 446
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(5)",
+      "anchos": [
+        390
+      ],
+      "detalle": "99×24 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(6)",
+      "anchos": [
+        390
+      ],
+      "detalle": "68×24 px (mínimo 44 en táctil)",
+      "linea": 448
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(7)",
+      "anchos": [
+        390
+      ],
+      "detalle": "106×24 px (mínimo 44 en táctil)",
+      "linea": 449
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(8)",
+      "anchos": [
+        390
+      ],
+      "detalle": "101×24 px (mínimo 44 en táctil)",
+      "linea": 450
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(9)",
+      "anchos": [
+        390
+      ],
+      "detalle": "75×24 px (mínimo 44 en táctil)",
+      "linea": 447
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.w-full > div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(1) > button.bg-rfme-paper:nth-of-type(10)",
+      "anchos": [
+        390
+      ],
+      "detalle": "70×24 px (mínimo 44 en táctil)",
+      "linea": 452
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(2) > label.flex:nth-of-type(1) > input.w-3.5",
+      "anchos": [
+        390
+      ],
+      "detalle": "14×14 px (mínimo 44 en táctil)",
+      "linea": 457
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.bg-rfme-concrete:nth-of-type(1) > div.flex:nth-of-type(2) > label.flex:nth-of-type(2) > input.w-3.5",
+      "anchos": [
+        390
+      ],
+      "detalle": "14×14 px (mínimo 44 en táctil)",
+      "linea": 457
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div#state-main > aside.w-full > div.p-3:nth-of-type(3) > button.w-full",
+      "anchos": [
+        390
+      ],
+      "detalle": "338×34 px (mínimo 44 en táctil)",
+      "linea": 686
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "aside.w-full > div.p-3:nth-of-type(3) > div.grid > button.bg-rfme-concrete:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "165×28 px (mínimo 44 en táctil)",
+      "linea": 242
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "aside.w-full > div.p-3:nth-of-type(3) > div.grid > button.bg-rfme-concrete:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "165×28 px (mínimo 44 en táctil)",
+      "linea": 242
+    }
+  ]
+}

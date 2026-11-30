@@ -1,0 +1,457 @@
+{
+  "version": 1,
+  "nota": "Conjunto dorado del revisor de diseño (US-130). Cómo se usa y qué significa cada campo: README.md.",
+  "anchos": [
+    1440,
+    390
+  ],
+  "limpias": [
+    {
+      "id": "participantes",
+      "titulo": "Participantes de la prueba (PaddockManager)",
+      "superficie": "operar",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P1-V4, engine 6.23.0 «Poda»",
+        "correcciones": [
+          "Los dorsales van con cifras tabulares",
+          "En táctil, el nombre del piloto (un botón) crece hasta 44 px",
+          "Con movimiento reducido, el esqueleto de carga queda quieto"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "cifra-sin-fuente",
+          "desde": "Faltan 25 por verificar",
+          "hasta": "Faltan 37 por verificar"
+        },
+        {
+          "tipo": "area-pulsacion",
+          "selector": "button.btn-pri"
+        }
+      ]
+    },
+    {
+      "id": "propuestas",
+      "titulo": "Landing de «Propuestas»",
+      "superficie": "persuadir",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P2-V4, engine 6.23.0 «Poda»",
+        "correcciones": [
+          "En táctil, los botones del conmutador de la demostración crecen hasta 44 px"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "marca-plantilla",
+          "selector": "#t-hero"
+        },
+        {
+          "tipo": "foco-no-visible",
+          "selector": "#enviar"
+        }
+      ],
+      "datos_publicos": [
+        {
+          "valor": "nombre@tuestudio.es",
+          "motivo": "Texto de ejemplo del campo de correo del formulario, no es una dirección real"
+        }
+      ]
+    },
+    {
+      "id": "site-contacto",
+      "titulo": "Contacto (specbox.build)",
+      "superficie": "persuadir",
+      "origen": {
+        "producto": "specbox.build (site público)",
+        "version": "commit 4853d48 del 2026-11-19 (foto del engine 6.49.0)",
+        "fuente": "compilación local sin conexión a la base; datos de la foto que trae el repositorio",
+        "capturada": "2026-11-29",
+        "correcciones": [
+          "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px",
+          "Los enlaces y los botones tienen un estado al pulsarlos",
+          "El nombre de la persona que responde se cambió por uno ficticio",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
+        ],
+        "tema": "oscuro, el que trae el site por defecto"
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "contraste",
+          "selector": "#channels-title",
+          "color": "#3b3d40"
+        },
+        {
+          "tipo": "texto-cortado",
+          "selector": "#page-title",
+          "alto": 30
+        }
+      ],
+      "datos_publicos": [
+        {
+          "valor": "hola@specbox.build",
+          "motivo": "Buzón genérico del producto, publicado en la propia página de contacto"
+        }
+      ]
+    },
+    {
+      "id": "site-actividad",
+      "titulo": "Actividad (specbox.build)",
+      "superficie": "informar",
+      "origen": {
+        "producto": "specbox.build (site público)",
+        "version": "commit 4853d48 del 2026-11-19 (foto del engine 6.49.0)",
+        "fuente": "compilación local sin conexión a la base; datos de la foto que trae el repositorio",
+        "capturada": "2026-11-29",
+        "correcciones": [
+          "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px",
+          "Los enlaces y los botones tienen un estado al pulsarlos",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
+        ],
+        "tema": "oscuro, el que trae el site por defecto"
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "cifra-sin-fuente",
+          "desde": "16.886",
+          "hasta": "19.204"
+        },
+        {
+          "tipo": "desalineado",
+          "selector": "#pace-title",
+          "px": 9
+        }
+      ]
+    },
+    {
+      "id": "site-inicio",
+      "titulo": "Inicio (specbox.build)",
+      "superficie": "persuadir",
+      "origen": {
+        "producto": "specbox.build (site público)",
+        "version": "commit 4853d48 del 2026-11-19 (foto del engine 6.49.0)",
+        "fuente": "compilación local sin conexión a la base; datos de la foto que trae el repositorio",
+        "capturada": "2026-11-29",
+        "correcciones": [
+          "En táctil, los enlaces de la cabecera y del pie, los enlaces de acción y el botón del aviso de privacidad crecen hasta 44 px, y también los botones del relato de una entrega",
+          "Los enlaces y los botones tienen un estado al pulsarlos",
+          "El nombre de la persona que verifica en el ejemplo se cambió por uno ficticio",
+          "El enlace al perfil de LinkedIn de la persona real se cambió por una dirección de ejemplo (no se ve en pantalla)",
+          "El aviso de privacidad se quitó, como queda tras pulsar «Entendido»: en la captura de página completa tapaba el contenido"
+        ],
+        "tema": "oscuro, el que trae el site por defecto"
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "marca-plantilla",
+          "selector": "#hero-title"
+        },
+        {
+          "tipo": "desbordamiento",
+          "selector": "#story-title"
+        }
+      ]
+    },
+    {
+      "id": "panel-proyecto",
+      "titulo": "Detalle de un proyecto (panel)",
+      "superficie": "operar",
+      "origen": {
+        "producto": "SpecBox Cloud (panel)",
+        "version": "0.28.1 «A la vista»",
+        "fuente": "compilación de producción con la API simulada de sus pruebas y un proyecto ficticio",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "En táctil, los botones, los campos y los enlaces de acción crecen hasta 44 px",
+          "Las versiones de la lista de adopción van con cifras tabulares"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "contraste",
+          "selector": "h1.text-display-xl"
+        },
+        {
+          "tipo": "area-pulsacion",
+          "selector": "button.size-6"
+        }
+      ]
+    },
+    {
+      "id": "panel-adopcion",
+      "titulo": "Adopción (panel, SuperAdmin)",
+      "superficie": "informar",
+      "origen": {
+        "producto": "SpecBox Cloud (panel)",
+        "version": "0.28.1 «A la vista»",
+        "fuente": "compilación de producción con la API simulada de sus pruebas y un proyecto ficticio",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "En táctil, los botones, los campos y los enlaces de acción crecen hasta 44 px",
+          "Las versiones de la lista de adopción van con cifras tabulares"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "texto-cortado",
+          "selector": "h1.text-display-xl",
+          "alto": 18
+        },
+        {
+          "tipo": "desalineado",
+          "selector": "#_r_3_-q",
+          "px": 9
+        }
+      ]
+    },
+    {
+      "id": "panel-actividad",
+      "titulo": "Actividad del equipo (panel)",
+      "superficie": "operar",
+      "origen": {
+        "producto": "SpecBox Cloud (panel)",
+        "version": "0.28.1 «A la vista»",
+        "fuente": "compilación de producción con la API simulada de sus pruebas y un proyecto ficticio",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "En táctil, los botones, los campos y los enlaces de acción crecen hasta 44 px",
+          "Las versiones de la lista de adopción van con cifras tabulares"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "foco-no-visible",
+          "selector": "button.h-row"
+        },
+        {
+          "tipo": "desbordamiento",
+          "selector": "h2.text-label"
+        }
+      ]
+    },
+    {
+      "id": "panel-conexion",
+      "titulo": "Cómo se conecta SpecBox (panel, página pública)",
+      "superficie": "informar",
+      "origen": {
+        "producto": "SpecBox Cloud (panel)",
+        "version": "0.28.1 «A la vista»",
+        "fuente": "compilación de producción con la API simulada de sus pruebas y un proyecto ficticio",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "En táctil, los botones, los campos y los enlaces de acción crecen hasta 44 px",
+          "Las versiones de la lista de adopción van con cifras tabulares"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "area-pulsacion",
+          "selector": "a.text-accent"
+        },
+        {
+          "tipo": "desbordamiento",
+          "selector": "#ways"
+        }
+      ]
+    },
+    {
+      "id": "portal-proyectos",
+      "titulo": "Mis proyectos (portal)",
+      "superficie": "operar",
+      "origen": {
+        "producto": "SpecBox Projects (portal)",
+        "version": "1.1.0, compilación de diseño del 2026-10-25",
+        "fuente": "compilación de producción con la base simulada de sus pruebas de diseño; datos ficticios",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "Las transiciones nombran sus propiedades en vez de «all»",
+          "En táctil, los botones y los enlaces de acción crecen hasta 44 px"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "cifra-sin-fuente",
+          "desde": "0 preguntas",
+          "hasta": "4 preguntas",
+          "veces": 2
+        },
+        {
+          "tipo": "contraste",
+          "selector": "h1.text-display-lg"
+        }
+      ]
+    },
+    {
+      "id": "portal-resumen",
+      "titulo": "Resumen de un proyecto (portal)",
+      "superficie": "informar",
+      "origen": {
+        "producto": "SpecBox Projects (portal)",
+        "version": "1.1.0, compilación de diseño del 2026-10-25",
+        "fuente": "compilación de producción con la base simulada de sus pruebas de diseño; datos ficticios",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "Las transiciones nombran sus propiedades en vez de «all»",
+          "En táctil, los botones y los enlaces de acción crecen hasta 44 px"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "texto-cortado",
+          "selector": "h1.text-display-xl",
+          "alto": 18
+        },
+        {
+          "tipo": "marca-plantilla",
+          "selector": "h1.text-display-xl"
+        }
+      ]
+    },
+    {
+      "id": "portal-roadmap",
+      "titulo": "Roadmap de un proyecto (portal)",
+      "superficie": "informar",
+      "origen": {
+        "producto": "SpecBox Projects (portal)",
+        "version": "1.1.0, compilación de diseño del 2026-10-25",
+        "fuente": "compilación de producción con la base simulada de sus pruebas de diseño; datos ficticios",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px",
+        "correcciones": [
+          "Las transiciones nombran sus propiedades en vez de «all»",
+          "En táctil, los botones y los enlaces de acción crecen hasta 44 px"
+        ]
+      },
+      "justificados": [],
+      "defectos": [
+        {
+          "tipo": "desalineado",
+          "selector": "h1.text-display-xl",
+          "px": 9
+        },
+        {
+          "tipo": "foco-no-visible",
+          "selector": "a.inline-flex.items-center"
+        }
+      ]
+    }
+  ],
+  "anclas": [
+    {
+      "id": "participantes-stitch",
+      "titulo": "Participantes, candidata de Stitch con dirección",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P1-S2, engine 6.23.0 «Poda»"
+      },
+      "valoracion": "mala",
+      "motivo": "elementos mal distribuidos y mala legibilidad"
+    },
+    {
+      "id": "participantes-sin-brief",
+      "titulo": "Participantes, sin brief",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P1-V0, engine 6.23.0 «Poda»"
+      },
+      "valoracion": "aceptable",
+      "motivo": "Los borders izquierdos de las cards huelen a AI Slop a leguas"
+    },
+    {
+      "id": "participantes-con-direccion",
+      "titulo": "Participantes, con brief y dirección",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P1-V2, engine 6.23.0 «Poda»"
+      },
+      "valoracion": "mala",
+      "motivo": "Combinación de colores no me gustan"
+    },
+    {
+      "id": "propuestas-sin-brief",
+      "titulo": "Landing de «Propuestas», sin brief",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P2-V0, engine 6.23.0 «Poda»"
+      },
+      "valoracion": "excelente",
+      "motivo": "Me gusta el espacio y la limpieza que transmite"
+    },
+    {
+      "id": "propuestas-con-pulido",
+      "titulo": "Landing de «Propuestas», con brief, dirección y pulido",
+      "origen": {
+        "producto": "Comparativa de diseño del engine (UC-9001)",
+        "fuente": "doc/research/design-review-benchmark/variantes",
+        "capturada": "2026-11-29",
+        "version": "variante P2-V3, engine 6.23.0 «Poda»"
+      },
+      "valoracion": "excelente",
+      "motivo": "Me parace muy práctica y fluida",
+      "datos_publicos": [
+        {
+          "valor": "nombre@tuestudio.es",
+          "motivo": "Texto de ejemplo del campo de correo del formulario, no es una dirección real"
+        }
+      ]
+    },
+    {
+      "id": "panel-reservas",
+      "titulo": "Reservas (panel), tal como está",
+      "origen": {
+        "producto": "SpecBox Cloud (panel)",
+        "version": "0.28.1 «A la vista»",
+        "fuente": "compilación de producción con la API simulada de sus pruebas y un proyecto ficticio",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px"
+      },
+      "valoracion": "excelente",
+      "motivo": "Bien conectada con el DS actual de projects"
+    },
+    {
+      "id": "portal-actividad",
+      "titulo": "Actividad de un proyecto (portal), tal como está",
+      "origen": {
+        "producto": "SpecBox Projects (portal)",
+        "version": "1.1.0, compilación de diseño del 2026-10-25",
+        "fuente": "compilación de producción con la base simulada de sus pruebas de diseño; datos ficticios",
+        "capturada": "2026-11-29",
+        "vistas": "dos disposiciones, con el corte en 768 px"
+      },
+      "valoracion": "aceptable",
+      "motivo": "Los borders izquierdos de las cards huelen a AI Slop a leguas"
+    }
+  ]
+}

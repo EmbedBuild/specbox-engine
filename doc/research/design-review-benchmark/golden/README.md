@@ -1,0 +1,134 @@
+# Conjunto dorado del revisor de diseño (US-130)
+
+> UC-13001 · 2026-11-29 · Engine 6.49.0 «Cláusula»
+> Para qué sirve: medir al revisor de `/design-review verify` contra pantallas de las que ya se sabe
+> el veredicto. La medición (falsas alarmas, defectos detectados y acuerdo con las anclas) es de
+> UC-13002 y UC-13003; aquí está el conjunto.
+
+## Qué hay
+
+| Grupo | Cuántas | Veredicto que se conoce |
+|---|---|---|
+| **Limpias** (`limpias/`) | 12 | Bien hechas: las reglas medidas no dan ningún hallazgo. Si el revisor las frena, es una falsa alarma. |
+| **Variantes** (`variantes/`, se generan) | 24 | Una pantalla limpia con **un único defecto** inyectado. Si el revisor no lo ve, es un defecto sin detectar. |
+| **Anclas** (`anclas/`) | 7 | Las valoró el propietario del producto el 2026-11-30: «excelente», «aceptable» o «mala», con una línea de motivo (en `conjunto.json`). |
+
+Las limpias salen de cuatro productos: la comparativa de diseño del propio engine (UC-9001), el site
+público `specbox.build`, el panel SpecBox Cloud y el portal SpecBox Projects. Hay pantallas de operar
+(listas y tableros), de informar y de persuadir. Los nombres de personas son ficticios y los datos son
+públicos o de demostración.
+
+## Ficheros
+
+```
+golden/
+  conjunto.json      el manifiesto: cada pantalla, su origen, sus correcciones, sus defectos y las anclas
+  defectos.json      el catálogo: los 8 tipos de defecto y la regla que debería detectar cada uno
+  variantes.json     el registro de las 24 variantes: tipo, elemento afectado y huella (lo escribe build)
+  sondeo.json        lo que un navegador vio de cada variante (lo escribe probe)
+  limpias/<id>/
+    pantalla.html    la pantalla congelada: sin scripts, con sus hojas dentro
+    recursos/        sus fuentes e imágenes
+    brief.md         el brief de la pantalla, con los datos que enseña
+    correcciones.css lo que se añadió para que quedara limpia (si hizo falta)
+    reglas.json      lo que dicen las reglas medidas a 1440 y 390 px
+    pantalla-1440.webp, pantalla-390.webp
+  anclas/<id>/       pantalla.html, recursos/, brief.md y reglas.json (sin capturas)
+  variantes/<id>/    no se versiona: lo regenera build
+```
+
+## Órdenes
+
+Todas son de `scripts/design-golden/golden.mjs`. `build` y `check` solo necesitan Node; las demás, el
+Playwright que se les indique (`--playwright <ruta>` o `SPECBOX_PLAYWRIGHT`), como `verify`.
+
+| Orden | Qué hace |
+|---|---|
+| `build` | Genera las variantes a partir de las pantallas limpias. Dos ejecuciones dejan lo mismo, byte a byte. Con `--check` no escribe: dice si `variantes.json` está al día. |
+| `check` | Comprueba el conjunto entero y sale con 1 si algo no cumple. |
+| `probe [id…]` | Abre cada variante en un navegador y apunta si el defecto se ve y qué reglas saltan de más. |
+| `capture <id>` | Mide una pantalla con las reglas y, si es limpia, guarda sus dos capturas. |
+| `freeze <URL o fichero> --id <id>` | Congela una página en `pantalla.html` y `recursos/`. |
+
+## Cómo se hizo cada cosa
+
+### Congelar una pantalla
+
+Una pantalla tiene que verse igual dentro de un año y sin red. `freeze` abre la página a los dos
+anchos, mete cada hoja de estilos enlazada en un `<style>`, quita los scripts, los comentarios y lo
+que pediría algo a la red, guarda las fuentes y las imágenes que el navegador llegó a usar y fija el
+estado de los formularios. Mientras congela solo deja pasar peticiones de lectura: una visita para
+congelar no deja nada escrito, ni una visita en la analítica.
+
+**Dos disposiciones.** El panel y el portal cambian de disposición en el móvil con código (otro árbol
+de elementos), no solo con CSS. Un único árbol congelado se vería roto en el otro ancho, así que esas
+pantallas llevan las dos disposiciones en el mismo HTML (`--dos-vistas`): `.vista-ancha` a partir de
+768 px y `.vista-estrecha` por debajo. `freeze` compara el alto de la página viva con el de la
+congelada a cada ancho y avisa cuando una página lo necesita.
+
+### Dejar limpia una pantalla
+
+Casi ninguna pantalla real pasa las reglas medidas tal como está. La más frecuente, con mucha
+diferencia, es el área de pulsación: enlaces y botones por debajo de 44 px en táctil. Cada pantalla
+limpia lleva apuntado en `origen.correcciones` lo que se le cambió, y las del site, el panel y el
+portal lo llevan además en un `correcciones.css` que se añade al final de su hoja. Así se puede leer
+aparte qué es del producto y qué se corrigió. Ninguna pantalla limpia lleva hallazgos justificados:
+todas dan cero.
+
+### Inyectar un defecto
+
+Cada defecto es una función pura que hace un único cambio sobre el HTML de la pantalla limpia: una
+regla CSS más al final de la última hoja, o una cifra cambiada. No lleva ninguna marca que diga qué
+defecto es, porque el revisor lee ese mismo HTML.
+
+| Tipo | Lo detecta una regla medida |
+|---|---|
+| Desbordamiento horizontal | `desbordamiento` |
+| Contraste insuficiente | `contraste` |
+| Área de pulsación pequeña | `area-pulsacion` |
+| Marca de plantilla (titular con degradado de índigo a violeta) | `texto-degradado` |
+| Elementos desalineados | ninguna: solo quien revisa |
+| Texto cortado | ninguna: solo quien revisa |
+| Foco no visible | ninguna: solo quien revisa |
+| Cifra que no sale del brief | ninguna: solo quien revisa |
+
+Hay tres variantes de cada tipo. `probe` comprueba, con un navegador, que el defecto existe de verdad:
+que la pantalla se ve distinta de su limpia o que lo mide su regla, y que no salta ninguna regla más
+(si saltara, ya no sería un único defecto).
+
+## Límites que conviene tener presentes al medir
+
+- **El defecto de estilo va siempre al final de la última hoja**, con `!important` para ganar a la
+  hoja de la pantalla. Un revisor que lea el código lo encuentra ahí con más facilidad que un error
+  real repartido por la hoja. La medición debería separar lo que se detecta mirando las capturas de lo
+  que se detecta leyendo el código.
+- **Las pantallas limpias no son el producto tal cual**: llevan sus correcciones. Lo que mide el
+  conjunto es si el revisor frena una pantalla sin hallazgos, no si el producto los tiene.
+- **Una captura de página completa no pinta los estilos de táctil.** Chrome deja de emular
+  `pointer: coarse` mientras captura más allá de la ventana, tanto con Playwright como directamente.
+  Las reglas se miden antes de capturar (arreglado en `verify` en esta misma UC), pero la captura a
+  390 px de una página más alta que la ventana enseña los tamaños de ratón. Queda pendiente para
+  `/design-review`.
+- **El elemento de una variante es un selector** y puede abarcar varios controles (`button.size-6`
+  afecta a cuatro botones del panel). Para saber si el revisor encontró el defecto hay que emparejar
+  por selector, no por un único nodo.
+- **Las anclas no guardan capturas**: se valoran abriendo su `pantalla.html`, y el revisor las captura
+  al medir.
+- **Lo que no se ve también cuenta.** El revisor lee el HTML entero: `check` busca correos y teléfonos
+  en el texto y, además, perfiles personales de redes y correos en los enlaces. Una cifra inyectada no
+  puede estar ya en el brief ni en su pantalla, porque entonces tendría fuente.
+- **El portal se congeló desde su compilación de diseño del 2026-10-25**, no desde la última versión
+  del código.
+- El conjunto pesa unos 8 MB y viaja con el engine. Antes de ampliarlo, conviene decidir si los datos
+  de la comparativa deben seguir en el repositorio que clona la extensión.
+
+## Añadir una pantalla limpia
+
+1. `golden.mjs freeze <URL> --id <id>` (con `--dos-vistas` si la aplicación cambia de árbol en el
+   móvil, `--block` para los datos en vivo y `--replace "antes=>después"` para cambiar un nombre real
+   por uno ficticio).
+2. `golden.mjs capture <id>` y, si las reglas dan hallazgos, escribir su `correcciones.css` y repetir
+   desde el paso 1.
+3. Escribir su `brief.md`, con los datos que la pantalla enseña.
+4. Apuntarla en `conjunto.json` con su origen, sus correcciones y al menos dos defectos.
+5. `golden.mjs build`, `golden.mjs probe <id>` y `golden.mjs check`.

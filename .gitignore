@@ -50,3 +50,7 @@ doc/tracking/items.json.bak-*
 
 # Wrangler CLI cache (never part of the engine)
 .wrangler/
+
+# Conjunto dorado del revisor de diseño: las variantes con defecto se regeneran con
+# `node scripts/design-golden/golden.mjs build`; se versiona su registro (variantes.json)
+doc/research/design-review-benchmark/golden/variantes/

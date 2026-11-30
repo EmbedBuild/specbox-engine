@@ -1,0 +1,318 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 390,
+      "alto": 13409,
+      "desborda": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 8341,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 0,
+    "texto-degradado": 0,
+    "borde-lateral": 1,
+    "eyebrow": 17,
+    "transition-all": 0,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 12,
+    "cifras-tabulares": 0,
+    "estados-controles": 1,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "estados-controles",
+      "selector": "button#pin-new",
+      "anchos": [
+        1440
+      ],
+      "detalle": "ningún estilo :disabled: un control desactivado parece activo",
+      "linea": 681
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section.section:nth-of-type(2) > div.wrap > div.problem-text:nth-of-type(1) > p.kicker:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 629
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.problem-text:nth-of-type(1) > p.kicker:nth-of-type(1) > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "section.section:nth-of-type(2) > div.wrap > div.problem-text:nth-of-type(1) > p.callout:nth-of-type(3)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(22, 22, 27)",
+      "linea": 632
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section#como-funciona > div.wrap > div.section-head > p.kicker:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 657
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.section-head > p.kicker:nth-of-type(1) > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section#seguimiento > div.wrap > div.section-head:nth-of-type(1) > p.kicker:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 705
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.section-head:nth-of-type(1) > p.kicker:nth-of-type(1) > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section#aceptacion > div.wrap > div:nth-of-type(1) > p.kicker",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 753
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div:nth-of-type(1) > p.kicker > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "form#accept-demo > div.accept-top:nth-of-type(1) > span.tag:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.92px sobre un título",
+      "linea": 774
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section.section:nth-of-type(6) > div.wrap > div.section-head:nth-of-type(1) > p.kicker",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 818
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.section-head:nth-of-type(1) > p.kicker > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section.section:nth-of-type(7) > div.wrap > div.section-head > p.kicker",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 853
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.section-head > p.kicker > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section#acceso > div.wrap > div.access-copy:nth-of-type(1) > p.kicker:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 895
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.access-copy:nth-of-type(1) > p.kicker:nth-of-type(1) > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "section#preguntas > div.wrap > div.faq-aside:nth-of-type(1) > p.kicker:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título",
+      "linea": 981
+    },
+    {
+      "regla": "eyebrow",
+      "selector": "div.wrap > div.faq-aside:nth-of-type(1) > p.kicker:nth-of-type(1) > b",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "mayúsculas con letter-spacing 0.78px sobre un título"
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.site-header > div.wrap > a.brand:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "156×35 px (mínimo 44 en táctil)",
+      "linea": 541
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "header.site-header > div.wrap > a.btn:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "124×42 px (mínimo 44 en táctil)",
+      "linea": 554
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "button#pin-new",
+      "anchos": [
+        390
+      ],
+      "detalle": "40×40 px (mínimo 44 en táctil)",
+      "linea": 681
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.panel:nth-of-type(1) > div.read-head > div.seg:nth-of-type(2) > button:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "59×38 px (mínimo 44 en táctil)",
+      "linea": 717
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.panel:nth-of-type(1) > div.read-head > div.seg:nth-of-type(2) > button:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "83×38 px (mínimo 44 en táctil)",
+      "linea": 718
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.panel:nth-of-type(1) > div.read-head > div.seg:nth-of-type(2) > button:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "83×38 px (mínimo 44 en táctil)",
+      "linea": 719
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "input#acc-terms",
+      "anchos": [
+        390
+      ],
+      "detalle": "20×20 px (mínimo 44 en táctil)",
+      "linea": 790
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.footer-grid:nth-of-type(1) > ul.footer-links > li:nth-of-type(1) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "116×22 px (mínimo 44 en táctil)",
+      "linea": 548
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.footer-grid:nth-of-type(1) > ul.footer-links > li:nth-of-type(2) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "93×22 px (mínimo 44 en táctil)",
+      "linea": 549
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.footer-grid:nth-of-type(1) > ul.footer-links > li:nth-of-type(3) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "76×22 px (mínimo 44 en táctil)",
+      "linea": 551
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.footer-grid:nth-of-type(1) > ul.footer-links > li:nth-of-type(4) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "140×22 px (mínimo 44 en táctil)",
+      "linea": 1025
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.footer-grid:nth-of-type(1) > ul.footer-links > li:nth-of-type(5) > a",
+      "anchos": [
+        390
+      ],
+      "detalle": "94×22 px (mínimo 44 en táctil)",
+      "linea": 541
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "anchos": {
+    "390": {
+      "scrollWidth": 390,
+      "alto": 900,
+      "desborda": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "alto": 900,
+      "desborda": false
+    }
+  },
+  "por_regla": {
+    "desbordamiento": 0,
+    "texto-degradado": 0,
+    "borde-lateral": 4,
+    "eyebrow": 0,
+    "transition-all": 8,
+    "emoji-icono": 0,
+    "contraste": 0,
+    "area-pulsacion": 10,
+    "cifras-tabulares": 0,
+    "estados-controles": 0,
+    "movimiento-reducido": 0
+  },
+  "hallazgos": [
+    {
+      "regla": "transition-all",
+      "selector": "div#root > div.flex > aside.flex",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.3s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "aside.flex > div.p-4:nth-of-type(1) > div.flex > button.shrink-0",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(1)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(2)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(3)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(4)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(5)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "transition-all",
+      "selector": "div.flex > aside.flex > nav.flex-1 > a.relative:nth-of-type(6)",
+      "anchos": [
+        1440
+      ],
+      "detalle": "transition: all 0.15s",
+      "linea": 143
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "div.grid > div.lg:col-span-7:nth-of-type(1) > div.space-y-4 > div.bg-paper-100:nth-of-type(1)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(26, 27, 30)",
+      "linea": 143
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "div.grid > div.lg:col-span-7:nth-of-type(1) > div.space-y-4 > div.bg-paper-100:nth-of-type(2)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(85, 88, 94)",
+      "linea": 143
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "div.grid > div.lg:col-span-7:nth-of-type(1) > div.space-y-4 > div.bg-paper-100:nth-of-type(3)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 4px rgb(85, 88, 94)",
+      "linea": 143
+    },
+    {
+      "regla": "borde-lateral",
+      "selector": "div.bg-paper-100:nth-of-type(3) > div.flex > div.min-w-0:nth-of-type(2) > div.mt-4:nth-of-type(3)",
+      "anchos": [
+        1440,
+        390
+      ],
+      "detalle": "border-left: 2px rgb(225, 224, 220)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "main.flex-1 > div.max-w-[1280px] > div.px-4 > a.inline-flex",
+      "anchos": [
+        390
+      ],
+      "detalle": "109×20 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.px-4 > div.border-b:nth-of-type(2) > nav.flex > button.flex:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "116×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.px-4 > div.border-b:nth-of-type(2) > nav.flex > button.flex:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "117×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.px-4 > div.border-b:nth-of-type(2) > nav.flex > button.flex:nth-of-type(3)",
+      "anchos": [
+        390
+      ],
+      "detalle": "116×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.px-4 > div.border-b:nth-of-type(2) > nav.flex > button.flex:nth-of-type(4)",
+      "anchos": [
+        390
+      ],
+      "detalle": "120×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.px-4 > div.border-b:nth-of-type(2) > nav.flex > button.flex:nth-of-type(5)",
+      "anchos": [
+        390
+      ],
+      "detalle": "169×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.flex > div.flex-1:nth-of-type(2) > div.flex > button.inline-flex:nth-of-type(1)",
+      "anchos": [
+        390
+      ],
+      "detalle": "98×36 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.flex > div.min-w-0:nth-of-type(2) > div.flex:nth-of-type(1) > button.ml-auto",
+      "anchos": [
+        390
+      ],
+      "detalle": "24×24 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.grid > div.lg:col-span-5:nth-of-type(2) > div.space-y-3 > button.w-full:nth-of-type(2)",
+      "anchos": [
+        390
+      ],
+      "detalle": "326×42 px (mínimo 44 en táctil)",
+      "linea": 143
+    },
+    {
+      "regla": "area-pulsacion",
+      "selector": "div.bg-paper-100 > div.flex > div.min-w-0:nth-of-type(2) > button.w-full",
+      "anchos": [
+        390
+      ],
+      "detalle": "230×40 px (mínimo 44 en táctil)",
+      "linea": 143
+    }
+  ]
+}

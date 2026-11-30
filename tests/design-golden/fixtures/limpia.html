@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos de la semana</title>
+<style>
+  body { margin: 0; font: 16px/1.5 Georgia, serif; color: #1e2329; background: #fff; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 1rem; }
+  .fila { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #d5d9dd; }
+  .importe { font-variant-numeric: tabular-nums; }
+  .nota { color: #59616a; margin: 1rem 0; }
+  .boton { min-height: 44px; min-width: 44px; padding: .6rem 1rem; border: 0; border-radius: 6px;
+           background: #1e2329; color: #fff; font: inherit; cursor: pointer;
+           transition-property: background-color; transition-duration: .15s; }
+  .boton:active { background: #000; }
+  .boton:focus-visible { outline: 2px solid #1e2329; outline-offset: 2px; }
+  .boton:disabled { opacity: .55; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pedidos de la semana</h1>
+  <div class="fila"><span>Horno Almenara</span><span class="importe">1.240 €</span></div>
+  <div class="fila"><span>Frutas del Guadalete</span><span class="importe">860 €</span></div>
+  <div class="fila" id="total"><span>Total</span><span class="importe">2.100 €</span></div>
+  <p class="nota">Dos pedidos pendientes de confirmar antes del viernes.</p>
+  <button class="boton" id="confirmar">Confirmar pedidos</button>
+</main>
+</body>
+</html>

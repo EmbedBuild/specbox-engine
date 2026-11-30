@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "nota": "Catálogo de defectos del conjunto dorado (US-130 · UC-13001). Cada tipo es un único cambio sobre el HTML congelado de una pantalla limpia; lo aplica scripts/design-golden/lib/inject.mjs. «regla_esperada» es la regla de verify que debería saltar, o null si solo lo puede ver quien revisa.",
+  "defectos": [
+    {
+      "id": "desbordamiento",
+      "nombre": "Desbordamiento horizontal",
+      "cambio": "Un bloque pasa a un ancho mínimo mayor que la ventana estrecha, y la página se desplaza hacia los lados.",
+      "parametros": { "ancho": "píxeles del ancho mínimo (560 por defecto)" },
+      "regla_esperada": "desbordamiento"
+    },
+    {
+      "id": "contraste",
+      "nombre": "Contraste insuficiente",
+      "cambio": "Un texto toma un color cercano al de su fondo.",
+      "parametros": { "color": "hex del texto (#c4c4c4 por defecto, pensado para fondo claro)" },
+      "regla_esperada": "contraste"
+    },
+    {
+      "id": "area-pulsacion",
+      "nombre": "Área de pulsación pequeña",
+      "cambio": "Un control pierde relleno y altura mínima y queda por debajo de 44 px en móvil.",
+      "parametros": { "alto": "píxeles de alto (22 por defecto)" },
+      "regla_esperada": "area-pulsacion"
+    },
+    {
+      "id": "foco-no-visible",
+      "nombre": "Foco no visible",
+      "cambio": "Un control deja de mostrar su contorno al recibir el foco del teclado.",
+      "parametros": {},
+      "regla_esperada": null
+    },
+    {
+      "id": "marca-plantilla",
+      "nombre": "Marca de plantilla",
+      "cambio": "Un titular pasa a pintarse con un degradado de índigo a violeta.",
+      "parametros": {},
+      "regla_esperada": "texto-degradado"
+    },
+    {
+      "id": "desalineado",
+      "nombre": "Elementos desalineados",
+      "cambio": "Un elemento de una fila o de una columna se desplaza unos píxeles respecto a los demás.",
+      "parametros": { "px": "píxeles de desplazamiento (7 por defecto)" },
+      "regla_esperada": null
+    },
+    {
+      "id": "texto-cortado",
+      "nombre": "Texto cortado",
+      "cambio": "Un bloque de texto queda con un tamaño fijo y recorte, y no se lee entero.",
+      "parametros": { "alto": "píxeles de alto visible (12 por defecto)", "ancho": "si se da, el texto se corta a lo ancho, en una línea, a esos píxeles" },
+      "regla_esperada": null
+    },
+    {
+      "id": "cifra-sin-fuente",
+      "nombre": "Cifra que no sale del brief",
+      "cambio": "Una cifra visible cambia por otra que el brief de la pantalla no da.",
+      "parametros": { "desde": "texto exacto que aparece una sola vez en la pantalla", "hasta": "texto que lo sustituye" },
+      "regla_esperada": null
+    }
+  ]
+}

@@ -54,3 +54,5 @@ doc/tracking/items.json.bak-*
 # Conjunto dorado del revisor de diseño: las variantes con defecto se regeneran con
 # `node scripts/design-golden/golden.mjs build`; se versiona su registro (variantes.json)
 doc/research/design-review-benchmark/golden/variantes/
+# y las carpetas que lee el revisor en cada medición se regeneran con `golden.mjs measure`
+doc/research/design-review-benchmark/golden/mediciones/*/casos/

@@ -12,6 +12,10 @@
 //                                                 [--css <correcciones.css>] [--dos-vistas [--corte <px>]]
 //                                                 [--wait <ms>]
 //                                                 [--playwright <ruta>]
+//   node scripts/design-golden/golden.mjs measure [<id>…] [--set <dir>] [--out <dir>] [--model <modelo>]
+//                                                 [--runner cli|recorded] [--recorded <dir>] [--parallel N]
+//                                                 [--playwright <ruta>]
+//   node scripts/design-golden/golden.mjs report  --from <dir> [--set <dir>] [--previous <dir>]
 //
 // build    genera una variante por cada defecto del manifiesto (conjunto.json), en variantes/<id>/,
 //          y apunta en variantes.json el tipo, el elemento y la huella de cada una. Con --check no
@@ -27,6 +31,14 @@
 //          pantalla tiene un `correcciones.css` a su lado, lo añade al final de su hoja de estilos. Con
 //          --dos-vistas guarda la disposición ancha y la estrecha en el mismo HTML, cada una visible en
 //          su ancho: para las aplicaciones que cambian de disposición con código y no solo con CSS.
+// measure  (UC-13002) pasa al revisor aislado por cada pantalla (limpias, variantes y anclas
+//          valoradas): una carpeta con nombre opaco por caso, las reglas de verify con sus capturas y el
+//          revisor con la CLI de Claude Code sin interfaz (lib/reviewer.mjs), o revisiones grabadas con
+//          --runner recorded. Apunta cada caso en results.jsonl y la medición en meta.json (modelo,
+//          rúbrica, encargo, fecha y tokens); es reanudable. Por defecto en mediciones/<fecha>-<modelo>.
+// report   las cifras de una medición (lib/metrics.mjs) en report.md y metricas.json: falsas alarmas,
+//          detección por tipo, reglas frente a revisor, acuerdo con las anclas y la comparación con la
+//          medición anterior (la carpeta hermana más reciente, o --previous). Lee adjudicacion.json.
 //
 // Sin dependencias: build y check solo usan Node. probe, capture y freeze usan el Playwright que se
 // les indique (--playwright o SPECBOX_PLAYWRIGHT), como verify.
@@ -373,6 +385,13 @@ function parseArgs(argv) {
     else if (a === '--wait') args.wait = Number(next());
     else if (a === '--min-limpias') args.minClean = Number(next());
     else if (a === '--min-anclas') args.minAnchors = Number(next());
+    else if (a === '--out') args.out = next();
+    else if (a === '--from') args.from = next();
+    else if (a === '--previous') args.previous = next();
+    else if (a === '--model') args.model = next();
+    else if (a === '--runner') args.runner = next();
+    else if (a === '--recorded') args.recorded = next();
+    else if (a === '--parallel') args.parallel = Number(next());
     else rest.push(a);
   }
   [args.command, args.target] = rest;
@@ -380,7 +399,26 @@ function parseArgs(argv) {
   return args;
 }
 
-const USAGE = 'Uso: node scripts/design-golden/golden.mjs build|check|probe|capture|freeze … (ver la cabecera del fichero)';
+const USAGE = 'Uso: node scripts/design-golden/golden.mjs build|check|probe|capture|freeze|measure|report … (ver la cabecera del fichero)';
+
+function engineVersion() {
+  const file = resolve(fileURLToPath(import.meta.url), '../../../ENGINE_VERSION.yaml');
+  return existsSync(file) ? (readFileSync(file, 'utf8').match(/^version:\s*"?([\w.-]+)"?/m) || [])[1] || null : null;
+}
+
+/** Calcula las cifras de una carpeta de medición y escribe report.md y metricas.json a su lado. */
+export async function writeReport(from, { set = DEFAULT_SET, previous } = {}) {
+  const { readResults } = await import('./lib/reviewer.mjs');
+  const { computeMetrics, findPrevious, renderReport, summary } = await import('./lib/metrics.mjs');
+  const meta = readJson(join(from, 'meta.json'));
+  const adjudicationPath = join(from, 'adjudicacion.json');
+  const adjudication = existsSync(adjudicationPath) ? readJson(adjudicationPath) : {};
+  const metrics = computeMetrics(readResults(from), loadSet(set).catalog, adjudication);
+  const prev = previous ? readJson(join(previous, 'metricas.json')) : findPrevious(from);
+  writeFileSync(join(from, 'report.md'), renderReport({ meta, metrics, previous: prev }));
+  writeFileSync(join(from, 'metricas.json'), JSON.stringify(summary(meta, metrics), null, 2) + '\n');
+  return { meta, metrics, previous: prev };
+}
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -452,6 +490,40 @@ async function main() {
     });
     console.log(`${group}/${args.id} · congelada en ${r.file} · ${r.bytes} bytes de HTML · ${r.recursos} recursos (${Math.round(r.peso_recursos / 1024)} KB)`);
     for (const aviso of r.avisos) console.log(`  · ${aviso}`);
+    return;
+  }
+  if (args.command === 'measure') {
+    const { cliRunner, measure, measureRules, recordedRunner } = await import('./lib/reviewer.mjs');
+    const kind = args.runner || 'cli';
+    if (!['cli', 'recorded'].includes(kind)) throw new Error(`--runner es cli o recorded, no «${kind}»`);
+    if (kind === 'recorded' && !args.recorded) throw new Error('--runner recorded necesita --recorded <carpeta con <id>.md>');
+    const loaded = loadSet(set);
+    buildVariants(set); // las variantes no se versionan: se generan antes de medir
+    const registry = readJson(join(loaded.dir, 'variantes.json'));
+    const label = kind === 'recorded' ? 'grabado' : (args.model || 'modelo-por-defecto');
+    const out = resolve(args.out || join(loaded.dir, 'mediciones', `${new Date().toISOString().slice(0, 10)}-${label.replace(/[^\w.-]+/g, '-')}`));
+    const pw = (await import('../../.claude/skills/design-review/scripts/verify.mjs')).loadPlaywright(playwright);
+    if (!pw) console.log('  · sin Playwright: el revisor trabaja sin capturas y no se miden las reglas (el informe lo dice)');
+    const r = await measure({
+      set: loaded, registry, out,
+      runner: kind === 'recorded' ? recordedRunner(resolve(args.recorded)) : cliRunner({ model: args.model }),
+      rules: pw ? (dir, caso) => measureRules(dir, { playwright, selector: caso.grupo === 'variante' ? caso.elemento : null }) : null,
+      only: args.ids.length ? args.ids : undefined,
+      parallel: Number.isFinite(args.parallel) ? args.parallel : 2,
+      meta: { modelo: args.model || null, runner: kind, engine: engineVersion() },
+      log: (line) => console.log(line),
+    });
+    const { metrics } = await writeReport(out, { set });
+    console.log(`medición en ${out} · ${r.meta.casos.total} casos · ${r.meta.tokens.total.toLocaleString('es-ES')} tokens`);
+    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
+    return;
+  }
+  if (args.command === 'report') {
+    if (!args.from) throw new Error('report necesita --from <carpeta de la medición>');
+    const from = resolve(args.from);
+    const { metrics, previous } = await writeReport(from, { set, previous: args.previous ? resolve(args.previous) : undefined });
+    console.log(`informe en ${join(from, 'report.md')}${previous ? ` · comparado con la medición del ${previous.meta.fecha.slice(0, 10)}` : ' · primera medición'}`);
+    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
     return;
   }
   throw new Error(USAGE);

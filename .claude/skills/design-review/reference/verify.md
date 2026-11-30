@@ -77,26 +77,10 @@ cada cifra de esa lista es un defecto del criterio 1 hasta que alguien diga de d
 ## 2. Revisar, en un subagente aislado
 
 Quien diseñó no se revisa. Lanza un subagente (herramienta Agent) **sin** el razonamiento ni la
-conversación de quien diseñó, con este encargo:
-
-```text
-Revisa una pantalla. No la has diseñado y no tienes que defenderla. No edites ningún fichero.
-
-Lee, en este orden:
-1. El brief: doc/design/{feature}/{pantalla}.brief.md (y .direction.md si existe).
-2. La rúbrica: <skill>/reference/rubric.md, con <skill>/reference/defaults.md y surfaces.md.
-3. Las capturas: <dir>/{pantalla}-1440.png y <dir>/{pantalla}-390.png. Míralas enteras.
-4. Las mediciones y los hallazgos: <dir>/{pantalla}-verify.json.
-5. El código de la pantalla: <rutas>.
-
-Los hallazgos del JSON son mediciones: confírmalos en la captura o en el código. Si el brief
-justifica uno, dilo y no lo penalices. Una cifra, fila o función que no sale del brief ni del PRD
-es un defecto del criterio 1.
-
-Devuelve exactamente el formato de rubric.md (tabla de 8 criterios, total y veredicto, defectos
-por severidad) y, al final, «Tres problemas prioritarios»: los tres arreglos que más subirían
-la pantalla, cada uno con su ubicación y en una frase.
-```
+conversación de quien diseñó, con el encargo de [reviewer-brief.md](reviewer-brief.md): el texto
+entre sus marcas, con los huecos cambiados por las rutas de esta pantalla (la tabla del mismo fichero
+dice cuáles). Es el mismo texto con el que se mide al revisor en el conjunto dorado; no lo copies aquí
+ni lo reescribas al lanzarlo.
 
 ## 3. Escribir `{pantalla}.verify.md`
 

@@ -1584,8 +1584,9 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
 
 ### 6.5.3 Revisar en un subagente aislado
 
-Lanzar el revisor con el encargo de `design-review/reference/verify.md` (brief, rúbrica, capturas,
-JSON y código), sin el razonamiento de quien implementó. Cada hallazgo de las reglas que el revisor
+Lanzar el revisor con el encargo de `design-review/reference/reviewer-brief.md` (brief, rúbrica,
+capturas, JSON y código; el mismo texto con el que se mide al revisor en el conjunto dorado), sin el
+razonamiento de quien implementó. Cada hallazgo de las reglas que el revisor
 confirme va a la tabla de defectos con su ubicación. Escribir
 `doc/design/{feature}/{pantalla}.verify.md` con la plantilla de la referencia.
 

@@ -49,6 +49,54 @@ Playwright que se les indique (`--playwright <ruta>` o `SPECBOX_PLAYWRIGHT`), co
 | `probe [id…]` | Abre cada variante en un navegador y apunta si el defecto se ve y qué reglas saltan de más. |
 | `capture <id>` | Mide una pantalla con las reglas y, si es limpia, guarda sus dos capturas. |
 | `freeze <URL o fichero> --id <id>` | Congela una página en `pantalla.html` y `recursos/`. |
+| `measure [id…] [--model <modelo>]` | Pasa al revisor aislado por cada caso y escribe la medición y su informe (ver «Medir al revisor»). |
+| `report --from <carpeta>` | Vuelve a calcular el informe de una medición, por ejemplo después de adjudicar los dudosos. |
+
+## Medir al revisor (UC-13002)
+
+`measure` recorre las 12 limpias, las 24 variantes y las anclas valoradas. Por cada caso:
+
+1. Prepara una carpeta con nombre opaco (`caso-<huella>/`) con lo mismo que recibe un revisor de
+   verdad: `pantalla.html` con sus recursos, `brief.md` y la rúbrica (`rubric.md`, `defaults.md` y
+   `surfaces.md`). Ni el manifiesto, ni el tipo de defecto, ni el nombre de la pantalla. Las carpetas
+   van fuera del repositorio (en la carpeta temporal del sistema; la orden dice dónde), para que ni la
+   ruta ni git le digan al revisor que lo están midiendo.
+2. Pasa `verify` (las reglas medidas): deja las capturas y `pantalla-verify.json` en esa carpeta.
+3. Lanza al revisor con la CLI de Claude Code sin interfaz, dentro de la carpeta: `claude -p` con el
+   encargo de `.claude/skills/design-review/reference/reviewer-brief.md` (el mismo que usan
+   `/design-review` y `/implement`), solo `Read`, `Grep` y `Glob`, sin ajustes ni MCP del proyecto y sin
+   guardar la sesión.
+4. Lee de la revisión el veredicto, el total, las notas y los defectos, y lo apunta en `results.jsonl`
+   con el modelo, los tokens, el coste y los segundos.
+
+Es reanudable: una segunda ejecución sobre la misma carpeta solo mide lo que falta o falló. Con
+`--runner recorded --recorded <carpeta>` usa revisiones ya guardadas (`<id>.md`) en lugar de la CLI: es
+lo que usan las pruebas, y la vía para medir con subagentes de la sesión.
+
+La medición queda en `mediciones/<fecha>-<modelo>/` (o en `--out`):
+
+| Fichero | Qué es |
+|---|---|
+| `meta.json` | fecha, modelo del revisor, huella de la rúbrica y del encargo, versión del engine, tokens, coste y tiempo |
+| `results.jsonl` | una línea por caso: veredicto, total, notas, defectos, reglas que saltaron y consumo |
+| `revisiones/<id>.md` | la revisión tal como la escribió el revisor |
+| `report.md` y `metricas.json` | el informe y sus cifras (las lee la medición siguiente para compararse) |
+| `adjudicacion.json` | lo escribe una persona: `{"<variante>": "detectado" \| "no detectado"}` para los dudosos |
+
+**El informe** da las tres cifras con su número sobre el total: falsas alarmas (limpias sin
+«Approve»), defectos inyectados que señala el revisor por tipo (con y sin los dudosos) y coincidencias
+con las anclas («excelente» = Approve, «aceptable» = Needs changes, «mala» = Block), más cuántos pares
+de anclas ordena igual que el propietario. Para cada tipo dice si el defecto lo detectan las reglas, el
+revisor, los dos o ninguno, y termina con una tabla que compara con la medición anterior.
+
+**Cómo se decide si el revisor vio el defecto.** Sin otro modelo que juzgue: un defecto de la revisión
+(o uno de sus «Tres problemas prioritarios») tiene que nombrar el tipo (sus palabras clave) y el
+elemento (su id, sus clases o su texto visible). Si nombra solo una de las dos cosas, si la revisión de
+la pantalla limpia ya decía lo mismo o si no hay revisión de la limpia con la que comparar, queda
+**dudoso** y lo adjudica una persona. La cifra inyectada no está en el brief ni en la pantalla limpia:
+una larga («19.204», «2.400 €») basta con que la nombre como cifra; una corta tiene que ir con su
+palabra («4 preguntas», «Faltan 37»). Un número de línea, un rango o una medida («l.37», «3–4 px») no
+cuenta.
 
 ## Cómo se hizo cada cosa
 

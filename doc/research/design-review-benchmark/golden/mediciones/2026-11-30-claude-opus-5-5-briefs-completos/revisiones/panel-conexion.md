@@ -1,0 +1,37 @@
+## Revisión: «Cómo se conecta SpecBox» (Inform, se juzga como superficie **Read**)
+
+**Mediciones confirmadas.** No hay desbordamiento a ningún ancho: `scrollWidth` 390/390 y 1440/1440, y lo veo igual en las dos capturas. El JSON no trae hallazgos. Las cifras que aparecen (1–4, 90, 14, 60 y «cinco») salen todas del brief. Contraste medido a mano: el cuerpo `--ink-700 #55585e` sobre `#fff` da 7,1:1, sobre los chips `#efeeeb` da 6,1:1, y el aviso `ink-900` sobre `#fbf0dc` supera AA de sobra. Todo el `<body>` está en la línea 154, así que cito por clase.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 3 | El texto visible coincide palabra por palabra con el brief. Pero el `<head>` (l. 9-32) es el de la landing y afirma funciones que no salen del brief: «Torre de control del motor agéntico», «Observa cada UC, cada claim, cada PR en tiempo real», «MCP-ready, Postgres native, sin vendor lock-in». Además, `og:url` apunta a `/`. Visualmente, nada cuenta el recorrido de la identidad: es una rejilla de tarjetas que serviría para cualquier guía. |
+| 2 | Jerarquía | 3 | Las preguntas 1 y 3 se contestan rápido: entrada, «Los cuatro pasos» y «Las dos formas» se ven a 1440 en el primer viewport. La pregunta 2 («¿dónde se guarda y cuánto dura?») queda enterrada en 6 líneas de prosa de la tarjeta 2 (captura 1440, y≈290-400): 90 días, 14 días, cinco dispositivos y 60 días van en el mismo párrafo. Los títulos de paso (h3) tienen el tamaño del cuerpo. |
+| 3 | Tells | 4 | Uno sin justificar: tarjetas idénticas (título y texto) como estructura de la página, en `ol.grid.sm:grid-cols-2` y en los dos `div.rounded-lg.border` de «formas» (l. 154). La numeración 1–4 sí está justificada porque es una secuencia del brief. La `→` de «Perfil → Dispositivos conectados» también viene del brief, es una ruta de menú. El aviso lleva borde de 1 px en todo el contorno, no un borde lateral. |
+| 4 | Tipografía | 2 | IBM Plex Sans + Plex Mono es una elección deliberada y coherente con el sistema, y no hay mayúsculas. Pero incumple las dos reglas de Read. El cuerpo va a 14 px (`text-body-md`) cuando Read pide unos 16. La medida, con `max-w-3xl` (768 px), llega a unos 115-120 caracteres por línea en la entrada, en las tarjetas a ancho completo y en las dos secciones finales (captura 1440, y≈136, 673, 910, 1020), cuando el máximo es 75. En la escala, h2 tiene 24 px y h3 baja a 14 px semibold: el salto es demasiado grande. |
+| 5 | Color | 4 | Paleta monocroma comprometida con el sistema y un solo color con significado: el ámbar `warning` del aviso. El contraste es AA en todo. Pegas: los neutros fríos de la tinta (`#55585e`) chocan un poco con el papel cálido (`#f7f6f4`), y `--accent` = `--ink-900` deja el enlace «English» del mismo color que el texto. |
+| 6 | Estados y acabado | 4 | `:focus-visible` está definido globalmente para `a[href]`, y en táctil hay 44 px con `@media (pointer: coarse)` (l. 146). El estado de error del brief («La conexión… ha terminado») está en su sitio y dice cómo recuperarse. Pegas: «English» mide unos 20 px de alto en escritorio (por debajo de 40 px) y solo cambia al pasar el ratón. Ni el logo ni el enlace tienen `:active`. |
+| 7 | Responsive | 5 | A 390 px no hay scroll horizontal (medido). La rejilla pasa a una columna, los chips de código parten bien de línea y a 390 px la medida queda en unos 45 caracteres. La cabecera sigue siendo usable. |
+| 8 | Movimiento | 4 | La pantalla no tiene ninguna animación y `prefers-reduced-motion` lo anula todo (l. 138, final). Pero el `body` anima `background-color`/`color` (l. 138, regla `body{…transition:…}`): no es `transform` ni `opacity`, aunque es del sistema y casi nunca se dispara. El bucle `.sb-pulse` está definido pero no se usa. |
+
+**Total: 29/40 · Veredicto: Needs changes**
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Media | `<head>`, l. 9-32 | `title`, `description`, `og:*` y `twitter:*` son los de la landing. Prometen funciones que no salen del brief («Postgres native», «sin vendor lock-in», «cada UC, cada claim, cada PR»). La pestaña no nombra esta página y `og:url` = `/`. | Poner de título «Cómo se conecta SpecBox», la entrada del brief como descripción y la URL de esta página. Si no se conoce, usar `[DATO REAL: URL pública de la página]`. |
+| Media | `article.max-w-3xl` y todos los `p.text-body-md` (l. 154). Captura 1440: entrada, tarjetas de «formas», «ha terminado» y «Gestionar» | La columna de lectura mide unos 115-120 caracteres por línea con el cuerpo a 14 px, y Read pide 60-75 caracteres con unos 16 px. | Pasar la prosa a `text-body-lg` (16/24) y limitar los párrafos a `max-w-(--prose-max)`, el token de 65ch que ya existe. |
+| Media | Tarjeta «2. Token en el almacén seguro» (captura 1440, y≈290-400) | La respuesta a la segunda pregunta del brief (dónde vive el token, 90 días, renovación 14 días antes, cinco dispositivos, 60 días sin uso) es un bloque de prosa sin nada para escanear. | Dejar la frase del almacén y poner debajo esas cuatro condiciones como lista corta (`<dl>` o `<ul>`), con las mismas palabras del brief y sin añadir datos. |
+| Baja | `h3.font-semibold` de pasos y formas (l. 154) | Los h3 heredan 14 px, el tamaño del cuerpo, y el salto desde el h2 de 24 px es brusco. | Aplicar `text-display-sm` (17/24) a los h3. |
+| Baja | `ol.grid.gap-3.sm:grid-cols-2` (l. 154) | Una secuencia en rejilla 2×2 de tarjetas idénticas (es un tell) rompe el orden de lectura del recorrido. La tarjeta 1 se estira hasta la altura de la 2 y queda un hueco vacío (captura 1440, y≈360-417). | Quitar `sm:grid-cols-2` para que los cuatro pasos vayan en una sola columna dentro de la medida de lectura. |
+| Baja | Enlace «English» (cabecera, l. 154) | Es del mismo color que el texto, no lleva subrayado hasta el hover y mide unos 20 px de alto en escritorio. | Añadir `underline underline-offset-2` y `inline-flex items-center min-h-10`. |
+| Baja | `code` en «Perfil → Dispositivos conectados» y «Avanzado» (l. 154) | Se usa monoespaciada para etiquetas de interfaz que no son código ni comandos. | Reservar `code` para `npx specbox login` y el comando de la paleta, y poner las rutas del panel en `font-medium text-ink-900`. |
+| Baja | Regla `body{transition:background-color…, color…}` (l. 138) | Anima propiedades que no son `transform` ni `opacity`. | Quitar la transición del `body`, o justificar por escrito que es solo para el cambio de tema. |
+
+Nota: los dos bloques `vista-ancha`/`vista-estrecha` duplican `id="root"`, `steps`, `ways`… (l. 153-159). Parece cosa de la captura congelada y no lo penalizo, pero en producción esos `aria-labelledby` tienen que apuntar a ids únicos.
+
+## Tres problemas prioritarios
+
+1. **Medida y tamaño de lectura** (`article.max-w-3xl` y los `p.text-body-md`, l. 154): poner la prosa a 16 px y limitarla a 65ch para que la página se lea como Read.
+2. **La respuesta a «¿dónde se guarda y cuánto dura?»** (tarjeta «2. Token en el almacén seguro»): sacar las condiciones de 90/14/60 días y cinco dispositivos a una lista corta con el texto literal del brief.
+3. **Metadatos de otra página** (`<head>`, l. 9-32): cambiar título, descripción y `og:url` por los de esta página y quitar las afirmaciones que no salen del brief.

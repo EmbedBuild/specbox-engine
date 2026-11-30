@@ -15,6 +15,8 @@
 
 ## Falsas alarmas
 
+Defectos de severidad alta que el revisor ve en las limpias: 21; de ellos, 18 citan el brief.
+
 | Pantalla limpia | Veredicto | Total |
 |---|---|---|
 | participantes | Needs changes | 30/40 |
@@ -113,6 +115,8 @@ Una variante cuenta para el revisor solo si queda «detectada»; las dudosas, no
 | Falsas alarmas | — | 12/12 (100 %) |
 | Detección | — | 16/24 (66,7 %) |
 | Anclas | — | 2/7 (28,6 %) |
+| Pantallas y briefs (huella) | — | — |
+| Defectos altos en limpias que citan el brief | — | 18 de 21 |
 | Tokens | — | 8.585.535 |
 
 Es la primera medición: no hay otra con la que comparar.

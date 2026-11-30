@@ -21,6 +21,9 @@
     "nota_vista_congelada": {
       "sha256": "e2f834c4021c3fda6b24d3b9972d9905f22ad8868ac88a887e489aa5762f8b0b"
     },
+    "conjunto": {
+      "sha256": "7882f6ff9445964f5b238dcf45a546ecc48500f5f363068abfef3d60d409c1d4"
+    },
     "engine": "6.49.0",
     "tokens": {
       "input": 66623,
@@ -56,6 +59,10 @@
       "n": 9,
       "de": 16,
       "pct": 56.3
+    },
+    "altas_limpias": {
+      "total": 21,
+      "citan_brief": 18
     }
   },
   "por_tipo": [

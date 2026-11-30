@@ -1,0 +1,35 @@
+He leído y comprobado el brief, la rúbrica (con defaults.md y surfaces.md), las dos capturas, el JSON y el HTML. El JSON no trae hallazgos y lo confirmo: `scrollWidth` es 390 y 1440, y ninguna captura tiene scroll horizontal. Pero el `area-pulsacion: 0` solo es cierto con puntero táctil (`pantalla.html:107-110`). En escritorio hay controles por debajo de 40 px (defecto 3). Todo el marcado está en una sola línea, `pantalla.html:112`; el CSS va de la 106 a la 111.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 4 | Todo lo visible sale del brief: los textos de cabecera, portada, las tres tarjetas y el pie, en su orden. Contesta las dos preguntas con la copy del producto («Te responde Marta Robledo»). El icono de tema y la hamburguesa no salen en la lista del brief, pero entran en «cabecera común del site» y no los penalizo. Defecto: la `meta description` (`:2`) se inventa un público («agencias, equipos y fundadores») que el brief no da. Además, la composición (eyebrow, titular, correo y tres tarjetas) valdría para la página de contacto de cualquier producto. |
+| 2 | Jerarquía | 3 | Las preguntas se contestan en segundos y el correo es la acción más visible de la portada. Pero el h2 compite con el h1, o lo supera. A 1440 el h1 «Hablemos.» mide 48 px, y el h2 «Para todo lo demás.» y el correo miden 44 px cada uno. A 390 el h1 mide 30 px y el h2 y el correo, 32 px: la sección secundaria pesa más que el titular. En la cabecera, «Contacto» no marca que es la página actual. |
+| 3 | Tells | 3 | Hay dos tells sin justificar. (a) Monoespaciada como disfraz técnico en los eyebrows «Contacto» y «Otros canales» (`font-mono text-data-md`, `:112`): el texto sí sale del brief, pero no son código ni datos. (b) Tres tarjetas idénticas (título, texto y botón) como estructura de la sección de canales. El desenfoque de la cabecera (`backdrop-blur-md`) no cuenta, porque es una cabecera fija con contenido debajo. La raya del © sale del brief y tampoco cuenta. |
+| 4 | Tipografía | 3 | IBM Plex Sans + Mono es una elección deliberada y no está en la lista de defaults. Fallan tres cosas: la escala invertida a 390 (h1 < h2), la mono en etiquetas que no son datos, y la medida de la entradilla. Esa entradilla va a 20 px con `max-w-[40em]` (~800 px) y da unos 87 caracteres por línea a 1440, por encima de 75. No hay cifras que necesiten `tabular-nums`, salvo «2026», y no hay mayúsculas forzadas. |
+| 5 | Color | 4 | Los neutros están entonados en cálido (`#121315` / `#f2f1ee`, `:106`) y la paleta es coherente con el sistema del site. Contraste: cuerpo `#a7a9ae` sobre `#121315` ≈ 7,9:1 y texto `#8e9197` ≈ 5,9:1, AA de sobra. No hay placeholders. En una página Persuade no hay ningún color que signifique algo: es correcto, pero no se compromete. |
+| 6 | Estados y acabado | 3 | `.sb-btn` define hover, `focus-visible` y `disabled` (`:106`), y `:active` está en `:111`. Una página de contacto no necesita estados de vacío, carga ni error. Lo que falla: en escritorio, los enlaces de navegación miden ~20 px de alto, «EN» ~24 px, el botón de tema 36 px y los enlaces del pie ~18 px, todos por debajo de 40. Los radios no son concéntricos: la tarjeta tiene 10 px con `p-7`, y el botón 6 px. El botón de menú tiene `aria-label="Menu"` en inglés y le faltan `aria-expanded` y `aria-controls`. El botón de tema lleva `aria-pressed="true"` fijo. |
+| 7 | Responsive | 3 | No desborda (medido). Las tarjetas se apilan bien y el pie se reparte en varias líneas sin problema. Pero «Instalar», que el brief pone en la cabecera, desaparece por debajo de 640 px (`hidden sm:inline-flex`, `:112`), y `#mobile-menu` tampoco lo incluye: a 390 la función no existe. |
+| 8 | Movimiento | 4 | Solo hay transiciones de color, de 120 a 150 ms. No hay `transition: all` ni animación al cargar. `prefers-reduced-motion` anula las transiciones (`:106`). Pero los enlaces de navegación usan `transition-colors` con la curva por defecto `cubic-bezier(.4,0,.2,1)`, que es ease-in-out, no ease-out. Y animan color, no `transform` ni `opacity`. |
+
+**Total: 27/40 · Veredicto: Needs changes**
+
+No hay nada roto ni desbordado, y el brief se cumple. Lo que falla es la jerarquía, una función que se pierde en móvil y el acabado.
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Media | `:112`, `h2#channels-title` (`text-display-section-sm md:text-display-section`) | El h2 mide 32 px a 390 y el h1 30: la jerarquía se invierte. A 1440, h2, correo y h1 están casi al mismo tamaño (44/44/48). | Bajar el h2 a `text-display-lg md:text-display-xl` (24/30 px), para que el h1 y el correo manden. |
+| Media | `:112`, enlace «Instalar» (`hidden sm:inline-flex`) y `#mobile-menu` | A 390 la acción «Instalar» del brief no aparece en ningún sitio. | Añadir «Instalar» en `#mobile-menu` o dejarlo visible en la barra a 390. |
+| Media | `:112`, enlaces de navegación, «EN», botón de tema y `.sb-footer__link`; `:107-110` | Las áreas de pulsación miden entre 18 y 36 px en escritorio, porque la regla de 44 px solo se aplica con `pointer: coarse`. | Dar `min-height: 40px` (y `inline-flex` con `items-center`) a esos controles fuera de la media query. |
+| Baja | `:112`, eyebrows «Contacto» y «Otros canales» (`font-mono text-data-md`) | La monoespaciada se usa como disfraz técnico en etiquetas que no son código ni datos. | Mantener el texto y ponerlo en Plex Sans `text-label`. |
+| Baja | `:112`, enlace «Contacto» de la navegación | No se marca la página actual. | Añadir `aria-current="page"` y `text-ink-900`. |
+| Baja | `:112`, secciones con `max-w-6xl` frente a cabecera y pie con `max-w-7xl` | La columna de contenido arranca en x=184 y el logo y el pie en x=104: los bordes izquierdos no se alinean (captura de 1440). | Usar el mismo contenedor (`max-w-7xl px-6`) en las secciones, o en cabecera y pie. |
+| Baja | `:112`, entradilla (`text-display-md max-w-[40em]`) | Unos 87 caracteres por línea a 1440. | Reducir a `max-w-[32em]` para quedar en 65-75. |
+| Baja | `:2`, `meta description`, `og:description` y `twitter:description` | Copy sin fuente: «agencias, equipos y fundadores» no está en el brief. | Sustituirla por la frase del brief («Si construyes con agentes de código…»). |
+
+## Tres problemas prioritarios
+
+1. **La jerarquía de titulares** (`pantalla.html:112`, `h2#channels-title`): bajar el h2 a `text-display-lg md:text-display-xl`, para que «Hablemos.» y el correo dejen de competir con la sección secundaria, sobre todo a 390.
+2. **«Instalar» en móvil** (`pantalla.html:112`, `#mobile-menu` y la clase `hidden sm:inline-flex`): llevar el enlace al menú móvil o a la barra, porque a 390 la acción del brief desaparece.
+3. **Áreas de pulsación en escritorio** (`pantalla.html:107-110` y los controles de cabecera y pie en `:112`): sacar el mínimo de 40 px de la media query `pointer: coarse`, porque en escritorio la navegación, «EN», el tema y el pie miden entre 18 y 36 px.

@@ -98,3 +98,470 @@ Nombres de piloto y equipo **inventados**. Campeonato, circuito y categorías, r
 - Accesibilidad básica: contraste AA, foco visible y etiquetas en los botones de icono.
 - Nada de texto de relleno (lorem ipsum) ni marcas inventadas tipo «Acme».
 - **El HTML no puede incluir ningún comentario ni texto que mencione qué skill o guía se ha usado.**
+
+## La pantalla, parte por parte
+
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
+
+- Saltar a la lista de participantes
+- PaddockManager
+- Viernes 8 de mayo de 2026, 09:40
+
+**Participantes**
+
+- Navarra I del ESBK 2026
+- Circuito de Navarra (Los Arcos), 8 y 9 de mayo
+- Buscar por piloto, dorsal o equipo
+- Importar Excel RFME
+- Imprimir PDF
+- Añadir participante
+
+**Faltan 25 por verificar**
+
+- 104 de 129 verificados (81 %). Pulsa una categoría para filtrar la lista.
+- Yamaha R7 Cup
+- faltan 6 de 29
+- ESBK Talent
+- faltan 4 de 25
+- PreTalent
+- faltan 3 de 14
+- Supersport 300
+- faltan 3 de 14
+- Sportbike
+- faltan 3 de 13
+- Superstock 1000
+- faltan 2 de 11
+- Superstock 600
+- faltan 2 de 10
+- Supersport
+- falta 1 de 9
+- Superbike
+- falta 1 de 4
+
+**3 filas del Excel no entraron**
+
+- Entraron 129 de las 132 filas de la RFME.
+- Daniel Escartín Moreno
+- Fila 46
+- Dorsal 52, categoría antigua «Supersport NG». Añadir participante
+- Álvaro Cifuentes Rey
+- Fila 88
+- Dorsal 33, Superstock 600. Falta la licencia. Añadir participante
+- Iker Valdemoro Sanz
+- Fila 131
+- Dorsal 7. Duplicada: ya está en la lista. Ver a Iker Valdemoro
+
+**Lista de participantes**
+
+- 9 de 129
+- Orden
+- Dorsal, de menor a mayor
+- Dorsal, de mayor a menor
+- Categoría
+- Todas las categorías
+- Yamaha R7 Cup
+- ESBK Talent
+- PreTalent
+- Supersport 300
+- Sportbike
+- Superstock 1000
+- Superstock 600
+- Supersport
+- Superbike
+- Mostrar
+- Todos
+- 129
+- Moto pendiente
+- 11
+- Equipo pendiente
+- 17
+- Para oficina
+- 8
+- Participantes de Navarra I. Pulsa un nombre para ver su ficha.
+- Dorsal Piloto y equipo Categoría y moto Licencia Box Moto verificada Equipo verificado Avisos
+- 7
+- Iker Valdemoro Sanz
+- Valdemoro Racing
+- Superbike
+- Honda CBR1000RR-R
+- Nacional 12
+- 08:15
+- 08:20
+- Sin avisos
+- 8
+
+**Mateo Rubial Gaspar**
+
+- Sin equipo
+- PreTalent
+- Beon (sin modelo)
+- Nacional Carpas Paddock
+- 09:12 Pendiente
+- Para oficina:
+- Casco sin QR FIM
+- 11
+- Adrián Sopeña Gil
+- Sopeña Competición
+- Supersport
+- Ducati Panigale V2
+- Nacional 9
+- 08:05
+- 08:11
+- Sin avisos
+- 15
+- Lucía Arranz Peñalver
+- Arranz Academy
+- ESBK Talent
+- Honda NSF250R
+- Nacional 25
+- 08:31
+- 08:35
+- Nota:
+- Menor de edad (14 años)
+- 21
+- Hugo Cebrián Montaner
+- Montaner Junior Team
+- Yamaha R7 Cup (Rookie)
+- Yamaha R7
+- Nacional Carpas Yamaha R7 Pendiente Pendiente
+- Para oficina:
+- Moto sin pegatina
+- Nota:
+- Dorsal 21 también en Sportbike (válido)
+- 21
+- Pau Ferrandis Llobet
+- Llobet Motorsport
+- Sportbike
+- Kawasaki Ninja 400
+- Provisional 14
+- 09:05 Pendiente
+- Para oficina:
+- Licencia provisional
+- 39
+- Bruno Lavín Ortuño
+- Team Ortuño SBK
+- Superstock 1000
+- BMW M1000RR
+- Nacional 21 Pendiente
+- 08:42
+- Nota:
+- En la prueba anterior corría en Superbike
+- 44
+- Nerea Olmedilla Ruiz
+- Olmedilla Racing
+- Supersport 300
+- «SIN MARCA» en el Excel
+- Nacional 18 Pendiente
+- 09:30
+- Para oficina:
+- Marca y modelo por completar
+- 67
+- Théo Marchandeau
+- Équipe Lumière
+- Superstock 600
+- Yamaha R6
+- FFM (Francia) 3
+- 08:58 Pendiente
+- Para oficina:
+- Licencia extranjera (FFM)
+- Mostrar los 120 restantes
+- Dorsal
+- 8
+
+**Mateo Rubial Gaspar**
+
+- PreTalent
+
+**Verificaciones**
+
+- Moto
+- Hoy, 8 de mayo, 09:12
+- Equipo
+- Pendiente
+
+**Ficha**
+
+- Moto
+- Beon (sin modelo)
+- Equipo
+- Sin equipo
+- Box
+- Carpas Paddock
+- Licencia
+- Nacional
+- País
+- España
+
+**Casco**
+
+- Pegatina
+- Se pone al verificar el equipo
+- QR FIM
+- No tiene
+
+**Avisos de oficina**
+
+- Para oficina:
+- El casco no tiene QR FIM.
+- Nota:
+- Corre sin equipo.
+- Editar participante
+- Asignar box
+
+**Otros estados de la lista**
+
+- Así se ve la lista cuando una búsqueda no encuentra a nadie, mientras carga y si falla la importación.
+- Sin coincidencias
+- Ningún participante coincide con «Martínez» en Superbike.
+- Busca por dorsal o por otra parte del nombre, o quita el filtro de categoría.
+- Quitar búsqueda y filtros
+- Cargando
+- Cargando participantes
+- Mostrar los 120 restantes
+- Error al importar
+- No se ha podido importar el Excel
+- Al archivo «inscritos_navarra_I.xlsx» le falta la columna Licencia. La lista sigue con la importación anterior.
+- Descarga de nuevo el Excel de inscritos de la RFME con todas sus columnas e impórtalo otra vez.
+- Importar Excel RFME
+
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+- Saltar a la lista de participantes
+- PaddockManager
+- Viernes 8 de mayo de 2026, 09:40
+
+**Participantes**
+
+- Navarra I del ESBK 2026
+- Circuito de Navarra (Los Arcos), 8 y 9 de mayo
+- Buscar por piloto, dorsal o equipo
+- Importar
+- Imprimir PDF
+- Añadir participante
+
+**Faltan 25 por verificar**
+
+- 104 de 129 verificados (81 %). Pulsa una categoría para filtrar la lista.
+- Yamaha R7 Cup
+- faltan 6 de 29
+- ESBK Talent
+- faltan 4 de 25
+- PreTalent
+- faltan 3 de 14
+- Supersport 300
+- faltan 3 de 14
+- Sportbike
+- faltan 3 de 13
+- Superstock 1000
+- faltan 2 de 11
+- Superstock 600
+- faltan 2 de 10
+- Supersport
+- falta 1 de 9
+- Superbike
+- falta 1 de 4
+
+**3 filas del Excel no entraron**
+
+- Entraron 129 de las 132 filas de la RFME.
+- Daniel Escartín Moreno
+- Fila 46
+- Dorsal 52, categoría antigua «Supersport NG». Añadir participante
+- Álvaro Cifuentes Rey
+- Fila 88
+- Dorsal 33, Superstock 600. Falta la licencia. Añadir participante
+- Iker Valdemoro Sanz
+- Fila 131
+- Dorsal 7. Duplicada: ya está en la lista. Ver a Iker Valdemoro
+
+**Lista de participantes**
+
+- 9 de 129
+- Orden
+- Dorsal, de menor a mayor
+- Dorsal, de mayor a menor
+- Categoría
+- Todas las categorías
+- Yamaha R7 Cup
+- ESBK Talent
+- PreTalent
+- Supersport 300
+- Sportbike
+- Superstock 1000
+- Superstock 600
+- Supersport
+- Superbike
+- Mostrar
+- Todos
+- 129
+- Moto pendiente
+- 11
+- Equipo pendiente
+- 17
+- Para oficina
+- 8
+- Participantes de Navarra I. Pulsa un nombre para ver su ficha.
+- 7
+- Iker Valdemoro Sanz
+- Valdemoro Racing
+- Superbike
+- Honda CBR1000RR-R
+- Nacional
+- 12
+- 08:15
+- 08:20
+- 8
+
+**Mateo Rubial Gaspar**
+
+- Sin equipo
+- PreTalent
+- Beon (sin modelo)
+- Nacional
+- Carpas Paddock
+- 09:12
+- Pendiente
+- Para oficina:
+- Casco sin QR FIM
+- 11
+- Adrián Sopeña Gil
+- Sopeña Competición
+- Supersport
+- Ducati Panigale V2
+- Nacional
+- 9
+- 08:05
+- 08:11
+- 15
+- Lucía Arranz Peñalver
+- Arranz Academy
+- ESBK Talent
+- Honda NSF250R
+- Nacional
+- 25
+- 08:31
+- 08:35
+- Nota:
+- Menor de edad (14 años)
+- 21
+- Hugo Cebrián Montaner
+- Montaner Junior Team
+- Yamaha R7 Cup (Rookie)
+- Yamaha R7
+- Nacional
+- Carpas Yamaha R7
+- Pendiente
+- Para oficina:
+- Moto sin pegatina
+- Nota:
+- Dorsal 21 también en Sportbike (válido)
+- 21
+- Pau Ferrandis Llobet
+- Llobet Motorsport
+- Sportbike
+- Kawasaki Ninja 400
+- Provisional
+- 14
+- 09:05
+- Pendiente
+- Para oficina:
+- Licencia provisional
+- 39
+- Bruno Lavín Ortuño
+- Team Ortuño SBK
+- Superstock 1000
+- BMW M1000RR
+- Nacional
+- 21
+- Pendiente
+- 08:42
+- Nota:
+- En la prueba anterior corría en Superbike
+- 44
+- Nerea Olmedilla Ruiz
+- Olmedilla Racing
+- Supersport 300
+- «SIN MARCA» en el Excel
+- Nacional
+- 18
+- Pendiente
+- 09:30
+- Para oficina:
+- Marca y modelo por completar
+- 67
+- Théo Marchandeau
+- Équipe Lumière
+- Superstock 600
+- Yamaha R6
+- FFM (Francia)
+- 3
+- 08:58
+- Pendiente
+- Para oficina:
+- Licencia extranjera (FFM)
+- Mostrar los 120 restantes
+- Dorsal
+- 8
+
+**Mateo Rubial Gaspar**
+
+- PreTalent
+
+**Verificaciones**
+
+- Moto
+- Hoy, 8 de mayo, 09:12
+- Equipo
+- Pendiente
+
+**Ficha**
+
+- Moto
+- Beon (sin modelo)
+- Equipo
+- Sin equipo
+- Box
+- Carpas Paddock
+- Licencia
+- Nacional
+- País
+- España
+
+**Casco**
+
+- Pegatina
+- Se pone al verificar el equipo
+- QR FIM
+- No tiene
+
+**Avisos de oficina**
+
+- Para oficina:
+- El casco no tiene QR FIM.
+- Nota:
+- Corre sin equipo.
+- Editar participante
+- Asignar box
+- Volver a la lista
+
+**Otros estados de la lista**
+
+- Así se ve la lista cuando una búsqueda no encuentra a nadie, mientras carga y si falla la importación.
+- Sin coincidencias
+- Ningún participante coincide con «Martínez» en Superbike.
+- Busca por dorsal o por otra parte del nombre, o quita el filtro de categoría.
+- Quitar búsqueda y filtros
+- Cargando
+- Cargando participantes
+- Mostrar los 120 restantes
+- Error al importar
+- No se ha podido importar el Excel
+- Al archivo «inscritos_navarra_I.xlsx» le falta la columna Licencia. La lista sigue con la importación anterior.
+- Descarga de nuevo el Excel de inscritos de la RFME con todas sus columnas e impórtalo otra vez.
+- Importar Excel RFME
+
+**Notas sobre esta versión**
+
+- El buscador tiene como texto de ejemplo «Piloto, dorsal o equipo».

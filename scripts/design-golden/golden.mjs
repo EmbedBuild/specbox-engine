@@ -192,6 +192,12 @@ export function visibleText(html) {
 const PROFILE_RE = /https?:\/\/(?:[a-z]+\.)?(?:linkedin\.com\/(?:in|pub)\/|(?:twitter|x|instagram|facebook|threads)\.(?:com|net)\/(?!(?:share|sharer|intent|home)\b)|tiktok\.com\/@)[^\s"'<>)]+/gi;
 const MAILTO_RE = /mailto:([^"'?\s>]+)/gi;
 
+/** Las cifras visibles de una pantalla que no aparecen en su brief (como las cuenta verify: «4.800 €» → «4800€»). */
+export function figuresWithoutSource(html, brief) {
+  const inBrief = new Set(numbersIn(brief));
+  return numbersIn(visibleText(html)).filter((n) => !inBrief.has(n) && !inBrief.has(n.replace(/[%€]$/, '')));
+}
+
 /** Correos y teléfonos del texto visible, y perfiles personales y correos de los enlaces de una pantalla. */
 export function personalData(html) {
   const text = visibleText(html);
@@ -320,6 +326,12 @@ export function checkSet(setDir = DEFAULT_SET, { minClean = 12, minAnchors = 6, 
       for (const n of injected.filter((x) => known.has(x))) {
         errores.push(`limpias/${screen.id}: la cifra inyectada ${n} ya está en el brief o en la pantalla, así que tendría fuente`);
       }
+    }
+    // Una pantalla limpia no enseña ninguna cifra que su brief no recoja (UC-13004): si no, el revisor
+    // la castiga con razón (criterio 1 de la rúbrica) y la falsa alarma sería del conjunto.
+    if (existsSync(briefPath) && existsSync(htmlPath)) {
+      const missing = figuresWithoutSource(readFileSync(htmlPath, 'utf8'), readFileSync(briefPath, 'utf8'));
+      if (missing.length) errores.push(`limpias/${screen.id}: su brief no recoge ${missing.length} cifra${missing.length === 1 ? '' : 's'} que la pantalla enseña: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? '…' : ''}`);
     }
   }
 

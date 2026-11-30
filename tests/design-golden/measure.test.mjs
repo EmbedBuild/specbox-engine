@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseReview } from '../../scripts/design-golden/lib/parse-review.mjs';
 import {
-  CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
+  CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, screensFingerprint, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
 } from '../../scripts/design-golden/lib/reviewer.mjs';
 import { fakeRules, makeMiniSet, review } from './fixtures/mini-set.mjs';
 
@@ -104,7 +104,7 @@ test('AC-01 · la carpeta del revisor no dice qué pantalla es ni qué defecto l
   }
 });
 
-// contract: AC-01.pre1 AC-01.pre2 AC-01.post1 AC-01.post4 AC-06.pre1 AC-06.post1
+// contract: AC-01.pre1 AC-01.pre2 AC-01.post1 AC-01.post4 AC-06.pre1 AC-06.post1 AC-03.post1
 test('AC-01 · una orden recorre el conjunto y registra veredicto, nota y defectos de cada pantalla; reanuda sin repetir', async () => {
   const mini = makeMiniSet();
   try {
@@ -130,6 +130,10 @@ test('AC-01 · una orden recorre el conjunto y registra veredicto, nota y defect
     assert.equal(meta.engine, '6.49.0');
     // La nota de vista congelada va en el brief de cada caso y su huella, en meta.json.
     assert.equal(meta.nota_vista_congelada.sha256.length, 64);
+    // UC-13004 AC-03: la huella de las pantallas y los briefs que midió; cambia si cambia un brief.
+    assert.equal(meta.conjunto.pantallas_y_briefs, screensFingerprint(mini.set));
+    writeFileSync(join(mini.dir, 'limpias/pedidos/brief.md'), `${readFileSync(join(mini.dir, 'limpias/pedidos/brief.md'), 'utf8')}\nUna línea más.\n`);
+    assert.notEqual(screensFingerprint(mini.set), meta.conjunto.pantallas_y_briefs);
     // Reanudar: los casos ya medidos no se repiten.
     let calls = 0;
     const counting = async (args) => { calls++; return recordedRunner(mini.recorded)(args); };

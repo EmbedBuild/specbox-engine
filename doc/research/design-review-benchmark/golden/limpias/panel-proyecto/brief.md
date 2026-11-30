@@ -47,3 +47,198 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## La pantalla, parte por parte
+
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
+
+- SpecBox
+- Dashboard
+- Proyectos
+- Reservas
+- Actividad
+- Equipo
+- Glosario
+- SUPERADMIN
+- Adopción
+- Registro de SuperAdmin
+- Settings
+- T
+- Tina
+- SuperAdmin
+- Colapsar
+- Proyectos
+- ›
+
+**Portal de clientes**
+
+- Actualizado ahora
+- Qué es «En vivo»
+- Actualizar
+- Equipo (2)
+- Acme
+- Buscar…
+- ⌘K
+
+**Portal de clientes**
+
+- Pedidos, facturas e incidencias
+- El portal donde cada cliente consulta sus pedidos, sus facturas y el estado de sus incidencias.
+- ·
+- Acme/portal-clientes
+- 64 %
+- de los criterios de aceptación hechos
+- Qué es «Progreso (% de AC)»
+- US
+- 1/3
+- UC
+- 2/5
+- AC
+- 7/11
+- Todos
+- 5
+- Backlog
+- 1
+- En curso
+- 1
+- Revisión
+- 1
+- Hecho
+- 2
+- Qué es «Estados del trabajo»
+- ORDEN
+- Qué es «Orden del árbol»
+- Actividad
+- Recientes
+- Board
+- US-12
+- El cliente consulta sus pedidos
+- 2/2 UC
+- US-13
+- El cliente descarga sus facturas
+- 0/2 UC
+- US-14
+- El cliente abre una incidencia
+- 0/1 UC
+
+**SESIÓN**
+
+- Ninguna sesión trabajando ahora
+
+**ACTIVIDAD RECIENTE**
+
+- Qué es «Actividad»
+- hace 1 h
+- Ana
+- verificó
+- US-13
+- ›
+- UC-1302
+- Estado: hecho
+- Aviso de factura nueva por correo
+- hace 5 h
+- Ana
+- reservó
+- US-13
+- ›
+- UC-1302
+- Estado: reservada
+- Aviso de factura nueva por correo
+- hace 9 h
+- Tina
+- actualizó
+- US-13
+- ›
+- UC-1301
+- Estado: en curso
+- Facturas por año
+- hace 1 d
+- Tina
+- reservó
+- US-13
+- ›
+- UC-1301
+- Estado: reservada
+- Facturas por año
+- hace 1 d
+- Leo
+- completó
+- US-12
+- ›
+- UC-1202
+- Estado: hecho
+- Detalle de un pedido
+- hace 2 d
+- Leo
+- reservó
+- US-14
+- ›
+- UC-1401
+- Estado: reservada
+- Formulario de incidencia
+- SpecBox Cloud
+- Native Backend · Postgres
+
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+**Portal de clientes**
+
+- Pedidos, facturas e incidencias
+- 64 %
+- de los criterios de aceptación hechos
+- Qué es «Progreso (% de AC)»
+- US
+- 1/3
+- UC
+- 2/5
+- AC
+- 7/11
+
+**SESIÓN**
+
+- Ninguna sesión trabajando ahora
+- Todos
+- 5
+- Backlog
+- 1
+- En curso
+- 1
+- Revisión
+- 1
+- Hecho
+- 2
+- Qué es «Estados del trabajo»
+- ORDEN
+- Qué es «Orden del árbol»
+- Actividad
+- Recientes
+- Board
+- US-12
+- hecho
+- El cliente consulta sus pedidos
+- 2/2 UC
+- US-13
+- en curso
+- El cliente descarga sus facturas
+- 0/2 UC
+- US-14
+- backlog
+- El cliente abre una incidencia
+- 0/1 UC
+
+**ACTIVIDAD RECIENTE**
+
+- 6 eventos
+- Qué es «Actividad»
+- Dashboard
+- Proyectos
+- Actividad
+- Reservas
+- Más
+
+**Notas sobre esta versión**
+
+- En el móvil, la cabecera de la actividad del proyecto dice cuántos eventos enseña: «6 eventos».
+- El campo de filtro del árbol tiene como texto de ejemplo «US-01, UC-134, título…», y el de búsqueda de la cabecera, «Buscar».

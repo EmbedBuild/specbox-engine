@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "fecha": "2026-11-30T14:36:51.769Z",
+  "modelo_pedido": "claude-opus-5-5",
+  "runner": "cli",
+  "engine": "6.49.0",
+  "encargo": {
+    "fichero": "reference/reviewer-brief.md",
+    "sha256": "b375bede2afa5ca3270dd4698d9406863d5baa9ddc9a5afeb94c0ba18e6d3c11"
+  },
+  "rubrica": {
+    "ficheros": [
+      "rubric.md",
+      "defaults.md",
+      "surfaces.md"
+    ],
+    "sha256": "3840502aff2d7164b0fbe0ffccd92c9f7e6ab16483ccd4fe84c133018758d7d4",
+    "version": "3840502aff2d"
+  },
+  "nota_vista_congelada": {
+    "sha256": "e2f834c4021c3fda6b24d3b9972d9905f22ad8868ac88a887e489aa5762f8b0b"
+  },
+  "conjunto": {
+    "sha256": "47ebc8e166e1f37ead332f7d8894a3d0ec1412bec39417d29ee72874706de76a",
+    "pantallas_y_briefs": "6c4b9516f2ef6cafa64fb6de214f4af31eac9624366a66d767d903a89609ce61"
+  },
+  "modelos": [
+    "claude-opus-5-5"
+  ],
+  "casos": {
+    "total": 43,
+    "con_error": 0,
+    "sin_capturas": 0
+  },
+  "tokens": {
+    "input": 66735,
+    "output": 462971,
+    "cache_read": 8324834,
+    "cache_creation": 2040433,
+    "total": 10894973
+  },
+  "coste_usd": 27.24,
+  "segundos": 4471
+}

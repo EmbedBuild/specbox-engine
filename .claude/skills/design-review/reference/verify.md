@@ -155,8 +155,9 @@ informe se compara con la anterior: una medición hecha con otro modelo, otra r�
 vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo;
 en `/implement` es un subagente del modelo de la sesión, así que vale para ese modelo.
 
-**La medición vigente** es la primera, del 2026-11-30 con `claude-opus-5-5`
-(`doc/research/design-review-benchmark/golden/mediciones/2026-11-30-claude-opus-5-5/report.md` del
-engine): falsas alarmas en 12 de 12 limpias y detección de 16 de 24 defectos (22 de 24 con los
+**La medición vigente** es la segunda, del 2026-11-30 con `claude-opus-5-5` y los briefs del conjunto
+completados con lo que enseña la disposición ancha (`doc/research/design-review-benchmark/golden/mediciones/2026-11-30-claude-opus-5-5-briefs-completos/report.md`
+del engine): falsas alarmas en 12 de 12 limpias y detección de 17 de 24 defectos (22 de 24 con los
 dudosos). No cumple la regla, así que el veredicto sigue en aviso. El revisor encuentra los defectos,
-pero no aprueba ninguna pantalla limpia.
+pero no aprueba ninguna pantalla limpia: con los briefs completos ya no les ve defectos graves, pero
+siempre les pone defectos medios, y la rúbrica solo da «Approve» sin defectos altos ni medios.

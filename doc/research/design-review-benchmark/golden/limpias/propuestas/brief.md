@@ -73,3 +73,182 @@ Cualquier cifra de resultados que no venga de aquí va como marcador entre corch
 - Sin imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG.
 - Nada de texto de relleno (lorem ipsum) ni marcas inventadas tipo «Acme».
 - **El HTML no puede incluir ningún comentario ni texto que mencione qué skill o guía se ha usado.**
+
+## La pantalla, parte por parte
+
+Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+
+- Saltar al contenido
+- Propuestas
+- Pedir acceso anticipado
+- Envía la propuesta.
+- Mira qué se lee y cuándo se acepta.
+- Tu oferta deja de ser un PDF adjunto: es una página privada que tu cliente abre con un enlace y un PIN, sin crear cuenta. Tú ves cuántas veces la abre, dónde se detiene y si la acepta.
+- Pedir acceso anticipado
+- Ver cómo funciona
+- Acceso anticipado gratuito. Los precios aún no están decididos.
+- Para Taller Hermanos Ríos
+- Web de citas para el taller
+- Resumen
+- Una web para que vuestros clientes pidan cita sin tener que llamar al taller.
+- Alcance
+- Calendario de citas, recordatorios y un panel para organizar el trabajo del día.
+- Inversión
+- 4.800 €
+- Desglose por fases y forma de pago.
+- Aquí se frenó
+- 4 min 35 s
+- de los 9 min de lectura
+- Plazos
+- Fases de trabajo y fecha de entrega de cada una.
+- Condiciones
+- Validez de la oferta, garantía y propiedad del código.
+- La propuesta a Taller Hermanos Ríos con su lectura encima: abierta 3 veces, 9 min en total y sin aceptar todavía.
+
+**Cómo funciona**
+
+**Preparas la propuesta**
+
+- Resumen, alcance, inversión, plazos y condiciones. Se publica como página web y como PDF con el mismo contenido. Si te encaja, le añades una calculadora de retorno para que tu cliente pruebe con sus cifras.
+
+**La envías con enlace y PIN**
+
+- Mandas el enlace como siempre y el PIN de 4 cifras por otro canal, por WhatsApp o por teléfono. Tu cliente no crea ninguna cuenta.
+
+**Ves qué se lee y cuándo se acepta**
+
+- Cada apertura queda registrada con fecha, hora y dispositivo, y cada sección con su tiempo de lectura. Si tu cliente acepta online, lo ves en el panel.
+
+**Lo que ves tú**
+
+- Cada propuesta tiene su seguimiento: cuándo se abre, desde qué dispositivo, cuánto se lee cada sección y si se ha aceptado.
+- En el ejemplo, Taller Hermanos Ríos pasó más de la mitad de su lectura en la Inversión. Ya sabes de qué hablar cuando le llames.
+- Desde el mismo panel amplías la validez, generas un PIN nuevo o revocas el acceso.
+- Cambia el estado del ejemplo
+- Pendiente
+- Aceptada
+- Web de citas para el taller
+- Taller Hermanos Ríos
+- Importe
+- 4.800 €
+- Válida hasta
+- 5/11/2026
+- Lectura por sección
+- 9 min en total
+- Resumen
+- 1 min 05 s
+- Alcance
+- 2 min 10 s
+- Inversión
+- 4 min 35 s
+- Aquí se frenó: más de la mitad de la lectura.
+- Plazos
+- 50 s
+- Condiciones
+- 20 s
+- Aperturas
+- 3
+- lun. 5 oct.
+- 19:06
+- Portátil
+- mar. 6 oct.
+- 8:14
+- Móvil
+- jue. 8 oct.
+- 22:31
+- Portátil
+- Aceptación
+- Todavía no la ha aceptado. Cuando la acepte online, lo verás aquí.
+- Ampliar validez
+- Generar PIN nuevo
+- Revocar acceso
+- El seguimiento de la misma propuesta, tal como lo ves en el panel.
+
+**Lo que ve tu cliente**
+
+- Un enlace y un PIN. Nada de registrarse ni de recordar contraseñas: la propuesta se abre en el navegador, en el móvil o en el portátil.
+- Abre el enlace que le has mandado.
+- Escribe el PIN de 4 cifras que le has dado por WhatsApp o por teléfono.
+- Lee la propuesta por secciones y, si está de acuerdo, la acepta ahí mismo.
+- La propuesta también existe en PDF, con el mismo contenido que la página.
+- propuestas.embed.build
+- Te han enviado una propuesta
+- Web de citas para el taller
+- Para Taller Hermanos Ríos
+- Escribe el PIN de 4 cifras
+- 4
+- 8
+- Te lo han mandado por WhatsApp o por teléfono.
+- Abrir propuesta
+- Sin cuenta ni contraseña.
+- propuestas.embed.build
+- Web de citas para el taller
+- Resumen
+- Alcance
+- Inversión
+- Plazos
+- Condiciones
+- Inversión
+- 4.800 €
+- Diseño de la web y del calendario de citas
+- Recordatorios de cita para vuestros clientes
+- Panel para organizar el trabajo del taller
+- Aceptar propuesta
+- La misma propuesta en el móvil de tu cliente: primero el PIN, después la propuesta con su botón para aceptarla.
+
+**Preguntas frecuentes**
+
+**¿Mi cliente necesita cuenta?**
+
+- No. Abre la propuesta con el enlace y el PIN de 4 cifras que le mandas por WhatsApp o por teléfono. No se registra ni elige contraseña.
+
+**¿Puedo usar mi marca?**
+
+- La propuesta es tuya y tu cliente la recibe de ti. Qué se puede personalizar hoy, como el logo, los colores o el dominio: [DATO REAL]
+
+**¿Dónde están los datos y qué pasa con el RGPD?**
+
+- De tu cliente se registra cuándo abre la propuesta, desde qué tipo de dispositivo, cuánto tiempo lee cada sección y si la acepta. Dónde se alojan esos datos y cómo se cumple el RGPD: [DATO REAL]
+
+**¿Cuánto cuesta?**
+
+- Nada durante el acceso anticipado. Los precios todavía no están decididos, así que no hay ningún plan de pago que elegir.
+
+**¿Y si mi cliente prefiere un PDF?**
+
+- Cada propuesta tiene también su PDF, con el mismo contenido que la página.
+
+**¿Puedo cortar el acceso a una propuesta enviada?**
+
+- Sí. Puedes revocar el acceso, generar un PIN nuevo o ampliar la validez cuando lo necesites.
+
+**Pide acceso anticipado**
+
+- Propuestas todavía no está abierta a otros estudios. Si vendes proyectos a pymes y quieres probarla con tus próximas propuestas, déjanos tus datos y te escribimos.
+- Gratis durante el acceso anticipado. Los precios aún no están decididos.
+- Nombre
+- Email
+- A qué te dedicas
+- Diseño
+- Desarrollo
+- Marketing
+- Otra cosa
+- Pedir acceso anticipado
+- Tratamiento de tus datos: [DATO REAL]
+
+**Así responde el formulario**
+
+- Los tres mensajes que puede devolver al pulsar «Pedir acceso anticipado».
+- Enviado
+- Has pedido acceso anticipado
+- Te escribiremos a nombre@tuestudio.es con los siguientes pasos.
+- Email no válido
+- Email
+- nombre@tuestudio
+- Este email no es válido. Escríbelo completo, por ejemplo nombre@tuestudio.es.
+- Error de envío
+- No se ha podido enviar la solicitud.
+- Tus datos siguen en el formulario. Comprueba la conexión y vuelve a intentarlo.
+- Reintentar
+- Propuestas es una herramienta de embed.build, estudio de software de Jerez de la Frontera.
+- propuestas.embed.build

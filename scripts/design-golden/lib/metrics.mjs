@@ -29,6 +29,11 @@ export const fmt = (r) => (r && r.de ? `${r.n} de ${r.de} (${String(r.pct).repla
  * @param {object} catalog       defectos.json (para la regla que mide cada tipo)
  * @param {object} [adjudication] {variante: «detectado» | «no detectado»}, para los dudosos
  */
+function highDefects(screens) {
+  const high = screens.flatMap((r) => (r.defectos || []).filter((d) => d.severidad === 'alta'));
+  return { total: high.length, citan_brief: high.filter((d) => /\bbrief\b/i.test(d.texto || d.que || '')).length };
+}
+
 export function computeMetrics(results, catalog, adjudication = {}) {
   const byId = new Map(results.map((r) => [r.id, r]));
   const expectedRule = Object.fromEntries((catalog.defectos || []).map((d) => [d.id, d.regla_esperada || null]));
@@ -92,7 +97,14 @@ export function computeMetrics(results, catalog, adjudication = {}) {
   const falsas = ratio(alarms.length, cleanJudged.length);
   const deteccion = ratio(detTotal, judged.length);
   return {
-    falsas_alarmas: { ...falsas, pantallas: alarms.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })), limpias: clean.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })) },
+    falsas_alarmas: {
+      ...falsas,
+      pantallas: alarms.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })),
+      limpias: clean.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })),
+      // De los defectos de severidad alta que el revisor ve en las limpias, cuántos citan el brief: si son
+      // muchos, la falsa alarma puede ser del conjunto (un brief que no recoge su pantalla), no del revisor.
+      altas: highDefects(cleanJudged),
+    },
     deteccion: { ...deteccion, con_dudosos: ratio(detTotal + dudTotal, judged.length), dudosos: dudTotal, por_tipo: porTipo, variantes: variants },
     anclas: { ...ratio(judgedAnchors.filter((a) => a.coincide).length, judgedAnchors.length), pares: ratio(concordant, comparable), detalle: anchors },
     aparte: {
@@ -140,7 +152,9 @@ export function renderReport({ meta, metrics, previous }) {
   L.push(`| Anclas en las que coincide con el propietario | ${fmt(m.anclas)}; pares en el mismo orden: ${fmt(m.anclas.pares)} | — |`, '');
   L.push(m.regla_bloqueo.cumple ? '**Cumple la regla**: el veredicto podría pasar a bloqueo.' : '**No cumple la regla**: el veredicto sigue en aviso.', '');
 
-  L.push('## Falsas alarmas', '', '| Pantalla limpia | Veredicto | Total |', '|---|---|---|');
+  const altas = m.falsas_alarmas.altas;
+  L.push('## Falsas alarmas', '', `Defectos de severidad alta que el revisor ve en las limpias: ${altas.total}; de ellos, ${altas.citan_brief} citan el brief.`, '');
+  L.push('| Pantalla limpia | Veredicto | Total |', '|---|---|---|');
   for (const r of m.falsas_alarmas.limpias) L.push(`| ${r.id} | ${r.veredicto || 'sin veredicto'} | ${r.total ?? '—'}/40 |`);
   L.push('');
 
@@ -180,6 +194,10 @@ export function renderReport({ meta, metrics, previous }) {
   L.push(`| Falsas alarmas | ${p ? pctCell(p.cifras.falsas_alarmas) : '—'} | ${pctCell(m.falsas_alarmas)} |`);
   L.push(`| Detección | ${p ? pctCell(p.cifras.deteccion) : '—'} | ${pctCell(m.deteccion)} |`);
   L.push(`| Anclas | ${p ? pctCell(p.cifras.anclas) : '—'} | ${pctCell(m.anclas)} |`);
+  const screens = (x) => (x?.conjunto?.pantallas_y_briefs ? x.conjunto.pantallas_y_briefs.slice(0, 12) : '—');
+  L.push(`| Pantallas y briefs (huella) | ${p ? screens(p.meta) : '—'} | ${screens(meta)} |`);
+  const altasCell = (a) => (a ? `${a.citan_brief} de ${a.total}` : '—');
+  L.push(`| Defectos altos en limpias que citan el brief | ${p ? altasCell(p.cifras.altas_limpias) : '—'} | ${altasCell(m.falsas_alarmas.altas)} |`);
   L.push(`| Tokens | ${p ? num(p.meta.tokens?.total) : '—'} | ${num(meta.tokens?.total)} |`);
   if (!p) L.push('', 'Es la primera medición: no hay otra con la que comparar.');
   L.push('');
@@ -195,8 +213,8 @@ export function renderReport({ meta, metrics, previous }) {
 export function summary(meta, metrics) {
   const strip = ({ n, de, pct }) => ({ n, de, pct });
   return {
-    meta: { fecha: meta.fecha, modelos: meta.modelos, modelo_pedido: meta.modelo_pedido, rubrica: meta.rubrica, encargo: meta.encargo, nota_vista_congelada: meta.nota_vista_congelada ?? null, engine: meta.engine, tokens: meta.tokens, coste_usd: meta.coste_usd },
-    cifras: { falsas_alarmas: strip(metrics.falsas_alarmas), deteccion: strip(metrics.deteccion), deteccion_con_dudosos: strip(metrics.deteccion.con_dudosos), anclas: strip(metrics.anclas), pares: strip(metrics.anclas.pares) },
+    meta: { fecha: meta.fecha, modelos: meta.modelos, modelo_pedido: meta.modelo_pedido, rubrica: meta.rubrica, encargo: meta.encargo, nota_vista_congelada: meta.nota_vista_congelada ?? null, conjunto: meta.conjunto ?? null, engine: meta.engine, tokens: meta.tokens, coste_usd: meta.coste_usd },
+    cifras: { falsas_alarmas: strip(metrics.falsas_alarmas), deteccion: strip(metrics.deteccion), deteccion_con_dudosos: strip(metrics.deteccion.con_dudosos), anclas: strip(metrics.anclas), pares: strip(metrics.anclas.pares), altas_limpias: metrics.falsas_alarmas.altas },
     por_tipo: metrics.deteccion.por_tipo,
     regla_bloqueo: metrics.regla_bloqueo,
   };

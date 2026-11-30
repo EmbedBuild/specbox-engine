@@ -44,6 +44,24 @@ export function rubricVersion(skillDir = SKILL_DIR) {
   return { ficheros: RUBRIC_FILES, sha256: sha256(texts.join('\n\u0000\n')) };
 }
 
+/**
+ * La huella de lo que lee el revisor del conjunto: la pantalla y el brief de cada limpia y de cada ancla
+ * (UC-13004). Dos mediciones con la misma huella midieron las mismas pantallas con los mismos briefs.
+ */
+export function screensFingerprint(set) {
+  const h = createHash('sha256');
+  for (const [group, screens] of [['limpias', set.clean], ['anclas', set.anchors]]) {
+    for (const s of [...screens].sort((a, b) => a.id.localeCompare(b.id))) {
+      for (const f of ['pantalla.html', 'brief.md']) {
+        const file = join(set.dir, group, s.id, f);
+        h.update(`${group}/${s.id}/${f}\n`);
+        if (existsSync(file)) h.update(readFileSync(file));
+      }
+    }
+  }
+  return h.digest('hex');
+}
+
 /** Un nombre de carpeta que no dice qué pantalla ni qué defecto lleva, ni que es una medición. */
 export const opaqueId = (id) => `pantalla-${sha256(`golden:${id}`).slice(0, 10)}`;
 
@@ -254,7 +272,10 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
     encargo: { fichero: 'reference/reviewer-brief.md', sha256: brief.sha256 },
     rubrica: { ...rubric, version: rubric.sha256.slice(0, 12) },
     nota_vista_congelada: note,
-    conjunto: { sha256: sha256(readFileSync(join(set.dir, 'conjunto.json'), 'utf8') + readFileSync(join(set.dir, 'variantes.json'), 'utf8')) },
+    conjunto: {
+      sha256: sha256(readFileSync(join(set.dir, 'conjunto.json'), 'utf8') + readFileSync(join(set.dir, 'variantes.json'), 'utf8')),
+      pantallas_y_briefs: screensFingerprint(set),
+    },
   };
   writeFileSync(metaPath, JSON.stringify(base, null, 2) + '\n');
 

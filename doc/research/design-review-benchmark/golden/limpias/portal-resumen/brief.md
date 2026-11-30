@@ -32,3 +32,54 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## La pantalla, parte por parte
+
+Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+
+- Embed Projects
+- v1.1.0
+- Inbox
+- 3
+- Mis proyectos
+- ADMINISTRACIÓN
+- Admin Dashboard
+- Usuarios
+- Proyectos
+- Audit Log
+- A
+- Ana Auditoría
+- Propietario
+- Mis proyectos
+- ACTIVO
+
+**Reforma de la sede**
+
+- Obra y mudanza de la oficina central.
+- Resumen
+- Roadmap
+- Actividad
+- Miembros
+- Configuracion
+- Progreso del Proyecto
+- 40%
+- 2 partidas
+- 2/5 ACs
+- Preguntas Pendientes
+- 0
+- dirigidas a ti
+- Decisiones Pendientes
+- 0
+- esperando tu voto
+
+**Actividad Reciente**
+
+- A
+- Ana Auditoría Plano definitivo aprobado por el cliente. Empezamos con la instalación eléctrica.
+- hace 60d
+- Ver toda la actividad
+
+**Notas sobre esta versión**
+
+- En esta versión (1.1.0, compilación de diseño del 2026-10-25) el portal se presenta como «Embed Projects» en su marca, su título y sus metas: es el nombre que tenía entonces. «SpecBox Projects» es el mismo producto.
+- La cuenta de la demostración tiene permisos de administración, así que la navegación enseña también la sección «Administración» (y, en el móvil, las pestañas «Admin» y «Usuarios») y la bandeja «Inbox» con sus mensajes sin leer.

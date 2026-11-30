@@ -31,3 +31,51 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## La pantalla, parte por parte
+
+Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+
+- SpecBox
+- English
+
+**Cómo se conecta SpecBox**
+
+- El servidor remoto de SpecBox solo habla con quien se identifica. Tu identidad viaja en un token que nadie tiene que ver ni copiar: lo obtiene tu dispositivo al iniciar sesión con GitHub, lo guarda el sistema y se renueva solo.
+
+**Los cuatro pasos**
+
+**1. Tu dispositivo**
+
+- Un dispositivo es un ordenador y un cliente MCP (Claude Code, Cursor…). Lo conectas iniciando sesión con GitHub desde la extensión de VSCode o desde la terminal.
+
+**2. Token en el almacén seguro**
+
+- El token queda en el almacén seguro del sistema (Llavero en macOS, almacén de credenciales en Windows, Secret Service en Linux). Caduca a los 90 días y el dispositivo lo renueva solo 14 días antes. Como mucho cinco dispositivos por cuenta; uno sin uso durante 60 días se desconecta solo.
+
+**3. Servidor remoto**
+
+- Cada conexión al servidor lleva el token. Con él, el servidor sabe quién eres durante toda la sesión; sin un token válido, rechaza la conexión.
+
+**4. Tu board**
+
+- El servidor solo te enseña los proyectos y el board de los que eres miembro. Lo de otras personas y organizaciones no existe para ti.
+
+**Las dos formas de conectarte**
+
+**Extensión de VSCode**
+
+- Ejecuta SpecBox: Iniciar sesión con GitHub desde la paleta de comandos. La extensión guarda el token, configura Claude Code y enseña en la barra de estado con qué cuenta estás conectado y cuándo caduca.
+
+**Terminal**
+
+- Ejecuta npx specbox login. Te mostrará un código; confírmalo en el navegador con tu cuenta de GitHub y el comando guarda el token y configura Claude Code por ti.
+
+**«La conexión desde este dispositivo ha terminado»**
+
+- Tu token caducó o fue revocado (por ti, por el administrador de tu organización o por seguridad). Vuelve a conectar el dispositivo con una de las dos formas de arriba: no hace falta pedir ni pegar ningún token.
+
+**Gestionar tus dispositivos**
+
+- En el panel, Perfil → Dispositivos conectados enseña cada dispositivo con su último uso y su caducidad, y te deja renombrarlo o desconectarlo; avisa cuando a alguno le quedan menos de 14 días y dice qué hacer. Para clientes que no saben iniciar sesión, Avanzado crea un token manual con la configuración exacta para cada cliente.
+- Nunca pegues un token en un chat ni se lo pases a una tool: si alguien te lo pide, no es SpecBox.

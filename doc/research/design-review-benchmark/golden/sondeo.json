@@ -2,7 +2,7 @@
   "version": 1,
   "variantes": {
     "panel-actividad--desbordamiento": {
-      "sha256": "4c602f6d432d82903503a82fa6c3b344dc2b5dac1cb78758e7c70344f2eeb775",
+      "sha256": "8650770acd5a2f713a9639daa4eff4cea559e65a1488b3185a6c2edce56e0273",
       "visible": [
         1440,
         390
@@ -12,7 +12,7 @@
       }
     },
     "panel-actividad--foco-no-visible": {
-      "sha256": "a1eab7bf1e895cb5498b26a39a4d035e8cdb8c9aa137546048fa057374379e74",
+      "sha256": "e4c4f064eed1c6a8aa5c20cca102dce32ac39e9fdbb63b2c1e6474a50001383f",
       "visible": [
         1440
       ],

@@ -47,3 +47,150 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## La pantalla, parte por parte
+
+Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+
+- SpecBox
+- Dashboard
+- Proyectos
+- Reservas
+
+**Actividad**
+
+- Equipo
+- Glosario
+- SUPERADMIN
+- Adopción
+- Registro de SuperAdmin
+- Settings
+- T
+- Tina
+- SuperAdmin
+- Colapsar
+
+**Actividad**
+
+- Acme
+- Buscar…
+- ⌘K
+
+**Actividad**
+
+- Pulso del equipo en todos los proyectos.
+- Foto a las 21:36
+- Qué es «Foto»
+- Exportar CSV
+- Proyecto
+- Todos
+- Actor
+- Todos
+- Ana
+- Tina
+- Leo
+- Acción
+- Qué es «Acción»
+- Todas
+- Criterio verificado
+- UC completada
+- UC editada
+- UC reservada
+- Desde
+- Hasta
+- Buscar
+- Hoy
+- 7 días
+- 30 días
+- 3
+- Eventos hoy
+- Qué es «Actividad»
+- 6
+- Esta semana
+- 3
+- Actores activos
+- portal-clientes
+- Proyecto más activo
+
+**HOY**
+
+- hace 1 h
+- Ana
+- verificó
+- UC-1302
+- en portal-clientes
+- Estado: hecho
+- Aviso de factura nueva por correo
+- hace 5 h
+- Ana
+- reservó
+- UC-1302
+- en portal-clientes
+- Estado: reservada
+- Aviso de factura nueva por correo
+- hace 9 h
+- Tina
+- actualizó
+- UC-1301
+- en portal-clientes
+- Estado: en curso
+- Facturas por año
+
+**AYER**
+
+- hace 1 d
+- Tina
+- reservó
+- UC-1301
+- en portal-clientes
+- Estado: reservada
+- Facturas por año
+- hace 1 d
+- Leo
+- completó
+- UC-1202
+- en portal-clientes
+- Estado: hecho
+- Detalle de un pedido
+
+**27 DE NOVIEMBRE**
+
+- hace 2 d
+- Leo
+- reservó
+- UC-1401
+- en portal-clientes
+- Estado: reservada
+- Formulario de incidencia
+
+**TENDENCIA**
+
+**Actividad por día**
+
+- 11/16
+- 11/18
+- 11/20
+- 11/22
+- 11/24
+- 11/26
+- 11/29
+- 0
+- 2
+- 4
+- 6
+- 8
+
+**Por tipo de acción**
+
+- reservó
+- verificó
+- actualizó
+- completó
+- SpecBox Cloud
+- Native Backend · Postgres
+- reservó
+
+**Notas sobre esta versión**
+
+- La gráfica «Actividad por día» cubre del 16 al 29 de noviembre: 2 eventos el 17, 1 el 18, 3 el 20, 4 el 21, 2 el 22, 1 el 27, 2 el 28 y 3 el 29; el resto de días, ninguno. Su eje va de 0 a 8.
+- El buscador sugiere «UC-809, actor…» como ejemplo, y el pie del panel dice «SpecBox Cloud · Native Backend · Postgres».

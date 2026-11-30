@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_SET, buildVariants, checkSet, externalLoads, personalData, visibleText } from '../../scripts/design-golden/golden.mjs';
+import { DEFAULT_SET, buildVariants, checkSet, externalLoads, figuresWithoutSource, personalData, visibleText } from '../../scripts/design-golden/golden.mjs';
 import { absolutizeCss, appendCss, freeze, mergeViews, pruneFontFaces } from '../../scripts/design-golden/lib/freeze.mjs';
 import { loadPlaywright } from '../../.claude/skills/design-review/scripts/verify.mjs';
 
@@ -25,7 +25,7 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const clean = readFileSync(join(repoRoot, 'tests/design-golden/fixtures/limpia.html'), 'utf8');
 const pw = loadPlaywright(process.env.SPECBOX_PLAYWRIGHT);
 const needsPlaywright = { skip: pw ? false : 'sin Playwright (SPECBOX_PLAYWRIGHT o el del proyecto)' };
-const BRIEF = `# Brief: pedidos de la semana\n\n${'Quien lleva la tienda mira cada lunes qué pedidos faltan por confirmar. '.repeat(4)}\n`;
+const BRIEF = `# Brief: pedidos de la semana\n\n${'Quien lleva la tienda mira cada lunes qué pedidos faltan por confirmar. '.repeat(4)}\n\nDatos: Horno Almenara, 1.240 €; Frutas del Guadalete, 860 €; total, 2.100 €.\n`;
 
 /** Un conjunto que cumple, con una pantalla limpia, dos variantes sondeadas y una ancla valorada. */
 function makeSet(change = () => {}) {
@@ -146,7 +146,11 @@ test('AC-05 · correos y teléfonos del texto visible, salvo los declarados con 
   );
   assert.deepEqual(personalData('<a href="https://x.com/intent/tweet?text=hola">Compartir</a> <a href="https://github.com/acme/app">Código</a>'), [], 'compartir o un repositorio no son un perfil personal');
   assert.doesNotMatch(visibleText('<p>uno</p><script>dos()</script><style>.tres{}</style><!-- cuatro -->'), /dos|tres|cuatro/);
-  const personal = (f, dir) => writeFileSync(join(dir, 'limpias/pedidos/pantalla.html'), html);
+  const personal = (f, dir) => {
+    writeFileSync(join(dir, 'limpias/pedidos/pantalla.html'), html);
+    // El brief recoge lo que la pantalla enseña, también el teléfono (UC-13004).
+    writeFileSync(join(dir, 'limpias/pedidos/brief.md'), `${BRIEF}\nContacto: compras@almenara.example, 612 345 678.\n`);
+  };
   assert.match(errorsWith(personal).join('\n'), /posibles datos personales sin declarar: .*compras@almenara\.example/);
   const declared = (f, dir) => {
     personal(f, dir);
@@ -172,6 +176,16 @@ test('AC-02 · las variantes están al día y sondeadas: se ven y solo salta la 
   assert.deepEqual(errorsWith(probe((p) => { p['pedidos--contraste'].visible = []; })), []);
   const unknown = errorsWith((f) => { f.manifest.limpias[0].defectos[0] = { tipo: 'sombra-rara', selector: 'h1' }; });
   assert.ok(unknown.some((e) => /variantes: pedidos · sombra-rara: tipo de defecto desconocido/.test(e)), unknown.join('\n'));
+});
+
+// contract: AC-01.pre1 AC-01.post1 AC-01.post2
+test('UC-13004 AC-01 · una cifra que la pantalla limpia enseña y su brief no recoge es un error del conjunto', () => {
+  assert.deepEqual(figuresWithoutSource(clean, 'Sin datos.'), ['1240€', '860€', '2100€']);
+  assert.deepEqual(figuresWithoutSource(clean, BRIEF), []);
+  // Como las cuenta verify: «2.100 €» en el brief vale para «2100 €» en la pantalla.
+  assert.deepEqual(figuresWithoutSource('<p>Total 2100 €, un 15 %</p>', 'El total es de 2.100 € y el 15 %.'), []);
+  const missing = errorsWith((f, dir) => writeFileSync(join(dir, 'limpias/pedidos/brief.md'), `# Brief\n\n${'Un brief sin las cifras de su pantalla. '.repeat(4)}`));
+  assert.ok(missing.some((e) => /limpias\/pedidos: su brief no recoge 3 cifras que la pantalla enseña: 1240€, 860€, 2100€/.test(e)), missing.join('\n'));
 });
 
 test('AC-02 · la cifra inyectada no puede estar ya en el brief ni en la pantalla: entonces tendría fuente', () => {

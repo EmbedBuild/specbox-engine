@@ -15,7 +15,7 @@ Preguntas que la pantalla tiene que contestar:
 
 ## Qué enseña la pantalla
 
-Un titular corto, la dirección de correo como acción principal con una línea que dice qué contar, y debajo los otros canales (issues de GitHub, política de seguridad y LinkedIn), cada uno con su motivo. Cabecera y pie comunes del site, y el aviso de privacidad.
+Un titular corto, la dirección de correo como acción principal con una línea que dice qué contar, y debajo los otros canales (issues de GitHub, política de seguridad y LinkedIn), cada uno con su motivo. Cabecera y pie comunes del site.
 
 ## Datos reales de la pantalla
 
@@ -27,3 +27,53 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## La pantalla, parte por parte
+
+Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+
+- SpecBox
+- Inicio
+- Engine
+- Actividad
+- Contacto
+- EN
+- Instalar
+- Contacto
+
+**Hablemos.**
+
+- Si construyes con agentes de código y tienes que demostrar qué se construyó, escríbenos. Te responde Marta Robledo, que construye SpecBox.
+- hola@specbox.build
+- Cuéntanos qué construyes, con qué agentes trabajas y qué necesitas poder demostrar.
+- Otros canales
+
+**Para todo lo demás.**
+
+**Contribuir al engine**
+
+- ¿Un fallo o una idea? El código del engine está en GitHub: abre una issue.
+- Abrir una issue
+
+**Seguridad**
+
+- Si encuentras un problema de seguridad, no abras una issue: sigue la política de divulgación responsable, con un canal privado y plazos de respuesta.
+- Ver la política
+
+**LinkedIn**
+
+- Para hablar de desarrollo con agentes, sin más.
+- Conectar
+- © 2026 embed.build — Todos los derechos reservados.
+- by embed.build
+- Privacidad
+- Privacidad de la app
+- GitHub
+
+**LinkedIn**
+
+**Seguridad**
+
+**Notas sobre esta versión**
+
+- El enlace a LinkedIn de la cabecera, del pie y de los canales apunta a una dirección de ejemplo (`example.com`): se cambió al congelar la pantalla para no publicar el perfil de una persona real.

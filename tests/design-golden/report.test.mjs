@@ -246,6 +246,20 @@ test('lector · el veredicto se toma de su etiqueta, no de una justificación qu
   assert.match(r.defectos[0].texto, /pie · El botón no tiene :disabled/);
 });
 
+// contract: AC-04.post1
+test('UC-13004 · el informe cuenta los defectos altos de las limpias que citan el brief, y lo compara con la anterior', () => {
+  const rs = results().map((r) => (r.id === 'facturas'
+    ? { ...r, defectos: [{ severidad: 'alta', texto: 'La cifra 12 no sale del brief' }, { severidad: 'alta', texto: 'El título no se lee' }, { severidad: 'media', texto: 'Otra cosa del brief' }] }
+    : r));
+  const m = computeMetrics(rs, CATALOG);
+  assert.deepEqual(m.falsas_alarmas.altas, { total: 2, citan_brief: 1 });
+  const meta = { ...META, conjunto: { pantallas_y_briefs: 'b'.repeat(64) } };
+  const report = renderReport({ meta, metrics: m, previous: summary({ ...META, fecha: '2026-11-01T10:00:00.000Z', conjunto: { pantallas_y_briefs: 'a'.repeat(64) } }, computeMetrics(results(), CATALOG)) });
+  assert.match(report, /Defectos de severidad alta que el revisor ve en las limpias: 2; de ellos, 1 citan el brief\./);
+  assert.match(report, /\| Defectos altos en limpias que citan el brief \| 0 de 0 \| 1 de 2 \|/);
+  assert.match(report, /\| Pantallas y briefs \(huella\) \| aaaaaaaaaaaa \| bbbbbbbbbbbb \|/);
+});
+
 test('informe · la regla para bloquear: falsas alarmas del 10 % o menos y detección del 80 % o más', () => {
   const m = computeMetrics(results(), CATALOG);
   assert.equal(m.regla_bloqueo.cumple, false);

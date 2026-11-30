@@ -1,0 +1,35 @@
+He leído todo: brief, rúbrica, capturas, JSON y HTML. Esta es la revisión.
+
+| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
+|---|---|---|---|
+| 1 | Especificidad | 2 | Es de SpecBox: usa US/UC/AC, reservas, «verificó/reservó» y los datos del brief. Pero hay cifras sin fuente. Los recuentos de filtro «Backlog 1 · En curso 1 · Revisión 1» (`pantalla.html:162` y `:167`, `status-filter-chips`) no están en el brief. «Todos 5» y «Hecho 2» sí salen de 2/5. El placeholder «US-01, UC-134, título…» (`:162`) inventa IDs. El pie «Native Backend · Postgres» y el slug `Acme/portal-clientes` (`:162`) no salen del brief. La navegación SuperAdmin (Adopción, Registro, «Settings» en inglés) son funciones sin fuente. Hay además una contradicción con los datos: UC-1302 aparece como **hecho** (punto verde relleno, `sr-only` «Estado: hecho», primer `li` de la actividad) mientras US-13 marca 0/2 UC. «Equipo (2)» con tres personas sí está en el brief, así que no penalizo. «6 eventos» (`:167`) es el recuento de la lista del brief y lo acepto. |
+| 2 | Jerarquía | 2 | P1 se contesta al instante: el 64 % arriba a la derecha. P3 también en escritorio, con la tarjeta de sesión y la actividad en la columna lateral. P2 («qué está en curso, en revisión o en cola») **no se contesta a 1440**: las filas del árbol solo enseñan «0/2 UC» y una barra, sin estado (`:162`, `treeitem`), y nada dice qué UC está en revisión. A 390 las filas sí llevan estado (`:167`, `data-status`), pero la actividad está plegada. La densidad es correcta para Operate. |
+| 3 | Tells | 1 | Encuentro cuatro sin justificar. (a) Etiquetas en mayúsculas: «SUPERADMIN», «ORDEN», «SESIÓN», «ACTIVIDAD RECIENTE» (`:162`, `uppercase`). El JSON dice eyebrow 0, pero en el código están. (b) Metadatos con punto medio: «· Acme/portal-clientes» y «Native Backend · Postgres» (`:162`). (c) Gris con un solo acento: `--accent: var(--ink-900)` (`:145`), y todas las barras y chips activos son negros. (d) El mismo `rounded-lg` con `shadow-sm` en la tarjeta de progreso, la sesión, la actividad y los grupos de chips. La plantilla de métrica héroe (64 % con US/UC/AC) sí la justifica el brief: «el avance… con sus recuentos». |
+| 4 | Tipografía | 3 | IBM Plex Sans + Mono es una elección deliberada, con escala por tokens (`:145`). El mono se reserva para IDs, horas y recuentos, y `tabular-nums` está en el 64 %, en `dd` y en los recuentos. Falla la escala entre hermanos: «ACTIVIDAD RECIENTE» va a 24 px en semibold y mayúsculas, compitiendo con el h1 de 30 px, mientras «SESIÓN» va a 13 px. A 1440, la descripción se corta («sus facturas y …»). |
+| 5 | Color | 3 | Los neutros están entonados (`#f7f6f4` y `#1a1b1e`) y la paleta de estados tiene significados (done verde, progress azul, review ámbar, reserved violeta). Contraste: ink-500 da 5,1:1 sobre blanco y 4,7:1 sobre paper-000, así que cuerpo y placeholder pasan AA. Falla «un color por significado»: «hecho» es verde en la actividad y negro (`bg-accent`) en las barras del árbol y en el check móvil (`:167`). En escritorio, el estado no lleva color en el árbol. |
+| 6 | Estados y acabado | 2 | El vacío de sesión existe, pero no enseña qué hacer. No veo skeleton ni error inline en su sitio, solo `aria-busy`. `hover`, `focus-visible` y `disabled` están definidos; `:active` solo en la barra inferior móvil. **Confirmo los 4 hallazgos de área de pulsación**: la propia página fuerza `button.size-6 { height:22px !important }` (`:157`) y anula la regla de 44 px para táctil (`:153`). En escritorio, los chips miden unos 26 px y los botones de cabecera 32 px (`--row-compact`), por debajo de 40. Las sombras tienen desplazamiento y desenfoque. |
+| 7 | Responsive | 3 | `scrollWidth` es 390, sin scroll horizontal (medido). La barra inferior es usable y la lista empieza hacia y≈380, tras un resumen corto. Pero la fila de filtros desborda dentro de su contenedor: JSON `sobresalen` hasta right 650, y en la captura el chip aparece cortado como «En…», con «Orden» e info fuera de vista y sin ninguna pista. La actividad está plegada (`:167`, `aria-expanded="false"`). |
+| 8 | Movimiento | 4 | Usa `transition-colors` a 120 ms con `ease-standard` (ease-out) y no hay `transition: all`. `prefers-reduced-motion` anula transiciones y bucles, incluido `sb-pulse` (`:145`). Un fallo: la barra lateral anima `width` (`transition-[width] duration-200`, `:162`). |
+
+**Total: 20/40 · Veredicto: Block**
+
+El veredicto es Block porque incumple el brief: a 1440 no contesta la pregunta 2, y enseña recuentos y estados que no salen de los datos o que los contradicen.
+
+## Defectos (máximo 8, por severidad)
+
+| Severidad | Dónde | Qué está mal | Qué hacer |
+|---|---|---|---|
+| Alta | Filas del árbol a 1440 (`:162`, `role="treeitem"`) | No llevan estado y no contestan qué está en curso, en revisión o en cola. | Poner en cada fila el mismo badge `data-status` que ya existe en móvil (`:167`). |
+| Alta | Chips de estado (`:162` y `:167`, `status-filter-chips`) | «Backlog 1», «En curso 1» y «Revisión 1» no salen del brief, y ningún elemento visible está en revisión. | Mantener «Todos 5» y «Hecho 2» y sustituir el resto por `[DATO REAL: recuento por estado]`, sin inventar. |
+| Alta | Actividad, primer evento (`:162`, UC-1302 «verificó») | El punto verde relleno y «Estado: hecho» contradicen US-13 0/2 UC. | Usar el estado de revisión (o uno neutro) y no «hecho», para que cuadre con 0/2. |
+| Media | Botones de info (`:157`) | La regla `height:22px !important` deja los botones en 44×22 en táctil y anula `:153`. Son los 4 hallazgos del JSON. | Limitar `:157` a `@media (pointer:fine)` o ampliar el área de pulsación con un pseudo-elemento de 44 px. |
+| Media | Actividad a 390 (`:167`, botón plegado) | Para ver «qué ha pasado hace poco» hay que tocar. | Abrirla por defecto con los 3 eventos más recientes y dejar «ver los 6» plegado. |
+| Media | Fila de filtros a 390 (`:167`, `tree-filters`) | Los chips quedan cortados («En…») y el orden queda fuera de la pantalla sin ninguna señal. | Aplicar `flex-wrap` a la fila o pasar el orden a una segunda línea, y añadir un degradado de borde si se mantiene el scroll. |
+| Media | Barras de progreso y check «hecho» (`:162` y `:167`, `bg-accent`) | «Hecho» es negro aquí y verde en la actividad. | Usar `--status-done-text` en el relleno de las barras y en el check. |
+| Baja | Encabezados y pie (`:162`) | «ACTIVIDAD RECIENTE» va a 24 px en mayúsculas frente a «SESIÓN» a 13 px; hay puntos medios en el slug y en el pie. | Poner los dos h2 en `text-label` sin `uppercase` y quitar «Native Backend · Postgres» y el «·». |
+
+## Tres problemas prioritarios
+
+1. **Estado en las filas del árbol a 1440** (`pantalla.html:162`, `treeitem`): añadir el badge de estado que ya tiene la vista móvil, para que la pantalla conteste la pregunta 2.
+2. **Recuentos de filtro sin fuente** (`pantalla.html:162` y `:167`, `status-filter-chips`): dejar solo «Todos 5» y «Hecho 2» y marcar el resto como `[DATO REAL: …]`.
+3. **UC-1302 marcado como hecho** (`pantalla.html:162`, primer evento de la actividad): cambiar el punto verde y «Estado: hecho» por un estado que cuadre con «US-13 0/2 UC».

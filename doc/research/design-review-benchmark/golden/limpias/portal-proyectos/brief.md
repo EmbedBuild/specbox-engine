@@ -36,7 +36,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - Embed Projects
 - v1.1.0
@@ -74,6 +74,37 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 - 0 preguntas
 - 0 decisiones
 - 30 sept
+
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+**Mis proyectos**
+
+- Vista general de tus proyectos y acciones pendientes
+- Tienes 3 acciones pendientes
+- VER TODAS
+
+**Reforma de la sede**
+
+- Obra y mudanza de la oficina central.
+- Activo
+- 1 pregunta para ti
+- 2 decisiones pendientes
+- 30 sept
+
+**App de reservas**
+
+- En pausa
+- 0 preguntas
+- 0 decisiones
+- 30 sept
+- Inicio
+- Inbox3
+- Admin
+- Usuarios
+- Proyectos
+- Perfil
 
 **Notas sobre esta versión**
 

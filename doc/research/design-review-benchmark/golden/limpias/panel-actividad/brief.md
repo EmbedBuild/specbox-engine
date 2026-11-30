@@ -50,7 +50,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - SpecBox
 - Dashboard
@@ -189,6 +189,117 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 - SpecBox Cloud
 - Native Backend · Postgres
 - reservó
+
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+**Actividad**
+
+- Pulso del equipo en todos los proyectos.
+- Foto a las 21:36
+- Qué es «Foto»
+- Exportar CSV
+- Filtrar
+- Hoy
+- 7 días
+- 30 días
+- 3
+- Eventos hoy
+- Qué es «Actividad»
+- 6
+- Esta semana
+- 3
+- Actores activos
+- portal-clientes
+- Proyecto más activo
+
+**HOY**
+
+- hace 1 h
+- Ana
+- verificó
+- UC-1302
+- en portal-clientes
+- Estado: hecho
+- Aviso de factura nueva por correo
+- hace 5 h
+- Ana
+- reservó
+- UC-1302
+- en portal-clientes
+- Estado: reservada
+- Aviso de factura nueva por correo
+- hace 9 h
+- Tina
+- actualizó
+- UC-1301
+- en portal-clientes
+- Estado: en curso
+- Facturas por año
+
+**AYER**
+
+- hace 1 d
+- Tina
+- reservó
+- UC-1301
+- en portal-clientes
+- Estado: reservada
+- Facturas por año
+- hace 1 d
+- Leo
+- completó
+- UC-1202
+- en portal-clientes
+- Estado: hecho
+- Detalle de un pedido
+
+**27 DE NOVIEMBRE**
+
+- hace 2 d
+- Leo
+- reservó
+- UC-1401
+- en portal-clientes
+- Estado: reservada
+- Formulario de incidencia
+
+**TENDENCIA**
+
+**Actividad por día**
+
+- 11/16
+- 11/18
+- 11/20
+- 11/22
+- 11/24
+- 11/26
+- 11/29
+- 0
+- 2
+- 4
+- 6
+- 8
+
+**Por tipo de acción**
+
+- reservó
+- 3
+- verificó
+- 1
+- actualizó
+- 1
+- completó
+- 1
+- Dashboard
+- Proyectos
+
+**Actividad**
+
+- Reservas
+- Más
+- 0
 
 **Notas sobre esta versión**
 

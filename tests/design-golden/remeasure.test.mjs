@@ -5,6 +5,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,6 +14,27 @@ import { DEFAULT_SET, loadSet, visibleText } from '../../scripts/design-golden/g
 import { screensFingerprint } from '../../scripts/design-golden/lib/reviewer.mjs';
 
 const MEASUREMENTS = join(DEFAULT_SET, 'mediciones');
+
+/** La huella de pantallas y briefs del conjunto en un commit (como screensFingerprint), o null sin ese commit. */
+function fingerprintAt(commit) {
+  const repo = join(DEFAULT_SET, '../../../..');
+  const rel = 'doc/research/design-review-benchmark/golden';
+  const show = (path) => spawnSync('git', ['show', `${commit}:${rel}/${path}`], { cwd: repo, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
+  const manifest = show('conjunto.json');
+  if (manifest.status !== 0) return null; // un clon sin ese commit (superficial): no se puede comprobar
+  const set = JSON.parse(manifest.stdout.toString('utf8'));
+  const h = createHash('sha256');
+  for (const [group, screens] of [['limpias', set.limpias], ['anclas', set.anclas]]) {
+    for (const s of [...screens].sort((a, b) => a.id.localeCompare(b.id))) {
+      for (const f of ['pantalla.html', 'brief.md']) {
+        h.update(`${group}/${s.id}/${f}\n`);
+        const r = show(`${group}/${s.id}/${f}`);
+        if (r.status === 0) h.update(r.stdout);
+      }
+    }
+  }
+  return h.digest('hex');
+}
 const readJson = (...p) => JSON.parse(readFileSync(join(...p), 'utf8'));
 
 function measurements() {
@@ -42,8 +65,13 @@ test('UC-13004 AC-03 · la segunda medición queda junto a la primera, con el mi
   assert.equal(second.meta.rubrica.sha256, first.meta.rubrica.sha256, 'otra rúbrica');
   assert.equal(second.meta.encargo.sha256, first.meta.encargo.sha256, 'otro encargo');
   assert.equal(second.meta.nota_vista_congelada?.sha256, first.meta.nota_vista_congelada?.sha256, 'otra nota de vista congelada');
-  // La huella de pantallas y briefs es la del conjunto de hoy: se midió con los briefs completos.
-  assert.equal(second.meta.conjunto.pantallas_y_briefs, screensFingerprint(loadSet(DEFAULT_SET)));
+  // Guarda la huella de las pantallas y los briefs que midió: la del conjunto en el commit con el que se
+  // hizo (613d17b). Los briefs se completaron después con la disposición estrecha, sin volver a medir
+  // (README, «Segunda medición»), así que ya no es la de hoy.
+  assert.match(second.meta.conjunto.pantallas_y_briefs, /^[0-9a-f]{64}$/);
+  assert.notEqual(second.meta.conjunto.pantallas_y_briefs, screensFingerprint(loadSet(DEFAULT_SET)));
+  const atCommit = fingerprintAt('613d17b');
+  if (atCommit) assert.equal(second.meta.conjunto.pantallas_y_briefs, atCommit, 'no es la huella del conjunto con el que se midió');
   assert.equal(second.meta.casos.total, first.meta.casos.total);
   assert.equal(second.meta.casos.con_error, 0);
   assert.match(readFileSync(join(second.dir, 'report.md'), 'utf8'), new RegExp(`Anterior \\(${first.meta.fecha.slice(0, 10)}\\)`));

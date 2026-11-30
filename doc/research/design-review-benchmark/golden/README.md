@@ -189,12 +189,21 @@ Entre las dos solo cambió el conjunto:
   conjunto: es de cómo la rúbrica convierte los defectos en veredicto.
 - **Detecta lo mismo.** 17 de 24 defectos frente a 16; con los dudosos, 22 de 24 en las dos. Las
   diferencias entre tipos de una medición a otra (contraste 2 → 1, desalineado 0 → 1) son de una
-  variante y están dentro de lo que varía el revisor entre ejecuciones.
+  variante; no hay mediciones repetidas con la misma entrada para saber cuánto varía el revisor.
 - **Las anclas siguen sin cuadrar** (1 de 7, 8 de 16 pares: lo mismo que al azar). Las tres
   «excelentes» vuelven a recibir «Block».
-- En las pantallas de la comparativa (`participantes`, `propuestas`), el revisor aún cita datos que no
-  están en la lista de datos original del brief, aunque sí en la pantalla parte por parte: esos briefs
-  tienen dos listas, la del encargo de diseño y la del contenido.
+- **Aún quedaban citas legítimas al brief** (3 de los 4 defectos altos y parte de los medios): contenido
+  que solo aparece a 390 px, como los recuentos por tipo de `panel-actividad`, las pestañas «Inicio» y
+  «Perfil» del portal o el texto de ejemplo y los estados de `panel-proyecto`; y, en `propuestas`, dos
+  estados que la página trae ocultos y el brief no nombraba.
+
+**Después de esta medición** (hecha con el conjunto del commit `613d17b`), los briefs se completaron
+con la disposición estrecha entera, los textos de ejemplo de los campos y esos estados ocultos, y su
+introducción dice que son una lista de contenido que no fija el orden ni la disposición: con la
+anterior, algún revisor tomó el orden de las secciones como fijado por el brief. No se volvió a medir
+(decisión de Jesús, 2026-11-30): cada limpia tiene al menos un defecto medio que no depende del brief,
+así que la cifra de falsas alarmas no cambiaría. Por eso la huella de esta medición
+(`pantallas_y_briefs`) ya no coincide con la del conjunto de hoy.
 
 **Siguiente.** La palanca ya no está en el conjunto sino en la rúbrica: un veredicto que no dependa de
 llenar un cupo de defectos, por ejemplo la rúbrica como lista de comprobación (US-133). Las 5

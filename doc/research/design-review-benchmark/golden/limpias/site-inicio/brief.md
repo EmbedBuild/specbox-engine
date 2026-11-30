@@ -98,7 +98,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - SpecBox
 - Inicio
@@ -365,4 +365,4 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 
 **Notas sobre esta versión**
 
-- El enlace a LinkedIn de la cabecera, del pie y de los canales apunta a una dirección de ejemplo (`example.com`): se cambió al congelar la pantalla para no publicar el perfil de una persona real.
+- El enlace a LinkedIn del pie apunta a una dirección de ejemplo (`example.com`): se cambió al congelar la pantalla para no publicar el perfil de una persona real.

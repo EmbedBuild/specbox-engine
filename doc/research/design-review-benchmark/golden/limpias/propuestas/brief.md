@@ -76,7 +76,7 @@ Cualquier cifra de resultados que no venga de aquí va como marcador entre corch
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - Saltar al contenido
 - Propuestas
@@ -252,3 +252,7 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 - Reintentar
 - Propuestas es una herramienta de embed.build, estudio de software de Jerez de la Frontera.
 - propuestas.embed.build
+
+**Notas sobre esta versión**
+
+- La página trae, ocultos hasta que se dan, los estados que el brief pide demostrar: la aceptación («Aceptada online por Taller Hermanos Ríos.») y el reintento del formulario («El segundo intento ha llegado bien.»).

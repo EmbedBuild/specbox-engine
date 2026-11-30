@@ -44,7 +44,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - Embed Projects
 - v1.1.0
@@ -114,6 +114,72 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 - Pendiente
 - Cubre Planta baja
 - 2 de 4 criterios · 50 %
+
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+- Mis proyectos
+- ACTIVO
+
+**Reforma de la sede**
+
+- Obra y mudanza de la oficina central.
+- Resumen
+- Roadmap
+- Actividad
+- Miembros
+- Configuracion
+- 40%
+- Progreso general del proyecto — 2 de 5 criterios de aceptacion
+
+**Avance por historia**
+
+- Planta baja
+- Qué es «Planta baja»
+- 2 de 4 criterios · 50 %
+- Objetivo 30 nov 2026
+- En marcha
+- La planta baja lista para trabajar
+- 2 de 4 hechos
+- En marcha
+- Licencias
+- Qué es «Licencias»
+- Sin criterios
+- —
+- Pendiente
+- Todavía no tiene historias.
+- Sin épica
+- 0 de 1 criterios · 0 %
+- Pendiente
+- Ajustes de la entrega
+- 0 de 1 hechos
+- Pendiente
+
+**Especificaciones**
+
+- US-01
+- La planta baja lista para trabajar
+- 2/4
+- En marcha
+- US-02
+- Ajustes de la entrega
+- 0/1
+- Pendiente
+- Proyecto y licencias
+- 4800 €
+- Cobrada
+- Obra de la planta baja
+- 12.500 €
+- Pendiente
+- Cubre Planta baja
+- 2 de 4 criterios · 50 %
+- Inicio
+- Inbox3
+- Admin
+- Usuarios
+- Proyectos
+- Perfil
 
 **Notas sobre esta versión**
 

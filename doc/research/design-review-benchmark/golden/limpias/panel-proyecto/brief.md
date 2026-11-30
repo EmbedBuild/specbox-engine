@@ -50,7 +50,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 ## La pantalla, parte por parte
 
-Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece: los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es el contenido de demostración de esta versión congelada: cada cifra, fila, nombre y función de la pantalla sale de aquí. Esta sección no dice nada de cómo se pinta.
+El contenido de demostración que enseña esta versión congelada, para que cada cifra, fila, nombre y función de la pantalla tenga su fuente: el texto de la disposición ancha (1440 px), con los titulares en negrita y cada dato, fila, nombre o control en su línea (el valor de una cifra va justo antes o después de su etiqueta). Es una lista de contenido, no un encargo de diseño: el orden de las líneas es el del texto de la página y no fija el orden de las secciones, la jerarquía, la disposición ni el estilo, que siguen siendo decisiones de la pantalla.
 
 - SpecBox
 - Dashboard
@@ -179,6 +179,66 @@ Lo que enseña la pantalla en su disposición ancha, en el orden en que aparece:
 - SpecBox Cloud
 - Native Backend · Postgres
 
+**A 390 px**
+
+Lo que enseña la disposición estrecha, entera: cambia de navegación y de forma en algunos sitios, y trae datos y controles propios (estados de cada fila, recuentos, pestañas).
+
+**Portal de clientes**
+
+- Pedidos, facturas e incidencias
+- 64 %
+- de los criterios de aceptación hechos
+- Qué es «Progreso (% de AC)»
+- US
+- 1/3
+- UC
+- 2/5
+- AC
+- 7/11
+
+**SESIÓN**
+
+- Ninguna sesión trabajando ahora
+- Todos
+- 5
+- Backlog
+- 1
+- En curso
+- 1
+- Revisión
+- 1
+- Hecho
+- 2
+- Qué es «Estados del trabajo»
+- ORDEN
+- Qué es «Orden del árbol»
+- Actividad
+- Recientes
+- Board
+- US-12
+- hecho
+- El cliente consulta sus pedidos
+- 2/2 UC
+- US-13
+- en curso
+- El cliente descarga sus facturas
+- 0/2 UC
+- US-14
+- backlog
+- El cliente abre una incidencia
+- 0/1 UC
+
+**ACTIVIDAD RECIENTE**
+
+- 6 eventos
+- Qué es «Actividad»
+- Dashboard
+- Proyectos
+- Actividad
+- Reservas
+- Más
+
 **Notas sobre esta versión**
 
 - En el móvil, la cabecera de la actividad del proyecto dice cuántos eventos enseña: «6 eventos».
+- El campo de filtro del árbol tiene como texto de ejemplo «US-01, UC-134, título…», y el de búsqueda de la cabecera, «Buscar».

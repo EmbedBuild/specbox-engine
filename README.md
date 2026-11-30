@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.49.0 — "Cláusula" (sobre v6.48 "Remiendo")<br/>
+  v 6.50.0 — "Vara" (sobre v6.49 "Cláusula")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,23 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.50
+
+**v6.50.0 — "Vara"** mide al revisor de diseño antes de dejarle bloquear nada:
+
+- **Un conjunto dorado**: 12 pantallas limpias de cuatro productos, 24 variantes con un único defecto
+  inyectado (8 tipos) y 7 anclas valoradas por el propietario, todo regenerable con una orden.
+- **Una orden que mide al revisor**: lo pasa por cada pantalla en una carpeta aislada y da tres cifras
+  (falsas alarmas, defectos detectados por tipo y acuerdo con las anclas), comparadas con la medición
+  anterior.
+- **La primera medición, publicada**: el revisor encuentra los defectos, pero no aprueba ninguna
+  pantalla limpia. No cumple la regla (falsas alarmas del 10 % o menos y detección del 80 % o más), así
+  que su veredicto sigue en aviso. La siguiente palanca es la rúbrica.
+
+100% backwards-compatible: el veredicto de diseño sigue en aviso por defecto.
 
 ---
 
@@ -1128,7 +1145,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.49.0 — "Cláusula" (over v6.48 "Remiendo")
+> v 6.50.0 — "Vara" (over v6.49 "Cláusula")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1142,6 +1159,23 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.50
+
+**v6.50.0 — "Vara"** measures the design reviewer before letting it block anything:
+
+- **A golden set**: 12 clean screens from four products, 24 variants with a single injected defect
+  (8 types) and 7 anchors rated by the product owner, all regenerated with one command.
+- **A command that measures the reviewer**: it runs the reviewer over each screen in an isolated folder
+  and gives three figures (false alarms, defects caught per type and agreement with the anchors),
+  compared with the previous measurement.
+- **The first measurement, published**: the reviewer finds the defects but approves no clean screen.
+  It does not meet the rule (false alarms of 10 % or less and detection of 80 % or more), so its
+  verdict stays in warn. The next lever is the rubric.
+
+100% backwards-compatible: the design verdict stays in warn by default.
+
+---
 
 ## What's new in v6.49
 

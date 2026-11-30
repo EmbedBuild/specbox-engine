@@ -2,6 +2,69 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.50.0] - 2026-11-30 — "Vara"
+
+US-130 entera: el revisor aislado de `/design-review verify` se mide con pantallas de las que ya se
+sabe el veredicto, antes de dejar que ese veredicto pueda bloquear una entrega.
+
+### Added
+
+- **El conjunto dorado** (UC-13001, #410) en `doc/research/design-review-benchmark/golden/`: 12
+  pantallas limpias de cuatro productos (la comparativa de diseño del engine, el site público, y el
+  panel y el portal con datos de demostración), cada una con su brief, sus capturas a 1440 y 390 px y
+  cero hallazgos de las reglas; 24 variantes con un único defecto inyectado (8 tipos, tres de cada
+  uno); y 7 anclas valoradas por el propietario del producto.
+- **`scripts/design-golden/golden.mjs`**:
+  - `freeze` congela una página viva en un HTML sin scripts ni red, con las dos disposiciones en el
+    mismo fichero para las aplicaciones que cambian de árbol en el móvil;
+  - `capture`, `build` (las variantes se regeneran byte a byte), `probe` (un navegador comprueba que
+    cada defecto se ve o lo mide su regla, y que no salta ninguna más) y `check`.
+- **La orden que mide al revisor** (UC-13002, #412): `golden.mjs measure` lo pasa por cada caso en una
+  carpeta con nombre opaco fuera del repositorio, con la CLI de Claude Code sin interfaz, solo con
+  herramientas de lectura y sin los ajustes del proyecto. Es reanudable y admite revisiones grabadas.
+  `golden.mjs report` da las falsas alarmas, la detección por tipo de defecto, lo que detectan las
+  reglas frente al revisor, el acuerdo con las anclas y una tabla que compara con la medición anterior.
+  Lo que no queda claro sale «dudoso» y lo adjudica una persona: ningún modelo juzga al revisor.
+- **La primera y la segunda medición** (UC-13003 y UC-13004, #413 y #414), con `claude-opus-5-5`:
+  falsas alarmas en 12 de 12 limpias; 16 y 17 de 24 defectos detectados (22 con los dudosos); 2 y 1 de
+  7 anclas. Completar los briefs bajó los defectos graves que citaban el brief de 18 de 21 a 3 de 4,
+  pero el revisor sigue sin aprobar ninguna limpia.
+
+### Changed
+
+- **El encargo del revisor vive en un solo fichero**, `.claude/skills/design-review/reference/reviewer-brief.md`:
+  lo usan `/design-review verify`, el Paso 6.5.3 de `/implement` y la medición, que guarda su huella y
+  la de la rúbrica.
+- **`verify.md` §5** fija la regla para que el veredicto pueda bloquear (falsas alarmas del 10 % o
+  menos y detección del 80 % o más, con el conjunto dorado), deja el aviso como modo por defecto y dice
+  cuándo se repite la medición: al cambiar el modelo del revisor, la rúbrica o el encargo.
+
+### Fixed
+
+- `verify` medía las reglas después de la captura de página completa, y tras esa captura Chrome deja
+  de emular el táctil: el área de pulsación se medía con el tamaño de ratón. Ahora mide antes.
+
+### Decisions
+
+- La regla para bloquear se fijó antes de medir (US-130), y la primera medición no la cumple: el
+  veredicto de diseño sigue en aviso.
+- Con los briefs completos, la falsa alarma ya no es del conjunto: el revisor pone siempre defectos
+  medios y la rúbrica solo aprueba sin defectos altos ni medios. La siguiente palanca es la rúbrica.
+
+### Security
+
+- El conjunto es público: sus pantallas solo llevan nombres ficticios y datos públicos o de
+  demostración. `check` rechaza correos y teléfonos sin declarar, y también perfiles personales de
+  redes y correos en los enlaces, aunque no se vean, porque el revisor lee el HTML entero.
+- `freeze` solo deja pasar peticiones de lectura mientras congela: congelar una página no escribe nada
+  ni cuenta como visita en la analítica.
+
+### Tests
+
+- `tests/design-golden/` (conjunto, inyectores, congelado, medición, informe, línea base y segunda
+  medición) y `tests/design-review/blocking-rule.test.mjs`, en el bloque `hooks` del CI local:
+  113 pruebas de Node, 111 pasan y 2 se omiten (necesitan Flutter o el motor del lienzo).
+
 ## [6.49.0] - 2026-11-19 — "Cláusula"
 
 US-128 entera: AG-09a escribe el contrato de cada criterio antes de las pruebas de aceptación, y lo

@@ -17,7 +17,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { adjudicate, matchVariant } from './match.mjs';
+import { adjudicate, elementMarks, fold, matchVariant } from './match.mjs';
 
 export const RATING_TO_VERDICT = { excelente: 'Approve', aceptable: 'Needs changes', mala: 'Block' };
 const RANK = { excelente: 3, aceptable: 2, mala: 1 };
@@ -34,7 +34,9 @@ export const fmt = (r) => (r && r.de ? `${r.n} de ${r.de} (${String(r.pct).repla
  */
 function highDefects(screens) {
   const high = screens.flatMap((r) => (r.defectos || []).filter((d) => d.severidad === 'alta'));
-  return { total: high.length, citan_brief: high.filter((d) => /\bbrief\b/i.test(d.texto || d.que || '')).length };
+  // Con la lista, lo que dice el punto («sale del brief») no cuenta: solo el porqué del revisor.
+  const cites = (d) => /\bbrief\b/i.test(d.punto ? d.hacer || '' : d.texto || d.que || '');
+  return { total: high.length, citan_brief: high.filter(cites).length };
 }
 
 /**
@@ -43,9 +45,15 @@ function highDefects(screens) {
  */
 function ruleDetects(v, cleanReview, rule) {
   if (!rule || !v.reglas) return v.reglas ? false : null;
+  // Con la lista, la regla solo cuenta si su punto no cumple: un hallazgo que el brief justifica, no.
+  if (v.formato === 'lista' && Array.isArray(v.reglas_que_fallan) && !v.reglas_que_fallan.includes(rule)) return false;
   if (Array.isArray(v.hallazgos_reglas) && Array.isArray(cleanReview?.hallazgos_reglas)) {
     const before = new Set(cleanReview.hallazgos_reglas.filter((h) => h.regla === rule).map((h) => `${h.selector}|${h.ancho}`));
-    return v.hallazgos_reglas.some((h) => h.regla === rule && !before.has(`${h.selector}|${h.ancho}`));
+    const fresh = v.hallazgos_reglas.filter((h) => h.regla === rule && !before.has(`${h.selector}|${h.ancho}`));
+    if (!fresh.length) return false;
+    // Y nombra el elemento: el selector del hallazgo lleva un #id o una .clase del elemento inyectado.
+    const marks = elementMarks(v.elemento);
+    return !marks.length || fresh.some((h) => marks.some((m) => fold(h.selector).includes(m)));
   }
   return (v.reglas[rule] || 0) > (cleanReview?.reglas?.[rule] || 0);
 }
@@ -58,7 +66,9 @@ const verificationView = (r) => (r && r.formato === 'lista' ? { ...r, prioridade
 export function computeMetrics(results, catalog, adjudication = {}) {
   const byId = new Map(results.map((r) => [r.id, r]));
   const expectedRule = Object.fromEntries((catalog.defectos || []).map((d) => [d.id, d.regla_esperada || null]));
-  const withVerdict = (r) => !r.error && r.veredicto;
+  // Con la lista, una revisión sin veredicto (un punto esencial sin revisar, también tras repetirla)
+  // cuenta: es lo que el revisor dejó, no un fallo de la medición. En el formato anterior, va aparte.
+  const withVerdict = (r) => !r.error && (r.veredicto || r.formato === 'lista');
 
   // Falsas alarmas.
   const clean = results.filter((r) => r.grupo === 'limpia');
@@ -77,7 +87,7 @@ export function computeMetrics(results, catalog, adjudication = {}) {
     // La verificación entera: veredicto distinto de «Approve» y un punto que no cumple, o la regla del tipo,
     // que nombra el tipo y el elemento (UC-13303 AC-02).
     const all = v.formato === 'lista' ? matchVariant(v, verificationView(v), verificationView(cleanReview), { requireClean: true }).resultado : m.resultado;
-    const verificacion = v.veredicto !== 'Approve' && (m.resultado === 'detectado' || all === 'detectado' || reglas === true);
+    const verificacion = ['Needs changes', 'Block'].includes(v.veredicto) && (m.resultado === 'detectado' || all === 'detectado' || reglas === true);
     return { ...base, revisor: m.resultado, motivo: m.motivo, cita: m.cita, adjudicado: m.adjudicado, sin_revision: false, verificacion, veredicto: v.veredicto };
   });
   const judged = variants.filter((v) => !v.sin_revision);
@@ -115,7 +125,7 @@ export function computeMetrics(results, catalog, adjudication = {}) {
   for (let i = 0; i < anchors.length; i++) {
     for (let j = i + 1; j < anchors.length; j++) {
       const [a, b] = [anchors[i], anchors[j]];
-      if (RANK[a.valoracion] === RANK[b.valoracion] || a.total == null || b.total == null) continue;
+      if (RANK[a.valoracion] === RANK[b.valoracion] || a.total == null || b.total == null || !a.veredicto || !b.veredicto) continue;
       comparable++;
       if (Math.sign(RANK[a.valoracion] - RANK[b.valoracion]) === Math.sign(a.total - b.total)) concordant++;
     }
@@ -209,7 +219,8 @@ export function renderReport({ meta, metrics, previous }) {
   L.push('## Cada variante', '', '| Variante | Tipo | Elemento | Veredicto | Reglas | Revisor | Verificación | Motivo |', '|---|---|---|---|---|---|---|---|');
   for (const v of m.deteccion.variantes) {
     const reglas = v.reglas === null ? 'sin medir' : v.reglas ? 'sí' : 'no';
-    L.push(`| ${v.id} | ${v.tipo} | \`${esc(v.elemento)}\` | ${v.veredicto || '—'} | ${reglas} | ${v.revisor}${v.adjudicado ? ' (adjudicado)' : ''} | ${v.verificacion ? 'detectada' : 'no'} | ${esc(v.motivo)} |`);
+    const verif = v.sin_revision ? '—' : v.verificacion ? 'detectada' : 'no';
+    L.push(`| ${v.id} | ${v.tipo} | \`${esc(v.elemento)}\` | ${v.veredicto || '—'} | ${reglas} | ${v.revisor}${v.adjudicado ? ' (adjudicado)' : ''} | ${verif} | ${esc(v.motivo)} |`);
   }
   L.push('');
 

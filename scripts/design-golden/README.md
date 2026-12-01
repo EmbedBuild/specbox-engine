@@ -26,6 +26,7 @@ Todas son de `golden.mjs` (la cabecera del fichero las detalla):
 | `build`, `check`, `probe`, `capture`, `freeze` | Construir y comprobar el conjunto (UC-13001) |
 | `measure [--model <modelo>] [--parallel N]` | Pasar al revisor por los 43 casos y escribir la medición (UC-13002) |
 | `report --from <carpeta>` | Volver a calcular el informe, por ejemplo tras adjudicar los dudosos |
+| `reparse --from <carpeta>` | Volver a leer las revisiones guardadas con el lector de hoy y rehacer `results.jsonl` y el informe, sin revisor ni navegador (UC-13303) |
 
 ```bash
 export SPECBOX_PLAYWRIGHT=<ruta>/node_modules/playwright   # el de un proyecto con e2e
@@ -59,6 +60,15 @@ node scripts/design-golden/golden.mjs measure --model claude-opus-5-5 --parallel
   - los hallazgos de las reglas con su selector.
 
   Las revisiones de las mediciones anteriores, sin lista, se siguen leyendo con su veredicto escrito.
+- **Una revisión sin veredicto se repite una vez**, como en `/design-review verify`: es la que deja sin
+  revisar un punto esencial. Si sigue sin veredicto, cuenta contra el revisor: una limpia sin veredicto
+  es una falsa alarma y una variante sin veredicto no está detectada. No sale de la cuenta.
+- **Se puede recalcular sin volver a pagar.** La medición guarda en `reglas/<caso>.json` los anchos y
+  los hallazgos de las reglas de cada caso. Con eso y con `revisiones/`, `reparse` vuelve a calcular
+  todo si cambia cómo se lee una revisión.
+- **La regla detecta solo si nombra el defecto.** Su punto tiene que no cumplir, porque un hallazgo
+  justificado por el brief no cuenta. Además, el selector del hallazgo tiene que llevar un `#id` o una
+  `.clase` del elemento inyectado, y la limpia no debe tener ese hallazgo.
 
 ## Coste
 

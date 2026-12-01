@@ -300,24 +300,43 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
       sinCapturas = true;
     }
     const prompt = fillBrief(brief.texto, CASE_PATHS);
-    const r = await runner({ caso, dir, prompt });
     // Con la lista, el veredicto se calcula con la revisión, la lista, la medición y el código del caso.
     const verifyPath = join(dir, 'pantalla-verify.json');
     const verifyJson = existsSync(verifyPath) ? JSON.parse(readFileSync(verifyPath, 'utf8')) : null;
-    const review = parseReview(r.texto, {
+    if (verifyJson) {
+      // Lo que hace falta para recalcular sin volver a medir (reparse): anchos y hallazgos, sin capturas.
+      mkdirSync(join(out, 'reglas'), { recursive: true });
+      writeFileSync(join(out, 'reglas', `${caso.id}.json`), JSON.stringify({ anchos: verifyJson.anchos, hallazgos: verifyJson.hallazgos || [] }) + '\n');
+    }
+    const ctx = {
       lista: JSON.parse(readFileSync(join(dir, 'lista.json'), 'utf8')), verify: verifyJson,
       codigo: readFileSync(join(dir, 'pantalla.html'), 'utf8'), brief: readFileSync(join(dir, 'brief.md'), 'utf8'),
-    });
+    };
+    // Una revisión con la lista que queda sin veredicto (un punto esencial sin revisar) se repite una
+    // vez, como en /design-review verify. Los tokens y el coste suman los dos intentos.
+    let r = await runner({ caso, dir, prompt });
+    let review = parseReview(r.texto, ctx);
+    let intentos = 1;
+    if (!r.error && review.formato === 'lista' && !review.veredicto) {
+      log(`  ${caso.id} · sin veredicto (${review.avisos.join('; ')}): se repite la revisión`);
+      const again = await runner({ caso, dir, prompt });
+      const add = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0));
+      const tokens = r.tokens && again.tokens ? Object.fromEntries(Object.keys(r.tokens).map((k) => [k, add(r.tokens[k], again.tokens[k])])) : again.tokens ?? r.tokens;
+      r = { ...again, tokens, coste_usd: add(r.coste_usd, again.coste_usd), segundos: add(r.segundos, again.segundos) };
+      review = parseReview(r.texto, ctx);
+      intentos = 2;
+    }
     writeFileSync(join(out, 'revisiones', `${caso.id}.md`), r.texto || '');
     const listFields = review.formato === 'lista' ? {
       tarea: review.tarea, estetica: review.estetica, defectos_revisor: review.defectos_revisor, observaciones: review.observaciones,
       fallan: review.fallan, sin_justificar: review.sin_justificar, sin_revisar: review.sin_revisar, veredicto_revisor: review.revisor?.veredicto ?? null,
+      reglas_que_fallan: review.reglas_que_fallan,
     } : {};
     const line = {
       id: caso.id, caso: opaqueId(caso.id), grupo: caso.grupo,
       ...(caso.grupo === 'variante' ? { limpia: caso.limpia, tipo: caso.tipo, elemento: caso.elemento, defecto: caso.defecto } : {}),
       ...(caso.grupo === 'ancla' ? { valoracion: caso.valoracion } : {}),
-      formato: review.formato, veredicto: review.veredicto, total: review.total, notas: review.notas, defectos: review.defectos, prioridades: review.prioridades,
+      formato: review.formato, intentos, veredicto: review.veredicto, total: review.total, notas: review.notas, defectos: review.defectos, prioridades: review.prioridades,
       ...listFields,
       avisos: review.avisos, reglas: reglas ? reglas.por_regla : null, textos_elemento: reglas?.textos || [], sin_capturas: sinCapturas,
       // Los hallazgos de las reglas con su selector: dicen qué elemento señala cada regla (UC-13303).
@@ -341,4 +360,35 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
   };
   writeFileSync(metaPath, JSON.stringify(finalMeta, null, 2) + '\n');
   return { meta: finalMeta, results, casos };
+}
+
+/**
+ * Vuelve a calcular lo que sale de cada revisión de una medición ya hecha (UC-13303), sin volver a
+ * lanzar al revisor ni a medir: lee revisiones/<id>.md, la medición de reglas/<id>.json, el brief y el
+ * código de cada caso, y reescribe sus campos en results.jsonl. Sirve si cambia cómo se lee una revisión.
+ */
+export function reparse({ set, registry, out, skillDir = SKILL_DIR }) {
+  const rubric = readFileSync(join(skillDir, 'reference/rubric.md'), 'utf8');
+  const cases = new Map(listCases(set, registry).map((c) => [c.id, c]));
+  const lines = readResults(out).map((line) => {
+    const caso = cases.get(line.id);
+    const md = join(out, 'revisiones', `${line.id}.md`);
+    if (!caso || line.error || !existsSync(md)) return line;
+    const brief = readFileSync(caso.brief, 'utf8');
+    const reglasPath = join(out, 'reglas', `${line.id}.json`);
+    const review = parseReview(readFileSync(md, 'utf8'), {
+      lista: fullChecklist(brief, 'web', rubric),
+      verify: existsSync(reglasPath) ? JSON.parse(readFileSync(reglasPath, 'utf8')) : null,
+      codigo: existsSync(caso.html) ? readFileSync(caso.html, 'utf8') : null,
+      brief,
+    });
+    const listFields = review.formato === 'lista' ? {
+      tarea: review.tarea, estetica: review.estetica, defectos_revisor: review.defectos_revisor, observaciones: review.observaciones,
+      fallan: review.fallan, sin_justificar: review.sin_justificar, sin_revisar: review.sin_revisar, veredicto_revisor: review.revisor?.veredicto ?? null,
+      reglas_que_fallan: review.reglas_que_fallan,
+    } : {};
+    return { ...line, formato: review.formato, veredicto: review.veredicto, total: review.total, notas: review.notas, defectos: review.defectos, prioridades: review.prioridades, avisos: review.avisos, ...listFields };
+  });
+  writeFileSync(join(out, 'results.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + (lines.length ? '\n' : ''));
+  return lines;
 }

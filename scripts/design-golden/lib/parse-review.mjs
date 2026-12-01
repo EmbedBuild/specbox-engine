@@ -153,15 +153,24 @@ function parsePriorities(lines) {
 
 /** ¿La revisión viene con la lista de comprobación marcada punto a punto (US-133)? */
 export function isChecklistReview(markdown) {
-  return /^#{1,6}\s+Lista de comprobaci[oó]n/im.test(String(markdown || ''))
-    && /^\|\s*Punto\s*\|\s*Resultado\s*\|/im.test(String(markdown || ''));
+  // Una fila de tabla que empieza por un punto de la lista (C-01, F-07…), con o sin barra inicial ni
+  // negritas: el formato antiguo no tiene ninguna. Así una cabecera escrita de otra forma no cae al
+  // lector antiguo (que usaría el veredicto escrito por el revisor).
+  return /^\s*\|?\s*[*_`]*[CF]-\d{2}\b[^\n]*\|/im.test(String(markdown || ''));
 }
 
 /** Un punto que no cumple, como defecto: su id, su zona, lo que comprueba y por qué. */
-function pointAsDefect(p) {
-  const zona = p.zona ? (p.zona.tipo === 'rect' ? `${p.zona.x},${p.zona.y},${p.zona.w},${p.zona.h}` : `\`${p.zona.valor}\``) : '';
-  const texto = [p.id, zona, p.texto, p.porque].filter(Boolean).join(' · ');
-  return { severidad: p.esencial ? 'alta' : 'media', donde: zona, que: p.texto, hacer: p.porque, texto, punto: p.id, decide: p.decide };
+const zoneText = (z) => (z ? (z.tipo === 'rect' ? `${z.x},${z.y},${z.w},${z.h}` : `\`${z.valor}\``) : '');
+
+/**
+ * Un punto que no cumple, como defecto: su id, su zona, lo que comprueba y por qué. Con `own`, lo que
+ * escribió el revisor (en un punto con regla, la zona del hallazgo es de la medición, no suya).
+ */
+function pointAsDefect(p, own = false) {
+  const zona = zoneText(own && 'zona_revisor' in p ? p.zona_revisor : p.zona);
+  const porque = own && 'porque_revisor' in p ? p.porque_revisor : p.porque;
+  const texto = [p.id, zona, p.texto, porque].filter(Boolean).join(' · ');
+  return { severidad: p.esencial ? 'alta' : 'media', donde: zona, que: p.texto, hacer: porque, texto, punto: p.id, regla: p.regla ?? null, decide: p.decide };
 }
 
 /**
@@ -180,8 +189,10 @@ function parseChecklist(markdown, ctx) {
     formato: 'lista',
     veredicto: v.veredicto === 'sin veredicto' ? null : v.veredicto,
     total: v.total, tarea: v.tarea, estetica: v.estetica, notas: v.notas,
-    defectos: failing.map(pointAsDefect),
-    defectos_revisor: failing.filter((p) => p.marcado === 'no cumple').map(pointAsDefect),
+    defectos: failing.map((p) => pointAsDefect(p)),
+    defectos_revisor: failing.filter((p) => p.marcado === 'no cumple').map((p) => pointAsDefect(p, true)),
+    // Los puntos con regla que no cumplen: la regla cuenta como detección solo si su punto falla (UC-13303).
+    reglas_que_fallan: failing.filter((p) => p.regla).map((p) => p.regla),
     prioridades: v.prioridades, observaciones: v.observaciones,
     fallan: v.fallan, sin_justificar: v.sin_justificar, sin_revisar: v.sin_revisar, cumple_sin_zona: v.cumple_sin_zona,
     revisor: v.ignorado, avisos,

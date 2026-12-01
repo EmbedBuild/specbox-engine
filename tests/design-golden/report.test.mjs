@@ -298,3 +298,24 @@ test('UC-13303 AC-02 · con los selectores de los hallazgos, la regla cuenta sol
   const old = computeMetrics(withFindings(true), CATALOG).deteccion.variantes.find((v) => v.id === 'pedidos--contraste');
   assert.deepEqual([old.reglas, old.verificacion], [false, false]);
 });
+
+test('UC-13303 · con selectores, la regla tiene que señalar el elemento inyectado', () => {
+  const rs = results().map((r) => {
+    if (r.id === 'pedidos') return { ...r, hallazgos_reglas: [] };
+    if (r.id === 'pedidos--contraste') return { ...r, ...rv('Needs changes', 30), hallazgos_reglas: [{ regla: 'contraste', selector: 'footer p.pie', ancho: 1440 }] };
+    return r;
+  });
+  const v = computeMetrics(rs, CATALOG).deteccion.variantes.find((x) => x.id === 'pedidos--contraste');
+  assert.equal(v.reglas, false, 'el hallazgo está en el pie, no en .nota');
+});
+
+test('UC-13303 · informe: los defectos altos que citan el brief, con la lista, solo por el porqué; una variante sin revisión, «—»', () => {
+  const listClean = { id: 'lista-limpia', grupo: 'limpia', formato: 'lista', veredicto: 'Block', total: 30, defectos: [
+    { severidad: 'alta', punto: 'F-15', que: 'Cada cifra, fila, nombre y función de la pantalla sale del brief o del PRD', hacer: 'El 37 no está.', texto: 'F-15 · … sale del brief …' },
+    { severidad: 'alta', punto: 'C-01', que: 'Quien falta se ve', hacer: 'El brief pide el box y no sale.', texto: 'C-01 · …' },
+  ] };
+  const m = computeMetrics([...results(), listClean], CATALOG);
+  assert.deepEqual(m.falsas_alarmas.altas, { total: 2, citan_brief: 1 }, 'F-15 dice «sale del brief», pero su porqué no cita el brief');
+  const rs = results().map((r) => (r.id === 'clientes--desbordamiento' ? { ...r, veredicto: null, total: null } : r));
+  assert.match(renderReport({ meta: META, metrics: computeMetrics(rs, CATALOG) }), /\| clientes--desbordamiento \| desbordamiento \| `#tabla` \| — \| sin medir \| sin revisión \| — \|/);
+});

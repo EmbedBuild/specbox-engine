@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseReview } from '../../scripts/design-golden/lib/parse-review.mjs';
 import {
-  CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, screensFingerprint, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
+  CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, screensFingerprint, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, reparse, rubricVersion,
 } from '../../scripts/design-golden/lib/reviewer.mjs';
 import { checklistReview, fakeRules, fakeRulesWithVerify, makeMiniSet, review } from './fixtures/mini-set.mjs';
 import { computeMetrics } from '../../scripts/design-golden/lib/metrics.mjs';
@@ -328,4 +328,85 @@ test('UC-13303 · las revisiones de antes, sin lista, se siguen leyendo con su v
   const old = parseReview(review({ veredicto: 'Needs changes', total: 30, defectos: [['Media', '.nota', 'Contraste bajo', 'x']] }), { lista: { puntos: [] } });
   assert.equal(old.formato, 'rubrica');
   assert.equal(old.veredicto, 'Needs changes');
+});
+
+test('UC-13303 · una revisión con la lista sin veredicto se repite una vez y suma sus tokens', async () => {
+  const mini = makeMiniSet({ reviews: { pedidos: checklistReview(), 'pedidos--contraste': checklistReview(), 'pedidos--cifra-sin-fuente': checklistReview(), 'portada-buena': checklistReview(), 'portada-mala': checklistReview() } });
+  const calls = {};
+  // La primera vez deja sin revisar F-15 (esencial); la segunda, completa.
+  const runner = async ({ caso }) => {
+    calls[caso.id] = (calls[caso.id] || 0) + 1;
+    const texto = caso.id === 'pedidos' && calls[caso.id] === 1
+      ? checklistReview({ marks: { 'F-15': { resultado: 'no aplica', zona: '—', porque: 'No hace falta.' } } })
+      : checklistReview();
+    return { texto, modelo: 'claude-prueba-1', tokens: { input: 10, output: 5, cache_read: 100, cache_creation: 0, total: 115 }, coste_usd: 0.5, segundos: 3 };
+  };
+  try {
+    const { results } = await measure({ set: mini.set, registry: mini.registry, out: join(mini.dir, 'medicion'), runner, rules: fakeRulesWithVerify });
+    const clean = results.find((r) => r.id === 'pedidos');
+    assert.equal(calls.pedidos, 2);
+    assert.equal(clean.intentos, 2);
+    assert.equal(clean.veredicto, 'Approve');
+    assert.equal(clean.tokens.total, 230);
+    assert.equal(clean.coste_usd, 1);
+    assert.equal(results.find((r) => r.id === 'portada-buena').intentos, 1);
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-13303 · una limpia que sigue sin veredicto cuenta como falsa alarma, y sus variantes se siguen comparando', async () => {
+  const noVerdict = checklistReview({ marks: { 'F-15': { resultado: 'no aplica', zona: '—', porque: 'No hace falta.' } } });
+  const { mini, results } = await measureWithList({
+    pedidos: noVerdict, 'pedidos--contraste': checklistReview(), 'pedidos--cifra-sin-fuente': checklistReview({ marks: TOTAL_ROW }),
+    'portada-buena': checklistReview(), 'portada-mala': checklistReview(),
+  });
+  try {
+    const m = computeMetrics(results, mini.set.catalog);
+    assert.deepEqual([m.falsas_alarmas.n, m.falsas_alarmas.de], [1, 1]);
+    const figure = m.deteccion.variantes.find((v) => v.id === 'pedidos--cifra-sin-fuente');
+    assert.equal(figure.revisor, 'detectado', 'no queda dudosa por falta de veredicto de la limpia');
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-13303 · un hallazgo de la regla que el brief justifica no cuenta como detección', async () => {
+  const justified = checklistReview({ marks: {
+    'F-07': { resultado: 'no aplica', zona: '—', porque: 'El brief lo pide: «qué pedidos faltan por confirmar».' },
+    'F-17': { resultado: 'no cumple', zona: '`#total`', porque: 'La fila del total baja 4 px.' },
+  } });
+  const { mini, results, byId } = await measureWithList({
+    pedidos: checklistReview(), 'pedidos--contraste': justified, 'pedidos--cifra-sin-fuente': checklistReview(),
+    'portada-buena': checklistReview(), 'portada-mala': checklistReview(),
+  });
+  try {
+    assert.equal(byId['pedidos--contraste'].veredicto, 'Needs changes');
+    assert.deepEqual(byId['pedidos--contraste'].reglas_que_fallan, []);
+    const v = computeMetrics(results, mini.set.catalog).deteccion.variantes.find((x) => x.id === 'pedidos--contraste');
+    assert.deepEqual([v.reglas, v.verificacion], [false, false]);
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-13303 · reparse vuelve a leer las revisiones guardadas con la medición de las reglas, sin revisor', async () => {
+  const { mini, out } = await measureWithList({
+    pedidos: checklistReview(), 'pedidos--contraste': checklistReview(), 'pedidos--cifra-sin-fuente': checklistReview({ marks: TOTAL_ROW }),
+    'portada-buena': checklistReview(), 'portada-mala': checklistReview(),
+  });
+  try {
+    assert.ok(existsSync(join(out, 'reglas', 'pedidos--contraste.json')), 'guarda la medición de las reglas del caso');
+    // Se estropea lo calculado y reparse lo rehace.
+    const file = join(out, 'results.jsonl');
+    writeFileSync(file, readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.stringify({ ...JSON.parse(l), veredicto: 'Approve', fallan: [] })).join('\n') + '\n');
+    const lines = reparse({ set: mini.set, registry: mini.registry, out });
+    const byId = Object.fromEntries(lines.map((l) => [l.id, l]));
+    assert.equal(byId['pedidos--contraste'].veredicto, 'Needs changes');
+    assert.deepEqual(byId['pedidos--contraste'].fallan, ['F-07']);
+    assert.equal(byId['pedidos--cifra-sin-fuente'].veredicto, 'Block');
+    assert.deepEqual(readResults(out).map((r) => r.id).sort(), lines.map((l) => l.id).sort());
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
 });

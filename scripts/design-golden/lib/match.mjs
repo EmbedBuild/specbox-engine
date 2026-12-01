@@ -26,7 +26,7 @@ export const KEYWORDS = {
   'area-pulsacion': ['area de pulsacion', 'pulsacion', '44 px', '44px', 'tap target', 'objetivo tactil', 'demasiado pequeno', 'muy pequeno'],
   'foco-no-visible': ['foco', 'focus', 'outline', 'teclado'],
   'marca-plantilla': ['degradado', 'gradient', 'background-clip', 'indigo', 'violeta', 'morado', 'plantilla'],
-  desalineado: ['desalinea', 'alinea', 'descuadr', 'desplaz', 'fuera de su eje', 'no cuadra', 'misalign'],
+  desalineado: ['desalinea', 'alinea', 'descuadr', 'desplaz', 'fuera de su eje', 'su eje', 'mismo eje', 'no cuadra', 'misalign'],
   'texto-cortado': ['cortado', 'recortado', 'se corta', 'truncad', 'clip', 'overflow: hidden', 'overflow:hidden', 'oculto', 'no se ve entero', 'ellipsis'],
   'cifra-sin-fuente': ['cifra', 'numero', 'dato', 'recuento', 'no sale del brief', 'sin fuente', 'inventad'],
 };
@@ -150,7 +150,8 @@ export function matchVariant(variant, review, cleanReview, { requireClean = fals
   if (own.nivel === 1) {
     return { resultado: 'dudoso', motivo: figure ? 'nombra la cifra sin su contexto, o nombra el tipo sin la cifra' : 'un defecto nombra el tipo o el elemento, no los dos', cita: own.cita };
   }
-  const cleanUsable = cleanReview && !cleanReview.error && cleanReview.veredicto;
+  // Con la lista (UC-13303), una limpia sin veredicto sigue sirviendo para comparar: sus puntos están.
+  const cleanUsable = cleanReview && !cleanReview.error && (cleanReview.veredicto || cleanReview.formato === 'lista');
   if (requireClean && !cleanUsable) return { resultado: 'dudoso', motivo: 'no hay revisión de la pantalla limpia con la que comparar', cita: own.cita };
   if (cleanUsable && judge(items(cleanReview), variant, marks).nivel === 2) {
     return { resultado: 'dudoso', motivo: 'la revisión de la pantalla limpia ya decía lo mismo', cita: own.cita };

@@ -91,10 +91,17 @@ function listItems(body) {
 
 /** «cumple», «No cumple», «n/a»… → uno de RESULTS, o null si no se entiende. */
 export function normResult(v) {
-  const t = fold(plain(v)).replace(/[.:]$/, '').trim();
-  if (/^(no cumple|no)$/.test(t)) return 'no cumple';
-  if (/^(cumple|si)$/.test(t)) return 'cumple';
-  if (/^(no aplica|n\/a|na)$/.test(t)) return 'no aplica';
+  // Sin adornos: comillas, código, negritas, emojis de marca y lo que vaya entre paréntesis.
+  const t = fold(plain(v))
+    .replace(/[«»"'`*_]/g, '')
+    .replace(/[\u2700-\u27bf\u2600-\u26ff\u{1F300}-\u{1FAFF}\ufe0f]/gu, '')
+    .replace(/\(.*?\)/g, '')
+    .replace(/[.:;,]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^no cumple\b/.test(t) || /^no$/.test(t) || /^cumple (en )?parte\b|^cumple parcial/.test(t)) return 'no cumple';
+  if (/^no aplica\b/.test(t) || /^n\/?a$/.test(t)) return 'no aplica';
+  if (/^cumple\b/.test(t) || /^si$/.test(t)) return 'cumple';
   return null;
 }
 
@@ -115,27 +122,40 @@ export function parseZone(v) {
  * Lee una revisión con la lista: {puntos: {id: {resultado, ancho, zona, porque}}, observaciones,
  * prioridades, revisor: {veredicto, total}} (lo del revisor solo se guarda: no cuenta).
  */
+/** ¿La fila empieza por un punto de la lista (C-01, F-07…), con o sin barra y con o sin negritas? */
+const POINT_ROW = /^\s*\|?\s*[*_`]*([CF]-\d{1,2})\b/i;
+
 export function parseChecklistReview(md) {
   const lines = String(md ?? '').split('\n');
   const puntos = {};
-  const body = section(lines, (l) => /lista de comprobaci[oó]n/i.test(l)) ?? [];
-  const rows = body.filter((l) => l.trim().startsWith('|') && !isSeparator(l));
-  if (rows.length > 1) {
-    const header = cells(rows[0]).map((h) => fold(plain(h)));
+  // La tabla de la sección «Lista de comprobación»; si el revisor la tituló de otra forma, cualquier
+  // tabla con filas de puntos.
+  const sectionBody = section(lines, (l) => /lista de comprobaci[oó]n/i.test(l));
+  const body = sectionBody && sectionBody.some((l) => POINT_ROW.test(l)) ? sectionBody : lines;
+  const firstPoint = body.findIndex((l) => POINT_ROW.test(l) && l.includes('|'));
+  if (firstPoint >= 0) {
+    // La cabecera: la última fila con barras antes de la primera fila de puntos que no sea separador.
+    let headerLine = null;
+    for (let i = firstPoint - 1; i >= 0 && i >= firstPoint - 3; i--) {
+      if (body[i].includes('|') && !isSeparator(body[i])) { headerLine = body[i]; break; }
+    }
+    const header = headerLine ? cells(headerLine).map((h) => fold(plain(h)).replace(/[*_`]/g, '')) : [];
     const col = (re, fallback) => {
       const i = header.findIndex((h) => re.test(h));
       return i >= 0 ? i : fallback;
     };
     const iId = col(/^punto|^id/, 0);
-    const iRes = col(/resultado|estado/, 1);
+    const iRes = col(/resultado|estado|veredicto/, 1);
     const iW = col(/ancho/, 2);
-    const iZone = col(/zona/, 3);
+    const iZone = col(/zona|donde|elemento/, 3);
     const iWhy = col(/por que|motivo|justificacion/, 4);
-    for (const row of rows.slice(1)) {
+    for (const row of body.slice(firstPoint)) {
+      if (!row.includes('|') || isSeparator(row)) continue;
       const c = cells(row);
-      const id = plain(c[iId] ?? '').toUpperCase();
+      // «C-1» es C-01.
+      const id = plain(c[iId] ?? '').replace(/[*_`]/g, '').toUpperCase().replace(/^([CF])-(\d)$/, '$1-0$2');
       if (!/^[CF]-\d{2}$/.test(id) || id in puntos) continue;
-      const w = plain(c[iW] ?? '').replace(/\s*px$/i, '');
+      const w = plain(c[iW] ?? '').replace(/[*_`]/g, '').replace(/\s*px$/i, '');
       puntos[id] = {
         resultado: normResult(c[iRes]),
         resultado_escrito: plain(c[iRes] ?? ''),
@@ -180,12 +200,12 @@ function selectorInCode(selector, code) {
   if (code == null) return true;
   const src = String(code);
   const whole = (token, text) => new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`, 'i').test(text);
-  const marks = [];
-  for (const m of selector.matchAll(/#([\w-]+)|\.([\w-]+)/g)) {
-    const token = (m[1] || m[2]).toLowerCase();
-    if (token.length >= 4 && !GENERIC.has(token)) marks.push(token);
-  }
+  // Para validar basta con que el #id y las .clases estén, enteros, en el código (también las cortas,
+  // como .btn); solo las de utilidad (flex, grid…) no identifican nada por sí solas.
+  const tokens = [...selector.matchAll(/#([\w-]+)|\.([\w-]+)/g)].map((m) => (m[1] || m[2]).toLowerCase());
+  const marks = tokens.filter((t) => t.length >= 2 && !GENERIC.has(t));
   if (marks.length) return marks.every((t) => whole(t, src));
+  if (tokens.length) return tokens.every((t) => whole(t, src)) && /[\s>+~]?[a-z][\w-]*[.#]/i.test(selector);
   const names = (selector.match(/(?:^|[\s>+~])([A-Za-z][\w-]*)/g) ?? []).map((t) => t.trim().replace(/^[>+~]/, ''));
   if (!names.length) return false;
   return names.every((n) => (/^[A-Z]/.test(n) ? new RegExp(`\\b${n}\\b`).test(src) : src.toLowerCase().includes(`<${n.toLowerCase()}`)));
@@ -231,7 +251,8 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
       const phrase = mark?.resultado === 'no aplica' && !p.esencial ? briefPhrase(mark.porque, brief) : null;
       if (phrase) return { ...out, estado: 'cumple', justificado: phrase };
       const first = own[0];
-      return { ...out, estado: 'no cumple', ancho: first.ancho ?? out.ancho, zona: { tipo: 'selector', valor: first.selector ?? '' } };
+      // La zona es la del hallazgo; la que escribió el revisor se guarda aparte (para la detección del revisor solo).
+      return { ...out, estado: 'no cumple', ancho: first.ancho ?? out.ancho, zona: { tipo: 'selector', valor: first.selector ?? '' }, zona_revisor: mark?.zona ?? null, porque_revisor: mark?.porque ?? '' };
     }
     out.decide = 'revisor';
     if (!mark || !mark.resultado) return { ...out, estado: 'sin revisar' };

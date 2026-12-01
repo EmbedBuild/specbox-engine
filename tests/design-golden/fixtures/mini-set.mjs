@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_SET, buildVariants, loadSet } from '../../../scripts/design-golden/golden.mjs';
+import { fixedPoints } from '../../../.claude/skills/design-review/scripts/checklist.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 export const CLEAN_HTML = readFileSync(join(here, 'limpia.html'), 'utf8');
@@ -92,3 +93,41 @@ export const fakeRules = async (caseDir, caso) => ({
   por_regla: { contraste: caso.tipo === 'contraste' ? 1 : 0, desbordamiento: 0 },
   textos: caso.grupo === 'variante' && caso.tipo === 'contraste' ? ['Dos pedidos pendientes de confirmar antes del viernes.'] : [],
 });
+
+/**
+ * UC-13303 · una revisión con la lista de comprobación (US-133): una fila por punto fijo de la web (el
+ * brief del mini conjunto no trae lista), todos «cumple» con una zona válida salvo los que se cambian.
+ */
+export function checklistReview({ marks = {}, observaciones = [], extra = '' } = {}) {
+  const rows = fixedPoints('web').map((p) => {
+    const m = { resultado: 'cumple', ancho: '1440', zona: '0,0,400,60', porque: 'Se ve en la captura.', ...(marks[p.id] || {}) };
+    return `| ${p.id} | ${m.resultado} | ${m.ancho} | ${m.zona} | ${m.porque} |`;
+  });
+  return [
+    extra,
+    '## Lista de comprobación',
+    '| Punto | Resultado | Ancho | Zona | Por qué |',
+    '|---|---|---|---|---|',
+    ...rows,
+    '',
+    '## Observaciones',
+    ...observaciones.map((o) => `- ${o}`),
+    '',
+    '## Tres problemas prioritarios',
+    '1. Ninguno.',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Reglas falsas que además escriben el JSON de verify del caso, como hace measureRules: la variante de
+ * contraste tiene un hallazgo de contraste en `.nota`; las demás, ninguno.
+ */
+export const fakeRulesWithVerify = async (caseDir, caso) => {
+  const contrast = caso.grupo === 'variante' && caso.tipo === 'contraste';
+  writeFileSync(join(caseDir, 'pantalla-verify.json'), JSON.stringify({
+    anchos: { 1440: { viewport: 1440, alto: 2000 }, 390: { viewport: 390, alto: 4000 } },
+    hallazgos: contrast ? [{ regla: 'contraste', selector: 'p.nota', ancho: 1440, detalle: '1,9:1' }] : [],
+  }));
+  return { por_regla: { contraste: contrast ? 1 : 0, desbordamiento: 0 }, textos: contrast ? ['Dos pedidos pendientes de confirmar antes del viernes.'] : [] };
+};

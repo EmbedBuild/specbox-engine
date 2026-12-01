@@ -36,6 +36,8 @@
 //          revisor con la CLI de Claude Code sin interfaz (lib/reviewer.mjs), o revisiones grabadas con
 //          --runner recorded. Apunta cada caso en results.jsonl y la medición en meta.json (modelo,
 //          rúbrica, encargo, fecha y tokens); es reanudable. Por defecto en mediciones/<fecha>-<modelo>.
+// reparse  (UC-13303) vuelve a leer las revisiones guardadas de una medición (--from) con el lector de
+//          hoy y rehace results.jsonl y el informe, sin lanzar al revisor ni medir otra vez.
 // report   las cifras de una medición (lib/metrics.mjs) en report.md y metricas.json: falsas alarmas,
 //          detección por tipo, reglas frente a revisor, acuerdo con las anclas y la comparación con la
 //          medición anterior (la carpeta hermana más reciente, o --previous). Lee adjudicacion.json.
@@ -420,7 +422,7 @@ function parseArgs(argv) {
   return args;
 }
 
-const USAGE = 'Uso: node scripts/design-golden/golden.mjs build|check|probe|capture|freeze|measure|report … (ver la cabecera del fichero)';
+const USAGE = 'Uso: node scripts/design-golden/golden.mjs build|check|probe|capture|freeze|measure|report|reparse … (ver la cabecera del fichero)';
 
 function engineVersion() {
   const file = resolve(fileURLToPath(import.meta.url), '../../../ENGINE_VERSION.yaml');
@@ -536,7 +538,7 @@ async function main() {
     });
     const { metrics } = await writeReport(out, { set });
     console.log(`medición en ${out} · ${r.meta.casos.total} casos · ${r.meta.tokens.total.toLocaleString('es-ES')} tokens · carpetas del revisor en ${r.casos}`);
-    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
+    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección de la verificación ${metrics.deteccion_verificacion.n}/${metrics.deteccion_verificacion.de} · del revisor solo ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
     return;
   }
   if (args.command === 'report') {
@@ -544,7 +546,19 @@ async function main() {
     const from = resolve(args.from);
     const { metrics, previous } = await writeReport(from, { set, previous: args.previous ? resolve(args.previous) : undefined });
     console.log(`informe en ${join(from, 'report.md')}${previous ? ` · comparado con la medición del ${previous.meta.fecha.slice(0, 10)}` : ' · primera medición'}`);
-    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
+    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección de la verificación ${metrics.deteccion_verificacion.n}/${metrics.deteccion_verificacion.de} · del revisor solo ${metrics.deteccion.n}/${metrics.deteccion.de} (dudosas ${metrics.deteccion.dudosos}) · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
+    return;
+  }
+  if (args.command === 'reparse') {
+    // UC-13303: vuelve a leer las revisiones guardadas y rehace results.jsonl y el informe, sin revisor ni navegador.
+    if (!args.from) throw new Error('reparse necesita --from <carpeta de la medición>');
+    const from = resolve(args.from);
+    const { reparse } = await import('./lib/reviewer.mjs');
+    const loaded = loadSet(set);
+    const lines = reparse({ set: loaded, registry: readJson(join(loaded.dir, 'variantes.json')), out: from });
+    const { metrics } = await writeReport(from, { set, previous: args.previous ? resolve(args.previous) : undefined });
+    console.log(`releídas ${lines.length} revisiones en ${from}`);
+    console.log(`  falsas alarmas ${metrics.falsas_alarmas.n}/${metrics.falsas_alarmas.de} · detección de la verificación ${metrics.deteccion_verificacion.n}/${metrics.deteccion_verificacion.de} · del revisor solo ${metrics.deteccion.n}/${metrics.deteccion.de} · anclas ${metrics.anclas.n}/${metrics.anclas.de}`);
     return;
   }
   throw new Error(USAGE);

@@ -1,0 +1,306 @@
+{
+  "meta": {
+    "fecha": "2026-12-01T12:58:17.344Z",
+    "modelos": [
+      "claude-opus-5-5"
+    ],
+    "modelo_pedido": "claude-opus-5-5",
+    "rubrica": {
+      "ficheros": [
+        "rubric.md",
+        "defaults.md",
+        "surfaces.md"
+      ],
+      "sha256": "05ad474d9ea8e24023c427b530167811877e0934d914b9afb07fbe729ce1e42a",
+      "version": "05ad474d9ea8"
+    },
+    "encargo": {
+      "fichero": "reference/reviewer-brief.md",
+      "sha256": "1d3a8ea26eb966be5d169fe9961c256daf3a6fd7d993d4fff039764ef2cc72de"
+    },
+    "nota_vista_congelada": {
+      "sha256": "e2f834c4021c3fda6b24d3b9972d9905f22ad8868ac88a887e489aa5762f8b0b"
+    },
+    "conjunto": {
+      "sha256": "47ebc8e166e1f37ead332f7d8894a3d0ec1412bec39417d29ee72874706de76a",
+      "pantallas_y_briefs": "17228a80150fb319903128f259f3cb8b429943c8c967048c11ccd0c97c64a359"
+    },
+    "engine": "6.50.0",
+    "tokens": {
+      "input": 75006,
+      "output": 356580,
+      "cache_read": 8023049,
+      "cache_creation": 1788074,
+      "total": 10242709
+    },
+    "coste_usd": 22.93
+  },
+  "cifras": {
+    "falsas_alarmas": {
+      "n": 9,
+      "de": 12,
+      "pct": 75
+    },
+    "deteccion": {
+      "n": 22,
+      "de": 24,
+      "pct": 91.7
+    },
+    "deteccion_verificacion": {
+      "n": 22,
+      "de": 24,
+      "pct": 91.7
+    },
+    "deteccion_con_dudosos": {
+      "n": 24,
+      "de": 24,
+      "pct": 100
+    },
+    "anclas": {
+      "n": 2,
+      "de": 7,
+      "pct": 28.6
+    },
+    "pares": {
+      "n": 11,
+      "de": 16,
+      "pct": 68.8
+    },
+    "altas_limpias": {
+      "total": 5,
+      "citan_brief": 2
+    }
+  },
+  "por_tipo": [
+    {
+      "tipo": "desbordamiento",
+      "regla": "desbordamiento",
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 3,
+      "los_dos": 3,
+      "solo_reglas": 0,
+      "solo_revisor": 0,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "contraste",
+      "regla": "contraste",
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 3,
+      "los_dos": 3,
+      "solo_reglas": 0,
+      "solo_revisor": 0,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "area-pulsacion",
+      "regla": "area-pulsacion",
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 3,
+      "los_dos": 3,
+      "solo_reglas": 0,
+      "solo_revisor": 0,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "foco-no-visible",
+      "regla": null,
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 0,
+      "los_dos": 0,
+      "solo_reglas": 0,
+      "solo_revisor": 3,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "marca-plantilla",
+      "regla": "texto-degradado",
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 3,
+      "los_dos": 3,
+      "solo_reglas": 0,
+      "solo_revisor": 0,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "desalineado",
+      "regla": null,
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 1,
+        "de": 3,
+        "pct": 33.3
+      },
+      "dudosos": 2,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 1,
+        "de": 3,
+        "pct": 33.3
+      },
+      "reglas": 0,
+      "los_dos": 0,
+      "solo_reglas": 0,
+      "solo_revisor": 1,
+      "ninguno": 2,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "texto-cortado",
+      "regla": null,
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 0,
+      "los_dos": 0,
+      "solo_reglas": 0,
+      "solo_revisor": 3,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    },
+    {
+      "tipo": "cifra-sin-fuente",
+      "regla": null,
+      "variantes": 3,
+      "sin_revision": 0,
+      "revisor": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "dudosos": 0,
+      "revisor_con_dudosos": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "verificacion": {
+        "n": 3,
+        "de": 3,
+        "pct": 100
+      },
+      "reglas": 0,
+      "los_dos": 0,
+      "solo_reglas": 0,
+      "solo_revisor": 3,
+      "ninguno": 0,
+      "sin_reglas_medidas": 0
+    }
+  ],
+  "regla_bloqueo": {
+    "falsas_alarmas_max": 0.1,
+    "deteccion_min": 0.8,
+    "deteccion": "verificacion",
+    "cumple": false
+  }
+}

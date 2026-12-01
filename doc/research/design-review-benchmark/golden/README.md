@@ -83,11 +83,15 @@ La medición queda en `mediciones/<fecha>-<modelo>/` (o en `--out`):
 | `report.md` y `metricas.json` | el informe y sus cifras (las lee la medición siguiente para compararse) |
 | `adjudicacion.json` | lo escribe una persona: `{"<variante>": "detectado" \| "no detectado"}` para los dudosos |
 
-**El informe** da las tres cifras con su número sobre el total: falsas alarmas (limpias sin
-«Approve»), defectos inyectados que señala el revisor por tipo (con y sin los dudosos) y coincidencias
-con las anclas («excelente» = Approve, «aceptable» = Needs changes, «mala» = Block), más cuántos pares
-de anclas ordena igual que el propietario. Para cada tipo dice si el defecto lo detectan las reglas, el
-revisor, los dos o ninguno, y termina con una tabla que compara con la medición anterior.
+**El informe** da las tres cifras con su número sobre el total:
+- **falsas alarmas:** limpias sin «Approve»;
+- **detección:** la de la verificación entera, que es la que cuenta para bloquear desde US-133; aparte,
+  los defectos que señala el revisor solo, por tipo y con y sin los dudosos;
+- **anclas:** coincidencias con el propietario («excelente» = Approve, «aceptable» = Needs changes,
+  «mala» = Block), más cuántos pares de anclas ordena igual que él.
+
+Para cada tipo dice si el defecto lo detectan las reglas, el revisor, los dos o ninguno, y termina con
+una tabla que compara con la medición anterior.
 
 **Cómo se decide si el revisor vio el defecto.** Sin otro modelo que juzgue: un defecto de la revisión
 (o uno de sus «Tres problemas prioritarios») tiene que nombrar el tipo (sus palabras clave) y el
@@ -231,6 +235,65 @@ salga del brief) no se escriben: los añade `scripts/checklist.mjs` desde la rú
   más de 20 puntos o una frase que no está en el brief son errores del conjunto.
 - **La huella cambia.** Añadir la lista cambia los briefs, así que la siguiente medición no comparte
   huella con la segunda; se compara con ella cifra a cifra (UC-13303).
+
+## Tercera medición: con la lista de comprobación (UC-13303)
+
+> `mediciones/2026-12-01-claude-opus-5-5-lista/`, del 2026-12-01.
+
+**Qué cambió.** El revisor no puntúa ni da veredicto. Marca la lista de comprobación de cada pantalla
+(la de su brief y los puntos fijos de la web) con la zona de la captura que lo justifica, y
+`verdict.mjs` calcula el veredicto. Lo demás es igual que en la segunda:
+- el mismo modelo (`claude-opus-5-5`);
+- la misma nota de vista congelada;
+- las mismas pantallas, con los briefs completos y su lista.
+
+Cambian la rúbrica y el encargo, así que no comparte huella con la segunda. Esta medición se lanzó con
+el sí de Jesús al coste (2026-12-01), tras una prueba con 2 casos.
+
+| Cifra | Segunda (2026-11-30) | Tercera (2026-12-01) | Para poder bloquear |
+|---|---|---|---|
+| Falsas alarmas: limpias sin «Approve» | 12 de 12 | **9 de 12** | 10 % o menos |
+| Detección de la verificación (la que cuenta) | 21 de 24, recalculada con la regla de hoy | **22 de 24 (91,7 %)** | 80 % o más |
+| Detección del revisor solo | 17 de 24 (22 con los dudosos) | 22 de 24 (24 con los dudosos) | — |
+| Anclas en las que coincide con el propietario | 1 de 7 (pares: 8 de 16) | 2 de 7 (pares: 11 de 16) | — |
+| Tokens y coste | 10,9 M · 27,24 USD | 10,2 M · 22,93 USD (55 min) | — |
+
+**Qué es detectar.** Cuenta la detección de la verificación entera (decisión de Jesús, 2026-11-30):
+una variante está detectada cuando se dan las dos cosas:
+- su veredicto calculado no es «Approve»;
+- un punto que no cumple nombra el tipo de defecto y el elemento, o la regla de su tipo tiene un
+  hallazgo que la limpia no tenía, con su punto sin cumplir.
+
+La del revisor solo cuenta sus «no cumple», sin observaciones ni prioridades.
+
+**No cumple la regla**: la detección sí (22 de 24), pero las falsas alarmas no (9 de 12). El veredicto
+sigue en aviso.
+
+**Lo que dice.**
+- **La lista funciona como lista.** Por primera vez el revisor aprueba pantallas limpias: 3 de 12
+  (propuestas, site-actividad y panel-conexion), y las notas de tarea de las limpias van de 16 a 20
+  sobre 20. Ningún caso quedó sin veredicto, y ningún punto quedó «sin justificar» ni «sin revisar».
+- **Tres de las cinco «Block» de las limpias son de la lista, no del revisor.** En los tres portales,
+  el punto esencial «ningún texto usa vocabulario técnico» choca con los datos del propio brief: «2/5
+  ACs», «US-01» y «v1.1.0» son textos reales de esas pantallas. La primera revisión de las listas ya lo
+  había dejado como duda abierta. Las otras dos «Block» son juicios del revisor:
+  - participantes (F-15): no acepta «La pantalla, parte por parte» como fuente de las cifras;
+  - panel-proyecto (C-02): echa en falta el estado de cada fila a 1440 px.
+- **Las «Needs changes» de las limpias salen de puntos de juicio del revisor**, como la alineación
+  (F-17) y el texto cortado (F-18). Ninguna sale de una regla medida: las limpias no tienen
+  hallazgos.
+- **La detección apenas cambia** (21 → 22 de 24), porque ya era alta con la verificación entera. Lo
+  que mueve la regla son las falsas alarmas.
+- **Los dos desalineados que faltan** (panel-adopcion y portal-roadmap) quedan dudosos: el revisor
+  nombra el tipo o el elemento, no los dos. Están por adjudicar en `adjudicacion.json`.
+
+**Siguiente.** Sin volver a medir:
+- decidir si en los portales la restricción de vocabulario es esencial y qué palabras de los datos
+  admite;
+- decir en los briefs que «La pantalla, parte por parte» es fuente de las cifras.
+
+Después, `reparse` y `report` recalculan esta medición sin volver a lanzar al revisor, porque la lista
+la marca el revisor pero el veredicto lo calcula el guion.
 
 ## Cómo se hizo cada cosa
 

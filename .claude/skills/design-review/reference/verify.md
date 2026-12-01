@@ -168,11 +168,20 @@ con el conjunto dorado del engine (`doc/research/design-review-benchmark/golden/
 | Cifra de la medición | Para poder bloquear |
 |---|---|
 | Falsas alarmas: pantallas limpias con un veredicto distinto de «Approve» | **10 % o menos** |
-| Detección: defectos inyectados que el revisor señala | **80 % o más** |
+| Detección: defectos inyectados que la verificación entera señala | **80 % o más** |
 
-La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga. La detección que
-cuenta es la segura: una variante en la que no está claro si el revisor vio el defecto («dudosa») solo
-suma cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
+La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga.
+
+**Qué es detectar.** Cuenta la detección de la **verificación entera**, no la del revisor solo
+(decisión de Jesús, 2026-11-30, US-133). Una variante con defecto cuenta como detectada cuando se dan
+las dos cosas:
+- su veredicto, el que calcula `verdict.mjs`, no es «Approve»;
+- un punto de la lista que no cumple, o un hallazgo de la regla del tipo de defecto, nombra el tipo
+  y el elemento.
+
+Los umbrales no cambian. El informe da también la detección del revisor solo: sus «no cumple»,
+sin observaciones ni prioridades. La detección es la segura: una variante en la que no está claro si el
+revisor vio el defecto («dudosa») solo suma por él cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
 se mide y se publica, pero no entra en la regla. Un revisor que frena
 pantallas buenas o deja pasar los defectos no puede detener una entrega.
 
@@ -185,9 +194,14 @@ informe se compara con la anterior: una medición hecha con otro modelo, otra r�
 vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo;
 en `/implement` es un subagente del modelo de la sesión, así que vale para ese modelo.
 
-**La medición vigente** es la segunda, del 2026-11-30 con `claude-opus-5-5` y los briefs del conjunto
-completados con lo que enseña la disposición ancha (`doc/research/design-review-benchmark/golden/mediciones/2026-11-30-claude-opus-5-5-briefs-completos/report.md`
-del engine): falsas alarmas en 12 de 12 limpias y detección de 17 de 24 defectos (22 de 24 con los
-dudosos). No cumple la regla, así que el veredicto sigue en aviso. El revisor encuentra los defectos,
-pero no aprueba ninguna pantalla limpia: con los briefs completos ya no les ve defectos graves, pero
-siempre les pone defectos medios, y la rúbrica solo da «Approve» sin defectos altos ni medios.
+**La medición vigente** es la tercera, del 2026-12-01 con `claude-opus-5-5`, la lista de comprobación
+y el veredicto calculado (`doc/research/design-review-benchmark/golden/mediciones/2026-12-01-claude-opus-5-5-lista/report.md`
+del engine). Sus cifras:
+- falsas alarmas en 9 de 12 limpias;
+- detección de la verificación de 22 de 24 defectos (91,7 %);
+- anclas: 2 de 7.
+
+**No cumple la regla**, así que el veredicto sigue en aviso. La detección pasa del 80 %, pero las falsas
+alarmas no bajan del 10 %. Con la lista, el revisor ya aprueba 3 de las 12 limpias (la segunda, ninguna).
+Tres de las cinco «Block» que quedan las causa la propia lista: la restricción de vocabulario técnico
+de los portales choca con los datos de su brief.

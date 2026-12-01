@@ -7,6 +7,8 @@
  * acepta todas y dice lo que no encontró en lugar de inventarlo.
  */
 
+import { computeVerdict } from '../../../.claude/skills/design-review/scripts/verdict.mjs';
+
 export const VERDICTS = ['Approve', 'Needs changes', 'Block'];
 const SEVERITIES = ['alta', 'media', 'baja'];
 
@@ -149,11 +151,64 @@ function parsePriorities(lines) {
   return body.map((l) => l.match(/^\s*(?:\d+[.)]|[-*])\s+(.*)$/)).filter(Boolean).map((m) => plain(m[1]));
 }
 
+/** ¿La revisión viene con la lista de comprobación marcada punto a punto (US-133)? */
+export function isChecklistReview(markdown) {
+  // Una fila de tabla que empieza por un punto de la lista (C-01, F-07…), con o sin barra inicial ni
+  // negritas: el formato antiguo no tiene ninguna. Así una cabecera escrita de otra forma no cae al
+  // lector antiguo (que usaría el veredicto escrito por el revisor).
+  return /^\s*\|?\s*[*_`]*[CF]-\d{1,2}\b[^\n]*\|/im.test(String(markdown || ''));
+}
+
+/** Un punto que no cumple, como defecto: su id, su zona, lo que comprueba y por qué. */
+const zoneText = (z) => (z ? (z.tipo === 'rect' ? `${z.x},${z.y},${z.w},${z.h}` : `\`${z.valor}\``) : '');
+
+/**
+ * Un punto que no cumple, como defecto: su id, su zona, lo que comprueba y por qué. Con `own`, lo que
+ * escribió el revisor (en un punto con regla, la zona del hallazgo es de la medición, no suya).
+ */
+function pointAsDefect(p, own = false) {
+  const zona = zoneText(own && 'zona_revisor' in p ? p.zona_revisor : p.zona);
+  const porque = own && 'porque_revisor' in p ? p.porque_revisor : p.porque;
+  const texto = [p.id, zona, p.texto, porque].filter(Boolean).join(' · ');
+  return { severidad: p.esencial ? 'alta' : 'media', donde: zona, que: p.texto, hacer: porque, texto, punto: p.id, regla: p.regla ?? null, decide: p.decide };
+}
+
+/**
+ * Una revisión con la lista (US-133 · UC-13303): el veredicto lo calcula verdict.mjs con la lista, la
+ * medición y el código del caso. `defectos` son los puntos que no cumplen (también los que decide la
+ * medición); `defectos_revisor`, solo los que marcó el revisor. Las observaciones y los tres problemas
+ * prioritarios no cuentan como defectos.
+ */
+function parseChecklist(markdown, ctx) {
+  const v = computeVerdict({ lista: ctx.lista, revision: markdown, verify: ctx.verify ?? null, codigo: ctx.codigo ?? null, brief: ctx.brief ?? null });
+  const failing = v.puntos.filter((p) => p.estado === 'no cumple');
+  const avisos = [];
+  if (v.veredicto === 'sin veredicto') avisos.push(`sin veredicto: sin revisar ${v.sin_revisar.join(', ')}`);
+  if (v.sin_justificar.length) avisos.push(`sin justificar: ${v.sin_justificar.join(', ')}`);
+  return {
+    formato: 'lista',
+    veredicto: v.veredicto === 'sin veredicto' ? null : v.veredicto,
+    total: v.total, tarea: v.tarea, estetica: v.estetica, notas: v.notas,
+    defectos: failing.map((p) => pointAsDefect(p)),
+    defectos_revisor: failing.filter((p) => p.marcado === 'no cumple').map((p) => pointAsDefect(p, true)),
+    // Los puntos con regla que no cumplen: la regla cuenta como detección solo si su punto falla (UC-13303).
+    reglas_que_fallan: failing.filter((p) => p.regla).map((p) => p.regla),
+    prioridades: v.prioridades, observaciones: v.observaciones,
+    fallan: v.fallan, sin_justificar: v.sin_justificar, sin_revisar: v.sin_revisar, cumple_sin_zona: v.cumple_sin_zona,
+    revisor: v.ignorado, avisos,
+  };
+}
+
 /**
  * Lee una revisión en Markdown y devuelve `{veredicto, total, notas, defectos, prioridades, avisos}`.
- * `avisos` dice lo que no se pudo leer; nada se rellena por defecto.
+ * `avisos` dice lo que no se pudo leer; nada se rellena por defecto. Con la lista de comprobación y su
+ * contexto (`{lista, verify, codigo, brief}`), el veredicto se calcula (UC-13303); sin lista, se lee el
+ * formato anterior de la rúbrica, para poder volver a leer las mediciones de antes.
  */
-export function parseReview(markdown) {
+export function parseReview(markdown, ctx = null, { forceList = false } = {}) {
+  // forceList: la medición con lista y una respuesta sin filas de puntos ni veredicto (en prosa o vacía)
+  // se lee como una lista sin marcar: todo «sin revisar», sin veredicto, y cuenta.
+  if (ctx?.lista && (forceList || isChecklistReview(markdown))) return parseChecklist(markdown, ctx);
   const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
   const veredicto = parseVerdict(lines);
   const total = parseTotal(lines);
@@ -164,5 +219,5 @@ export function parseReview(markdown) {
   if (!veredicto) avisos.push('sin veredicto');
   if (total === null) avisos.push('sin total');
   if (Object.keys(notas).length < 8) avisos.push(`${Object.keys(notas).length} de 8 notas`);
-  return { veredicto, total, notas, defectos, prioridades, avisos };
+  return { formato: 'rubrica', veredicto, total, notas, defectos, prioridades, avisos };
 }

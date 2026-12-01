@@ -306,3 +306,53 @@ test('AC-04: sin medición, un punto con regla cuenta por su criterio (la estét
   const task = computeVerdict({ lista: LISTA, revision: review({ 'F-08': { resultado: 'no cumple', zona: '`.filtro-persona`' } }), verify: null, codigo: CODE, brief: BRIEF });
   assert.equal(task.veredicto, 'Needs changes', 'el área de pulsación es del criterio 6, de tarea');
 });
+
+// ── Lo que señaló la revisión del código de la medición (UC-13303) ────────
+
+test('los resultados se leen aunque el revisor los adorne: comillas, código, negritas, emojis o un matiz', () => {
+  for (const v of ['«cumple»', '`cumple`', '*cumple*', '✅ Cumple', '**Cumple.**']) assert.equal(normResult(v), 'cumple', v);
+  for (const v of ['«no cumple»', '❌ No cumple', 'No cumple (parcial)', '`no cumple`']) assert.equal(normResult(v), 'no cumple', v);
+  assert.equal(normResult('«no aplica»'), 'no aplica');
+});
+
+test('la tabla se lee con otra cabecera, en negrita, sin barra inicial o bajo un título numerado', () => {
+  const base = review({ 'C-03': { resultado: 'no cumple', zona: '`.eventos-dia`' } });
+  const variants = {
+    'título numerado': base.replace('## Lista de comprobación', '## 1. Lista de comprobación'),
+    'cabecera en negrita': base.replace('| Punto | Resultado | Ancho | Zona | Por qué |', '| **Punto** | **Resultado** | **Ancho** | **Zona** | **Por qué** |'),
+    'otra cabecera': base.replace('| Punto | Resultado | Ancho | Zona | Por qué |', '| Punto | Estado | Ancho | Zona | Motivo |'),
+    'sin barra inicial': base.split('\n').map((l) => (l.startsWith('| ') ? l.replace(/^\| /, '').replace(/ \|$/, '') : l)).join('\n'),
+    'otro título': base.replace('## Lista de comprobación', '## Revisión punto a punto'),
+  };
+  for (const [name, md] of Object.entries(variants)) {
+    const r = verdictOf(md);
+    assert.equal(Object.keys(parseChecklistReview(md).puntos).length, LISTA.puntos.length, name);
+    assert.equal(r.veredicto, 'Needs changes', name);
+    assert.deepEqual(r.fallan, ['C-03'], name);
+  }
+});
+
+test('una clase corta que está en el código vale como zona; una de utilidad sola, solo con su etiqueta', () => {
+  const code = '<div class="kpi flex"><button class="btn">Ver</button></div>';
+  const mark = (zona) => computeVerdict({ lista: LISTA, revision: review({ 'C-03': { resultado: 'no cumple', zona } }), verify: VERIFY, codigo: code, brief: BRIEF });
+  assert.equal(point(mark('`.btn`'), 'C-03').estado, 'no cumple');
+  assert.equal(point(mark('`.kpi`'), 'C-03').estado, 'no cumple');
+  assert.equal(point(mark('`.flex`'), 'C-03').estado, 'sin justificar');
+  assert.equal(point(mark('`div.flex`'), 'C-03').estado, 'no cumple');
+});
+
+test('en un punto con regla, la zona que se guarda como del revisor es la suya, no la del hallazgo', () => {
+  const verify = { ...VERIFY, hallazgos: [{ regla: 'contraste', selector: 'p.secundario', ancho: 1440, detalle: '3,9:1' }] };
+  const r = verdictOf(review({ 'F-07': { resultado: 'no cumple', zona: '`.recuentos-periodo`', porque: 'El gris del pie no se lee.' } }), verify);
+  const p = point(r, 'F-07');
+  assert.deepEqual(p.zona, { tipo: 'selector', valor: 'p.secundario' });
+  assert.deepEqual(p.zona_revisor, { tipo: 'selector', valor: '.recuentos-periodo' });
+  assert.equal(p.porque_revisor, 'El gris del pie no se lee.');
+});
+
+test('«cumple parcialmente» no cumple, y «C-1» es C-01', () => {
+  assert.equal(normResult('Cumple parcialmente'), 'no cumple');
+  assert.equal(normResult('cumple en parte'), 'no cumple');
+  const md = review().replace('| C-01 | cumple |', '| C-1 | cumple |');
+  assert.equal(parseChecklistReview(md).puntos['C-01'].resultado, 'cumple');
+});

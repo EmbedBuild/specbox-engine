@@ -124,8 +124,8 @@ test('AC-03 · detección por tipo de defecto, con su número sobre el total y c
   assert.deepEqual([byType.desalineado.revisor.n, byType.desalineado.dudosos, byType.desalineado.revisor_con_dudosos.n], [1, 1, 2]);
   assert.deepEqual([m.deteccion.n, m.deteccion.de, m.deteccion.dudosos], [3, 5, 1]);
   const report = renderReport({ meta: META, metrics: m });
-  assert.match(report, /\| contraste \| 2 \| 1\/2 \(50 %\) \| 0 \| 1\/2 \(50 %\) \| 0 \|/);
-  assert.match(report, /\| \*\*Total\*\* \| 5 \| 3\/5 \(60 %\) \| 1 \| 4\/5 \(80 %\) \| 0 \|/);
+  assert.match(report, /\| contraste \| 2 \| [^|]+ \| 1\/2 \(50 %\) \| 0 \| 1\/2 \(50 %\) \| 0 \|/);
+  assert.match(report, /\| \*\*Total\*\* \| 5 \| [^|]+ \| 3\/5 \(60 %\) \| 1 \| 4\/5 \(80 %\) \| 0 \|/);
   assert.match(report, /dudosas por adjudicar en `adjudicacion\.json`: clientes--desalineado/);
   // Adjudicada, deja de ser dudosa y cuenta.
   const adjudicated = computeMetrics(results(), CATALOG, { 'clientes--desalineado': 'detectado' });
@@ -227,7 +227,7 @@ test('informe · una variante sin veredicto legible no cuenta en el total, y su 
   const desb = m.deteccion.por_tipo.find((t) => t.tipo === 'desbordamiento');
   assert.deepEqual([desb.variantes, desb.sin_revision], [0, 1]);
   assert.ok(m.aparte.sin_veredicto.some((c) => c.id === 'clientes--desbordamiento'));
-  assert.match(renderReport({ meta: META, metrics: m }), /\| desbordamiento \| 0 \| — \| 0 \| — \| 1 \|/);
+  assert.match(renderReport({ meta: META, metrics: m }), /\| desbordamiento \| 0 \| — \| — \| 0 \| — \| 1 \|/);
 });
 
 test('lector · el veredicto se toma de su etiqueta, no de una justificación que lo nombre; una tabla rara no se pierde', () => {
@@ -266,4 +266,57 @@ test('informe · la regla para bloquear: falsas alarmas del 10 % o menos y detec
   assert.match(renderReport({ meta: META, metrics: m }), /No cumple la regla/);
   const perfect = results().filter((r) => r.id !== 'facturas' && r.id !== 'facturas--contraste' && r.id !== 'clientes--desalineado');
   assert.equal(computeMetrics(perfect, CATALOG).regla_bloqueo.cumple, true);
+});
+
+// UC-13303 (US-133): la detección que cuenta es la de la verificación entera.
+test('UC-13303 AC-02 · detección de la verificación: veredicto distinto de Approve y el revisor o la regla lo nombran', () => {
+  const m = computeMetrics(results(), CATALOG);
+  const byId = Object.fromEntries(m.deteccion.variantes.map((v) => [v.id, v]));
+  // La regla salta, pero el veredicto es Approve: no cuenta.
+  assert.equal(byId['facturas--contraste'].verificacion, false);
+  assert.equal(byId['pedidos--contraste'].verificacion, true);
+  // Dudosa para el revisor y sin regla que la mida: no cuenta.
+  assert.equal(byId['clientes--desalineado'].verificacion, false);
+  assert.deepEqual([m.deteccion_verificacion.n, m.deteccion_verificacion.de], [3, 5]);
+  const report = renderReport({ meta: META, metrics: m });
+  assert.match(report, /\| Detección de la verificación: veredicto distinto de «Approve» y un punto o una regla que nombra el defecto \| 3 de 5 \(60 %\) \| 80 % o más \|/);
+  assert.match(report, /\| Defectos inyectados que señala el revisor solo \| 3 de 5 \(60 %\)/);
+  assert.equal(summary({ ...META }, m).cifras.deteccion_verificacion.n, 3);
+});
+
+test('UC-13303 AC-02 · con los selectores de los hallazgos, la regla cuenta solo si señala algo que la limpia no tenía', () => {
+  const base = results();
+  const withFindings = (same) => base.map((r) => {
+    if (r.id === 'pedidos') return { ...r, hallazgos_reglas: [{ regla: 'contraste', selector: 'p.pie', ancho: 1440 }] };
+    if (r.id === 'pedidos--contraste') {
+      return { ...r, ...rv('Needs changes', 30), hallazgos_reglas: [{ regla: 'contraste', selector: same ? 'p.pie' : 'p.nota', ancho: 1440 }] };
+    }
+    return r;
+  });
+  const fresh = computeMetrics(withFindings(false), CATALOG).deteccion.variantes.find((v) => v.id === 'pedidos--contraste');
+  assert.deepEqual([fresh.reglas, fresh.revisor, fresh.verificacion], [true, 'no detectado', true]);
+  const old = computeMetrics(withFindings(true), CATALOG).deteccion.variantes.find((v) => v.id === 'pedidos--contraste');
+  assert.deepEqual([old.reglas, old.verificacion], [false, false]);
+});
+
+test('UC-13303 · con selectores, cuenta un hallazgo de la regla que la limpia no tenía, aunque su selector no nombre la clase', () => {
+  const rs = results().map((r) => {
+    if (r.id === 'pedidos') return { ...r, hallazgos_reglas: [] };
+    // verify da el selector con otra clase del elemento (o `html` en el desbordamiento).
+    if (r.id === 'pedidos--contraste') return { ...r, ...rv('Needs changes', 30), hallazgos_reglas: [{ regla: 'contraste', selector: 'p.texto-pequeno', ancho: 1440 }] };
+    return r;
+  });
+  const v = computeMetrics(rs, CATALOG).deteccion.variantes.find((x) => x.id === 'pedidos--contraste');
+  assert.deepEqual([v.reglas, v.verificacion], [true, true]);
+});
+
+test('UC-13303 · informe: los defectos altos que citan el brief, con la lista, solo por el porqué; una variante sin revisión, «—»', () => {
+  const listClean = { id: 'lista-limpia', grupo: 'limpia', formato: 'lista', veredicto: 'Block', total: 30, defectos: [
+    { severidad: 'alta', punto: 'F-15', que: 'Cada cifra, fila, nombre y función de la pantalla sale del brief o del PRD', hacer: 'El 37 no está.', texto: 'F-15 · … sale del brief …' },
+    { severidad: 'alta', punto: 'C-01', que: 'Quien falta se ve', hacer: 'El brief pide el box y no sale.', texto: 'C-01 · …' },
+  ] };
+  const m = computeMetrics([...results(), listClean], CATALOG);
+  assert.deepEqual(m.falsas_alarmas.altas, { total: 2, citan_brief: 1 }, 'F-15 dice «sale del brief», pero su porqué no cita el brief');
+  const rs = results().map((r) => (r.id === 'clientes--desbordamiento' ? { ...r, veredicto: null, total: null } : r));
+  assert.match(renderReport({ meta: META, metrics: computeMetrics(rs, CATALOG) }), /\| clientes--desbordamiento \| desbordamiento \| `#tabla` \| — \| sin medir \| sin revisión \| — \|/);
 });

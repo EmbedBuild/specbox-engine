@@ -25,13 +25,13 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const clean = readFileSync(join(repoRoot, 'tests/design-golden/fixtures/limpia.html'), 'utf8');
 const pw = loadPlaywright(process.env.SPECBOX_PLAYWRIGHT);
 const needsPlaywright = { skip: pw ? false : 'sin Playwright (SPECBOX_PLAYWRIGHT o el del proyecto)' };
-const BRIEF = `# Brief: pedidos de la semana\n\n${'Quien lleva la tienda mira cada lunes qué pedidos faltan por confirmar. '.repeat(4)}\n\nDatos: Horno Almenara, 1.240 €; Frutas del Guadalete, 860 €; total, 2.100 €.\n`;
+const BRIEF = `# Brief: pedidos de la semana\n\n${'Quien lleva la tienda mira cada lunes qué pedidos faltan por confirmar. '.repeat(4)}\n\n## Quién la usa y para qué\n\n- ¿Qué pedidos faltan por confirmar esta semana?\n\n## Datos\n\nDatos: Horno Almenara, 1.240 €; Frutas del Guadalete, 860 €; total, 2.100 €.\n`;
 const LIST = [
   '## Lista de comprobación',
   '',
   '| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |',
   '|---|---|---|---|---|---|',
-  '| C-01 | 2 | dato | sí | Se ven los pedidos que faltan por confirmar | «qué pedidos faltan por confirmar» |',
+  '| C-01 | 2 | pregunta 1 | sí | Se ven los pedidos que faltan por confirmar | «¿Qué pedidos faltan por confirmar esta semana?» |',
   '| C-02 | 1 | dato | sí | El total cuadra con los dos pedidos | «total, 2.100 €» |',
 ].join('\n');
 const BRIEF_WITH_LIST = `${BRIEF}\n${LIST}\n`;

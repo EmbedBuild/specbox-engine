@@ -117,4 +117,4 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | C-10 | 6 | estado | no | Se ven la lista vacía, la carga con esqueleto y un error inline | «lista vacía (ningún participante coincide con la búsqueda o el filtro), carga (skeleton) y un error inline» |
 | C-11 | 1 | restricción | sí | Nada de la pantalla trata inscripciones ni pagos como algo que hace PaddockManager | «La inscripción y el pago no pasan por PaddockManager» |
 | C-12 | 2 | restricción | no | Es una herramienta de trabajo: la lista y los pendientes mandan, sin piezas de landing | «No es una landing: es una herramienta de trabajo durante la carrera.» |
-| C-13 | 5 | restricción | no | La pantalla está en modo claro, en español de España y con fechas y horas en formato español | «Modo claro. Idioma: español de España. Fechas y horas en formato español.» |
+| C-13 | 5 | restricción | sí | La pantalla está en modo claro, en español de España y con fechas y horas en formato español | «Modo claro. Idioma: español de España. Fechas y horas en formato español.» |

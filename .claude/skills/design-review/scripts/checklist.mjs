@@ -181,6 +181,7 @@ export function parseChecklist(md) {
  * Los errores de la lista de un brief. Cada error: {code, message, point?}.
  *
  * - missing_checklist: el brief no tiene la sección o no tiene ningún punto.
+ * - no_questions: el brief no tiene preguntas en «Quién la usa…» contra las que comprobar la lista.
  * - question_without_point: una pregunta del brief no tiene ningún punto.
  * - point_without_source: un punto no dice de qué parte del brief sale (o no es una de las cinco).
  * - too_many_points: la lista pasa de 20 puntos.
@@ -202,6 +203,9 @@ export function checkChecklist(md) {
   const questions = briefQuestions(md);
   const pieces = briefPieces(md);
   const haystack = normalizeText(briefWithoutChecklist(md));
+  if (!questions.length) {
+    err('no_questions', 'El brief no tiene sus preguntas en «Quién la usa…» (o «Quién la visita…»): sin ellas no se puede comprobar que cada una tiene punto.');
+  }
 
   if (points.length > MAX_POINTS) {
     err('too_many_points', `La lista tiene ${points.length} puntos y el máximo es ${MAX_POINTS}.`);

@@ -93,5 +93,5 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | C-11 | 1 | pieza 6 | no | Hay al menos cuatro preguntas frecuentes, y la del RGPD va como marcador [DATO REAL] | «Preguntas frecuentes, cuatro como mínimo» |
 | C-12 | 6 | pieza 7 | no | El formulario pide nombre, email y a qué te dedicas, con etiqueta en cada campo | «nombre, email y a qué te dedicas» |
 | C-13 | 6 | estado | no | El formulario enseña enviado, email no válido y error de envío con reintento | «enviado, error de email no válido y error de envío con reintento» |
-| C-14 | 5 | restricción | no | La página está en modo claro, en español de España, con euros y fechas en formato español | «Modo claro. Idioma: español de España. Moneda en euros y fechas en formato español.» |
+| C-14 | 5 | restricción | sí | La página está en modo claro, en español de España, con euros y fechas en formato español | «Modo claro. Idioma: español de España. Moneda en euros y fechas en formato español.» |
 | C-15 | 1 | restricción | no | No hay imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG | «Sin imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG.» |

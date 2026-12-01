@@ -160,6 +160,12 @@ test('AC-02: sin la sección, la lista falta', () => {
   assert.deepEqual(codes(checkChecklist(NUMBERED)), ['missing_checklist']);
 });
 
+test('AC-02: un brief sin preguntas en «Quién la usa…» da error: no hay contra qué comprobar la lista', () => {
+  const md = BULLETS.replace('## Quién la usa y para qué', '## Para quién es')
+    .replace(/\| C-0[12] \| 2 \| pregunta \d \|/g, (m) => m.replace(/pregunta \d/, 'dato'));
+  assert.deepEqual(codes(checkChecklist(md)), ['no_questions']);
+});
+
 test('AC-02: una pregunta del brief sin ningún punto da error', () => {
   const md = NUMBERED + NUMBERED_LIST.replace(/\| C-03 \|[^\n]*\n/, '')
     .replace(/C-04/g, 'C-03').replace(/C-05/g, 'C-04').replace(/C-06/g, 'C-05').replace(/C-07/g, 'C-06');

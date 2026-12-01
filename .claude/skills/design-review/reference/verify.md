@@ -76,11 +76,36 @@ cada cifra de esa lista es un defecto del criterio 1 hasta que alguien diga de d
 
 ## 2. Revisar, en un subagente aislado
 
-Quien diseñó no se revisa. Lanza un subagente (herramienta Agent) **sin** el razonamiento ni la
-conversación de quien diseñó, con el encargo de [reviewer-brief.md](reviewer-brief.md): el texto
-entre sus marcas, con los huecos cambiados por las rutas de esta pantalla (la tabla del mismo fichero
-dice cuáles). Es el mismo texto con el que se mide al revisor en el conjunto dorado; no lo copies aquí
-ni lo reescribas al lanzarlo.
+Quien diseñó no se revisa. Antes, la lista completa de la pantalla (la del brief y los puntos fijos de
+su plataforma):
+
+```bash
+node <skill>/scripts/checklist.mjs list doc/design/{feature}/{pantalla}.brief.md --platform web \
+  > doc/design/{feature}/verify/{pantalla}-lista.json
+```
+
+Si el brief no tiene lista (es anterior a US-133), se escribe ahora, a partir del brief y sin mirar la
+pantalla, y el `.verify.md` lo anota («Lista escrita en la verificación»).
+
+Lanza un subagente (herramienta Agent) **sin** el razonamiento ni la conversación de quien diseñó, con
+el encargo de [reviewer-brief.md](reviewer-brief.md): el texto entre sus marcas, con los huecos
+cambiados por las rutas de esta pantalla (la tabla del mismo fichero dice cuáles). Es el mismo texto
+con el que se mide al revisor en el conjunto dorado; no lo copies aquí ni lo reescribas al lanzarlo.
+
+El revisor devuelve la lista marcada punto a punto y sus observaciones, sin veredicto. **El veredicto
+lo calcula** `scripts/verdict.mjs` con la regla de [rubric.md](rubric.md):
+
+```bash
+node <skill>/scripts/verdict.mjs --review <revisión.md> \
+  --checklist doc/design/{feature}/verify/{pantalla}-lista.json \
+  --brief doc/design/{feature}/{pantalla}.brief.md \
+  --verify doc/design/{feature}/verify/{pantalla}-verify.json --code <código de la pantalla> \
+  --out doc/design/{feature}/verify/{pantalla}-veredicto.json
+```
+
+Escribe la línea `Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X` y el JSON con los puntos
+que fallan, los que quedan sin justificar o sin revisar y las observaciones. Si sale «sin veredicto»
+(un punto esencial sin revisar), se repite la revisión con un subagente nuevo.
 
 ## 3. Escribir `{pantalla}.verify.md`
 
@@ -91,15 +116,22 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 
 > {fecha} · Destino: {URL o fichero} · Revisor: subagente aislado · Ronda: 0 | 1
 
-**Veredicto: Block | Needs changes | Approve · Total: N/40**
+**Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: Block | Needs changes | Approve**
 
 ## Tres problemas prioritarios
 1. …
 2. …
 3. …
 
+## Lista de comprobación
+| Punto | Criterio | Esencial | Resultado | Ancho | Zona | Por qué |
+(los puntos que no cumplen primero; «sin justificar» y «sin revisar» marcados como tales)
+
 ## Notas
-| # | Criterio | Nota | Justificación |
+| # | Criterio | Nota (de sus puntos) |
+
+## Observaciones
+- Lo que el revisor vio fuera de la lista. No cambia el veredicto.
 
 ## Mediciones
 | Ancho | scrollWidth | Desborda | Sobresalen |
@@ -109,21 +141,19 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 ## Hallazgos de las reglas
 | Regla | Dónde | Línea | Detalle | ¿Justificado por el brief? |
 
-## Defectos
-| Severidad | Dónde | Qué está mal | Qué hacer |
-
 ## Ronda de corrección (si la hubo)
-| Defecto | Aplicado | Si no, por qué |
+| Punto | Aplicado | Si no, por qué |
 Cifras sin fuente tras la corrección: ninguna | lista
 
-Capturas e informe: `doc/design/{feature}/verify/{pantalla}-*`
+Capturas, lista y veredicto: `doc/design/{feature}/verify/{pantalla}-*`
 ```
 
 ## 4. Una ronda de corrección, como mucho
 
-Con «Needs changes» o «Block», se aplican los defectos con las reglas de la ronda de
-[rubric.md](rubric.md): una sola ronda, sin inventar datos (lo que falte va como `[DATO REAL: …]`) y
-con motivo escrito para lo que no se aplique. Después se vuelve a medir con `--previous` y
+Con «Needs changes» o «Block», se arreglan los puntos que no cumplen (los de `fallan` en el JSON del
+veredicto, cada uno con su zona) con las reglas de la ronda de [rubric.md](rubric.md): una sola ronda,
+sin inventar datos (lo que falte va como `[DATO REAL: …]`) y con motivo escrito para lo que no se
+aplique. Después se vuelve a medir con `--previous` y
 `--sources`, se revisa otra vez en un subagente nuevo y el `.verify.md` se actualiza con la ronda 1.
 No hay ronda 2: lo que quede va al veredicto y a la evidencia.
 

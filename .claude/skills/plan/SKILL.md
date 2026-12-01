@@ -1070,35 +1070,35 @@ Si el lienzo no cambió, no escribe nada. Detalle en `.claude/skills/design-revi
    capturar además el HTML de 6.4 al ancho del dispositivo del candidato (1440 px en DESKTOP, 390 px en
    MOBILE) y medir `scrollWidth` («Mediciones antes de opinar» en la rúbrica).
 2. **Revisor aislado.** Lanzar un subagente (herramienta Agent, `general-purpose`) que **no** reciba el
-   prompt de Stitch ni el razonamiento de este plan. Encargo:
+   prompt de Stitch ni el razonamiento de este plan, con el encargo de
+   `.claude/skills/design-review/reference/reviewer-brief.md` (el texto entre sus marcas). Sus huecos:
+   - `{brief}`: `doc/design/{feature}/{screen_name}.brief.md`;
+   - `{lista}`: la lista completa del candidato, de `node .claude/skills/design-review/scripts/checklist.mjs
+     list doc/design/{feature}/{screen_name}.brief.md > doc/design/{feature}/{screen_name}-lista.json`;
+   - `{rubrica}`, `{defaults}` y `{superficies}`: `rubric.md`, `defaults.md` y `surfaces.md` de
+     `.claude/skills/design-review/reference/`;
+   - `{captura_ancha}`: `{screen_name}.png` (o la de 1440 de `verify`); `{captura_estrecha}`: la de 390
+     de `verify` o «sin captura a 390»;
+   - `{mediciones}`: el JSON de `verify` o «sin mediciones»; `{codigo}`: `doc/design/{feature}/{screen_name}.html`.
 
-   ```
-   Eres el revisor de diseño de un proceso de verificación. Revisas un candidato que ha hecho otra
-   herramienta; no ves cómo se hizo. Lee ÚNICAMENTE:
-   - el brief: doc/design/{feature}/{screen_name}.brief.md
-   - la rúbrica: .claude/skills/design-review/reference/rubric.md (y defaults.md, que enlaza)
-   - el candidato: doc/design/{feature}/{screen_name}.html y su captura {screen_name}.png
-   - las mediciones, si las hay
-   Puntúa los 8 criterios (0-5) y da total sobre 40 y veredicto (Block, Needs changes o Approve).
-   El responsive se juzga al ancho del dispositivo del candidato (DESKTOP: 1440 px); que un
-   candidato DESKTOP no se adapte a 390 px se anota, no se suspende.
-   Lista hasta 8 defectos por severidad, cada uno con dónde, qué está mal y qué hacer, aplicables en
-   una sola ronda. Marca como defecto cualquier dato que no salga del brief.
-   Escribe el resultado en el formato de la rúbrica y no modifiques nada.
-   ```
-3. **Veredicto.**
+   Al encargo se le añade una línea: «El responsive se juzga al ancho del dispositivo del candidato
+   (DESKTOP: 1440 px); que un candidato DESKTOP no se adapte a 390 px va en Observaciones». El
+   revisor marca cada punto con su zona y no escribe veredicto.
+3. **Veredicto calculado.** `node .claude/skills/design-review/scripts/verdict.mjs --review <revisión>
+   --checklist doc/design/{feature}/{screen_name}-lista.json --brief <brief> [--verify <json>] --code
+   doc/design/{feature}/{screen_name}.html` da la línea con total, tarea, estética y veredicto.
    - **Approve:** seguir.
    - **Needs changes:** **una sola** edición. Llamar a `stitch_edit_screen(project,
-     stitch_project_id, screen_id, prompt=<los defectos concretos, uno por línea>)`. El prompt de
-     edición no pide datos que el brief no da: lo que falte se pide como marcador visible. Después,
-     traer el HTML y la captura de la versión editada y pasarla por un revisor aislado nuevo con el
-     mismo encargo. **Se conserva la versión con mejor total**, que queda en `{screen_name}.html`; la
-     otra, con su `screen_id`, se anota en la revisión.
+     stitch_project_id, screen_id, prompt=<los puntos que no cumplen, uno por línea con su zona>)`. El
+     prompt de edición no pide datos que el brief no da: lo que falte se pide como marcador visible.
+     Después, traer el HTML y la captura de la versión editada, pasarla por un revisor aislado nuevo
+     con el mismo encargo y calcular su veredicto. **Se conserva la versión con mejor total**, que
+     queda en `{screen_name}.html`; la otra, con su `screen_id`, se anota en la revisión.
    - **Block:** no se edita a ciegas. En modo interactivo, se propone al usuario regenerar con el
      prompt corregido. En autopilot, se avisa y se anota (paso 6).
 4. **Guardar la revisión junto al diseño**: `doc/design/{feature}/{screen_name}.review.md`, con:
-   - las notas de los 8 criterios, el total y el veredicto;
-   - los defectos;
+   - la línea del veredicto calculado (total, tarea, estética y veredicto);
+   - la lista marcada y las observaciones;
    - si hubo edición, los totales antes y después y qué versión se conservó (con su `screen_id`).
 5. **Anotar en el plan** de la feature la tabla «Revisión de candidatos»:
 

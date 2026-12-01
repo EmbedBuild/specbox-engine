@@ -42,7 +42,7 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
 - [reference/surfaces.md](reference/surfaces.md): reglas por superficie (Operate, Persuade, Read).
 - [reference/defaults.md](reference/defaults.md): lo que se rehúsa salvo que el brief lo pida.
 - [reference/rubric.md](reference/rubric.md): la rúbrica de 8 criterios, los puntos fijos de cada
-  plataforma y el formato de veredicto.
+  plataforma, el formato de la revisión y la regla del veredicto.
   La usan la crítica de candidatos de `/plan` y la verificación de pantallas de `/implement`.
 
 ## `/design-review brief <pantalla>`
@@ -97,10 +97,10 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
    si no lo hay, sale con código 2 y se sigue sin capturas, diciéndolo. **En Flutter** (hay
    `pubspec.yaml`), el destino es la prueba de captura de la pantalla y las reglas son las de
    [reference/flutter.md](reference/flutter.md): capturas a 390 y 820 sin simulador, 48 dp.
-3. Pasa brief, rúbrica, capturas, JSON y código a un **subagente aislado** con el encargo de
-   [reference/verify.md](reference/verify.md). Quien diseñó no se revisa.
-4. Escribe `{pantalla}.verify.md`: veredicto (Block, Needs changes o Approve), tres problemas
-   prioritarios, notas, mediciones y hallazgos con su ubicación.
+3. Pasa brief, lista (`scripts/checklist.mjs list`), rúbrica, capturas, JSON y código a un **subagente
+   aislado** con el encargo de [reference/verify.md](reference/verify.md): marca cada punto con su zona.
+4. El veredicto lo calcula `scripts/verdict.mjs` con la lista. Escribe `{pantalla}.verify.md`: veredicto,
+   tarea y estética, tres problemas prioritarios, lista marcada, mediciones y hallazgos.
 5. Como mucho una ronda de corrección. Después, otra medición con `--previous` y `--sources`:
    una cifra nueva sin fuente es un defecto.
 

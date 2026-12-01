@@ -1584,16 +1584,23 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
 
 ### 6.5.3 Revisar en un subagente aislado
 
-Lanzar el revisor con el encargo de `design-review/reference/reviewer-brief.md` (brief, rúbrica,
-capturas, JSON y código; el mismo texto con el que se mide al revisor en el conjunto dorado), sin el
-razonamiento de quien implementó. Cada hallazgo de las reglas que el revisor
-confirme va a la tabla de defectos con su ubicación. Escribir
-`doc/design/{feature}/{pantalla}.verify.md` con la plantilla de la referencia.
+1. La lista completa de la pantalla (US-133): `node ~/.claude/skills/design-review/scripts/checklist.mjs
+   list doc/design/{feature}/{pantalla}.brief.md --platform web > doc/design/{feature}/verify/{pantalla}-lista.json`
+   (`--platform flutter` en Flutter). Si el brief no tiene lista, se escribe antes, a partir del brief.
+2. Lanzar el revisor con el encargo de `design-review/reference/reviewer-brief.md` (brief, lista,
+   rúbrica, capturas, JSON y código; el mismo texto con el que se mide al revisor en el conjunto
+   dorado), sin el razonamiento de quien implementó. Devuelve cada punto marcado con su zona.
+3. **El veredicto lo calcula** `design-review/scripts/verdict.mjs` con la revisión, la lista, el JSON
+   de verify y el código (`design-review/reference/verify.md`, sección 2). El que escriba el revisor
+   no cuenta.
+4. Escribir `doc/design/{feature}/{pantalla}.verify.md` con la plantilla de la referencia: la línea
+   «Total · Tarea · Estética · Veredicto», la lista marcada y las observaciones.
 
 ### 6.5.4 Una ronda de corrección (si el veredicto no es «Approve»)
 
-1. AG-02 aplica los defectos con las reglas de la ronda de `design-review/reference/rubric.md`:
-   - **sin datos inventados:** si un defecto pide un dato que ni el brief ni el PRD dan, la pantalla
+1. AG-02 arregla los puntos que no cumplen (`fallan` en el JSON del veredicto, cada uno con su zona)
+   con las reglas de la ronda de `design-review/reference/rubric.md`:
+   - **sin datos inventados:** si un punto pide un dato que ni el brief ni el PRD dan, la pantalla
      lo muestra como pendiente con un marcador visible (`[DATO REAL: …]`) y se avisa al usuario;
    - los valores, de los tokens del sistema (D18);
    - lo que no se aplique queda en el `.verify.md` con su motivo.
@@ -1607,8 +1614,9 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
 ```
 
    Cada cifra de `dato_sin_fuente` es un defecto del criterio 1 hasta que se diga de dónde sale.
-3. Revisión nueva en otro subagente aislado y `.verify.md` actualizado con la ronda 1. **No hay
-   ronda 2:** lo que quede va al veredicto y a la evidencia.
+3. Revisión nueva en otro subagente aislado, veredicto calculado otra vez con `verdict.mjs` y
+   `.verify.md` actualizado con la ronda 1. **No hay ronda 2:** lo que quede va al veredicto y a la
+   evidencia.
 
 ### 6.5.5 Evidencia
 

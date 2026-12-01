@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parseReview } from './parse-review.mjs';
+import { fullChecklist } from '../../../.claude/skills/design-review/scripts/checklist.mjs';
 
 export const SKILL_DIR = resolve(fileURLToPath(import.meta.url), '../../../../.claude/skills/design-review');
 const RUBRIC_FILES = ['rubric.md', 'defaults.md', 'surfaces.md'];
@@ -102,7 +103,7 @@ export function listCases(set, registry) {
   return cases;
 }
 
-/** Prepara la carpeta aislada de un caso: la pantalla con sus recursos, su brief (con la nota de vista congelada) y la rúbrica. */
+/** Prepara la carpeta aislada de un caso: la pantalla con sus recursos, su brief (con la nota de vista congelada), la rúbrica y la lista completa. */
 export function prepareCase(caso, root, skillDir = SKILL_DIR, { frozenNote = true } = {}) {
   if (!existsSync(caso.html)) throw new Error(`${caso.id}: no existe ${caso.html} (¿falta ejecutar build?)`);
   const dir = join(root, opaqueId(caso.id));
@@ -112,12 +113,14 @@ export function prepareCase(caso, root, skillDir = SKILL_DIR, { frozenNote = tru
   const brief = readFileSync(caso.brief, 'utf8');
   writeFileSync(join(dir, 'brief.md'), frozenNote ? `${brief.trimEnd()}\n\n${FROZEN_NOTE}\n` : brief);
   for (const f of RUBRIC_FILES) cpSync(join(skillDir, 'reference', f), join(dir, f));
+  // La lista completa de la pantalla (la del brief y los puntos fijos de la web), que el encargo pide (US-133).
+  writeFileSync(join(dir, 'lista.json'), `${JSON.stringify(fullChecklist(brief, 'web', readFileSync(join(skillDir, 'reference/rubric.md'), 'utf8')), null, 2)}\n`);
   return dir;
 }
 
 /** Las rutas del encargo dentro de la carpeta del caso (todas relativas a ella). */
 export const CASE_PATHS = {
-  brief: 'brief.md', rubrica: 'rubric.md', defaults: 'defaults.md', superficies: 'surfaces.md',
+  brief: 'brief.md', lista: 'lista.json', rubrica: 'rubric.md', defaults: 'defaults.md', superficies: 'surfaces.md',
   captura_ancha: 'pantalla-1440.jpg', captura_estrecha: 'pantalla-390.jpg', mediciones: 'pantalla-verify.json', codigo: 'pantalla.html',
 };
 

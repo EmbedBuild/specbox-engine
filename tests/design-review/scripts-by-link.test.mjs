@@ -19,6 +19,7 @@ const SCRIPTS = [
   'design-review/scripts/canvas.mjs',
   'design-review/scripts/flutter-rules.mjs',
   'design-review/scripts/checklist.mjs',
+  'design-review/scripts/verdict.mjs',
   'visual-setup/scripts/ds-artifact.mjs',
 ];
 

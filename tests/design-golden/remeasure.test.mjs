@@ -135,6 +135,10 @@ test('UC-13303 AC-04 · el README y la guía dan las cifras de la tercera, la de
     assert.ok(part.includes(`${r.n} de ${r.de}`), `README · ${what}: falta «${r.n} de ${r.de}»`);
   }
   assert.match(part, third.cifras.regla_bloqueo.cumple ? /Cumple la regla/ : /No cumple la regla/);
+  // La definición de detección, en el README igual que en la guía.
+  assert.match(part, /Qué es detectar\.\*\* Cuenta la detección de la verificación entera/);
+  assert.match(part, /su veredicto calculado no es «Approve»/);
+  assert.match(part, /sigue en aviso/);
   const guide = readFileSync(join(DEFAULT_SET, '../../../../.claude/skills/design-review/reference/verify.md'), 'utf8');
   const sec5 = guide.slice(guide.indexOf('## 5. Cuándo puede bloquear el veredicto'));
   assert.match(sec5, /\*\*La medición vigente\*\* es la tercera/);

@@ -83,11 +83,15 @@ La medición queda en `mediciones/<fecha>-<modelo>/` (o en `--out`):
 | `report.md` y `metricas.json` | el informe y sus cifras (las lee la medición siguiente para compararse) |
 | `adjudicacion.json` | lo escribe una persona: `{"<variante>": "detectado" \| "no detectado"}` para los dudosos |
 
-**El informe** da las tres cifras con su número sobre el total: falsas alarmas (limpias sin
-«Approve»), defectos inyectados que señala el revisor por tipo (con y sin los dudosos) y coincidencias
-con las anclas («excelente» = Approve, «aceptable» = Needs changes, «mala» = Block), más cuántos pares
-de anclas ordena igual que el propietario. Para cada tipo dice si el defecto lo detectan las reglas, el
-revisor, los dos o ninguno, y termina con una tabla que compara con la medición anterior.
+**El informe** da las tres cifras con su número sobre el total:
+- **falsas alarmas:** limpias sin «Approve»;
+- **detección:** la de la verificación entera, que es la que cuenta para bloquear desde US-133; aparte,
+  los defectos que señala el revisor solo, por tipo y con y sin los dudosos;
+- **anclas:** coincidencias con el propietario («excelente» = Approve, «aceptable» = Needs changes,
+  «mala» = Block), más cuántos pares de anclas ordena igual que él.
+
+Para cada tipo dice si el defecto lo detectan las reglas, el revisor, los dos o ninguno, y termina con
+una tabla que compara con la medición anterior.
 
 **Cómo se decide si el revisor vio el defecto.** Sin otro modelo que juzgue: un defecto de la revisión
 (o uno de sus «Tres problemas prioritarios») tiene que nombrar el tipo (sus palabras clave) y el
@@ -253,6 +257,14 @@ el sí de Jesús al coste (2026-12-01), tras una prueba con 2 casos.
 | Detección del revisor solo | 17 de 24 (22 con los dudosos) | 22 de 24 (24 con los dudosos) | — |
 | Anclas en las que coincide con el propietario | 1 de 7 (pares: 8 de 16) | 2 de 7 (pares: 11 de 16) | — |
 | Tokens y coste | 10,9 M · 27,24 USD | 10,2 M · 22,93 USD (55 min) | — |
+
+**Qué es detectar.** Cuenta la detección de la verificación entera (decisión de Jesús, 2026-11-30):
+una variante está detectada cuando se dan las dos cosas:
+- su veredicto calculado no es «Approve»;
+- un punto que no cumple nombra el tipo de defecto y el elemento, o la regla de su tipo tiene un
+  hallazgo que la limpia no tenía, con su punto sin cumplir.
+
+La del revisor solo cuenta sus «no cumple», sin observaciones ni prioridades.
 
 **No cumple la regla**: la detección sí (22 de 24), pero las falsas alarmas no (9 de 12). El veredicto
 sigue en aviso.

@@ -32,7 +32,7 @@ sale» ni se rellena con datos inventados.
 
 | Subcomando | Qué hace | Escribe | Referencia |
 |---|---|---|---|
-| `brief <pantalla>` | Usuario, las tres preguntas que la pantalla responde, datos reales y superficie | `doc/design/{feature}/{pantalla}.brief.md` | [reference/brief.md](reference/brief.md) |
+| `brief <pantalla>` | Usuario, las tres preguntas que la pantalla responde, datos reales, superficie y la lista de comprobación | `doc/design/{feature}/{pantalla}.brief.md` | [reference/brief.md](reference/brief.md) |
 | `direction <pantalla>` | Dirección visual revisada contra lo que saldría por defecto | `doc/design/{feature}/{pantalla}.direction.md` | [reference/direction.md](reference/direction.md) |
 | `verify <pantalla>` | Capturas a 1440 y 390, reglas deterministas y revisor aislado | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
 | `import <feature> [artboard…]` | Trae los artboards aprobados de un lienzo de Claude Design, congelados y con su origen | `doc/design/{feature}/{artboard}.html`, `canvas/`, `canvas.html`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
@@ -41,7 +41,8 @@ sale» ni se rellena con datos inventados.
 Referencias compartidas, que se cargan solo cuando hacen falta:
 - [reference/surfaces.md](reference/surfaces.md): reglas por superficie (Operate, Persuade, Read).
 - [reference/defaults.md](reference/defaults.md): lo que se rehúsa salvo que el brief lo pida.
-- [reference/rubric.md](reference/rubric.md): la rúbrica de 8 criterios y el formato de veredicto.
+- [reference/rubric.md](reference/rubric.md): la rúbrica de 8 criterios, los puntos fijos de cada
+  plataforma y el formato de veredicto.
   La usan la crítica de candidatos de `/plan` y la verificación de pantallas de `/implement`.
 
 ## `/design-review brief <pantalla>`
@@ -58,11 +59,19 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
 4. Datos: usa los reales del dominio (PRD, AC, fixtures, seeds, documentación del producto). Si
    falta uno, déjalo como marcador visible (`[DATO REAL: …]`). Nada de «Acme», «John Doe» ni lorem.
 5. Elige la superficie (Operate, Persuade o Read) con [reference/surfaces.md](reference/surfaces.md).
-6. Guarda el brief y enséñalo en una pantalla: usuario, preguntas, datos y superficie.
+6. **Escribe la lista de comprobación** al final del brief, con las reglas de
+   [reference/brief.md](reference/brief.md): puntos desde C-01, cada uno con su criterio, la parte
+   del brief de la que sale, si es esencial y la frase literal del brief. Se escribe ahora, **antes
+   de que exista ningún diseño de la pantalla**: una lista escrita mirando un diseño lo describe, no
+   lo comprueba. Los puntos fijos de la plataforma no se escriben: se añaden solos.
+7. Comprueba la lista y no des el brief por bueno hasta que pase:
+   `node scripts/checklist.mjs check doc/design/{feature}/{pantalla}.brief.md [--platform flutter]`.
+8. Guarda el brief y enséñalo en una pantalla: usuario, preguntas, datos, superficie y la lista.
 
 ## `/design-review direction <pantalla>`
 
-1. **Comprueba que existe el brief.** Si no existe, ejecuta antes `brief` o pídelo.
+1. **Comprueba que existe el brief y que su lista pasa** (`scripts/checklist.mjs check`). Si no
+   existe, ejecuta antes `brief` o pídelo.
 2. Lee el sistema del proyecto, si lo hay: `design-system.tokens.json`, `doc/design/DESIGN.md`,
    el brand kit. **Con tokens del sistema, la dirección no inventa valores**: decide composición,
    jerarquía, densidad y una pieza propia, y toma colores, tipos y radios de los tokens.
@@ -79,7 +88,10 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
 
 ## `/design-review verify <pantalla>`
 
-1. **Comprueba que existe el brief.** Sin brief, el revisor no sabe qué tenía que resolver.
+1. **Comprueba que existe el brief y que su lista pasa** (`scripts/checklist.mjs check`). Sin
+   brief, el revisor no sabe qué tenía que resolver. Si un brief anterior no tiene la lista,
+   escríbela antes de revisar, a partir del brief y sin mirar la pantalla, y anótalo en el
+   `.verify.md` («Lista escrita en la verificación»).
 2. Mide desde la raíz del proyecto con `scripts/verify.mjs` (destino: la URL con el servidor de
    desarrollo levantado o el HTML del candidato). Usa el Playwright del proyecto y no instala nada;
    si no lo hay, sale con código 2 y se sigue sin capturas, diciéndolo. **En Flutter** (hay

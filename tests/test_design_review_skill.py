@@ -88,6 +88,38 @@ class TestBriefYDireccion:
         assert "scrollWidth" in rubric
 
 
+class TestListaDeComprobacion:
+    """UC-13301 (US-133): la lista de comprobación sale del brief y se escribe con él."""
+
+    def test_ac01_la_plantilla_del_brief_trae_la_lista_con_sus_columnas(self):
+        brief = _text("reference/brief.md")
+        assert "## La lista de comprobación" in brief
+        assert (
+            "| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |" in brief
+        ), "cada punto registra criterio, parte del brief, si es esencial y su frase"
+        assert "| C-01 |" in brief, "los puntos van numerados desde C-01"
+        for parte in ("pregunta N", "pieza N", "dato", "estado", "restricción"):
+            assert parte in brief, f"la plantilla no nombra la parte «{parte}»"
+        assert "Como mucho 20 puntos" in brief
+        assert "checklist.mjs check" in brief
+
+    def test_ac05_el_paso_del_brief_escribe_la_lista_antes_de_cualquier_diseno(self):
+        content = SKILL_MD.read_text(encoding="utf-8")
+        brief_step = content.split("## `/design-review brief <pantalla>`", 1)[1].split("\n## ", 1)[0]
+        assert "Escribe la lista de comprobación" in brief_step
+        assert "antes\n   de que exista ningún diseño de la pantalla" in brief_step
+        assert "checklist.mjs check" in brief_step, "el paso del brief comprueba la lista"
+        # direction y verify la exigen.
+        for sub in ("direction", "verify"):
+            step = content.split(f"## `/design-review {sub} <pantalla>`", 1)[1].split("\n## ", 1)[0]
+            assert "que su lista pasa" in step, f"{sub} no exige la lista"
+
+    def test_la_rubrica_tiene_los_puntos_fijos(self):
+        rubric = _text("reference/rubric.md")
+        assert "## Puntos fijos" in rubric
+        assert "| Punto | Plataforma | Criterio | Esencial | Regla | Qué se comprueba |" in rubric
+
+
 class TestAtribucion:
     def test_cada_fuente_tiene_autor_origen_y_licencia(self):
         notices = _text("THIRD_PARTY_NOTICES.md")

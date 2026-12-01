@@ -34,6 +34,37 @@ canon ya responde. Si el MCP es remoto, pásale el contenido de los ficheros, no
 - **Cifras que cuadran.** Los totales del resumen tienen que salir de las filas de ejemplo.
 - **Fechas y formatos del idioma del producto**, y la fecha de «hoy» fijada en el brief.
 
+## La lista de comprobación
+
+El brief termina con su **lista de comprobación**: lo que la pantalla tiene que dejar ver para
+cumplirlo, punto a punto. Con ella se revisa cualquier diseño de la pantalla (candidato de Stitch o
+Claude Design, o código), y el veredicto sale de sus puntos (ver [rubric.md](rubric.md)).
+
+- **Se escribe con el brief**, antes de que exista ningún diseño de la pantalla. Una lista escrita
+  mirando la pantalla describe la pantalla, no el encargo.
+- **Uno o más puntos por pregunta.** Ninguna de las preguntas puede quedar sin punto.
+- **Un punto por pieza y por estado** que el brief pida, y otro por cada dato o restricción que una
+  pantalla podría saltarse (un total, lo que el sistema NO hace).
+- **Sale de** dice de qué parte del brief sale el punto: `pregunta N`, `pieza N` (o `pieza` si el
+  brief cuenta sus piezas en prosa), `dato`, `estado` o `restricción`.
+- **Criterio:** el de la rúbrica que comprueba (1 especificidad, 2 jerarquía, 6 estados, 7
+  responsive son de tarea; 3, 4, 5 y 8, de estética).
+- **Esencial = sin él la pantalla incumple el brief.** Un punto esencial que no se cumple bloquea.
+- **Qué se comprueba:** algo que se ve en una captura («quien falta por verificar se ve sin buscar,
+  con su box»), no un juicio («la lista es clara»).
+- **Frase del brief:** una cita literal del brief, entre «». La comprobación la busca en el brief.
+- **Como mucho 20 puntos.** Los puntos fijos de la plataforma (desbordamiento, contraste, área de
+  pulsación, foco…) no se escriben: viven en [rubric.md](rubric.md) y se añaden solos.
+
+Antes de dar el brief por bueno:
+
+```bash
+node ~/.claude/skills/design-review/scripts/checklist.mjs check doc/design/{feature}/{pantalla}.brief.md
+```
+
+Sale con 1 y dice qué falla si una pregunta queda sin punto, un punto no dice de dónde sale, la lista
+pasa de 20 puntos o una frase no está en el brief.
+
 ## Plantilla
 
 ```markdown
@@ -69,19 +100,53 @@ N. Estados: vacío ({cuándo}), carga ({dónde}) y error ({cuál}), **en su siti
 - Anchos: 1440 y 390 px sin scroll horizontal.
 - Accesibilidad: contraste AA, foco visible, áreas de pulsación de 44 px en táctil y 40 px en escritorio.
 - Sin datos inventados, sin lorem ni marcas tipo «Acme».
+
+## Lista de comprobación
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | {1-8} | pregunta 1 | sí | {lo que la pantalla deja ver, comprobable en una captura} | «{cita literal del brief}» |
+| C-02 | {1-8} | {pregunta N, pieza N, dato, estado o restricción} | {sí o no} | … | «…» |
 ```
 
-## Ejemplo resumido (de la prueba UC-9001)
+## Ejemplo completo (de la prueba UC-9001)
 
-> **Participantes de la prueba (Operate).** La usa el director técnico durante el fin de semana de
-> carrera, en un portátil de la oficina y a veces en el móvil del paddock. Responde a:
+> # Brief: Participantes de la prueba (Operate)
+>
+> ## Producto y contexto
+> PaddockManager gestiona el Campeonato de España de Superbike. Las inscripciones y los pagos son de
+> la federación, no de esta pantalla.
+>
+> ## Quién la usa y para qué
+> El director técnico, durante el fin de semana de carrera, en un portátil de la oficina y a veces
+> en el móvil del paddock. Tiene que responder en segundos a:
 > 1. ¿Quién falta por verificar moto o equipo, y en qué box está?
 > 2. ¿Quién tiene algo que resolver en oficina antes de salir a pista?
 > 3. ¿Cómo va cada categoría?
 >
-> Datos: 129 participantes, 104 verificados y 8 filas reales con dorsal, categoría, box y estado de
-> verificación. Se deja claro qué NO hace el sistema: las inscripciones y los pagos son de la
-> federación, no de esta pantalla.
+> ## Pantalla a construir
+> 1. Estado por categoría: verificados frente a pendientes.
+> 2. Lista de participantes con búsqueda, filtro por categoría y por pendiente.
+> 3. Ficha del participante seleccionado, con sus avisos de oficina.
+> 4. Estados: lista vacía, carga (skeleton) y error al importar el Excel, en su sitio real.
+>
+> ## Datos reales de ejemplo
+> 129 participantes, 104 verificados y 8 filas reales con dorsal, categoría, box y estado de
+> verificación.
+>
+> ## Restricciones técnicas
+> - Anchos: 1440 y 390 px sin scroll horizontal.
+>
+> ## Lista de comprobación
+> | Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+> |---|---|---|---|---|---|
+> | C-01 | 2 | pregunta 1 | sí | Quien falta por verificar moto o equipo se ve sin buscar, con su box | «¿Quién falta por verificar moto o equipo, y en qué box está?» |
+> | C-02 | 2 | pregunta 2 | sí | Los avisos de oficina se ven en la lista, no solo en la ficha | «¿Quién tiene algo que resolver en oficina antes de salir a pista?» |
+> | C-03 | 2 | pregunta 3 | no | Cada categoría enseña sus verificados y sus pendientes | «¿Cómo va cada categoría?» |
+> | C-04 | 1 | dato | sí | Los totales son 129 y 104, y cuadran con las filas | «129 participantes, 104 verificados» |
+> | C-05 | 6 | pieza 2 | no | La lista se busca y se filtra por categoría y por pendiente | «búsqueda, filtro por categoría y por pendiente» |
+> | C-06 | 6 | estado | no | Vacío, carga y error están en su sitio, no en una vitrina | «lista vacía, carga (skeleton) y error al importar el Excel, en su sitio real» |
+> | C-07 | 1 | restricción | sí | Nada de la pantalla habla de inscripciones ni de pagos | «Las inscripciones y los pagos son de la federación» |
 
-Esa última frase deja fuera de la pantalla lo que el producto no hace; sin ella, un diseño de
-«inscripciones» tiende a inventar estados de pago.
+La restricción C-07 deja fuera de la pantalla lo que el producto no hace; sin ella, un diseño de
+«inscripciones» tiende a inventar estados de pago. Los puntos fijos de la web (desbordamiento a 390
+px, contraste, área de pulsación, foco…) no están en la lista: se añaden solos.

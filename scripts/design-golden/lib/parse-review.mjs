@@ -156,7 +156,7 @@ export function isChecklistReview(markdown) {
   // Una fila de tabla que empieza por un punto de la lista (C-01, F-07…), con o sin barra inicial ni
   // negritas: el formato antiguo no tiene ninguna. Así una cabecera escrita de otra forma no cae al
   // lector antiguo (que usaría el veredicto escrito por el revisor).
-  return /^\s*\|?\s*[*_`]*[CF]-\d{2}\b[^\n]*\|/im.test(String(markdown || ''));
+  return /^\s*\|?\s*[*_`]*[CF]-\d{1,2}\b[^\n]*\|/im.test(String(markdown || ''));
 }
 
 /** Un punto que no cumple, como defecto: su id, su zona, lo que comprueba y por qué. */
@@ -205,8 +205,10 @@ function parseChecklist(markdown, ctx) {
  * contexto (`{lista, verify, codigo, brief}`), el veredicto se calcula (UC-13303); sin lista, se lee el
  * formato anterior de la rúbrica, para poder volver a leer las mediciones de antes.
  */
-export function parseReview(markdown, ctx = null) {
-  if (ctx?.lista && isChecklistReview(markdown)) return parseChecklist(markdown, ctx);
+export function parseReview(markdown, ctx = null, { forceList = false } = {}) {
+  // forceList: la medición con lista y una respuesta sin filas de puntos ni veredicto (en prosa o vacía)
+  // se lee como una lista sin marcar: todo «sin revisar», sin veredicto, y cuenta.
+  if (ctx?.lista && (forceList || isChecklistReview(markdown))) return parseChecklist(markdown, ctx);
   const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
   const veredicto = parseVerdict(lines);
   const total = parseTotal(lines);

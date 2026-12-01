@@ -17,7 +17,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { adjudicate, elementMarks, fold, matchVariant } from './match.mjs';
+import { adjudicate, matchVariant } from './match.mjs';
 
 export const RATING_TO_VERDICT = { excelente: 'Approve', aceptable: 'Needs changes', mala: 'Block' };
 const RANK = { excelente: 3, aceptable: 2, mala: 1 };
@@ -49,11 +49,10 @@ function ruleDetects(v, cleanReview, rule) {
   if (v.formato === 'lista' && Array.isArray(v.reglas_que_fallan) && !v.reglas_que_fallan.includes(rule)) return false;
   if (Array.isArray(v.hallazgos_reglas) && Array.isArray(cleanReview?.hallazgos_reglas)) {
     const before = new Set(cleanReview.hallazgos_reglas.filter((h) => h.regla === rule).map((h) => `${h.selector}|${h.ancho}`));
-    const fresh = v.hallazgos_reglas.filter((h) => h.regla === rule && !before.has(`${h.selector}|${h.ancho}`));
-    if (!fresh.length) return false;
-    // Y nombra el elemento: el selector del hallazgo lleva un #id o una .clase del elemento inyectado.
-    const marks = elementMarks(v.elemento);
-    return !marks.length || fresh.some((h) => marks.some((m) => fold(h.selector).includes(m)));
+    // La variante solo cambia el elemento inyectado: un hallazgo de su regla que la limpia no tenía sale de
+    // ese elemento, así que nombra el tipo y el elemento. No se casa por el selector: verify da el
+    // desbordamiento en `html` y arma el selector con la primera clase del elemento, que suele ser otra.
+    return v.hallazgos_reglas.some((h) => h.regla === rule && !before.has(`${h.selector}|${h.ancho}`));
   }
   return (v.reglas[rule] || 0) > (cleanReview?.reglas?.[rule] || 0);
 }

@@ -67,8 +67,12 @@ node scripts/design-golden/golden.mjs measure --model claude-opus-5-5 --parallel
   los hallazgos de las reglas de cada caso. Con eso y con `revisiones/`, `reparse` vuelve a calcular
   todo si cambia cómo se lee una revisión.
 - **La regla detecta solo si nombra el defecto.** Su punto tiene que no cumplir, porque un hallazgo
-  justificado por el brief no cuenta. Además, el selector del hallazgo tiene que llevar un `#id` o una
-  `.clase` del elemento inyectado, y la limpia no debe tener ese hallazgo.
+  justificado por el brief no cuenta, y el hallazgo tiene que ser nuevo: la limpia no lo tenía. Como la
+  variante solo cambia el elemento inyectado, un hallazgo nuevo de su regla sale de ese elemento. No se
+  casa por el selector, porque `verify` da el desbordamiento en `html` y arma el selector con la primera
+  clase del elemento, que suele ser otra.
+- **Una respuesta sin puntos ni veredicto** (en prosa o vacía) también se repite. Si sigue igual, cuenta
+  como una lista sin marcar.
 
 ## Coste
 

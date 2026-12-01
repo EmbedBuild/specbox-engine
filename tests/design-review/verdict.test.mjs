@@ -349,3 +349,10 @@ test('en un punto con regla, la zona que se guarda como del revisor es la suya, 
   assert.deepEqual(p.zona_revisor, { tipo: 'selector', valor: '.recuentos-periodo' });
   assert.equal(p.porque_revisor, 'El gris del pie no se lee.');
 });
+
+test('«cumple parcialmente» no cumple, y «C-1» es C-01', () => {
+  assert.equal(normResult('Cumple parcialmente'), 'no cumple');
+  assert.equal(normResult('cumple en parte'), 'no cumple');
+  const md = review().replace('| C-01 | cumple |', '| C-1 | cumple |');
+  assert.equal(parseChecklistReview(md).puntos['C-01'].resultado, 'cumple');
+});

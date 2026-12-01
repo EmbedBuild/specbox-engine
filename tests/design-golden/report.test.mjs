@@ -299,14 +299,15 @@ test('UC-13303 AC-02 · con los selectores de los hallazgos, la regla cuenta sol
   assert.deepEqual([old.reglas, old.verificacion], [false, false]);
 });
 
-test('UC-13303 · con selectores, la regla tiene que señalar el elemento inyectado', () => {
+test('UC-13303 · con selectores, cuenta un hallazgo de la regla que la limpia no tenía, aunque su selector no nombre la clase', () => {
   const rs = results().map((r) => {
     if (r.id === 'pedidos') return { ...r, hallazgos_reglas: [] };
-    if (r.id === 'pedidos--contraste') return { ...r, ...rv('Needs changes', 30), hallazgos_reglas: [{ regla: 'contraste', selector: 'footer p.pie', ancho: 1440 }] };
+    // verify da el selector con otra clase del elemento (o `html` en el desbordamiento).
+    if (r.id === 'pedidos--contraste') return { ...r, ...rv('Needs changes', 30), hallazgos_reglas: [{ regla: 'contraste', selector: 'p.texto-pequeno', ancho: 1440 }] };
     return r;
   });
   const v = computeMetrics(rs, CATALOG).deteccion.variantes.find((x) => x.id === 'pedidos--contraste');
-  assert.equal(v.reglas, false, 'el hallazgo está en el pie, no en .nota');
+  assert.deepEqual([v.reglas, v.verificacion], [true, true]);
 });
 
 test('UC-13303 · informe: los defectos altos que citan el brief, con la lista, solo por el porqué; una variante sin revisión, «—»', () => {

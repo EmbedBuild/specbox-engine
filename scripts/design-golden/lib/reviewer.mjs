@@ -317,7 +317,7 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
     let r = await runner({ caso, dir, prompt });
     let review = parseReview(r.texto, ctx);
     let intentos = 1;
-    if (!r.error && review.formato === 'lista' && !review.veredicto) {
+    if (!r.error && !review.veredicto) {
       log(`  ${caso.id} · sin veredicto (${review.avisos.join('; ')}): se repite la revisión`);
       const again = await runner({ caso, dir, prompt });
       const add = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0));
@@ -325,6 +325,8 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
       r = { ...again, tokens, coste_usd: add(r.coste_usd, again.coste_usd), segundos: add(r.segundos, again.segundos) };
       review = parseReview(r.texto, ctx);
       intentos = 2;
+      // Sin filas de puntos ni veredicto también la segunda vez: una lista sin marcar, que cuenta.
+      if (!r.error && !review.veredicto && review.formato !== 'lista') review = parseReview(r.texto, ctx, { forceList: true });
     }
     writeFileSync(join(out, 'revisiones', `${caso.id}.md`), r.texto || '');
     const listFields = review.formato === 'lista' ? {

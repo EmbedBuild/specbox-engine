@@ -410,3 +410,17 @@ test('UC-13303 · reparse vuelve a leer las revisiones guardadas con la medició
     rmSync(mini.dir, { recursive: true, force: true });
   }
 });
+
+test('UC-13303 · una respuesta en prosa, sin puntos ni veredicto, se repite y, si sigue igual, cuenta como lista sin marcar', async () => {
+  const mini = makeMiniSet({ reviews: { pedidos: 'No he podido revisar la pantalla.', 'pedidos--contraste': checklistReview(), 'pedidos--cifra-sin-fuente': checklistReview(), 'portada-buena': checklistReview(), 'portada-mala': checklistReview() } });
+  try {
+    const { results } = await measure({ set: mini.set, registry: mini.registry, out: join(mini.dir, 'medicion'), runner: recordedRunner(mini.recorded), rules: fakeRulesWithVerify });
+    const clean = results.find((r) => r.id === 'pedidos');
+    assert.deepEqual([clean.intentos, clean.formato, clean.veredicto], [2, 'lista', null]);
+    assert.ok(clean.sin_revisar.includes('F-15'));
+    const m = computeMetrics(results, mini.set.catalog);
+    assert.deepEqual([m.falsas_alarmas.n, m.falsas_alarmas.de], [1, 1], 'cuenta como falsa alarma, no sale de la cuenta');
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+});

@@ -99,7 +99,7 @@ export function normResult(v) {
     .replace(/[.:;,]+$/, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (/^no cumple\b/.test(t) || /^no$/.test(t)) return 'no cumple';
+  if (/^no cumple\b/.test(t) || /^no$/.test(t) || /^cumple (en )?parte\b|^cumple parcial/.test(t)) return 'no cumple';
   if (/^no aplica\b/.test(t) || /^n\/?a$/.test(t)) return 'no aplica';
   if (/^cumple\b/.test(t) || /^si$/.test(t)) return 'cumple';
   return null;
@@ -123,7 +123,7 @@ export function parseZone(v) {
  * prioridades, revisor: {veredicto, total}} (lo del revisor solo se guarda: no cuenta).
  */
 /** ¿La fila empieza por un punto de la lista (C-01, F-07…), con o sin barra y con o sin negritas? */
-const POINT_ROW = /^\s*\|?\s*[*_`]*([CF]-\d{2})\b/i;
+const POINT_ROW = /^\s*\|?\s*[*_`]*([CF]-\d{1,2})\b/i;
 
 export function parseChecklistReview(md) {
   const lines = String(md ?? '').split('\n');
@@ -152,7 +152,8 @@ export function parseChecklistReview(md) {
     for (const row of body.slice(firstPoint)) {
       if (!row.includes('|') || isSeparator(row)) continue;
       const c = cells(row);
-      const id = plain(c[iId] ?? '').replace(/[*_`]/g, '').toUpperCase();
+      // «C-1» es C-01.
+      const id = plain(c[iId] ?? '').replace(/[*_`]/g, '').toUpperCase().replace(/^([CF])-(\d)$/, '$1-0$2');
       if (!/^[CF]-\d{2}$/.test(id) || id in puntos) continue;
       const w = plain(c[iW] ?? '').replace(/[*_`]/g, '').replace(/\s*px$/i, '');
       puntos[id] = {

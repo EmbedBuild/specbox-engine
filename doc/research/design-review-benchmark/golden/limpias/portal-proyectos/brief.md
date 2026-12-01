@@ -121,4 +121,3 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | C-02 | 2 | pregunta 2 | sí | Cada proyecto tiene su tarjeta con su estado | «¿En qué estado está cada uno de mis proyectos?» |
 | C-03 | 1 | pieza | no | Cada tarjeta enseña sus preguntas y decisiones pendientes y la fecha del último movimiento | «sus preguntas y decisiones pendientes y la fecha del último movimiento» |
 | C-04 | 1 | dato | no | El aviso dice 3 acciones pendientes, y la cifra cuadra con las preguntas y decisiones de las tarjetas | «Tienes 3 acciones pendientes» |
-| C-05 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

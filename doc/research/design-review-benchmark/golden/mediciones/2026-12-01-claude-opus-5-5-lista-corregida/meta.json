@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "fecha": "2026-12-01T12:58:17.344Z",
+  "modelo_pedido": "claude-opus-5-5",
+  "runner": "cli",
+  "engine": "6.50.0",
+  "encargo": {
+    "fichero": "reference/reviewer-brief.md",
+    "sha256": "1d3a8ea26eb966be5d169fe9961c256daf3a6fd7d993d4fff039764ef2cc72de"
+  },
+  "rubrica": {
+    "ficheros": [
+      "rubric.md",
+      "defaults.md",
+      "surfaces.md"
+    ],
+    "sha256": "05ad474d9ea8e24023c427b530167811877e0934d914b9afb07fbe729ce1e42a",
+    "version": "05ad474d9ea8"
+  },
+  "nota_vista_congelada": {
+    "sha256": "e2f834c4021c3fda6b24d3b9972d9905f22ad8868ac88a887e489aa5762f8b0b"
+  },
+  "conjunto": {
+    "sha256": "47ebc8e166e1f37ead332f7d8894a3d0ec1412bec39417d29ee72874706de76a",
+    "pantallas_y_briefs": "93daa56672f1c8900fc192a9c0fad1e2e1b0bc34f960c36a11d514cdfefc0787"
+  },
+  "modelos": [
+    "claude-opus-5-5"
+  ],
+  "casos": {
+    "total": 43,
+    "con_error": 0,
+    "sin_capturas": 0
+  },
+  "tokens": {
+    "input": 75006,
+    "output": 356580,
+    "cache_read": 8023049,
+    "cache_creation": 1788074,
+    "total": 10242709
+  },
+  "coste_usd": 22.93,
+  "segundos": 3288,
+  "relectura": {
+    "de": "2026-12-01-claude-opus-5-5-lista",
+    "fecha": "2026-12-01",
+    "motivo": "Lista de los cuatro portales sin el punto «Ningún texto usa vocabulario técnico», que chocaba con los datos de su brief. El revisor no se volvió a lanzar: sus revisiones son las de la medición de origen, releídas con golden.mjs reparse.",
+    "pantallas_y_briefs_revisadas": "17228a80150fb319903128f259f3cb8b429943c8c967048c11ccd0c97c64a359"
+  }
+}

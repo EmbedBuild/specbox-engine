@@ -368,3 +368,32 @@ listas, no el revisor, porque lee las pantallas.
 | panel-conexion | C-02 vuelve a pedir que se diga cuánto dura el token, con la cifra del brief o un `[DATO REAL]` |
 | site-inicio | C-03 pide lo que cuesta con lo que diga el brief o un `[DATO REAL]` |
 | site-inicio (brief) | «Qué enseña la pantalla» nombra ahora los guardarraíles del motor y su ejemplo de bloqueo explicado: el mensaje del hook «QUALITY FIRST» en inglés, que es donde salen las líneas «Use the Read tool…». Se comprobó en la pantalla congelada: el bloque va bajo «Cada bloqueo se explica» |
+
+---
+
+## Corrección del 2026-12-01: el punto de vocabulario de los portales
+
+Después de la tercera medición se quitó de las listas de los cuatro portales el punto esencial
+«Ningún texto usa vocabulario técnico»:
+
+| Lista | Punto quitado |
+|---|---|
+| limpias/portal-resumen | C-07 |
+| limpias/portal-roadmap | C-07 |
+| limpias/portal-proyectos | C-05 |
+| anclas/portal-actividad | C-04 |
+
+Era el último punto de cada lista, así que los demás conservan su número.
+
+**Por qué.**
+- La frase «sin vocabulario técnico» sale de «Producto y contexto real», que describe lo que quiere
+  ser el portal. No está en las «Restricciones» de la pantalla. Se leyó como restricción por la regla
+  de «Sale de» de arriba.
+- Los datos del propio brief la contradicen: «2/5 ACs», «US-01», «v1.1.0», «Audit Log» o «Admin
+  Dashboard» son textos reales de esas pantallas. Una pantalla que enseña los datos de su brief no
+  podía cumplir el punto.
+- La primera pasada ya lo dejó como duda abierta, y se dejó al criterio del revisor. El revisor lo
+  marcó «no cumple» en las tres limpias y en el ancla.
+
+Las cuatro listas pasan `checklist.mjs check` y el conjunto pasa `golden.mjs check`. La relectura de la
+tercera medición con estas listas está en `mediciones/2026-12-01-claude-opus-5-5-lista-corregida/`.

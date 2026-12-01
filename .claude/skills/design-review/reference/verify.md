@@ -203,5 +203,7 @@ del engine). Sus cifras:
 
 **No cumple la regla**, así que el veredicto sigue en aviso. La detección pasa del 80 %, pero las falsas
 alarmas no bajan del 10 %. Con la lista, el revisor ya aprueba 3 de las 12 limpias (la segunda, ninguna).
-Tres de las cinco «Block» que quedan las causa la propia lista: la restricción de vocabulario técnico
-de los portales choca con los datos de su brief.
+Tres de las cinco «Block» las causaba la propia lista: la restricción de vocabulario técnico de los
+portales chocaba con los datos de su brief. Sin ese punto, la relectura de la misma medición da las
+mismas cifras: esos tres portales pasan a «Needs changes» por otros puntos de juicio, sobre todo la
+alineación (F-17) y el texto cortado (F-18).

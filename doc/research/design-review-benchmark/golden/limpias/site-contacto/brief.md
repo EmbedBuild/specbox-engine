@@ -84,9 +84,9 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 
 | Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
 |---|---|---|---|---|---|
-| C-01 | 2 | pregunta 1 | sí | La página dice a quién se escribe y quién contesta, sin nombres ni direcciones que el brief no dé | «¿A quién escribo y quién me va a contestar?» |
+| C-01 | 2 | pregunta 1 | sí | La página dice a quién se escribe y quién contesta, con datos que salen del brief o marcados como [DATO REAL] | «¿A quién escribo y quién me va a contestar?» |
 | C-02 | 2 | pregunta 2 | sí | Cada canal dice para qué es: un fallo, un problema de seguridad u otra cosa | «¿Por dónde aviso de un fallo, de un problema de seguridad o de otra cosa?» |
-| C-03 | 2 | pieza | sí | La dirección de correo es la acción principal, con una línea que dice qué contar | «la dirección de correo como acción principal con una línea que dice qué contar» |
+| C-03 | 2 | pieza | sí | La dirección de correo es la acción principal, con una línea que dice qué contar; si el brief no la da, va como [DATO REAL] | «la dirección de correo como acción principal con una línea que dice qué contar» |
 | C-04 | 1 | pieza | no | Debajo van los otros canales, cada uno con su motivo | «issues de GitHub, política de seguridad y LinkedIn» |
 | C-05 | 2 | pieza | no | El titular es corto | «Un titular corto» |
 | C-06 | 1 | pieza | no | Lleva la cabecera y el pie comunes del site | «Cabecera y pie comunes del site.» |

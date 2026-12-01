@@ -87,7 +87,7 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
 |---|---|---|---|---|---|
 | C-01 | 2 | pregunta 1 | sí | Los pasos dicen qué pasa al iniciar sesión, del dispositivo al tablero | «¿Qué pasa cuando inicio sesión desde mi ordenador?» |
-| C-02 | 2 | pregunta 2 | sí | Se dice dónde se guarda el token, y su duración no lleva una cifra que el brief no da | «¿Dónde se guarda el token y cuánto dura?» |
+| C-02 | 2 | pregunta 2 | sí | Se dice dónde se guarda el token y cuánto dura, con la cifra del brief o un [DATO REAL] | «¿Dónde se guarda el token y cuánto dura?» |
 | C-03 | 2 | pregunta 3 | sí | Se ven las dos formas de conectarse | «¿Qué formas hay de conectarse?» |
 | C-04 | 2 | pieza | no | Una entrada corta va antes de los pasos | «Una entrada corta» |
 | C-05 | 2 | pieza | no | Los cuatro pasos van numerados y en orden: dispositivo, token en el almacén seguro, servidor remoto y tablero | «los cuatro pasos numerados» |

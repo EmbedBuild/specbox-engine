@@ -19,7 +19,9 @@ const section = guide.slice(guide.indexOf('## 5. Cuándo puede bloquear el vered
 test('AC-02 · la guía incluye la regla para pasar a bloqueo, medida con el conjunto dorado', () => {
   assert.ok(section.startsWith('## 5.'), 'la guía no tiene la sección de la regla');
   assert.match(section, /Falsas alarmas: pantallas limpias con un veredicto distinto de «Approve» \| \*\*10 % o menos\*\*/);
-  assert.match(section, /Detección: defectos inyectados que el revisor señala \| \*\*80 % o más\*\*/);
+  // UC-13303: cuenta la detección de la verificación entera (decisión de Jesús, 2026-11-30).
+  assert.match(section, /Detección: defectos inyectados que la verificación entera señala \| \*\*80 % o más\*\*/);
+  assert.match(section, /su veredicto, el que calcula `verdict\.mjs`, no es «Approve»/);
   assert.match(section, /conjunto dorado del engine \(`doc\/research\/design-review-benchmark\/golden\/`/);
   assert.match(section, /golden\.mjs measure/);
 });

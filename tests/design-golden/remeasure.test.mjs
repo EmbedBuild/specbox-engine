@@ -60,7 +60,9 @@ test('UC-13004 AC-03 · la segunda medición queda junto a la primera, con el mi
   const all = measurements();
   assert.ok(all.length >= 2, `hay ${all.length} mediciones y hacen falta dos`);
   const [first] = all;
-  const second = all.at(-1);
+  // La segunda, por su nombre: una tercera medición (UC-13303) no la sustituye.
+  const second = all.find((m) => m.name.endsWith('-briefs-completos'));
+  assert.ok(second, 'falta la medición …-briefs-completos');
   assert.deepEqual(second.meta.modelos, first.meta.modelos, 'otro modelo del revisor');
   assert.equal(second.meta.rubrica.sha256, first.meta.rubrica.sha256, 'otra rúbrica');
   assert.equal(second.meta.encargo.sha256, first.meta.encargo.sha256, 'otro encargo');
@@ -82,7 +84,9 @@ test('UC-13004 AC-04 · el README da las tres cifras de las dos mediciones y los
   const all = measurements();
   assert.ok(all.length >= 2, `hay ${all.length} mediciones y hacen falta dos`);
   const [first] = all;
-  const second = all.at(-1);
+  // La segunda, por su nombre: una tercera medición (UC-13303) no la sustituye.
+  const second = all.find((m) => m.name.endsWith('-briefs-completos'));
+  assert.ok(second, 'falta la medición …-briefs-completos');
   const readme = readFileSync(join(DEFAULT_SET, 'README.md'), 'utf8');
   const start = readme.indexOf('## Segunda medición');
   assert.ok(start >= 0, 'el README no tiene la sección de la segunda medición');

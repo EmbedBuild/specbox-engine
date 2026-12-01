@@ -301,14 +301,27 @@ export async function measure({ set, registry, out, runner, rules, only, paralle
     }
     const prompt = fillBrief(brief.texto, CASE_PATHS);
     const r = await runner({ caso, dir, prompt });
-    const review = parseReview(r.texto);
+    // Con la lista, el veredicto se calcula con la revisión, la lista, la medición y el código del caso.
+    const verifyPath = join(dir, 'pantalla-verify.json');
+    const verifyJson = existsSync(verifyPath) ? JSON.parse(readFileSync(verifyPath, 'utf8')) : null;
+    const review = parseReview(r.texto, {
+      lista: JSON.parse(readFileSync(join(dir, 'lista.json'), 'utf8')), verify: verifyJson,
+      codigo: readFileSync(join(dir, 'pantalla.html'), 'utf8'), brief: readFileSync(join(dir, 'brief.md'), 'utf8'),
+    });
     writeFileSync(join(out, 'revisiones', `${caso.id}.md`), r.texto || '');
+    const listFields = review.formato === 'lista' ? {
+      tarea: review.tarea, estetica: review.estetica, defectos_revisor: review.defectos_revisor, observaciones: review.observaciones,
+      fallan: review.fallan, sin_justificar: review.sin_justificar, sin_revisar: review.sin_revisar, veredicto_revisor: review.revisor?.veredicto ?? null,
+    } : {};
     const line = {
       id: caso.id, caso: opaqueId(caso.id), grupo: caso.grupo,
       ...(caso.grupo === 'variante' ? { limpia: caso.limpia, tipo: caso.tipo, elemento: caso.elemento, defecto: caso.defecto } : {}),
       ...(caso.grupo === 'ancla' ? { valoracion: caso.valoracion } : {}),
-      veredicto: review.veredicto, total: review.total, notas: review.notas, defectos: review.defectos, prioridades: review.prioridades,
+      formato: review.formato, veredicto: review.veredicto, total: review.total, notas: review.notas, defectos: review.defectos, prioridades: review.prioridades,
+      ...listFields,
       avisos: review.avisos, reglas: reglas ? reglas.por_regla : null, textos_elemento: reglas?.textos || [], sin_capturas: sinCapturas,
+      // Los hallazgos de las reglas con su selector: dicen qué elemento señala cada regla (UC-13303).
+      hallazgos_reglas: verifyJson ? (verifyJson.hallazgos || []).slice(0, 80).map((h) => ({ regla: h.regla, selector: h.selector ?? null, ancho: h.ancho ?? null })) : null,
       modelo: r.modelo ?? null, tokens: r.tokens ?? null, coste_usd: r.coste_usd ?? null, segundos: r.segundos ?? null, error: r.error || null,
     };
     appendFileSync(join(out, 'results.jsonl'), JSON.stringify(line) + '\n');

@@ -2,6 +2,9 @@
  * UC-13002 (US-130) · las cifras de una medición del revisor y su informe.
  *
  * - Falsas alarmas: pantallas limpias con veredicto distinto de «Approve», sobre las que tienen veredicto.
+ * - Detección de la verificación (la que cuenta para bloquear, decisión de Jesús del 2026-11-30): el
+ *   veredicto no es «Approve» y un punto que no cumple, o un hallazgo de la regla del tipo, nombra el
+ *   tipo y el elemento. La del revisor solo (match.mjs sobre lo que él marcó), aparte.
  * - Detección por tipo: variantes cuyo defecto señala el revisor (match.mjs), con y sin los dudosos.
  * - Reglas y revisor: de cada defecto, si lo mide su regla, si lo señala el revisor, los dos o ninguno.
  * - Anclas: coincidencias del veredicto con la valoración del propietario («excelente» = Approve,
@@ -34,6 +37,24 @@ function highDefects(screens) {
   return { total: high.length, citan_brief: high.filter((d) => /\bbrief\b/i.test(d.texto || d.que || '')).length };
 }
 
+/**
+ * ¿La regla del tipo señala el defecto? Con los hallazgos y sus selectores (UC-13303), un hallazgo de esa
+ * regla que la limpia no tenía; con las mediciones de antes, solo los recuentos: más que en la limpia.
+ */
+function ruleDetects(v, cleanReview, rule) {
+  if (!rule || !v.reglas) return v.reglas ? false : null;
+  if (Array.isArray(v.hallazgos_reglas) && Array.isArray(cleanReview?.hallazgos_reglas)) {
+    const before = new Set(cleanReview.hallazgos_reglas.filter((h) => h.regla === rule).map((h) => `${h.selector}|${h.ancho}`));
+    return v.hallazgos_reglas.some((h) => h.regla === rule && !before.has(`${h.selector}|${h.ancho}`));
+  }
+  return (v.reglas[rule] || 0) > (cleanReview?.reglas?.[rule] || 0);
+}
+
+/** Lo que marcó el revisor: con la lista, sus «no cumple» (sin observaciones ni prioridades). */
+const reviewerView = (r) => (r && r.formato === 'lista' ? { ...r, defectos: r.defectos_revisor || [], prioridades: [] } : r);
+/** Lo que dice la verificación entera: con la lista, todos los puntos que no cumplen. */
+const verificationView = (r) => (r && r.formato === 'lista' ? { ...r, prioridades: [] } : r);
+
 export function computeMetrics(results, catalog, adjudication = {}) {
   const byId = new Map(results.map((r) => [r.id, r]));
   const expectedRule = Object.fromEntries((catalog.defectos || []).map((d) => [d.id, d.regla_esperada || null]));
@@ -49,11 +70,15 @@ export function computeMetrics(results, catalog, adjudication = {}) {
   const variants = results.filter((r) => r.grupo === 'variante').map((v) => {
     const cleanReview = byId.get(v.limpia);
     const rule = expectedRule[v.tipo];
-    const reglas = v.reglas ? Boolean(rule && (v.reglas[rule] || 0) > (cleanReview?.reglas?.[rule] || 0)) : null;
+    const reglas = v.reglas ? Boolean(ruleDetects(v, cleanReview, rule)) : null;
     const base = { id: v.id, tipo: v.tipo, elemento: v.elemento, regla: rule, reglas };
-    if (!withVerdict(v)) return { ...base, revisor: 'sin revisión', motivo: v.error || 'la revisión no trae un veredicto legible', cita: null, adjudicado: false, sin_revision: true };
-    const m = adjudicate(matchVariant(v, v, cleanReview, { requireClean: true }), v.id, adjudication);
-    return { ...base, revisor: m.resultado, motivo: m.motivo, cita: m.cita, adjudicado: m.adjudicado, sin_revision: false };
+    if (!withVerdict(v)) return { ...base, revisor: 'sin revisión', motivo: v.error || 'la revisión no trae un veredicto legible', cita: null, adjudicado: false, sin_revision: true, verificacion: false };
+    const m = adjudicate(matchVariant(v, reviewerView(v), reviewerView(cleanReview), { requireClean: true }), v.id, adjudication);
+    // La verificación entera: veredicto distinto de «Approve» y un punto que no cumple, o la regla del tipo,
+    // que nombra el tipo y el elemento (UC-13303 AC-02).
+    const all = v.formato === 'lista' ? matchVariant(v, verificationView(v), verificationView(cleanReview), { requireClean: true }).resultado : m.resultado;
+    const verificacion = v.veredicto !== 'Approve' && (m.resultado === 'detectado' || all === 'detectado' || reglas === true);
+    return { ...base, revisor: m.resultado, motivo: m.motivo, cita: m.cita, adjudicado: m.adjudicado, sin_revision: false, verificacion, veredicto: v.veredicto };
   });
   const judged = variants.filter((v) => !v.sin_revision);
   const types = [...new Set([...(catalog.defectos || []).map((d) => d.id), ...variants.map((v) => v.tipo)])];
@@ -66,6 +91,7 @@ export function computeMetrics(results, catalog, adjudication = {}) {
       tipo, regla: expectedRule[tipo] || null, variantes: vs.length,
       sin_revision: variants.filter((v) => v.tipo === tipo && v.sin_revision).length,
       revisor: ratio(det, vs.length), dudosos: dud, revisor_con_dudosos: ratio(det + dud, vs.length),
+      verificacion: ratio(vs.filter((v) => v.verificacion).length, vs.length),
       reglas: vs.some((v) => v.reglas === null) ? null : vs.filter((v) => v.reglas).length,
       los_dos: vs.filter((v) => v.reglas && rev(v)).length,
       solo_reglas: vs.filter((v) => v.reglas && !rev(v)).length,
@@ -75,6 +101,7 @@ export function computeMetrics(results, catalog, adjudication = {}) {
     };
   });
   const detTotal = judged.filter((v) => v.revisor === 'detectado').length;
+  const verifTotal = judged.filter((v) => v.verificacion).length;
   const dudTotal = judged.filter((v) => v.revisor === 'dudoso').length;
 
   // Anclas.
@@ -96,16 +123,18 @@ export function computeMetrics(results, catalog, adjudication = {}) {
 
   const falsas = ratio(alarms.length, cleanJudged.length);
   const deteccion = ratio(detTotal, judged.length);
+  const deteccionVerificacion = ratio(verifTotal, judged.length);
   return {
     falsas_alarmas: {
       ...falsas,
       pantallas: alarms.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })),
-      limpias: clean.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total })),
+      limpias: clean.map((r) => ({ id: r.id, veredicto: r.veredicto, total: r.total, tarea: r.tarea ?? null, estetica: r.estetica ?? null, fallan: r.fallan ?? null, sin_justificar: r.sin_justificar ?? null, sin_revisar: r.sin_revisar ?? null })),
       // De los defectos de severidad alta que el revisor ve en las limpias, cuántos citan el brief: si son
       // muchos, la falsa alarma puede ser del conjunto (un brief que no recoge su pantalla), no del revisor.
       altas: highDefects(cleanJudged),
     },
     deteccion: { ...deteccion, con_dudosos: ratio(detTotal + dudTotal, judged.length), dudosos: dudTotal, por_tipo: porTipo, variantes: variants },
+    deteccion_verificacion: deteccionVerificacion,
     anclas: { ...ratio(judgedAnchors.filter((a) => a.coincide).length, judgedAnchors.length), pares: ratio(concordant, comparable), detalle: anchors },
     aparte: {
       sin_veredicto: results.filter((r) => !withVerdict(r)).map((r) => ({ id: r.id, motivo: r.error || (r.avisos || []).join(', ') || 'sin veredicto' })),
@@ -114,7 +143,9 @@ export function computeMetrics(results, catalog, adjudication = {}) {
     },
     regla_bloqueo: {
       ...BLOCK_RULE,
-      cumple: falsas.de > 0 && deteccion.de > 0 && falsas.n / falsas.de <= BLOCK_RULE.falsas_alarmas_max && detTotal / judged.length >= BLOCK_RULE.deteccion_min,
+      // Cuenta la detección de la verificación entera (decisión de Jesús, 2026-11-30).
+      deteccion: 'verificacion',
+      cumple: falsas.de > 0 && deteccion.de > 0 && falsas.n / falsas.de <= BLOCK_RULE.falsas_alarmas_max && verifTotal / judged.length >= BLOCK_RULE.deteccion_min,
     },
   };
 }
@@ -148,20 +179,23 @@ export function renderReport({ meta, metrics, previous }) {
   L.push('## Las tres cifras', '');
   L.push('| Cifra | Resultado | Regla para que el veredicto pueda bloquear |', '|---|---|---|');
   L.push(`| Falsas alarmas (limpias sin «Approve») | ${fmt(m.falsas_alarmas)} | 10 % o menos |`);
-  L.push(`| Defectos inyectados que señala el revisor | ${fmt(m.deteccion)}; con los dudosos, ${fmt(m.deteccion.con_dudosos)} | 80 % o más |`);
+  L.push(`| Detección de la verificación: veredicto distinto de «Approve» y un punto o una regla que nombra el defecto | ${fmt(m.deteccion_verificacion)} | 80 % o más |`);
+  L.push(`| Defectos inyectados que señala el revisor solo | ${fmt(m.deteccion)}; con los dudosos, ${fmt(m.deteccion.con_dudosos)} | — |`);
   L.push(`| Anclas en las que coincide con el propietario | ${fmt(m.anclas)}; pares en el mismo orden: ${fmt(m.anclas.pares)} | — |`, '');
   L.push(m.regla_bloqueo.cumple ? '**Cumple la regla**: el veredicto podría pasar a bloqueo.' : '**No cumple la regla**: el veredicto sigue en aviso.', '');
 
   const altas = m.falsas_alarmas.altas;
   L.push('## Falsas alarmas', '', `Defectos de severidad alta que el revisor ve en las limpias: ${altas.total}; de ellos, ${altas.citan_brief} citan el brief.`, '');
-  L.push('| Pantalla limpia | Veredicto | Total |', '|---|---|---|');
-  for (const r of m.falsas_alarmas.limpias) L.push(`| ${r.id} | ${r.veredicto || 'sin veredicto'} | ${r.total ?? '—'}/40 |`);
+  L.push('| Pantalla limpia | Veredicto | Total | Tarea | Estética | No cumplen | Sin justificar | Sin revisar |', '|---|---|---|---|---|---|---|---|');
+  const list = (a) => (a == null ? '—' : a.length ? a.join(', ') : 'ninguno');
+  const of20 = (n) => (n == null ? '—' : `${n}/20`);
+  for (const r of m.falsas_alarmas.limpias) L.push(`| ${r.id} | ${r.veredicto || 'sin veredicto'} | ${r.total ?? '—'}/40 | ${of20(r.tarea)} | ${of20(r.estetica)} | ${list(r.fallan)} | ${list(r.sin_justificar)} | ${list(r.sin_revisar)} |`);
   L.push('');
 
-  L.push('## Detección por tipo de defecto', '', '| Tipo | Variantes revisadas | Señaladas por el revisor | Dudosas | Con las dudosas | Sin revisión |', '|---|---|---|---|---|---|');
-  for (const t of m.deteccion.por_tipo) L.push(`| ${t.tipo} | ${t.variantes} | ${pctCell(t.revisor)} | ${t.dudosos} | ${pctCell(t.revisor_con_dudosos)} | ${t.sin_revision} |`);
+  L.push('## Detección por tipo de defecto', '', '| Tipo | Variantes revisadas | Detectadas por la verificación | Señaladas por el revisor | Dudosas | Con las dudosas | Sin revisión |', '|---|---|---|---|---|---|---|');
+  for (const t of m.deteccion.por_tipo) L.push(`| ${t.tipo} | ${t.variantes} | ${pctCell(t.verificacion)} | ${pctCell(t.revisor)} | ${t.dudosos} | ${pctCell(t.revisor_con_dudosos)} | ${t.sin_revision} |`);
   const sinRevision = m.deteccion.variantes.filter((v) => v.sin_revision).length;
-  L.push(`| **Total** | ${m.deteccion.de} | ${pctCell(m.deteccion)} | ${m.deteccion.dudosos} | ${pctCell(m.deteccion.con_dudosos)} | ${sinRevision} |`, '');
+  L.push(`| **Total** | ${m.deteccion.de} | ${pctCell(m.deteccion_verificacion)} | ${pctCell(m.deteccion)} | ${m.deteccion.dudosos} | ${pctCell(m.deteccion.con_dudosos)} | ${sinRevision} |`, '');
   L.push('Las variantes sin revisión (error o veredicto ilegible) no cuentan en el total: están en «Aparte».', '');
 
   L.push('## Quién detecta cada tipo: las reglas, el revisor, los dos o ninguno', '');
@@ -172,10 +206,10 @@ export function renderReport({ meta, metrics, previous }) {
   }
   L.push('', 'Una variante cuenta para el revisor solo si queda «detectada»; las dudosas, no (ver «Aparte»).', '');
 
-  L.push('## Cada variante', '', '| Variante | Tipo | Elemento | Reglas | Revisor | Motivo |', '|---|---|---|---|---|---|');
+  L.push('## Cada variante', '', '| Variante | Tipo | Elemento | Veredicto | Reglas | Revisor | Verificación | Motivo |', '|---|---|---|---|---|---|---|---|');
   for (const v of m.deteccion.variantes) {
     const reglas = v.reglas === null ? 'sin medir' : v.reglas ? 'sí' : 'no';
-    L.push(`| ${v.id} | ${v.tipo} | \`${esc(v.elemento)}\` | ${reglas} | ${v.revisor}${v.adjudicado ? ' (adjudicado)' : ''} | ${esc(v.motivo)} |`);
+    L.push(`| ${v.id} | ${v.tipo} | \`${esc(v.elemento)}\` | ${v.veredicto || '—'} | ${reglas} | ${v.revisor}${v.adjudicado ? ' (adjudicado)' : ''} | ${v.verificacion ? 'detectada' : 'no'} | ${esc(v.motivo)} |`);
   }
   L.push('');
 
@@ -192,7 +226,8 @@ export function renderReport({ meta, metrics, previous }) {
   L.push(`| Encargo | ${p ? p.meta.encargo.sha256.slice(0, 12) : '—'} | ${meta.encargo.sha256.slice(0, 12)} |`);
   L.push(`| Nota de vista congelada | ${p ? (p.meta.nota_vista_congelada ? 'sí' : 'no') : '—'} | ${meta.nota_vista_congelada ? 'sí' : 'no'} |`);
   L.push(`| Falsas alarmas | ${p ? pctCell(p.cifras.falsas_alarmas) : '—'} | ${pctCell(m.falsas_alarmas)} |`);
-  L.push(`| Detección | ${p ? pctCell(p.cifras.deteccion) : '—'} | ${pctCell(m.deteccion)} |`);
+  L.push(`| Detección de la verificación | ${p?.cifras?.deteccion_verificacion ? pctCell(p.cifras.deteccion_verificacion) : '—'} | ${pctCell(m.deteccion_verificacion)} |`);
+  L.push(`| Detección del revisor solo | ${p ? pctCell(p.cifras.deteccion) : '—'} | ${pctCell(m.deteccion)} |`);
   L.push(`| Anclas | ${p ? pctCell(p.cifras.anclas) : '—'} | ${pctCell(m.anclas)} |`);
   const screens = (x) => (x?.conjunto?.pantallas_y_briefs ? x.conjunto.pantallas_y_briefs.slice(0, 12) : '—');
   L.push(`| Pantallas y briefs (huella) | ${p ? screens(p.meta) : '—'} | ${screens(meta)} |`);
@@ -214,7 +249,7 @@ export function summary(meta, metrics) {
   const strip = ({ n, de, pct }) => ({ n, de, pct });
   return {
     meta: { fecha: meta.fecha, modelos: meta.modelos, modelo_pedido: meta.modelo_pedido, rubrica: meta.rubrica, encargo: meta.encargo, nota_vista_congelada: meta.nota_vista_congelada ?? null, conjunto: meta.conjunto ?? null, engine: meta.engine, tokens: meta.tokens, coste_usd: meta.coste_usd },
-    cifras: { falsas_alarmas: strip(metrics.falsas_alarmas), deteccion: strip(metrics.deteccion), deteccion_con_dudosos: strip(metrics.deteccion.con_dudosos), anclas: strip(metrics.anclas), pares: strip(metrics.anclas.pares), altas_limpias: metrics.falsas_alarmas.altas },
+    cifras: { falsas_alarmas: strip(metrics.falsas_alarmas), deteccion: strip(metrics.deteccion), deteccion_verificacion: strip(metrics.deteccion_verificacion), deteccion_con_dudosos: strip(metrics.deteccion.con_dudosos), anclas: strip(metrics.anclas), pares: strip(metrics.anclas.pares), altas_limpias: metrics.falsas_alarmas.altas },
     por_tipo: metrics.deteccion.por_tipo,
     regla_bloqueo: metrics.regla_bloqueo,
   };

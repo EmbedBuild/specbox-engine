@@ -15,7 +15,8 @@ import { parseReview } from '../../scripts/design-golden/lib/parse-review.mjs';
 import {
   CASE_PATHS, FROZEN_NOTE, SKILL_DIR, cliRunner, screensFingerprint, fillBrief, listCases, loadBrief, measure, opaqueId, readResults, recordedRunner, rubricVersion,
 } from '../../scripts/design-golden/lib/reviewer.mjs';
-import { fakeRules, makeMiniSet, review } from './fixtures/mini-set.mjs';
+import { checklistReview, fakeRules, fakeRulesWithVerify, makeMiniSet, review } from './fixtures/mini-set.mjs';
+import { computeMetrics } from '../../scripts/design-golden/lib/metrics.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const fixture = (name) => readFileSync(join(repoRoot, 'tests/design-golden/fixtures/reviews', name), 'utf8');
@@ -234,4 +235,97 @@ test('orden · measure con revisiones grabadas escribe la medición y su informe
   } finally {
     rmSync(mini.dir, { recursive: true, force: true });
   }
+});
+
+// ── UC-13303 (US-133): la medición con la lista de comprobación ────────────
+
+const TOTAL_ROW = { 'F-15': { resultado: 'no cumple', zona: '`#total .importe`', porque: 'El total de 2.400 € no sale del brief.' } };
+
+async function measureWithList(reviews) {
+  const mini = makeMiniSet({ reviews });
+  const out = join(mini.dir, 'medicion');
+  const { results } = await measure({ set: mini.set, registry: mini.registry, out, runner: recordedRunner(mini.recorded), rules: fakeRulesWithVerify });
+  return { mini, out, results, byId: Object.fromEntries(results.map((r) => [r.id, r])) };
+}
+
+// contract: AC-01.pre1 AC-01.post1
+test('UC-13303 AC-01 · cada caso lleva su lista y su línea registra el veredicto calculado, lo que no cumple, lo sin justificar y las dos notas', async () => {
+  const { mini, byId } = await measureWithList({
+    // El revisor escribe «Block», pero todo cumple: cuenta el calculado.
+    pedidos: checklistReview({ extra: '**Total: 12/40 · Veredicto: Block**' }),
+    'pedidos--contraste': checklistReview(),
+    'pedidos--cifra-sin-fuente': checklistReview({ marks: TOTAL_ROW }),
+    'portada-buena': checklistReview(),
+    // Un «no cumple» sin zona: sin justificar, no cuenta.
+    'portada-mala': checklistReview({ marks: { 'F-17': { resultado: 'no cumple', zona: '—', porque: 'Desalineado.' } } }),
+  });
+  try {
+    const clean = byId.pedidos;
+    assert.equal(clean.formato, 'lista');
+    assert.equal(clean.veredicto, 'Approve');
+    assert.equal(clean.veredicto_revisor, 'Block');
+    assert.deepEqual([clean.tarea, clean.estetica, clean.total], [20, 20, 40]);
+    assert.deepEqual([clean.fallan, clean.sin_justificar, clean.sin_revisar], [[], [], []]);
+    // La regla de contraste salta en la variante: la decide la medición.
+    const contrast = byId['pedidos--contraste'];
+    assert.equal(contrast.veredicto, 'Needs changes');
+    assert.deepEqual(contrast.fallan, ['F-07']);
+    assert.equal(contrast.estetica, 18, 'criterio 5: F-07 no cumple y F-20 cumple → round(2,5) = 3');
+    assert.deepEqual(contrast.hallazgos_reglas, [{ regla: 'contraste', selector: 'p.nota', ancho: 1440 }]);
+    const figure = byId['pedidos--cifra-sin-fuente'];
+    assert.equal(figure.veredicto, 'Block', 'F-15 es esencial');
+    assert.deepEqual(figure.fallan, ['F-15']);
+    assert.deepEqual(byId['portada-mala'].sin_justificar, ['F-17']);
+    assert.equal(byId['portada-mala'].veredicto, 'Approve');
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+});
+
+// contract: AC-02.pre1 AC-02.post1 AC-02.post2
+test('UC-13303 AC-02 · detección de la verificación entera y, aparte, la del revisor solo; una observación no cuenta', async () => {
+  const { mini, results } = await measureWithList({
+    pedidos: checklistReview(),
+    // La regla salta y el revisor no la nombra: la detecta la verificación, no el revisor.
+    'pedidos--contraste': checklistReview(),
+    // El revisor nombra la cifra en un punto que no cumple: la detectan los dos.
+    'pedidos--cifra-sin-fuente': checklistReview({ marks: TOTAL_ROW }),
+    'portada-buena': checklistReview(),
+    'portada-mala': checklistReview(),
+  });
+  try {
+    const m = computeMetrics(results, mini.set.catalog);
+    const byId = Object.fromEntries(m.deteccion.variantes.map((v) => [v.id, v]));
+    assert.equal(byId['pedidos--contraste'].verificacion, true);
+    assert.equal(byId['pedidos--contraste'].revisor, 'no detectado');
+    assert.equal(byId['pedidos--cifra-sin-fuente'].verificacion, true);
+    assert.equal(byId['pedidos--cifra-sin-fuente'].revisor, 'detectado');
+    assert.deepEqual([m.deteccion_verificacion.n, m.deteccion_verificacion.de], [2, 2]);
+    assert.deepEqual([m.deteccion.n, m.deteccion.de], [1, 2]);
+    assert.equal(m.regla_bloqueo.deteccion, 'verificacion');
+  } finally {
+    rmSync(mini.dir, { recursive: true, force: true });
+  }
+  // La cifra solo en «Observaciones»: el veredicto es Approve y no la detecta nadie.
+  const obs = await measureWithList({
+    pedidos: checklistReview(),
+    'pedidos--contraste': checklistReview(),
+    'pedidos--cifra-sin-fuente': checklistReview({ observaciones: ['El total de 2.400 € no sale del brief.'] }),
+    'portada-buena': checklistReview(),
+    'portada-mala': checklistReview(),
+  });
+  try {
+    const m = computeMetrics(obs.results, obs.mini.set.catalog);
+    const v = m.deteccion.variantes.find((x) => x.id === 'pedidos--cifra-sin-fuente');
+    assert.equal(obs.byId['pedidos--cifra-sin-fuente'].veredicto, 'Approve');
+    assert.deepEqual([v.verificacion, v.revisor], [false, 'no detectado']);
+  } finally {
+    rmSync(obs.mini.dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-13303 · las revisiones de antes, sin lista, se siguen leyendo con su veredicto escrito', () => {
+  const old = parseReview(review({ veredicto: 'Needs changes', total: 30, defectos: [['Media', '.nota', 'Contraste bajo', 'x']] }), { lista: { puntos: [] } });
+  assert.equal(old.formato, 'rubrica');
+  assert.equal(old.veredicto, 'Needs changes');
 });

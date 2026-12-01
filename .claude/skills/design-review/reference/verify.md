@@ -168,11 +168,20 @@ con el conjunto dorado del engine (`doc/research/design-review-benchmark/golden/
 | Cifra de la medición | Para poder bloquear |
 |---|---|
 | Falsas alarmas: pantallas limpias con un veredicto distinto de «Approve» | **10 % o menos** |
-| Detección: defectos inyectados que el revisor señala | **80 % o más** |
+| Detección: defectos inyectados que la verificación entera señala | **80 % o más** |
 
-La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga. La detección que
-cuenta es la segura: una variante en la que no está claro si el revisor vio el defecto («dudosa») solo
-suma cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
+La regla se fijó antes de medir (US-130), para que nadie la ajuste a lo que salga.
+
+**Qué es detectar.** Cuenta la detección de la **verificación entera**, no la del revisor solo
+(decisión de Jesús, 2026-11-30, US-133). Una variante con defecto cuenta como detectada cuando se dan
+las dos cosas:
+- su veredicto, el que calcula `verdict.mjs`, no es «Approve»;
+- un punto de la lista que no cumple, o un hallazgo de la regla del tipo de defecto, nombra el tipo
+  y el elemento.
+
+Los umbrales no cambian. El informe da también la detección del revisor solo: sus «no cumple»,
+sin observaciones ni prioridades. La detección es la segura: una variante en la que no está claro si el
+revisor vio el defecto («dudosa») solo suma por él cuando una persona la adjudica como detectada. El acuerdo con las anclas que valoró el propietario
 se mide y se publica, pero no entra en la regla. Un revisor que frena
 pantallas buenas o deja pasar los defectos no puede detener una entrega.
 
@@ -191,3 +200,7 @@ del engine): falsas alarmas en 12 de 12 limpias y detección de 17 de 24 defecto
 dudosos). No cumple la regla, así que el veredicto sigue en aviso. El revisor encuentra los defectos,
 pero no aprueba ninguna pantalla limpia: con los briefs completos ya no les ve defectos graves, pero
 siempre les pone defectos medios, y la rúbrica solo da «Approve» sin defectos altos ni medios.
+
+Con US-133 cambiaron la rúbrica y el encargo: el revisor marca la lista de comprobación y el veredicto
+se calcula. Esa medición ya no vale para el revisor de hoy, y la siguiente (UC-13303) se compara con
+ella cifra a cifra. Hasta entonces el veredicto sigue en aviso.

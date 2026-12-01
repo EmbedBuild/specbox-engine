@@ -9,7 +9,10 @@ directorio tiene las órdenes que lo miden con pantallas de las que ya se sabe e
 El veredicto puede pasar a bloqueo en un proyecto solo con una medición que cumpla:
 
 - **falsas alarmas del 10 % o menos**: pantallas limpias con un veredicto distinto de «Approve»;
-- **detección del 80 % o más**: defectos inyectados que el revisor señala.
+- **detección del 80 % o más**: defectos inyectados que la verificación entera señala. Una variante
+  cuenta como detectada cuando su veredicto calculado no es «Approve» y un punto que no cumple, o un
+  hallazgo de la regla de su tipo, nombra el tipo y el elemento. Lo decidió Jesús el 2026-11-30 (US-133).
+  El informe da aparte la detección del revisor solo.
 
 Se repite la medición al cambiar el modelo del revisor, la rúbrica o el encargo. La guía que lo dice a
 quien usa la skill es `.claude/skills/design-review/reference/verify.md` (§5).
@@ -46,6 +49,16 @@ node scripts/design-golden/golden.mjs measure --model claude-opus-5-5 --parallel
 - **Ningún modelo juzga al revisor.** Lo que señala se empareja con el defecto inyectado por palabras
   del tipo y por el elemento. Lo que no queda claro sale «dudoso», y lo adjudica una persona en
   `adjudicacion.json`. La detección se da con y sin los dudosos.
+- **El veredicto no lo escribe el revisor** (US-133). El revisor marca la lista de comprobación de cada
+  caso: la de su brief y los puntos fijos de la web, en `lista.json` de su carpeta. `verdict.mjs`
+  calcula el veredicto con esas marcas, el JSON de `verify` y el código del caso, y `results.jsonl`
+  guarda por caso:
+  - el veredicto calculado y el que escribió el revisor, si lo hizo;
+  - los puntos que no cumplen, los «sin justificar» y los «sin revisar»;
+  - las notas de tarea y de estética;
+  - los hallazgos de las reglas con su selector.
+
+  Las revisiones de las mediciones anteriores, sin lista, se siguen leyendo con su veredicto escrito.
 
 ## Coste
 

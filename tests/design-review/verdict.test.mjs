@@ -256,3 +256,53 @@ test('la orden escribe la línea que lee la puerta de diseño y el JSON', () => 
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// ── Lo que señaló la revisión independiente de UC-13302 ──────────────────
+
+test('AC-02: un «no cumple» sin zona válida tampoco cuenta en un punto esencial', () => {
+  const r = verdictOf(review({ 'C-01': { resultado: 'no cumple', zona: '—' } }));
+  assert.equal(point(r, 'C-01').estado, 'sin justificar');
+  assert.equal(r.veredicto, 'Approve');
+});
+
+test('AC-02: un «no cumple» sin ancho, o con un trozo de clase, queda sin justificar', () => {
+  const noWidth = verdictOf(review({ 'C-03': { resultado: 'no cumple', ancho: '—', zona: '`.eventos-dia`' } }));
+  assert.equal(point(noWidth, 'C-03').estado, 'sin justificar');
+  assert.equal(point(noWidth, 'C-03').motivo, 'sin ancho medido');
+  // «.evento» no es una clase del código: es un trozo de «evento-fila».
+  const partial = verdictOf(review({ 'C-03': { resultado: 'no cumple', zona: '`.evento`' } }));
+  assert.equal(point(partial, 'C-03').estado, 'sin justificar');
+});
+
+test('AC-02: en Flutter, el selector puede ser un nombre de widget que esté en el código', () => {
+  const dart = 'return ListTile(title: Text(evento.persona));';
+  const r = computeVerdict({ lista: LISTA, revision: review({ 'C-03': { resultado: 'no cumple', zona: '`ListTile`' } }), verify: VERIFY, codigo: dart, brief: BRIEF });
+  assert.equal(point(r, 'C-03').estado, 'no cumple');
+  const missing = computeVerdict({ lista: LISTA, revision: review({ 'C-03': { resultado: 'no cumple', zona: '`DataTable`' } }), verify: VERIFY, codigo: dart, brief: BRIEF });
+  assert.equal(point(missing, 'C-03').estado, 'sin justificar');
+});
+
+test('AC-03: un punto esencial marcado «no aplica» es un punto sin revisar → sin veredicto', () => {
+  for (const id of ['C-01', 'F-15']) {
+    const r = verdictOf(review({ [id]: { resultado: 'no aplica', zona: '—', porque: 'No hace falta.' } }));
+    assert.equal(point(r, id).estado, 'sin revisar', id);
+    assert.equal(r.veredicto, 'sin veredicto', id);
+  }
+});
+
+test('AC-03: el desbordamiento no se justifica con una frase del brief', () => {
+  const over = { ...VERIFY, hallazgos: [{ regla: 'desbordamiento', selector: 'html', ancho: 390, detalle: '412 px' }] };
+  const r = verdictOf(review({ 'F-01': { resultado: 'no aplica', zona: '—', porque: 'El brief lo pide: «Los datos son de demostración».' } }), over);
+  assert.equal(point(r, 'F-01').estado, 'no cumple');
+  assert.equal(r.veredicto, 'Block');
+});
+
+test('AC-04: sin medición, un punto con regla cuenta por su criterio (la estética no mueve el veredicto)', () => {
+  const md = review({ 'F-07': { resultado: 'no cumple', zona: '`.recuentos-periodo`' } });
+  const aesthetic = computeVerdict({ lista: LISTA, revision: md, verify: null, codigo: CODE, brief: BRIEF });
+  assert.equal(point(aesthetic, 'F-07').decide, 'revisor');
+  assert.equal(point(aesthetic, 'F-07').estado, 'no cumple');
+  assert.equal(aesthetic.veredicto, 'Approve', 'contraste es del criterio 5, de estética');
+  const task = computeVerdict({ lista: LISTA, revision: review({ 'F-08': { resultado: 'no cumple', zona: '`.filtro-persona`' } }), verify: null, codigo: CODE, brief: BRIEF });
+  assert.equal(task.veredicto, 'Needs changes', 'el área de pulsación es del criterio 6, de tarea');
+});

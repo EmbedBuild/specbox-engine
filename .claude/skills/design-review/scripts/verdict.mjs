@@ -18,14 +18,17 @@
 // - Con regla (desbordamiento, contraste…): lo decide la medición. No cumple si la regla tiene
 //   hallazgos, salvo que el revisor marque «no aplica» citando entre «» una frase que esté en el brief
 //   (hallazgo justificado). Sin medición, cuenta lo que marcó el revisor.
-// - Sin regla: lo que marcó el revisor. Un «no cumple» sin una zona válida (un rectángulo x,y,ancho,alto
-//   dentro de la captura de ese ancho, o un selector cuyas marcas están en el código) y un «no aplica»
-//   sin motivo quedan «sin justificar» y no cuentan. Un punto que no aparece queda «sin revisar».
+// - Sin regla: lo que marcó el revisor. Un «no cumple» sin una zona válida (su ancho y un rectángulo
+//   x,y,ancho,alto dentro de la captura de ese ancho, o un selector cuyas marcas están, enteras, en el
+//   código) y un «no aplica» sin motivo quedan «sin justificar» y no cuentan. Un punto que no aparece
+//   queda «sin revisar», y también un punto esencial marcado «no aplica».
+// - El desbordamiento (esencial) no se justifica con el brief. Sin medición, un punto con regla lo
+//   decide el revisor y cuenta por su criterio, como los demás.
 //
 // Veredicto:
-// - «sin veredicto» si un punto esencial queda sin revisar o sin justificar;
+// - «sin veredicto» si un punto esencial queda sin revisar;
 // - «Block» si no cumple un punto esencial;
-// - «Needs changes» si no cumple un punto de tarea (criterios 1, 2, 6 y 7) o un punto con regla;
+// - «Needs changes» si no cumple un punto de tarea (criterios 1, 2, 6 y 7) o uno que decide la medición;
 // - «Approve» en los demás casos.
 //
 // Notas: por criterio, round(5 × cumple / (cumple + no cumple)), o 5 si no tiene puntos evaluados.
@@ -168,19 +171,24 @@ function rectInside(zone, ancho, verify) {
   return zone.x + zone.w <= width && (!Number.isFinite(height) || zone.y + zone.h <= height);
 }
 
-/** ¿Las marcas del selector (sus #id y .clases poco comunes, o sus etiquetas) están en el código? */
+/**
+ * ¿Las marcas del selector están en el código? Sus #id y .clases poco comunes, enteros (un trozo de
+ * clase no vale); sin ellas, sus etiquetas (`<ol`) o sus nombres de widget de Flutter (`ListTile`).
+ */
 function selectorInCode(selector, code) {
   if (!selector) return false;
   if (code == null) return true;
-  const src = String(code).toLowerCase();
+  const src = String(code);
+  const whole = (token, text) => new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`, 'i').test(text);
   const marks = [];
   for (const m of selector.matchAll(/#([\w-]+)|\.([\w-]+)/g)) {
     const token = (m[1] || m[2]).toLowerCase();
     if (token.length >= 4 && !GENERIC.has(token)) marks.push(token);
   }
-  if (marks.length) return marks.every((t) => src.includes(t));
-  const tags = (selector.match(/(?:^|[\s>+~])([a-z][a-z0-9-]*)/gi) ?? []).map((t) => t.trim().replace(/^[>+~]/, '').toLowerCase());
-  return tags.length > 0 && tags.every((t) => src.includes(`<${t}`));
+  if (marks.length) return marks.every((t) => whole(t, src));
+  const names = (selector.match(/(?:^|[\s>+~])([A-Za-z][\w-]*)/g) ?? []).map((t) => t.trim().replace(/^[>+~]/, ''));
+  if (!names.length) return false;
+  return names.every((n) => (/^[A-Z]/.test(n) ? new RegExp(`\\b${n}\\b`).test(src) : src.toLowerCase().includes(`<${n.toLowerCase()}`)));
 }
 
 /** Una frase entre «» del motivo que esté, literal, en el brief (sin la propia lista). */
@@ -219,7 +227,8 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
       out.hallazgos = own.length;
       out.decide = 'medicion';
       if (!own.length) return { ...out, estado: 'cumple' };
-      const phrase = mark?.resultado === 'no aplica' ? briefPhrase(mark.porque, brief) : null;
+      // Un punto esencial con regla (el desbordamiento) no se justifica con el brief.
+      const phrase = mark?.resultado === 'no aplica' && !p.esencial ? briefPhrase(mark.porque, brief) : null;
       if (phrase) return { ...out, estado: 'cumple', justificado: phrase };
       const first = own[0];
       return { ...out, estado: 'no cumple', ancho: first.ancho ?? out.ancho, zona: { tipo: 'selector', valor: first.selector ?? '' } };
@@ -227,13 +236,16 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
     out.decide = 'revisor';
     if (!mark || !mark.resultado) return { ...out, estado: 'sin revisar' };
     if (mark.resultado === 'no aplica') {
+      // Un punto esencial siempre aplica: marcarlo «no aplica» es no revisarlo.
+      if (p.esencial) return { ...out, estado: 'sin revisar', motivo: 'un punto esencial no puede no aplicar' };
       return mark.porque ? { ...out, estado: 'no aplica' } : { ...out, estado: 'sin justificar', motivo: 'no aplica sin motivo' };
     }
     const zone = mark.zona;
-    const valid = !!zone && (zone.tipo === 'rect' ? rectInside(zone, mark.ancho, verify) : selectorInCode(zone.valor, codigo));
+    const widthOk = mark.ancho != null && (!verify?.anchos || String(mark.ancho) in verify.anchos);
+    const valid = !!zone && widthOk && (zone.tipo === 'rect' ? rectInside(zone, mark.ancho, verify) : selectorInCode(zone.valor, codigo));
     // Un «cumple» sin zona válida cuenta igual, pero el informe lo dice: el formato pide la zona.
     if (mark.resultado === 'cumple') return { ...out, estado: 'cumple', zona_valida: valid };
-    return valid ? { ...out, estado: 'no cumple', zona_valida: true } : { ...out, estado: 'sin justificar', zona_valida: false, motivo: zone ? 'la zona no está en la captura ni en el código' : 'sin zona' };
+    return valid ? { ...out, estado: 'no cumple', zona_valida: true } : { ...out, estado: 'sin justificar', zona_valida: false, motivo: !zone ? 'sin zona' : !widthOk ? 'sin ancho medido' : 'la zona no está en la captura ni en el código' };
   });
 
   const ids = (pred) => puntos.filter(pred).map((p) => p.id);
@@ -243,9 +255,10 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
   const cumpleSinZona = ids((p) => p.estado === 'cumple' && p.zona_valida === false);
 
   let veredicto;
-  if (puntos.some((p) => p.esencial && (p.estado === 'sin revisar' || p.estado === 'sin justificar'))) veredicto = 'sin veredicto';
+  // Un «no cumple» sin justificar no cuenta, tampoco en un punto esencial (UC-13302 AC-02).
+  if (puntos.some((p) => p.esencial && p.estado === 'sin revisar')) veredicto = 'sin veredicto';
   else if (puntos.some((p) => p.esencial && p.estado === 'no cumple')) veredicto = 'Block';
-  else if (puntos.some((p) => p.estado === 'no cumple' && (TASK_CRITERIA.includes(p.criterio) || p.regla))) veredicto = 'Needs changes';
+  else if (puntos.some((p) => p.estado === 'no cumple' && (TASK_CRITERIA.includes(p.criterio) || p.decide === 'medicion'))) veredicto = 'Needs changes';
   else veredicto = 'Approve';
 
   const notas = {};

@@ -105,7 +105,7 @@ node <skill>/scripts/verdict.mjs --review <revisión.md> \
 
 Escribe la línea `Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X` y el JSON con los puntos
 que fallan, los que quedan sin justificar o sin revisar y las observaciones. Si sale «sin veredicto»
-(un punto esencial sin revisar o sin justificar), se repite la revisión con un subagente nuevo.
+(un punto esencial sin revisar), se repite la revisión con un subagente nuevo.
 
 ## 3. Escribir `{pantalla}.verify.md`
 

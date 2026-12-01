@@ -100,17 +100,20 @@ siempre el mismo veredicto, y lo que escriba el revisor como veredicto o total n
 
 **Resultado de cada punto.**
 - **Con regla:** lo decide la medición. No cumple si su regla tiene hallazgos, salvo que el revisor lo
-  marque «no aplica» citando entre «» una frase que esté en el brief: entonces el hallazgo está
-  justificado.
-- **Sin regla:** lo que marque el revisor. Un «no cumple» sin una zona válida queda **sin justificar** y
-  no cuenta, igual que un «no aplica» sin motivo. Un punto que no aparece queda **sin revisar**.
+  marque «no aplica» citando entre «» la frase del brief que pide lo señalado: entonces el hallazgo
+  está justificado. El desbordamiento (esencial) no se justifica. Sin medición, lo marca el revisor y
+  cuenta por su criterio, como los demás puntos.
+- **Sin regla:** lo que marque el revisor. Un «no cumple» sin una zona válida (con su ancho) queda
+  **sin justificar** y no cuenta, igual que un «no aplica» sin motivo. Un punto que no aparece queda
+  **sin revisar**, y también un punto esencial marcado «no aplica»: un punto esencial siempre aplica.
 
 **Veredicto.**
 - **Block:** no cumple un punto esencial.
-- **Needs changes:** no cumple un punto de tarea (criterios 1, 2, 6 y 7) o una regla tiene un hallazgo
-  que el brief no justifica.
+- **Needs changes:** no cumple un punto de tarea (criterios 1, 2, 6 y 7) o una regla medida tiene un
+  hallazgo que el brief no justifica.
 - **Approve:** en los demás casos.
-- **Sin veredicto:** un punto esencial queda sin revisar o sin justificar. La revisión se repite.
+- **Sin veredicto:** un punto esencial queda sin revisar. La revisión se repite; en modo bloqueante, la
+  puerta de diseño no deja pasar la pantalla así.
 
 **Notas.** La de cada criterio sale de sus puntos: `round(5 × cumple / (cumple + no cumple))`, o 5 si
 no tiene ninguno evaluado. Total sobre 40; **tarea** (criterios 1, 2, 6 y 7) y **estética** (3, 4, 5

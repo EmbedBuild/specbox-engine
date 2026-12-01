@@ -153,13 +153,28 @@ test('UC-13302 AC-06: lee el veredicto de las verificaciones nuevas, con la list
   } finally {
     blocked.done();
   }
-  for (const verdict of ['Approve', 'Needs changes', 'sin veredicto']) {
+  for (const verdict of ['Approve', 'Needs changes']) {
     const r = repo({ mode: 'block', content: VERIFY_LISTA(verdict) });
     try {
       assert.equal(run(r, ...toReview).status, 0, verdict);
     } finally {
       r.done();
     }
+  }
+  // Una revisión sin veredicto (un punto esencial sin revisar) tampoco pasa en modo bloqueante.
+  const incomplete = repo({ mode: 'block', content: VERIFY_LISTA('sin veredicto') });
+  try {
+    const res = run(incomplete, ...toReview);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /sin veredicto: un punto esencial quedó sin revisar/);
+  } finally {
+    incomplete.done();
+  }
+  const warn = repo({ mode: 'warn', content: VERIFY_LISTA('sin veredicto') });
+  try {
+    assert.equal(run(warn, ...toReview).status, 0, 'en aviso no para nada');
+  } finally {
+    warn.done();
   }
   // Y la anterior, sin lista, sigue leyéndose.
   const old = repo({ mode: 'block' });

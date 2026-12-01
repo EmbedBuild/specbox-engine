@@ -14,8 +14,9 @@
  *
  *   `.claude/settings.local.json` → `specbox.design_review.mode`
  *     warn  — (default) the verdict goes to the PR and the evidence; nothing stops here
- *     block — a «Block» verdict stops the transition (exit 2) with the screens and their
- *             three priority problems
+ *     block — a «Block» verdict, or a review left «sin veredicto» (an essential point of the
+ *             checklist not reviewed, UC-13302), stops the transition (exit 2) with the
+ *             screens and their three priority problems
  *     off   — no check
  *
  * Changing the mode never requires touching the skill.
@@ -69,25 +70,25 @@ function readVerification(rel) {
   const abs = join(root, rel);
   if (!existsSync(abs)) return null;
   const text = readFileSync(abs, 'utf-8');
-  const verdict = text.match(/Veredicto:\s*(Block|Needs changes|Approve)\b/i)?.[1] ?? null;
+  const verdict = text.match(/Veredicto:\s*(Block|Needs changes|Approve|sin veredicto)\b/i)?.[1] ?? null;
   const section = text.split(/^##\s+Tres problemas prioritarios\s*$/m)[1] ?? '';
   const problems = section.split(/^##\s/m)[0].split('\n').filter((l) => /^\s*\d+\.\s/.test(l)).map((l) => l.trim());
   return { rel, verdict, problems };
 }
 
-const blocked = changedVerifications().map(readVerification).filter((v) => v && /^block$/i.test(v.verdict || ''));
+const blocked = changedVerifications().map(readVerification).filter((v) => v && /^(block|sin veredicto)$/i.test(v.verdict || ''));
 if (blocked.length === 0) process.exit(0);
 
 const lines = [
   '',
   '============================================================',
-  '  DESIGN REVIEW: hay pantallas con veredicto «Block» — paso a revisión bloqueado',
+  '  DESIGN REVIEW: hay pantallas con «Block» o sin veredicto — paso a revisión bloqueado',
   '============================================================',
   '  El proyecto está en modo bloqueante (specbox.design_review.mode = "block").',
   '',
 ];
 for (const v of blocked) {
-  lines.push(`  ${v.rel}`);
+  lines.push(`  ${v.rel}${/^sin veredicto$/i.test(v.verdict) ? ' (sin veredicto: un punto esencial quedó sin revisar; repite la revisión)' : ''}`);
   for (const p of v.problems.slice(0, 3)) lines.push(`    ${p}`);
 }
 lines.push(

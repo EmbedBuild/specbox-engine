@@ -18,6 +18,7 @@ const SCRIPTS = [
   'design-review/scripts/verify-flutter.mjs',
   'design-review/scripts/canvas.mjs',
   'design-review/scripts/flutter-rules.mjs',
+  'design-review/scripts/checklist.mjs',
   'visual-setup/scripts/ds-artifact.mjs',
 ];
 

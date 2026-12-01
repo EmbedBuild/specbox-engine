@@ -20,7 +20,7 @@
 // build    genera una variante por cada defecto del manifiesto (conjunto.json), en variantes/<id>/,
 //          y apunta en variantes.json el tipo, el elemento y la huella de cada una. Con --check no
 //          escribe: dice si el registro versionado coincide con lo que se generaría.
-// check    comprueba el conjunto: catálogo, pantallas limpias con su brief, sus capturas y su origen,
+// check    comprueba el conjunto: catálogo, pantallas limpias con su brief (y su lista de comprobación), sus capturas y su origen,
 //          reglas medidas sin hallazgos sin justificar, datos personales, variantes al día y
 //          sondeadas, y anclas valoradas.
 // probe    sondea las variantes con un navegador y lo apunta en sondeo.json: si el defecto se ve y
@@ -52,6 +52,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { TYPES, applyDefect, defectElement } from './lib/inject.mjs';
 import { numbersIn } from '../../.claude/skills/design-review/scripts/verify.mjs';
+import { checkChecklist } from '../../.claude/skills/design-review/scripts/checklist.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SET = resolve(HERE, '../../doc/research/design-review-benchmark/golden');
@@ -267,7 +268,15 @@ function checkScreen(set, group, screen, errors) {
   const loads = externalLoads(html);
   if (loads.length) errors.push(`${where}: la vista congelada carga recursos de fuera: ${loads.slice(0, 3).join(', ')}${loads.length > 3 ? '…' : ''}`);
   const brief = join(set.dir, group, screen.id, 'brief.md');
-  if (!existsSync(brief) || readFileSync(brief, 'utf8').trim().length < 200) errors.push(`${where}: falta su brief (brief.md)`);
+  if (!existsSync(brief) || readFileSync(brief, 'utf8').trim().length < 200) {
+    errors.push(`${where}: falta su brief (brief.md)`);
+  } else {
+    // Cada brief lleva su lista de comprobación, escrita a partir del brief (US-133 · UC-13301).
+    const problems = checkChecklist(readFileSync(brief, 'utf8'));
+    if (problems.length) {
+      errors.push(`${where}: la lista de comprobación del brief no pasa · ${problems.slice(0, 3).map((e) => e.message).join(' · ')}${problems.length > 3 ? ` (y ${problems.length - 3} más)` : ''}`);
+    }
+  }
   // Las capturas se guardan con las pantallas limpias; una ancla se valora abriendo su HTML.
   for (const w of group === 'limpias' ? set.widths : []) {
     if (!existsSync(join(set.dir, group, screen.id, `pantalla-${w}.webp`))) errors.push(`${where}: falta la captura a ${w} px`);

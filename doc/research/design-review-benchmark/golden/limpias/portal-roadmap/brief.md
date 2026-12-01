@@ -185,3 +185,17 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 
 - En esta versión (1.1.0, compilación de diseño del 2026-10-25) el portal se presenta como «Embed Projects» en su marca, su título y sus metas: es el nombre que tenía entonces. «SpecBox Projects» es el mismo producto.
 - La cuenta de la demostración tiene permisos de administración, así que la navegación enseña también la sección «Administración» (y, en el móvil, las pestañas «Admin» y «Usuarios») y la bandeja «Inbox» con sus mensajes sin leer.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Cada parte del proyecto dice si está en marcha, hecha o pendiente | «¿Qué partes del proyecto están en marcha, hechas o pendientes?» |
+| C-02 | 2 | pregunta 2 | sí | Cada parte enseña cuánto le falta y, si el brief se lo da, su objetivo | «¿Cuánto falta de cada una y para cuándo es su objetivo?» |
+| C-03 | 2 | pregunta 3 | sí | Las partidas dicen su importe y si se han cobrado | «¿Qué partidas se han cobrado y cuáles no?» |
+| C-04 | 2 | pieza | no | El avance por historia va agrupado por fases, con su objetivo y su estado | «el avance por historia agrupado por fases con su objetivo y su estado» |
+| C-05 | 1 | pieza | no | Las especificaciones enseñan sus criterios | «las especificaciones con sus criterios» |
+| C-06 | 1 | dato | no | El objetivo de la fase es el 30 nov 2026 y el avance general, 2 de 5 criterios | «Objetivo 30 nov 2026» |
+| C-07 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

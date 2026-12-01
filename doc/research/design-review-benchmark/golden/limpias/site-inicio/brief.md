@@ -16,7 +16,7 @@ Preguntas que la pantalla tiene que contestar:
 
 ## Qué enseña la pantalla
 
-El titular con la promesa («de la spec a la evidencia»), el muro de casos de uso con sus recuentos, el relato de una entrega real con sus criterios y sus pruebas, y las llamadas a instalar la extensión y a ver el código.
+El titular con la promesa («de la spec a la evidencia»), el muro de casos de uso con sus recuentos, el relato de una entrega real con sus criterios y sus pruebas, los guardarraíles del motor con un ejemplo de bloqueo explicado (el mensaje del hook «QUALITY FIRST», en inglés, tal como lo escribe el motor), y las llamadas a instalar la extensión y a ver el código.
 
 ## Datos reales de la pantalla
 
@@ -366,3 +366,17 @@ El contenido de demostración que enseña esta versión congelada, para que cada
 **Notas sobre esta versión**
 
 - El enlace a LinkedIn del pie apunta a una dirección de ejemplo (`example.com`): se cambió al congelar la pantalla para no publicar el perfil de una persona real.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | La primera pantalla dice qué añade SpecBox al agente: la especificación, los criterios y la prueba de que se cumplen | «¿Qué hace SpecBox que no haga mi agente solo?» |
+| C-02 | 2 | pregunta 2 | sí | Se ve una entrega real paso a paso, con sus criterios y sus pruebas | «¿Cómo es una entrega real, paso a paso?» |
+| C-03 | 2 | pregunta 3 | sí | Se ve cómo instalarlo y lo que cuesta, con lo que diga el brief o un [DATO REAL] | «¿Cómo lo instalo y qué cuesta?» |
+| C-04 | 1 | pieza | no | El titular lleva la promesa «de la spec a la evidencia» | «de la spec a la evidencia» |
+| C-05 | 1 | pieza | no | El muro de casos de uso lleva sus recuentos | «el muro de casos de uso con sus recuentos» |
+| C-06 | 6 | pieza | no | Hay llamadas a instalar la extensión y a ver el código | «las llamadas a instalar la extensión y a ver el código» |
+| C-07 | 1 | dato | no | La entrega real es UC-5301, con 3/3 criterios con recibo | «3/3 criterios con recibo» |

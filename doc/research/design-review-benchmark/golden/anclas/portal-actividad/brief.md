@@ -30,3 +30,14 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 
 - Una sola página, que se lee bien a 1440 px y a 390 px de ancho.
 - Los nombres de personas son ficticios y los datos son públicos o de demostración.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Lo que ha pasado se lee en orden, del más reciente al más antiguo | «¿Qué ha pasado en mi proyecto desde la última vez que entré?» |
+| C-02 | 2 | pregunta 2 | sí | Cada entrada dice quién y cuándo | «¿Quién lo ha hecho y cuándo?» |
+| C-03 | 2 | pieza | no | Avisos del equipo, preguntas, decisiones y cambios de estado se distinguen entre sí | «avisos del equipo, preguntas, decisiones y cambios de estado» |
+| C-04 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

@@ -110,3 +110,15 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 
 - En esta versión (1.1.0, compilación de diseño del 2026-10-25) el portal se presenta como «Embed Projects» en su marca, su título y sus metas: es el nombre que tenía entonces. «SpecBox Projects» es el mismo producto.
 - La cuenta de la demostración tiene permisos de administración, así que la navegación enseña también la sección «Administración» (y, en el móvil, las pestañas «Admin» y «Usuarios») y la bandeja «Inbox» con sus mensajes sin leer.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Lo pendiente de contestar o de decidir se ve arriba, con su número | «¿Tengo algo pendiente de contestar o de decidir?» |
+| C-02 | 2 | pregunta 2 | sí | Cada proyecto tiene su tarjeta con su estado | «¿En qué estado está cada uno de mis proyectos?» |
+| C-03 | 1 | pieza | no | Cada tarjeta enseña sus preguntas y decisiones pendientes y la fecha del último movimiento | «sus preguntas y decisiones pendientes y la fecha del último movimiento» |
+| C-04 | 1 | dato | no | El aviso dice 3 acciones pendientes, y la cifra cuadra con las preguntas y decisiones de las tarjetas | «Tienes 3 acciones pendientes» |
+| C-05 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

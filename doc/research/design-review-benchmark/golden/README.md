@@ -29,11 +29,11 @@ golden/
   limpias/<id>/
     pantalla.html    la pantalla congelada: sin scripts, con sus hojas dentro
     recursos/        sus fuentes e imágenes
-    brief.md         el brief de la pantalla, con los datos que enseña
+    brief.md         el brief de la pantalla, con los datos que enseña y su lista de comprobación
     correcciones.css lo que se añadió para que quedara limpia (si hizo falta)
     reglas.json      lo que dicen las reglas medidas a 1440 y 390 px
     pantalla-1440.webp, pantalla-390.webp
-  anclas/<id>/       pantalla.html, recursos/, brief.md y reglas.json (sin capturas)
+  anclas/<id>/       pantalla.html, recursos/, brief.md (con su lista) y reglas.json (sin capturas)
   variantes/<id>/    no se versiona: lo regenera build
 ```
 
@@ -211,6 +211,27 @@ así que la cifra de falsas alarmas no cambiaría. Por eso la huella de esta med
 llenar un cupo de defectos, por ejemplo la rúbrica como lista de comprobación (US-133). Las 5
 variantes dudosas siguen sin adjudicar.
 
+## La lista de comprobación de cada brief (UC-13301)
+
+Desde US-133 cada brief termina con su **lista de comprobación**: lo que la pantalla tiene que dejar
+ver para cumplirlo, punto a punto (C-01, C-02…), cada uno con su criterio de la rúbrica, la parte del
+brief de la que sale (pregunta, pieza, dato, estado o restricción), si es esencial y la frase literal
+del brief. Las reglas para escribirla están en `.claude/skills/design-review/reference/brief.md`; los
+puntos fijos de la web (uno por regla medida, más el foco, la alineación, el texto cortado y que todo
+salga del brief) no se escriben: los añade `scripts/checklist.mjs` desde la rúbrica.
+
+- **Cómo se escribieron.** A partir del brief y sin abrir la pantalla, con frases de la parte del brief
+  anterior a «La pantalla, parte por parte» (esa parte describe la pantalla limpia, no el encargo).
+  Hay 14 listas: las tres anclas de participantes llevan la de `limpias/participantes` y las dos de
+  propuestas, la de `limpias/propuestas`, porque comparten su encargo.
+- **Revisión independiente.** Un revisor que no las escribió comparó cada punto con su frase y con el
+  brief, nunca con la pantalla: [revision-de-las-listas.md](revision-de-las-listas.md), con la frase
+  de la que sale cada punto. Lo que pidió corregir se corrigió antes de la PR.
+- **`check` las comprueba.** Un brief sin lista, una pregunta sin punto, un punto sin parte del brief,
+  más de 20 puntos o una frase que no está en el brief son errores del conjunto.
+- **La huella cambia.** Añadir la lista cambia los briefs, así que la siguiente medición no comparte
+  huella con la segunda; se compara con ella cifra a cifra (UC-13303).
+
 ## Cómo se hizo cada cosa
 
 ### Congelar una pantalla
@@ -290,6 +311,7 @@ que la pantalla se ve distinta de su limpia o que lo mide su regla, y que no sal
    por uno ficticio).
 2. `golden.mjs capture <id>` y, si las reglas dan hallazgos, escribir su `correcciones.css` y repetir
    desde el paso 1.
-3. Escribir su `brief.md`, con los datos que la pantalla enseña.
+3. Escribir su `brief.md`, con los datos que la pantalla enseña y su lista de comprobación, a partir
+   del brief y sin mirar la pantalla (`checklist.mjs check` la comprueba).
 4. Apuntarla en `conjunto.json` con su origen, sus correcciones y al menos dos defectos.
 5. `golden.mjs build`, `golden.mjs probe <id>` y `golden.mjs check`.

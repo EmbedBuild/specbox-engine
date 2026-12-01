@@ -79,3 +79,17 @@ El contenido de demostración que enseña esta versión congelada, para que cada
 
 - En el panel, Perfil → Dispositivos conectados enseña cada dispositivo con su último uso y su caducidad, y te deja renombrarlo o desconectarlo; avisa cuando a alguno le quedan menos de 14 días y dice qué hacer. Para clientes que no saben iniciar sesión, Avanzado crea un token manual con la configuración exacta para cada cliente.
 - Nunca pegues un token en un chat ni se lo pases a una tool: si alguien te lo pide, no es SpecBox.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Los pasos dicen qué pasa al iniciar sesión, del dispositivo al tablero | «¿Qué pasa cuando inicio sesión desde mi ordenador?» |
+| C-02 | 2 | pregunta 2 | sí | Se dice dónde se guarda el token y cuánto dura, con la cifra del brief o un [DATO REAL] | «¿Dónde se guarda el token y cuánto dura?» |
+| C-03 | 2 | pregunta 3 | sí | Se ven las dos formas de conectarse | «¿Qué formas hay de conectarse?» |
+| C-04 | 2 | pieza | no | Una entrada corta va antes de los pasos | «Una entrada corta» |
+| C-05 | 2 | pieza | no | Los cuatro pasos van numerados y en orden: dispositivo, token en el almacén seguro, servidor remoto y tablero | «los cuatro pasos numerados» |
+| C-06 | 1 | pieza | no | Hay un enlace a la versión en inglés | «Enlace a la versión en inglés.» |
+| C-07 | 1 | restricción | sí | La página no pide copiar ningún token | «sin pedirle que copie ningún token» |

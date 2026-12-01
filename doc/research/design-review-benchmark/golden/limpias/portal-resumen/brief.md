@@ -122,3 +122,17 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 
 - En esta versión (1.1.0, compilación de diseño del 2026-10-25) el portal se presenta como «Embed Projects» en su marca, su título y sus metas: es el nombre que tenía entonces. «SpecBox Projects» es el mismo producto.
 - La cuenta de la demostración tiene permisos de administración, así que la navegación enseña también la sección «Administración» (y, en el móvil, las pestañas «Admin» y «Usuarios») y la bandeja «Inbox» con sus mensajes sin leer.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | El avance del proyecto se ve de un vistazo | «¿Cuánto del proyecto está hecho?» |
+| C-02 | 2 | pregunta 2 | sí | Las preguntas y decisiones que esperan respuesta se ven sin cambiar de pestaña | «¿Hay preguntas o decisiones que esperan mi respuesta?» |
+| C-03 | 2 | pregunta 3 | sí | Se ve la actividad más reciente | «¿Qué es lo último que ha pasado?» |
+| C-04 | 1 | pieza | no | El avance lleva sus partidas y sus criterios cumplidos | «El avance del proyecto con sus partidas y sus criterios cumplidos» |
+| C-05 | 2 | pieza | no | Las pestañas llevan al roadmap, la actividad, los miembros y la configuración | «Las pestañas llevan al roadmap, la actividad, los miembros y la configuración.» |
+| C-06 | 1 | dato | no | El avance es del 40 %, con 2 partidas y 2/5 criterios | «2/5 ACs» |
+| C-07 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

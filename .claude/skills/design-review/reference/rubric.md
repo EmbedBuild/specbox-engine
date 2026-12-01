@@ -54,6 +54,40 @@ Lo que más puntos movió en la prueba fue una medición, no una opinión. Antes
    - Sin animación en la carga ni en interacciones de alta frecuencia; nada desde `scale(0)`.
    - `prefers-reduced-motion` respetado, también en los bucles.
 
+## Puntos fijos
+
+Cada pantalla se revisa con una lista de comprobación (US-133): los puntos que salen de su brief
+(sección «Lista de comprobación», ver [brief.md](brief.md)) más estos puntos fijos de su plataforma,
+que no se escriben en el brief. `scripts/checklist.mjs` lee esta tabla y arma la lista completa.
+
+- **Con regla:** el punto lo decide la medición de `verify.mjs` (web) o de `flutter-rules.mjs`
+  (Flutter), no el revisor. Cumple si la regla no tiene hallazgos sin justificar por el brief.
+- **Sin regla (—):** lo juzga el revisor, con la zona de la captura que lo justifica.
+- **Esencial:** si no se cumple, la pantalla incumple el brief o está rota.
+
+| Punto | Plataforma | Criterio | Esencial | Regla | Qué se comprueba |
+|---|---|---|---|---|---|
+| F-01 | web | 7 | sí | desbordamiento | Sin scroll horizontal a 1440 ni a 390 px: nada sobresale del ancho sin estar recortado |
+| F-02 | web | 3 | no | texto-degradado | Ningún texto pintado con un degradado |
+| F-03 | web | 3 | no | borde-lateral | Ninguna tarjeta con una franja de color en un solo lado |
+| F-04 | web | 3 | no | eyebrow | Ningún rótulo en mayúsculas espaciadas encima de un título |
+| F-05 | web | 8 | no | transition-all | Ninguna transición sobre `all` |
+| F-06 | web, flutter | 3 | no | emoji-icono | Ningún emoji haciendo de icono |
+| F-07 | web | 5 | no | contraste | Contraste AA en cuerpo, secundario, placeholders, chips y botones |
+| F-08 | web, flutter | 6 | no | area-pulsacion | Áreas de pulsación de al menos 44 px en táctil y 40 px en escritorio (48 dp en Flutter) |
+| F-09 | web | 4 | no | cifras-tabulares | Cifras alineadas con `tabular-nums` en tablas y series |
+| F-10 | web | 6 | no | estados-controles | Los controles tienen `:active`, `:focus-visible` y `:disabled` |
+| F-11 | web, flutter | 8 | no | movimiento-reducido | `prefers-reduced-motion` (o la opción del sistema) respetado, también en los bucles |
+| F-12 | flutter | 4 | no | escala-texto | El texto respeta el tamaño que elige la persona en el sistema |
+| F-13 | flutter | 8 | no | movimiento | Respuestas al usuario de menos de 300 ms, sin `easeIn` ni movimiento decorativo |
+| F-14 | flutter | 5 | no | material3 | El tema usa Material 3 |
+| F-15 | web, flutter | 1 | sí | — | Cada cifra, fila, nombre y función de la pantalla sale del brief o del PRD |
+| F-16 | web | 6 | no | — | El foco se ve al navegar con el teclado |
+| F-17 | web, flutter | 2 | no | — | Los elementos de una misma fila o columna están en su eje |
+| F-18 | web, flutter | 7 | no | — | Ningún texto queda cortado sin forma de leerlo entero |
+| F-19 | web, flutter | 4 | no | — | La escala tipográfica es clara: cada nivel se distingue del siguiente |
+| F-20 | web, flutter | 5 | no | — | Un color por significado: el mismo estado tiene el mismo color en toda la pantalla |
+
 ## Veredicto
 
 - **Block:** algo roto, ilegible, que desborda o que incumple el brief.

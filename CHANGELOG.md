@@ -2,6 +2,92 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.51.0] - 2026-12-01 — "Casilla"
+
+US-133 entera: la rúbrica del revisor de diseño pasa a ser una lista de comprobación por pantalla. El
+revisor marca cada punto con la zona de la captura que lo justifica, y el veredicto lo calcula un
+guion. La primera medición mostró que el revisor no aprobaba nunca una pantalla limpia porque su nota
+absoluta dependía de llenar un cupo de defectos.
+
+### Added
+
+- **La lista de comprobación del brief** (UC-13301, #416).
+  - Cada brief termina con sus puntos (C-01…). Cada punto lleva su criterio de la rúbrica, la parte del
+    brief de la que sale (pregunta, pieza, dato, estado o restricción), si es esencial y una frase
+    literal del brief.
+  - `scripts/checklist.mjs check` da error en cinco casos: una pregunta sin punto, un punto que no dice
+    de dónde sale, más de 20 puntos, una frase que no está en el brief o un brief sin preguntas.
+  - `rubric.md` trae los puntos fijos de la web y de Flutter, que se añaden solos. Hay uno por cada regla
+    de `verify.mjs` (11) y de `flutter-rules.mjs` (6), y esos los decide la medición, no el revisor.
+  - El paso `brief` de la skill escribe la lista antes de que exista ningún diseño.
+- **El veredicto calculado** (UC-13302, #417).
+  - `scripts/verdict.mjs` lee la revisión punto a punto (cumple, no cumple o no aplica, con el ancho y la
+    zona) y calcula el veredicto. Block si no cumple un punto esencial. Needs changes si no cumple uno de
+    tarea o una regla medida. Approve en los demás casos. «Sin veredicto» si queda sin revisar un punto
+    esencial.
+  - La nota de cada criterio sale de sus puntos, y tarea y estética van sobre 20 cada una. La estética no
+    mueve el veredicto, y el veredicto que escriba el revisor no cuenta.
+- **`golden.mjs reparse`** (UC-13303, #418) recalcula una medición a partir de sus revisiones guardadas,
+  sin volver a lanzar al revisor ni medir otra vez.
+
+### Changed
+
+- **Los tres sitios que revisan usan la lista y el veredicto calculado** (UC-13302): `/design-review
+  verify`, la crítica de candidatos de `/plan` (6.4b) y `/implement` (6.5.3 y 6.5.4). El encargo del
+  revisor (`reviewer-brief.md`) recibe `{lista}` y no pide veredicto ni total. La ronda de corrección
+  apunta a los puntos que no cumplen.
+- **La puerta de diseño** lee las verificaciones nuevas y las anteriores. En modo `block`, también para
+  una revisión «sin veredicto».
+- **Las 19 pantallas del conjunto dorado** tienen su lista (14 distintas), escrita a partir del brief y
+  sin abrir la pantalla. Un revisor independiente comparó cada punto con su frase en dos pasadas
+  (`golden/revision-de-las-listas.md`).
+- **La medición** prepara cada caso con su lista y calcula su veredicto con `verdict.mjs`. Guarda lo que
+  no cumple, lo «sin justificar», tarea, estética y los hallazgos de las reglas. Una revisión sin
+  veredicto se repite una vez y, si sigue así, cuenta contra el revisor. Las revisiones de las
+  mediciones anteriores se siguen leyendo.
+
+### Decisions
+
+- La detección que cuenta para que el veredicto pueda bloquear es la de la **verificación entera**
+  (Jesús, 2026-11-30). Una variante cuenta como detectada cuando su veredicto calculado no es
+  «Approve» y además pasa una de dos cosas:
+  - un punto que no cumple nombra el tipo y el elemento;
+  - la regla del tipo tiene un hallazgo que la limpia no tenía.
+
+  Los umbrales no cambian (falsas alarmas ≤ 10 % y detección ≥ 80 %).
+- La estética solo da nota (Jesús, 2026-11-30). Las capturas tras interactuar quedan para US-134.
+- **Tercera medición**, lanzada con el sí de Jesús al coste: `claude-opus-5-5`, 43 casos, 10,2 M tokens,
+  22,93 USD. Cifras:
+  - falsas alarmas: 9 de 12 (la segunda, 12 de 12);
+  - detección de la verificación: 22 de 24 (la segunda, recalculada, 21 de 24);
+  - anclas: 2 de 7.
+
+  No cumple la regla, así que `design_review` sigue en aviso. Tres de las cinco «Block» de las limpias
+  vienen de la restricción de vocabulario técnico de los portales, que choca con los datos de su brief.
+
+### Compatibility
+
+- El veredicto de diseño sigue en aviso por defecto. Las verificaciones y mediciones anteriores se
+  siguen leyendo, y un brief sin lista se completa en la verificación antes de revisar.
+
+### Security
+
+- **El revisor sigue sin saber qué caso mide.** La medición guarda en el repositorio solo los anchos y
+  los hallazgos de las reglas de cada caso, sin capturas ni el HTML, y su carpeta sigue siendo opaca.
+- **Los tokens y el coste de cada revisión se suman sin datos de la sesión.** Pasa también cuando la
+  revisión se repite.
+- **Las listas del conjunto son públicas y solo citan frases de los briefs**, que no llevan datos
+  personales. `check` sigue rechazando correos, teléfonos y perfiles sin declarar.
+
+### Tests
+
+- `tests/design-review/checklist.test.mjs` y `verdict.test.mjs` (nuevos).
+- `tests/design-golden/` (medición con la lista, detección, reparse y tercera medición) y
+  `tests/hooks/design-review-gate.test.mjs`.
+- Las pruebas de Python de la skill, de `verify` y de `/plan`.
+- En el CI local pasan 170 pruebas de Node de diseño y 29 de Python, y quedan 12 omitidas que
+  necesitan Playwright.
+
 ## [6.50.0] - 2026-11-30 — "Vara"
 
 US-130 entera: el revisor aislado de `/design-review verify` se mide con pantallas de las que ya se

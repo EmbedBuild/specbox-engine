@@ -26,6 +26,15 @@ const clean = readFileSync(join(repoRoot, 'tests/design-golden/fixtures/limpia.h
 const pw = loadPlaywright(process.env.SPECBOX_PLAYWRIGHT);
 const needsPlaywright = { skip: pw ? false : 'sin Playwright (SPECBOX_PLAYWRIGHT o el del proyecto)' };
 const BRIEF = `# Brief: pedidos de la semana\n\n${'Quien lleva la tienda mira cada lunes qué pedidos faltan por confirmar. '.repeat(4)}\n\nDatos: Horno Almenara, 1.240 €; Frutas del Guadalete, 860 €; total, 2.100 €.\n`;
+const LIST = [
+  '## Lista de comprobación',
+  '',
+  '| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |',
+  '|---|---|---|---|---|---|',
+  '| C-01 | 2 | dato | sí | Se ven los pedidos que faltan por confirmar | «qué pedidos faltan por confirmar» |',
+  '| C-02 | 1 | dato | sí | El total cuadra con los dos pedidos | «total, 2.100 €» |',
+].join('\n');
+const BRIEF_WITH_LIST = `${BRIEF}\n${LIST}\n`;
 
 /** Un conjunto que cumple, con una pantalla limpia, dos variantes sondeadas y una ancla valorada. */
 function makeSet(change = () => {}) {
@@ -33,7 +42,7 @@ function makeSet(change = () => {}) {
   const screen = (group, id, html = clean) => {
     mkdirSync(join(dir, group, id), { recursive: true });
     writeFileSync(join(dir, group, id, 'pantalla.html'), html);
-    writeFileSync(join(dir, group, id, 'brief.md'), BRIEF);
+    writeFileSync(join(dir, group, id, 'brief.md'), BRIEF_WITH_LIST);
     writeFileSync(join(dir, group, id, 'reglas.json'), JSON.stringify({ hallazgos: [] }));
     for (const w of [1440, 390]) writeFileSync(join(dir, group, id, `pantalla-${w}.webp`), 'imagen');
   };
@@ -107,6 +116,20 @@ test('AC-01 · a una pantalla limpia no le puede faltar el brief, una captura ni
   assert.deepEqual(errorsWith(() => {}, (dir) => rmSync(join(dir, 'anclas/pedidos-antigua/pantalla-1440.webp'))), []);
 });
 
+test('UC-13301 AC-02 · cada brief del conjunto lleva su lista de comprobación y la lista pasa', () => {
+  const brief = (text) => (dir) => {
+    writeFileSync(join(dir, 'limpias/pedidos/brief.md'), text);
+    writeFileSync(join(dir, 'anclas/pedidos-antigua/brief.md'), text);
+  };
+  const without = errorsWith(() => {}, brief(BRIEF)).join('\n');
+  assert.match(without, /limpias\/pedidos: la lista de comprobación del brief no pasa · El brief no tiene la sección/);
+  assert.match(without, /anclas\/pedidos-antigua: la lista de comprobación del brief no pasa/);
+  const invented = errorsWith(() => {}, brief(BRIEF_WITH_LIST.replace('«total, 2.100 €»', '«total, 2.400 €»'))).join('\n');
+  assert.match(invented, /C-02: la frase «total, 2\.400 €» no está en el brief/);
+  const noSource = errorsWith(() => {}, brief(BRIEF_WITH_LIST.replace('| C-02 | 1 | dato |', '| C-02 | 1 | — |'))).join('\n');
+  assert.match(noSource, /C-02: no dice de qué parte del brief sale/);
+});
+
 test('AC-01 · un hallazgo de las reglas en una pantalla limpia hay que justificarlo', () => {
   const finding = { hallazgos: [{ regla: 'movimiento-reducido', selector: 'div.esqueleto > span', detalle: 'animation latido' }] };
   const withFinding = (dir) => writeFileSync(join(dir, 'limpias/pedidos/reglas.json'), JSON.stringify(finding));
@@ -149,7 +172,7 @@ test('AC-05 · correos y teléfonos del texto visible, salvo los declarados con 
   const personal = (f, dir) => {
     writeFileSync(join(dir, 'limpias/pedidos/pantalla.html'), html);
     // El brief recoge lo que la pantalla enseña, también el teléfono (UC-13004).
-    writeFileSync(join(dir, 'limpias/pedidos/brief.md'), `${BRIEF}\nContacto: compras@almenara.example, 612 345 678.\n`);
+    writeFileSync(join(dir, 'limpias/pedidos/brief.md'), `${BRIEF}\nContacto: compras@almenara.example, 612 345 678.\n\n${LIST}\n`);
   };
   assert.match(errorsWith(personal).join('\n'), /posibles datos personales sin declarar: .*compras@almenara\.example/);
   const declared = (f, dir) => {

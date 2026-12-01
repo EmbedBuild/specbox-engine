@@ -188,3 +188,17 @@ El contenido de demostración que enseña esta versión congelada, para que cada
 **Notas sobre esta versión**
 
 - El enlace a LinkedIn del pie apunta a una dirección de ejemplo (`example.com`): se cambió al congelar la pantalla para no publicar el perfil de una persona real.
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Se ve cuánto se ha construido y cuánto está terminado, con los casos de uso por estado | «¿Cuánto se ha construido con SpecBox y cuánto está terminado?» |
+| C-02 | 2 | pregunta 2 | sí | El ritmo semanal deja ver si la velocidad aguanta al pasar por revisión | «¿Aguanta la velocidad cuando pasa por revisión?» |
+| C-03 | 2 | pregunta 3 | sí | La fecha de la foto y el método de recuento se ven | «¿De cuándo son los datos y cómo se han contado?» |
+| C-04 | 1 | pieza | no | Recuentos de proyectos, desarrolladores, historias, criterios y casos de uso por estado | «proyectos, desarrolladores, historias, criterios y casos de uso por estado» |
+| C-05 | 1 | pieza | no | El muro tiene una casilla por caso de uso | «el muro con una casilla por caso de uso» |
+| C-06 | 1 | restricción | sí | No hay datos por persona ni por proyecto | «Sin datos por persona ni por proyecto.» |
+| C-07 | 1 | dato | no | La foto es del 2026-11-19 18:42 UTC | «Foto del 2026-11-19 18:42 UTC» |

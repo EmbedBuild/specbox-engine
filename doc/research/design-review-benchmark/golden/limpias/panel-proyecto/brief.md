@@ -242,3 +242,16 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 
 - En el móvil, la cabecera de la actividad del proyecto dice cuántos eventos enseña: «6 eventos».
 - El campo de filtro del árbol tiene como texto de ejemplo «US-01, UC-134, título…», y el de búsqueda de la cabecera, «Buscar».
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | El avance del proyecto se ve arriba con su porcentaje | «¿Cuánto del proyecto está hecho?» |
+| C-02 | 2 | pregunta 2 | sí | Las historias y sus casos de uso se distinguen por estado: en curso, en revisión o en cola | «¿Qué historias y casos de uso están en curso, en revisión o en cola?» |
+| C-03 | 2 | pregunta 3 | sí | Se ve si hay una sesión trabajando ahora y la actividad reciente | «¿Hay alguna sesión trabajando ahora y qué ha pasado hace poco?» |
+| C-04 | 2 | pieza | no | El avance va por criterios de aceptación, con sus recuentos | «El avance por criterios de aceptación con sus recuentos» |
+| C-05 | 6 | pieza | no | El árbol de historias tiene filtros por estado | «el árbol de historias con sus casos de uso y filtros por estado» |
+| C-06 | 1 | dato | no | El avance es del 64 % y las historias US-12, US-13 y US-14 llevan 2/2, 0/2 y 0/1 UC | «64 %» |

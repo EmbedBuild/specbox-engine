@@ -305,3 +305,17 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 
 - La gráfica «Actividad por día» cubre del 16 al 29 de noviembre: 2 eventos el 17, 1 el 18, 3 el 20, 4 el 21, 2 el 22, 1 el 27, 2 el 28 y 3 el 29; el resto de días, ninguno. Su eje va de 0 a 8.
 - El buscador sugiere «UC-809, actor…» como ejemplo, y el pie del panel dice «SpecBox Cloud · Native Backend · Postgres».
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Lo de hoy y lo de la semana se ve arriba, sin buscar | «¿Qué ha pasado hoy y esta semana?» |
+| C-02 | 2 | pregunta 2 | sí | Cada evento dice la persona, la acción y el caso de uso | «¿Quién hizo qué, y en qué caso de uso?» |
+| C-03 | 2 | pregunta 3 | sí | Se puede ver qué proyecto tiene más actividad | «¿Qué proyecto se mueve más?» |
+| C-04 | 2 | pieza | no | Los recuentos del periodo (eventos de hoy, de la semana y personas activas) cuadran con los eventos de la lista | «eventos de hoy, de la semana y personas activas» |
+| C-05 | 6 | pieza | no | Hay filtros por proyecto, persona, acción y fechas | «los filtros por proyecto, persona, acción y fechas» |
+| C-06 | 2 | pieza | no | La lista de eventos va agrupada por día | «la lista de eventos agrupada por día» |
+| C-07 | 1 | dato | no | La pantalla dice de cuándo son los datos | «Foto a las 21:36» |

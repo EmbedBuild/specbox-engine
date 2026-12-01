@@ -42,7 +42,7 @@ Estos son los datos con cifras que la pantalla enseña, tal como están en su fu
 - 19 oct
 - 26 oct
 - 2 nov
-- 9 noven curso
+- 9 nov (en curso)
 - 10
 - 15
 - 20
@@ -161,7 +161,7 @@ El contenido de demostración que enseña esta versión congelada, para que cada
 - 19 oct
 - 26 oct
 - 2 nov
-- 9 noven curso
+- 9 nov (en curso)
 - 0
 - 5
 - 10
@@ -262,7 +262,7 @@ El contenido de demostración que enseña esta versión congelada, para que cada
 - 21 sept
 - 5 oct
 - 19 oct
-- 9 noven curso
+- 9 nov (en curso)
 - 0
 - 5
 - 10
@@ -472,7 +472,7 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 - 24 ago
 - 14 sept
 - 5 oct
-- 9 noven curso
+- 9 nov (en curso)
 - 0
 - 5
 - 10
@@ -571,7 +571,7 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 - 24 ago
 - 14 sept
 - 5 oct
-- 9 noven curso
+- 9 nov (en curso)
 - 0
 - 5
 - 10
@@ -753,3 +753,17 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 - Reservas
 - Más
 - oct
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Cuánta gente usa SpecBox y con qué frecuencia se ve con su cifra principal | «¿Cuánta gente usa SpecBox y con qué frecuencia?» |
+| C-02 | 2 | pregunta 2 | sí | Se ve en qué paso se cae la gente entre visitar la web, instalar y usar | «¿Dónde se cae la gente entre visitar la web, instalar y usar?» |
+| C-03 | 2 | pregunta 3 | sí | Se ven las versiones del engine en uso | «¿Qué versiones del engine están en uso?» |
+| C-04 | 2 | pieza | no | Cada respuesta lleva su cifra principal, su gráfico y de dónde sale el dato | «cada una con su cifra principal, su gráfico y de dónde sale el dato» |
+| C-05 | 6 | pieza | no | Se puede elegir el periodo de 7, 30 o 90 días | «para los periodos de 7, 30 y 90 días» |
+| C-06 | 1 | dato | no | Hay 23 instalaciones activas en el periodo | «23 instalaciones activas» |
+| C-07 | 1 | dato | no | Se dice el periodo y que va en hora UTC | «Del 13 oct 2026 al 11 nov 2026, en hora UTC.» |

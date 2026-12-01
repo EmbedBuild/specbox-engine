@@ -565,3 +565,23 @@ Lo que enseña la disposición estrecha, entera: cambia de navegación y de form
 **Notas sobre esta versión**
 
 - El buscador tiene como texto de ejemplo «Piloto, dorsal o equipo».
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | Quien tiene pendiente la verificación de moto o de equipo se distingue en la lista sin abrir su ficha, con su box | «¿Quién falta por pasar la verificación de moto o de equipo, y en qué box está?» |
+| C-02 | 2 | pregunta 2 | sí | Se puede saber quién tiene algo que resolver en oficina sin abrir las fichas una a una | «¿Quién tiene algo que resolver en oficina antes de salir a pista?» |
+| C-03 | 2 | pregunta 3 | sí | Cada categoría enseña sus participantes y sus pendientes | «¿Cómo va cada categoría?» |
+| C-04 | 1 | pieza 2 | sí | El resumen da 129 participantes y 104 verificados (81 %), y el desglose por categoría es el de la tabla del brief | «129 participantes, de los que 104 están verificados (81 %)» |
+| C-05 | 2 | pieza 1 | no | La cabecera dice la prueba, el circuito y las fechas, con el buscador y las acciones de importar, añadir e imprimir | «buscador por piloto, dorsal o equipo» |
+| C-06 | 6 | pieza 3 | no | La lista se busca, se filtra por categoría y por pendiente y se ordena por dorsal | «con búsqueda, filtro por categoría y por pendiente y orden por dorsal» |
+| C-07 | 1 | pieza 3 | no | Se ven al menos las 8 filas de ejemplo, cada una con dorsal, piloto, categoría, moto, equipo, box, licencia y las dos verificaciones | «Se ven al menos las 8 filas de ejemplo, con dorsal, piloto, categoría, moto, equipo, box, licencia y el estado de verificación de moto y de equipo» |
+| C-08 | 2 | pieza 4 | no | La ficha del seleccionado reúne verificaciones con fecha y hora o pendiente, cascos, avisos y las acciones «Editar participante» y «Asignar box» | «Panel de detalle del participante seleccionado» |
+| C-09 | 1 | pieza 5 | no | Las filas del Excel que no entraron se ven con su motivo | «3 de 132, cada una con su motivo» |
+| C-10 | 6 | estado | no | Se ven la lista vacía, la carga con esqueleto y un error inline | «lista vacía (ningún participante coincide con la búsqueda o el filtro), carga (skeleton) y un error inline» |
+| C-11 | 1 | restricción | sí | Nada de la pantalla trata inscripciones ni pagos como algo que hace PaddockManager | «La inscripción y el pago no pasan por PaddockManager» |
+| C-12 | 2 | restricción | no | Es una herramienta de trabajo: la lista y los pendientes mandan, sin piezas de landing | «No es una landing: es una herramienta de trabajo durante la carrera.» |
+| C-13 | 5 | restricción | no | La pantalla está en modo claro, en español de España y con fechas y horas en formato español | «Modo claro. Idioma: español de España. Fechas y horas en formato español.» |

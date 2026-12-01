@@ -73,3 +73,25 @@ Cualquier cifra de resultados que no venga de aquí va como marcador entre corch
 - Sin imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG.
 - Nada de texto de relleno (lorem ipsum) ni marcas inventadas tipo «Acme».
 - **El HTML no puede incluir ningún comentario ni texto que mencione qué skill o guía se ha usado.**
+
+## Lista de comprobación
+
+Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos de la web se añaden solos.
+
+| Punto | Criterio | Sale de | Esencial | Qué se comprueba | Frase del brief |
+|---|---|---|---|---|---|
+| C-01 | 2 | pregunta 1 | sí | La primera pantalla dice qué se gana frente al PDF: saber qué se lee y si se acepta | «¿Qué gano frente a mandar un PDF?» |
+| C-02 | 2 | pregunta 2 | sí | Se ve que el cliente abre la propuesta con enlace y PIN, sin crear cuenta | «¿Qué ve mi cliente y qué tiene que hacer?» |
+| C-03 | 2 | pregunta 3 | sí | Se ve cómo empezar (acceso anticipado gratuito) y que los precios no están decididos | «¿Cómo empiezo y qué me cuesta?» |
+| C-04 | 1 | dato | sí | La página no inventa precios, clientes, testimonios ni logos | «Nada de testimonios ni logos de clientes inventados.» |
+| C-05 | 2 | pieza 1 | no | La cabecera lleva el nombre del producto y el acceso a «Pedir acceso anticipado» | «Cabecera con el nombre del producto y el acceso a «Pedir acceso anticipado».» |
+| C-06 | 2 | pieza 2 | no | La llamada principal, pedir acceso anticipado, está en la primera pantalla | «Primera pantalla con la propuesta de valor y la llamada a la acción principal» |
+| C-07 | 1 | pieza 3 | no | «Cómo funciona» tiene tres pasos: preparar, enviar con enlace y PIN, y ver qué se lee y cuándo se acepta | «Cómo funciona, en tres pasos» |
+| C-08 | 1 | pieza 4 | no | El panel de seguimiento enseña aperturas, lectura por sección y aceptación, hecho con HTML, CSS o SVG | «aperturas, lectura por sección, aceptación» |
+| C-09 | 1 | dato | no | El ejemplo del panel es la propuesta a Taller Hermanos Ríos: abierta 3 veces, 9 min de lectura y 4 min 35 s en Inversión | «abierta 3 veces, 9 min de lectura, se frenó 4 min 35 s en Inversión» |
+| C-10 | 1 | pieza 5 | no | Lo que ve el cliente: la propuesta en el móvil, sin registro, con el PIN | «la propuesta en el móvil, sin registro, con el PIN» |
+| C-11 | 1 | pieza 6 | no | Hay al menos cuatro preguntas frecuentes, y la del RGPD va como marcador [DATO REAL] | «Preguntas frecuentes, cuatro como mínimo» |
+| C-12 | 6 | pieza 7 | no | El formulario pide nombre, email y a qué te dedicas, con etiqueta en cada campo | «nombre, email y a qué te dedicas» |
+| C-13 | 6 | estado | no | El formulario enseña enviado, email no válido y error de envío con reintento | «enviado, error de email no válido y error de envío con reintento» |
+| C-14 | 5 | restricción | no | La página está en modo claro, en español de España, con euros y fechas en formato español | «Modo claro. Idioma: español de España. Moneda en euros y fechas en formato español.» |
+| C-15 | 1 | restricción | no | No hay imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG | «Sin imágenes externas ni fotos de stock: ilustraciones y maquetas en HTML, CSS o SVG.» |

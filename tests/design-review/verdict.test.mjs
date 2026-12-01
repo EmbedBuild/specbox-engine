@@ -1,0 +1,258 @@
+/**
+ * UC-13302 (US-133): el revisor comprueba cada punto con su zona y el veredicto sale de la lista.
+ *
+ * - AC-01: cada punto queda «cumple», «no cumple» o «no aplica», con su ancho y su zona (o el motivo).
+ * - AC-02: un «no cumple» sin zona, con zona fuera de la captura o con un elemento que no está en el
+ *   código queda «sin justificar» y no cambia el veredicto.
+ * - AC-03: Block si no cumple un punto esencial, Needs changes si no cumple otro de tarea o hay un
+ *   hallazgo de las reglas sin justificar por el brief, Approve si no; el veredicto del revisor no cuenta.
+ * - AC-04: nota de 0 a 5 por criterio, tarea y estética sobre 20; la estética no mueve el veredicto.
+ * - AC-05: las observaciones no cambian ni el veredicto ni las notas.
+ *
+ * Ejecutar: node --test tests/design-review/verdict.test.mjs
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { fullChecklist } from '../../.claude/skills/design-review/scripts/checklist.mjs';
+import {
+  computeVerdict,
+  normResult,
+  parseChecklistReview,
+  parseZone,
+} from '../../.claude/skills/design-review/scripts/verdict.mjs';
+
+const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
+const script = join(repoRoot, '.claude/skills/design-review/scripts/verdict.mjs');
+const dir = join(repoRoot, 'tests/design-review/fixtures/verdict');
+const BRIEF = readFileSync(join(dir, 'brief.md'), 'utf8');
+const VERIFY = JSON.parse(readFileSync(join(dir, 'verify.json'), 'utf8'));
+const CODE = readFileSync(join(dir, 'pantalla.html'), 'utf8');
+const LISTA = fullChecklist(BRIEF, 'web');
+
+/** Una revisión con todos los puntos de la lista en «cumple» y una zona válida, salvo los que se cambian. */
+function review(over = {}, { observaciones = [], extra = '' } = {}) {
+  const rows = LISTA.puntos.map((p) => {
+    const row = { resultado: 'cumple', ancho: '1440', zona: '40,120,600,300', porque: 'Se ve en la captura.', ...(over[p.id] || {}) };
+    return over[p.id] === null ? null : `| ${p.id} | ${row.resultado} | ${row.ancho} | ${row.zona} | ${row.porque} |`;
+  }).filter(Boolean);
+  return [
+    '# Revisión',
+    extra,
+    '## Lista de comprobación',
+    '| Punto | Resultado | Ancho | Zona | Por qué |',
+    '|---|---|---|---|---|',
+    ...rows,
+    '## Observaciones',
+    ...observaciones.map((o) => `- ${o}`),
+    '## Tres problemas prioritarios',
+    '1. Ninguno grave.',
+  ].join('\n');
+}
+
+const verdictOf = (md, verify = VERIFY) => computeVerdict({ lista: LISTA, revision: md, verify, codigo: CODE, brief: BRIEF });
+const point = (r, id) => r.puntos.find((p) => p.id === id);
+
+// ── AC-01 ────────────────────────────────────────────────────────────────
+
+test('AC-01: cada punto se lee con su resultado, su ancho, su zona y su motivo', () => {
+  const md = review({
+    'C-02': { resultado: 'no cumple', ancho: '390', zona: '`.evento-fila`', porque: 'No dice el caso de uso.' },
+    'F-16': { resultado: 'no aplica', ancho: '—', zona: '—', porque: 'La pantalla no tiene controles de teclado.' },
+  });
+  const r = parseChecklistReview(md);
+  assert.equal(Object.keys(r.puntos).length, LISTA.puntos.length);
+  assert.deepEqual(r.puntos['C-01'], { resultado: 'cumple', resultado_escrito: 'cumple', ancho: 1440, zona: { tipo: 'rect', x: 40, y: 120, w: 600, h: 300 }, porque: 'Se ve en la captura.' });
+  assert.deepEqual(r.puntos['C-02'].zona, { tipo: 'selector', valor: '.evento-fila' });
+  assert.equal(r.puntos['C-02'].ancho, 390);
+  assert.equal(r.puntos['F-16'].resultado, 'no aplica');
+  assert.equal(r.puntos['F-16'].porque, 'La pantalla no tiene controles de teclado.');
+});
+
+test('AC-01: los tres resultados y las dos formas de zona', () => {
+  assert.equal(normResult('Cumple'), 'cumple');
+  assert.equal(normResult('**No cumple**'), 'no cumple');
+  assert.equal(normResult('No aplica'), 'no aplica');
+  assert.equal(normResult('quizá'), null);
+  assert.deepEqual(parseZone('10, 20, 300, 40'), { tipo: 'rect', x: 10, y: 20, w: 300, h: 40 });
+  assert.deepEqual(parseZone('`#actividad .eventos-dia`'), { tipo: 'selector', valor: '#actividad .eventos-dia' });
+  assert.equal(parseZone('la lista'), null);
+  assert.equal(parseZone('—'), null);
+});
+
+test('AC-01: «no aplica» sin motivo queda sin justificar; un «cumple» sin zona cuenta pero el informe lo dice', () => {
+  const r = verdictOf(review({ 'F-16': { resultado: 'no aplica', ancho: '—', zona: '—', porque: '' }, 'C-03': { zona: '—' } }));
+  assert.equal(point(r, 'F-16').estado, 'sin justificar');
+  assert.deepEqual(r.sin_justificar, ['F-16']);
+  assert.equal(point(r, 'C-03').estado, 'cumple');
+  assert.deepEqual(r.cumple_sin_zona, ['C-03']);
+  assert.equal(r.veredicto, 'Approve');
+});
+
+// ── AC-02 ────────────────────────────────────────────────────────────────
+
+test('AC-02: un «no cumple» sin zona, fuera de la captura o con un elemento que no está en el código no cuenta', () => {
+  const cases = {
+    'sin zona': { resultado: 'no cumple', zona: '—' },
+    'fuera de lo ancho': { resultado: 'no cumple', ancho: '390', zona: '200,100,300,40' },
+    'fuera de lo alto': { resultado: 'no cumple', ancho: '1440', zona: '40,1990,300,40' },
+    'ancho que no se midió': { resultado: 'no cumple', ancho: '820', zona: '40,100,300,40' },
+    'selector que no está': { resultado: 'no cumple', zona: '`.tarjeta-resumen`' },
+  };
+  for (const [name, row] of Object.entries(cases)) {
+    const r = verdictOf(review({ 'C-03': row }));
+    assert.equal(point(r, 'C-03').estado, 'sin justificar', name);
+    assert.deepEqual(r.sin_justificar, ['C-03'], name);
+    assert.deepEqual(r.fallan, [], name);
+    assert.equal(r.veredicto, 'Approve', `${name}: no cambia el veredicto`);
+  }
+});
+
+test('AC-02: con una zona válida (rectángulo dentro o selector del código) el «no cumple» cuenta', () => {
+  for (const row of [{ ancho: '390', zona: '0,4900,390,300' }, { zona: '`#actividad .eventos-dia`' }, { zona: '`ol li`' }]) {
+    const r = verdictOf(review({ 'C-03': { resultado: 'no cumple', ...row } }));
+    assert.equal(point(r, 'C-03').estado, 'no cumple', JSON.stringify(row));
+    assert.equal(r.veredicto, 'Needs changes');
+  }
+});
+
+// ── AC-03 ────────────────────────────────────────────────────────────────
+
+test('AC-03: todo cumple → Approve', () => {
+  const r = verdictOf(review());
+  assert.equal(r.veredicto, 'Approve');
+  assert.deepEqual([r.fallan, r.sin_justificar, r.sin_revisar], [[], [], []]);
+});
+
+test('AC-03: un punto esencial que no cumple → Block', () => {
+  const r = verdictOf(review({ 'C-01': { resultado: 'no cumple', zona: '`.recuentos-periodo`' } }));
+  assert.equal(r.veredicto, 'Block');
+  assert.deepEqual(r.fallan, ['C-01']);
+  // El punto fijo esencial (todo sale del brief) también bloquea.
+  const f15 = verdictOf(review({ 'F-15': { resultado: 'no cumple', zona: '`.evento-fila`' } }));
+  assert.equal(f15.veredicto, 'Block');
+});
+
+test('AC-03: un punto de tarea que no es esencial y no cumple → Needs changes', () => {
+  assert.equal(verdictOf(review({ 'C-03': { resultado: 'no cumple', zona: '`.eventos-dia`' } })).veredicto, 'Needs changes');
+  // F-17 (alineación, criterio 2) es de tarea; F-18 (texto cortado, criterio 7) también.
+  assert.equal(verdictOf(review({ 'F-17': { resultado: 'no cumple', zona: '`.eventos-dia`' } })).veredicto, 'Needs changes');
+});
+
+test('AC-03: un punto esencial sin revisar → sin veredicto', () => {
+  const r = verdictOf(review({ 'C-02': null }));
+  assert.equal(r.veredicto, 'sin veredicto');
+  assert.deepEqual(r.sin_revisar, ['C-02']);
+  assert.doesNotMatch(r.linea, /Veredicto:\s*(Block|Needs changes|Approve)\b/);
+  // Uno que no es esencial sin revisar no impide el veredicto.
+  assert.equal(verdictOf(review({ 'C-03': null })).veredicto, 'Approve');
+});
+
+test('AC-03: un hallazgo de una regla decide su punto aunque el revisor diga que cumple', () => {
+  const verify = { ...VERIFY, hallazgos: [{ regla: 'contraste', selector: 'p.secundario', ancho: 1440, detalle: '3,9:1' }] };
+  const r = verdictOf(review(), verify);
+  assert.equal(point(r, 'F-07').estado, 'no cumple');
+  assert.equal(point(r, 'F-07').decide, 'medicion');
+  assert.equal(r.veredicto, 'Needs changes');
+  // Desbordamiento es esencial: bloquea.
+  const over = { ...VERIFY, hallazgos: [{ regla: 'desbordamiento', selector: 'html', ancho: 390, detalle: '412 px' }] };
+  assert.equal(verdictOf(review(), over).veredicto, 'Block');
+});
+
+test('AC-03: un hallazgo que el brief justifica (no aplica con su frase) no cuenta; con una frase inventada, sí', () => {
+  const verify = { ...VERIFY, hallazgos: [{ regla: 'borde-lateral', selector: 'li.evento-fila', ancho: 1440, detalle: 'border-left: 4px' }] };
+  const justified = verdictOf(review({ 'F-03': { resultado: 'no aplica', zona: '`.evento-fila`', porque: 'El brief lo pide: «La franja de color de cada evento marca su tipo de acción».' } }), verify);
+  assert.equal(point(justified, 'F-03').estado, 'cumple');
+  assert.equal(point(justified, 'F-03').justificado, 'La franja de color de cada evento marca su tipo de acción');
+  assert.equal(justified.veredicto, 'Approve');
+  const invented = verdictOf(review({ 'F-03': { resultado: 'no aplica', zona: '`.evento-fila`', porque: 'El brief lo pide: «Cada evento lleva una franja de color».' } }), verify);
+  assert.equal(point(invented, 'F-03').estado, 'no cumple');
+  assert.equal(invented.veredicto, 'Needs changes');
+});
+
+test('AC-03: el veredicto y el total que escribe el revisor no cuentan', () => {
+  const md = review({}, { extra: 'Total: 12/40 · Veredicto: Block' });
+  const r = verdictOf(md);
+  assert.equal(r.veredicto, 'Approve');
+  assert.deepEqual(r.ignorado, { veredicto: 'Block', total: 12 });
+  const other = verdictOf(review({ 'C-01': { resultado: 'no cumple', zona: '`.recuentos-periodo`' } }, { extra: '**Veredicto: Approve**' }));
+  assert.equal(other.veredicto, 'Block');
+});
+
+test('AC-03: el mismo fichero da siempre el mismo veredicto', () => {
+  const md = review({ 'C-03': { resultado: 'no cumple', zona: '`.eventos-dia`' } });
+  assert.deepEqual(verdictOf(md), verdictOf(md));
+});
+
+// ── AC-04 ────────────────────────────────────────────────────────────────
+
+test('AC-04: la nota de cada criterio sale de sus puntos y la línea da tarea y estética sobre 20', () => {
+  const r = verdictOf(review());
+  assert.deepEqual(r.notas, { 1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5 });
+  assert.equal(r.linea, 'Total: 40/40 · Tarea: 20/20 · Estética: 20/20 · Veredicto: Approve');
+  // Criterio 2 tiene C-01, C-02, C-03 y F-17: si falla C-03, 3 de 4 → round(3,75) = 4.
+  const one = verdictOf(review({ 'C-03': { resultado: 'no cumple', zona: '`.eventos-dia`' } }));
+  assert.equal(one.notas[2], 4);
+  assert.equal(one.tarea, 19);
+  assert.equal(one.total, 39);
+  assert.match(one.linea, /^Total: 39\/40 · Tarea: 19\/20 · Estética: 20\/20 · Veredicto: Needs changes$/);
+});
+
+test('AC-04: la estética baja su nota pero no mueve el veredicto', () => {
+  // F-19 (escala tipográfica, criterio 4) y F-20 (un color por significado, criterio 5) son del revisor.
+  const r = verdictOf(review({
+    'F-19': { resultado: 'no cumple', zona: '`.recuentos-periodo`' },
+    'F-20': { resultado: 'no cumple', zona: '`.evento-fila`' },
+  }));
+  assert.equal(r.veredicto, 'Approve');
+  assert.ok(r.estetica < 20);
+  assert.equal(r.tarea, 20);
+  assert.deepEqual(r.fallan.sort(), ['F-19', 'F-20']);
+});
+
+test('AC-04: un criterio sin puntos evaluados tiene un 5', () => {
+  const r = verdictOf(review({ 'F-16': { resultado: 'no aplica', zona: '—', porque: 'Sin controles.' } }));
+  assert.equal(r.notas[6], 5);
+});
+
+// ── AC-05 ────────────────────────────────────────────────────────────────
+
+test('AC-05: lo que se señala fuera de la lista va a «Observaciones» y no cambia nada', () => {
+  const base = verdictOf(review());
+  const md = review({}, { observaciones: ['El contraste del pie es bajo y la cifra 37 no sale del brief.', 'Sobra un borde.'] });
+  const r = verdictOf(md);
+  assert.deepEqual(r.observaciones, ['El contraste del pie es bajo y la cifra 37 no sale del brief.', 'Sobra un borde.']);
+  assert.equal(r.veredicto, base.veredicto);
+  assert.deepEqual(r.notas, base.notas);
+  assert.equal(r.linea, base.linea);
+});
+
+// ── La orden ─────────────────────────────────────────────────────────────
+
+test('la orden escribe la línea que lee la puerta de diseño y el JSON', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'verdict-'));
+  try {
+    const rev = join(tmp, 'revision.md');
+    const out = join(tmp, 'veredicto.json');
+    writeFileSync(rev, review({ 'C-03': { resultado: 'no cumple', zona: '`.eventos-dia`' } }));
+    const r = spawnSync(process.execPath, [script, '--review', rev, '--brief', join(dir, 'brief.md'), '--verify', join(dir, 'verify.json'), '--code', join(dir, 'pantalla.html'), '--out', out], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'Total: 39/40 · Tarea: 19/20 · Estética: 20/20 · Veredicto: Needs changes');
+    assert.match(r.stdout, /Veredicto:\s*(Block|Needs changes|Approve)\b/, 'la expresión de design-review-gate la lee');
+    const json = JSON.parse(readFileSync(out, 'utf8'));
+    assert.deepEqual(json.fallan, ['C-03']);
+    // Con la lista ya armada (lista.json) da lo mismo.
+    const lista = join(tmp, 'lista.json');
+    writeFileSync(lista, JSON.stringify(LISTA));
+    const r2 = spawnSync(process.execPath, [script, '--review', rev, '--checklist', lista, '--brief', join(dir, 'brief.md'), '--verify', join(dir, 'verify.json'), '--code', join(dir, 'pantalla.html')], { encoding: 'utf8' });
+    assert.equal(r2.stdout.split('\n')[0], 'Total: 39/40 · Tarea: 19/20 · Estética: 20/20 · Veredicto: Needs changes');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

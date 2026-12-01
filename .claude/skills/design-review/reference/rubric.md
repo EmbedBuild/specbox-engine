@@ -1,7 +1,8 @@
 # Rúbrica de revisión de una pantalla
 
 La usan quienes revisan un diseño: la crítica de candidatos de Stitch o Claude Design en `/plan` y la
-verificación de pantallas implementadas en `/implement`.
+verificación de pantallas implementadas en `/implement`. Desde US-133 la revisión es una lista de
+comprobación (la del brief y los puntos fijos) y el veredicto sale de ella.
 
 El revisor tiene que ser **un subagente aislado**, que no vea el razonamiento de quien diseñó.
 Recibe:
@@ -27,7 +28,10 @@ Lo que más puntos movió en la prueba fue una medición, no una opinión. Antes
   sobre fondos de estado.
 - **Tells:** se recorre [defaults.md](defaults.md) en el código y se cita la línea de cada uno.
 
-## Los 8 criterios (0-5; un 5 solo si no hay nada que reprochar)
+## Los 8 criterios
+
+Cada punto de la lista comprueba uno de estos criterios, y la nota de cada uno (de 0 a 5) sale de sus
+puntos: ver «Veredicto».
 
 1. **Especificidad.** ¿Está pensada para este producto, este usuario y estos datos, o serviría para
    cualquiera? ¿La copy es del producto? **Una cifra, fila o función que no sale del brief ni del PRD
@@ -90,21 +94,63 @@ que no se escriben en el brief. `scripts/checklist.mjs` lee esta tabla y arma la
 
 ## Veredicto
 
-- **Block:** algo roto, ilegible, que desborda o que incumple el brief.
-- **Needs changes:** se entrega con arreglos concretos.
-- **Approve:** no hay defectos de severidad alta ni media.
+El revisor no lo escribe: lo calcula `scripts/verdict.mjs` con la lista de la pantalla (los puntos del
+brief y los fijos de su plataforma), la medición de `verify.mjs` y el código. El mismo fichero da
+siempre el mismo veredicto, y lo que escriba el revisor como veredicto o total no cuenta.
+
+**Resultado de cada punto.**
+- **Con regla:** lo decide la medición. No cumple si su regla tiene hallazgos, salvo que el revisor lo
+  marque «no aplica» citando entre «» una frase que esté en el brief: entonces el hallazgo está
+  justificado.
+- **Sin regla:** lo que marque el revisor. Un «no cumple» sin una zona válida queda **sin justificar** y
+  no cuenta, igual que un «no aplica» sin motivo. Un punto que no aparece queda **sin revisar**.
+
+**Veredicto.**
+- **Block:** no cumple un punto esencial.
+- **Needs changes:** no cumple un punto de tarea (criterios 1, 2, 6 y 7) o una regla tiene un hallazgo
+  que el brief no justifica.
+- **Approve:** en los demás casos.
+- **Sin veredicto:** un punto esencial queda sin revisar o sin justificar. La revisión se repite.
+
+**Notas.** La de cada criterio sale de sus puntos: `round(5 × cumple / (cumple + no cumple))`, o 5 si
+no tiene ninguno evaluado. Total sobre 40; **tarea** (criterios 1, 2, 6 y 7) y **estética** (3, 4, 5
+y 8) sobre 20 cada una. La estética da nota, pero no mueve el veredicto. Las observaciones no cambian
+ni el veredicto ni las notas.
+
+```bash
+node <skill>/scripts/verdict.mjs --review <revisión.md> --brief <brief.md> \
+  --verify <pantalla-verify.json> --code <pantalla.html> [--platform flutter] [--out veredicto.json]
+```
+
+Escribe `Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X` (la línea que lee la puerta de
+diseño) y el JSON con `fallan`, `sin_justificar`, `sin_revisar`, `cumple_sin_zona` y `observaciones`.
 
 ## Formato de la revisión
 
 ```markdown
-| # | Criterio | Nota | Justificación (con línea o zona de la captura) |
-Total: N/40 · Veredicto: Block | Needs changes | Approve
+## Lista de comprobación
+| Punto | Resultado | Ancho | Zona | Por qué |
+| C-01 | cumple | 1440 | 40,180,880,420 | Quien falta por verificar se ve arriba, con su box |
+| C-05 | no cumple | 390 | `#lista .fila` | La fila no dice el box |
+| F-16 | no aplica | — | — | La pantalla no tiene controles de teclado |
 
-## Defectos (máximo 8, por severidad)
-| Severidad | Dónde | Qué está mal | Qué hacer |
+## Observaciones
+- Lo que se ve fuera de la lista. No cambia el veredicto ni las notas.
+
+## Tres problemas prioritarios
+1. Los tres puntos que no cumplen y que más subirían la pantalla, cada uno con su zona.
 ```
 
-Cada defecto se puede arreglar en una sola ronda: concreto, con su ubicación y sin proponer un
+- **Una fila por punto** de la lista completa, en su orden.
+- **Resultado:** `cumple`, `no cumple` o `no aplica`.
+- **Ancho:** el de la captura donde se ve (1440 o 390; en Flutter, 390 u 820).
+- **Zona:** un rectángulo `x,y,ancho,alto` en píxeles de esa captura, o un selector entre comillas
+  invertidas cuyo `#id` o `.clase` está en el código. Va en «cumple» y en «no cumple».
+- **Por qué:** una frase. «no aplica» siempre lleva su motivo.
+- **Puntos con regla:** los decide la medición. El revisor la confirma en la captura o, si el brief
+  justifica el hallazgo, marca «no aplica» y cita la frase del brief entre «».
+
+Cada punto que no cumple se puede arreglar en una sola ronda: concreto, con su zona y sin proponer un
 rediseño.
 
 ## La ronda de corrección

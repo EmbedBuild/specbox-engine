@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "objetivo": "pantalla.html",
+  "anchos": {
+    "1440": { "viewport": 1440, "scrollWidth": 1440, "clientWidth": 1440, "alto": 2000, "desborda": false, "sobresalen": [] },
+    "390": { "viewport": 390, "scrollWidth": 390, "clientWidth": 390, "alto": 5200, "desborda": false, "sobresalen": [] }
+  },
+  "hallazgos": []
+}

@@ -62,6 +62,19 @@ def test_ac03_revisor_aislado_con_la_rubrica_y_tres_problemas():
     assert "rubric.md" in reference
     assert "Tres problemas prioritarios" in reference
     assert "Block | Needs changes | Approve" in reference
+
+
+def test_uc13302_ac06_verify_usa_la_lista_y_calcula_el_veredicto():
+    reference = (SKILL_DIR / "reference" / "verify.md").read_text(encoding="utf-8")
+    assert "checklist.mjs list" in reference, "la lista completa se arma antes de revisar"
+    assert "scripts/verdict.mjs" in reference and "El veredicto\nlo calcula" in reference
+    assert "Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: Block | Needs changes | Approve" in reference
+    assert "## Lista de comprobación" in reference and "## Observaciones" in reference
+    assert "los puntos que no cumplen" in reference, "la ronda de corrección apunta a los puntos que fallan"
+    implement = (ENGINE_ROOT / ".claude" / "skills" / "implement" / "SKILL.md").read_text(encoding="utf-8")
+    paso = implement[implement.index("### 6.5.3"):implement.index("### 6.5.5")]
+    assert "checklist.mjs" in paso and "verdict.mjs" in paso
+    assert "arregla los puntos que no cumplen" in paso
     assert "{pantalla}.verify.md" in reference
 
 

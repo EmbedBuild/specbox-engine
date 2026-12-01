@@ -1,7 +1,8 @@
 """UC-9004 (US-90): /plan critica cada candidato de Stitch o Claude Design antes de guardarlo.
 
-- AC-01: tras generar cada pantalla, /plan obtiene su captura y un revisor aislado la puntúa con la
-  rúbrica y lista sus defectos con severidad.
+- AC-01: tras generar cada pantalla, /plan obtiene su captura y un revisor aislado la revisa con la
+  rúbrica. Desde US-133 (UC-13302 AC-06) marca la lista de comprobación punto a punto y el veredicto
+  lo calcula verdict.mjs.
 - AC-02: con «Needs changes», una sola edición con los defectos concretos; se conserva la versión
   con mejor puntuación y la revisión queda junto al diseño.
 - AC-03: en autopilot el veredicto avisa sin detener el plan y queda anotado en el plan.
@@ -32,7 +33,15 @@ def test_ac01_captura_y_revisor_aislado_con_la_rubrica():
     assert "subagente" in CRITICA and "no** reciba el" in CRITICA
     assert "design-review/reference/rubric.md" in CRITICA
     assert RUBRIC.is_file(), "la rúbrica de /design-review tiene que existir"
-    assert "por severidad" in CRITICA
+    assert "design-review/reference/reviewer-brief.md" in CRITICA, "el mismo encargo que verify e /implement"
+
+
+def test_uc13302_ac06_la_critica_usa_la_lista_y_el_veredicto_calculado():
+    assert "{lista}" in CRITICA and "checklist.mjs" in CRITICA, "el revisor recibe la lista completa"
+    assert "scripts/verdict.mjs" in CRITICA, "el veredicto se calcula"
+    assert "no escribe veredicto" in CRITICA
+    assert "<los puntos que no cumplen, uno por línea con su zona>" in CRITICA
+    assert "la línea del veredicto calculado" in CRITICA
 
 
 def test_ac02_una_sola_edicion_mejor_version_y_revision_junto_al_diseno():

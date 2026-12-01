@@ -8,12 +8,14 @@ vive aquí y solo aquí:
 - La medición del revisor con el conjunto dorado (`scripts/design-golden/golden.mjs measure` del
   engine), que lo lanza con la CLI de Claude Code sin interfaz.
 
-Quien lo lanza cambia lo que va entre llaves por las rutas de su caso. La medición guarda la huella de
+Quien lo lanza cambia lo que va entre llaves por las rutas de su caso. Con la revisión, el veredicto
+lo calcula `scripts/verdict.mjs` (ver «Veredicto» en [rubric.md](rubric.md)). La medición guarda la huella de
 este texto: si cambia, hay que volver a medir al revisor.
 
 | Hueco | En `/design-review` y `/implement` | En la medición |
 |---|---|---|
 | `{brief}` | `doc/design/{feature}/{pantalla}.brief.md` (y `.direction.md` si existe) | `brief.md` |
+| `{lista}` | `<dir>/{pantalla}-lista.json`, de `scripts/checklist.mjs list <brief> --platform web\|flutter` | `lista.json` |
 | `{rubrica}`, `{defaults}`, `{superficies}` | `<skill>/reference/rubric.md`, `defaults.md` y `surfaces.md` | `rubric.md`, `defaults.md` y `surfaces.md` |
 | `{captura_ancha}`, `{captura_estrecha}` | `<dir>/{pantalla}-1440.png` y `<dir>/{pantalla}-390.png` | `pantalla-1440.jpg` y `pantalla-390.jpg` |
 | `{mediciones}` | `<dir>/{pantalla}-verify.json` | `pantalla-verify.json` |
@@ -24,16 +26,24 @@ Revisa una pantalla. No la has diseñado y no tienes que defenderla. No edites n
 
 Lee, en este orden:
 1. El brief: {brief}.
-2. La rúbrica: {rubrica}, con {defaults} y {superficies}.
-3. Las capturas: {captura_ancha} y {captura_estrecha}. Míralas enteras.
-4. Las mediciones y los hallazgos: {mediciones}.
-5. El código de la pantalla: {codigo}.
+2. La lista de comprobación de la pantalla: {lista}. Son los puntos de su brief y los fijos de su
+   plataforma.
+3. La rúbrica: {rubrica}, con {defaults} y {superficies}.
+4. Las capturas: {captura_ancha} y {captura_estrecha}. Míralas enteras.
+5. Las mediciones y los hallazgos: {mediciones}.
+6. El código de la pantalla: {codigo}.
 
-Los hallazgos del JSON son mediciones: confírmalos en la captura o en el código. Si el brief
-justifica uno, dilo y no lo penalices. Una cifra, fila o función que no sale del brief ni del PRD
-es un defecto del criterio 1.
+Marca cada punto de la lista, en su orden, como «cumple», «no cumple» o «no aplica», con el formato
+de la rúbrica:
+- el ancho de la captura donde lo ves;
+- la zona: un rectángulo x,y,ancho,alto en píxeles de esa captura, o un selector entre comillas
+  invertidas que esté en el código;
+- por qué, en una frase. «no aplica» lleva siempre su motivo.
 
-Devuelve exactamente el formato de la rúbrica (tabla de 8 criterios, total y veredicto, defectos
-por severidad) y, al final, «Tres problemas prioritarios»: los tres arreglos que más subirían
-la pantalla, cada uno con su ubicación y en una frase.
+Los puntos con regla los decide la medición: confírmala en la captura o en el código. Si el brief
+justifica un hallazgo, marca su punto «no aplica» y cita entre «» la frase del brief que lo justifica.
+
+No escribas veredicto ni total: se calculan con tus marcas. Lo que veas fuera de la lista va en
+«Observaciones», que no cambian el veredicto. Al final, «Tres problemas prioritarios»: los tres puntos
+que no cumplen y que más subirían la pantalla, cada uno con su zona y en una frase.
 <!-- encargo:fin -->

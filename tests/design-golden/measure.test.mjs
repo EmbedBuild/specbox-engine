@@ -67,7 +67,7 @@ test('AC-01 · el revisor recibe el encargo de un único fichero, el mismo que u
   assert.equal(brief.sha256.length, 64);
   const filled = fillBrief(brief.texto, CASE_PATHS);
   assert.doesNotMatch(filled, /\{[a-z_]+\}/, 'queda un hueco sin rellenar');
-  for (const path of ['brief.md', 'rubric.md', 'pantalla-1440.jpg', 'pantalla-390.jpg', 'pantalla-verify.json', 'pantalla.html']) assert.ok(filled.includes(path), `el encargo no nombra ${path}`);
+  for (const path of ['brief.md', 'lista.json', 'rubric.md', 'pantalla-1440.jpg', 'pantalla-390.jpg', 'pantalla-verify.json', 'pantalla.html']) assert.ok(filled.includes(path), `el encargo no nombra ${path}`);
   assert.throws(() => fillBrief('Lee {brief} y {otra}', { brief: 'b.md' }), /el encargo pide \{otra\}/);
   // La guía y /implement remiten a ese fichero en lugar de llevar su propia copia del texto.
   const verifyMd = readFileSync(join(SKILL_DIR, 'reference/verify.md'), 'utf8');
@@ -89,7 +89,11 @@ test('AC-01 · la carpeta del revisor no dice qué pantalla es ni qué defecto l
       assert.ok(existsSync(folder), `falta la carpeta de ${caso.id}`);
       assert.doesNotMatch(opaqueId(caso.id), /pedidos|portada|contraste|cifra/);
       const files = readdirSync(folder).sort();
-      assert.deepEqual(files.filter((f) => !['recursos'].includes(f)), ['brief.md', 'defaults.md', 'pantalla.html', 'rubric.md', 'surfaces.md']);
+      assert.deepEqual(files.filter((f) => !['recursos'].includes(f)), ['brief.md', 'defaults.md', 'lista.json', 'pantalla.html', 'rubric.md', 'surfaces.md']);
+      // UC-13302: la lista completa de la pantalla, con los puntos fijos de la web.
+      const lista = JSON.parse(readFileSync(join(folder, 'lista.json'), 'utf8'));
+      assert.equal(lista.platform, 'web');
+      assert.ok(lista.puntos.some((p) => p.id === 'F-01' && p.regla === 'desbordamiento'));
     }
     // Lo que sí sabe la medición (tipo, elemento) queda fuera de esas carpetas.
     const all = readdirSync(casos).flatMap((c) => readdirSync(join(casos, c)).map((f) => join(casos, c, f)))

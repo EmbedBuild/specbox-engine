@@ -32,7 +32,7 @@ const VERIFY = (verdict) => `# Verificación: listado
 | # | Criterio | Nota | Justificación |
 `;
 
-function repo({ mode, verdict = 'Block', onMain = false } = {}) {
+function repo({ mode, verdict = 'Block', onMain = false, content = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'design-review-gate-'));
   const git = (...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
   const write = (rel, content) => {
@@ -43,12 +43,12 @@ function repo({ mode, verdict = 'Block', onMain = false } = {}) {
   git('config', 'user.email', 't@t');
   git('config', 'user.name', 't');
   write('README.md', 'x\n');
-  if (onMain) write('doc/design/propuestas/listado.verify.md', VERIFY(verdict));
+  if (onMain) write('doc/design/propuestas/listado.verify.md', content ?? VERIFY(verdict));
   git('add', '-A');
   git('commit', '-qm', 'base');
   git('checkout', '-qb', 'feature/UC-1');
   if (!onMain) {
-    write('doc/design/propuestas/listado.verify.md', VERIFY(verdict));
+    write('doc/design/propuestas/listado.verify.md', content ?? VERIFY(verdict));
     git('add', '-A');
     git('commit', '-qm', 'verify');
   }
@@ -61,6 +61,23 @@ function run(r, tool_name, tool_input) {
 }
 
 const toReview = ['mcp__SpecBox-MCP__move_uc', { board_id: 'b', uc_id: 'UC-1', target: 'review' }];
+
+// UC-13302 (US-133): la verificación con la lista de comprobación y el veredicto calculado.
+const VERIFY_LISTA = (verdict) => `# Verificación: listado
+
+> 2026-12-01 · Destino: listado.html · Revisor: subagente aislado · Ronda: 0
+
+**Total: 31/40 · Tarea: 17/20 · Estética: 14/20 · Veredicto: ${verdict}**
+
+## Tres problemas prioritarios
+1. **C-01 (390, \`.dos-col\`):** la lista no dice quién falta por verificar.
+2. **F-01:** scroll horizontal a 390 px.
+3. **C-04 (1440, 40,180,880,420):** el total no cuadra con las filas.
+
+## Lista de comprobación
+| Punto | Criterio | Esencial | Resultado | Ancho | Zona | Por qué |
+| C-01 | 2 | sí | no cumple | 390 | \`.dos-col\` | No se ve quién falta |
+`;
 
 test('AC-03: en modo bloqueante, un «Block» para el paso a revisión con las pantallas y sus problemas', () => {
   const r = repo({ mode: 'block' });
@@ -124,5 +141,31 @@ test('registro: en el board sin condición y en Bash con una condición que casa
     const bash = entries('Bash');
     assert.equal(bash.length, 1, path);
     assert.equal(bash[0].if, 'Bash(*gh pr create*)', `${path}: glob de reglas de permisos, no regex`);
+  }
+});
+
+test('UC-13302 AC-06: lee el veredicto de las verificaciones nuevas, con la lista, igual que el de las anteriores', () => {
+  const blocked = repo({ mode: 'block', content: VERIFY_LISTA('Block') });
+  try {
+    const res = run(blocked, ...toReview);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /1\. \*\*C-01 \(390, `\.dos-col`\):\*\*/);
+  } finally {
+    blocked.done();
+  }
+  for (const verdict of ['Approve', 'Needs changes', 'sin veredicto']) {
+    const r = repo({ mode: 'block', content: VERIFY_LISTA(verdict) });
+    try {
+      assert.equal(run(r, ...toReview).status, 0, verdict);
+    } finally {
+      r.done();
+    }
+  }
+  // Y la anterior, sin lista, sigue leyéndose.
+  const old = repo({ mode: 'block' });
+  try {
+    assert.equal(run(old, ...toReview).status, 2);
+  } finally {
+    old.done();
   }
 });

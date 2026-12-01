@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.50.0 — "Vara" (sobre v6.49 "Cláusula")<br/>
+  v 6.51.0 — "Casilla" (sobre v6.50 "Vara")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,25 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.51
+
+**v6.51.0 — "Casilla"** convierte la rúbrica del revisor de diseño en una lista de comprobación:
+
+- **La lista sale del brief**: cada pantalla lleva sus puntos (las preguntas, las piezas, los datos y
+  las restricciones del brief, cada uno con su frase), más los puntos fijos de su plataforma, uno por
+  cada regla que se mide.
+- **El revisor marca casillas, no pone nota**: cada punto cumple, no cumple o no aplica, con la zona de
+  la captura que lo justifica. Un «no cumple» sin zona no cuenta.
+- **El veredicto lo calcula un guion**: Block si falla un punto esencial, Needs changes si falla uno de
+  tarea o una regla medida, y Approve si no; la estética da nota pero no frena.
+- **La tercera medición**: el revisor ya aprueba pantallas limpias (falsas alarmas 9 de 12; antes 12 de
+  12) y detecta 22 de 24 defectos. Aún no cumple la regla, así que su veredicto sigue en aviso.
+
+100% backwards-compatible: el veredicto de diseño sigue en aviso por defecto y la puerta de diseño lee
+las verificaciones de antes.
 
 ---
 
@@ -1145,7 +1164,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.50.0 — "Vara" (over v6.49 "Cláusula")
+> v 6.51.0 — "Casilla" (over v6.50 "Vara")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1159,6 +1178,24 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.51
+
+**v6.51.0 — "Casilla"** turns the design reviewer's rubric into a checklist:
+
+- **The checklist comes from the brief**: each screen has its points (the brief's questions, pieces,
+  data and constraints, each with its phrase), plus its platform's fixed points, one per measured rule.
+- **The reviewer ticks boxes instead of scoring**: each point passes, fails or does not apply, with the
+  capture zone that justifies it. A failure without a zone does not count.
+- **A script computes the verdict**: Block when an essential point fails, Needs changes when a task
+  point or a measured rule fails, Approve otherwise; aesthetics are scored but never block.
+- **The third measurement**: the reviewer now approves clean screens (false alarms 9 of 12, was 12 of 12)
+  and catches 22 of 24 defects. It still does not meet the rule, so its verdict stays in warn.
+
+100% backwards-compatible: the design verdict stays in warn by default and the design gate reads older
+verifications.
+
+---
 
 ## What's new in v6.50
 

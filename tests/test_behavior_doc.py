@@ -177,10 +177,12 @@ def test_without_superseded_prds_the_content_is_byte_for_byte_the_same():
     base = run_acceptance_check_from_content(prd_content=content, item_id="UC-001")
     again = run_acceptance_check_from_content(prd_content=current_prd_content(content)[0], item_id="UC-001")
     assert _norm(base) == _norm(again) and "superseded_prds" not in base
-    # Los PRD reales del orquestador (ninguno superado) pasan intactos.
+    # Los PRD reales del orquestador que no están superados pasan intactos. Los que el hook ya marcó
+    # como superados (una historia terminada, UC-12605) se dejan fuera: aquí solo cuentan los demás.
     orchestrator = ROOT.parent.parent / "doc" / "prd"
     if orchestrator.is_dir():
-        real = "\n".join(f.read_text(encoding="utf-8") for f in sorted(orchestrator.rglob("*.md")))
+        texts = [f.read_text(encoding="utf-8") for f in sorted(orchestrator.rglob("*.md"))]
+        real = "\n".join(t for t in texts if not is_superseded(t))
         assert current_prd_content(real) == (real, 0)
 
 

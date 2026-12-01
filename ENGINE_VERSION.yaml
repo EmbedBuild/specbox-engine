@@ -1,8 +1,8 @@
-version: 6.50.0
-codename: "Vara"
+version: 6.51.0
+codename: "Casilla"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-11-30
+release_date: 2026-12-01
 min_claude_code: "1.0.0"
 
 stacks:
@@ -678,8 +678,20 @@ features:
   # New (v6.50.0) — Vara
   - design-golden-set
   - design-reviewer-measurement
+  # New (v6.51.0) — Casilla
+  - design-review-checklist
+  - computed-design-verdict
 
 changelog:
+  6.51.0:
+    date: 2026-12-01
+    codename: "Casilla"
+    changes:
+      - "feat: each screen brief ends with a checklist (points C-01…, each with its rubric criterion, the part of the brief it comes from, whether it is essential and a literal phrase of the brief); scripts/checklist.mjs checks it (every question has a point, every point says where it comes from, at most 20 points, the phrase is in the brief) and rubric.md adds the fixed points of each platform, one per measured rule (UC-13301, #416)"
+      - "feat: the reviewer marks every point as cumple, no cumple or no aplica with the capture width and its zone (a rectangle inside the capture or a selector present in the code), and scripts/verdict.mjs computes the verdict: Block when an essential point fails, Needs changes when a task point or a measured rule fails, Approve otherwise; a no cumple without a valid zone does not count, task and aesthetics are scored apart and the reviewer's own verdict is ignored (UC-13302, #417)"
+      - "feat: /design-review verify, the /plan candidate critique and /implement step 6.5 use the checklist and the computed verdict; the design gate reads both verification formats and, in block mode, also stops a review left without a verdict (UC-13302, #417)"
+      - "feat: the golden-set measurement computes each verdict with the checklist, retries a review without a verdict once, keeps each case's rule findings and gains golden.mjs reparse to recompute a measurement without paying the reviewer again (UC-13303, #418)"
+      - "docs: detection now counts the whole verification (computed verdict not Approve and a failing point or a new finding of the defect's rule); third measurement (claude-opus-5-5, 43 cases, 22.93 USD): false alarms 9/12 (was 12/12), detection 22/24, anchors 2/7; it still does not meet the rule, so the design verdict stays in warn (UC-13303, #418)"
   6.50.0:
     date: 2026-11-30
     codename: "Vara"

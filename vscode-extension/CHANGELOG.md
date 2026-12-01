@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.51.0] — "Casilla"
+
+- No changes in the extension itself. The version follows the engine, whose design reviewer now
+  checks each screen point by point against a checklist from its brief, and the verdict is computed
+  from those points; it stays in warn until a measurement meets the rule.
+
 ## [6.50.0] — "Vara"
 
 - No changes in the extension itself. The version follows the engine, which now measures its design

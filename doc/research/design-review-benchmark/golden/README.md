@@ -289,11 +289,58 @@ sigue en aviso.
 
 **Siguiente.** Sin volver a medir:
 - decidir si en los portales la restricción de vocabulario es esencial y qué palabras de los datos
-  admite;
+  admite (hecho: ver la relectura de abajo);
 - decir en los briefs que «La pantalla, parte por parte» es fuente de las cifras.
 
 Después, `reparse` y `report` recalculan esta medición sin volver a lanzar al revisor, porque la lista
 la marca el revisor pero el veredicto lo calcula el guion.
+
+### Relectura con la lista de los portales corregida (2026-12-01)
+
+> `mediciones/2026-12-01-claude-opus-5-5-lista-corregida/`, releída de la tercera medición.
+
+**Qué cambió.** Las listas de los cuatro portales ya no tienen el punto esencial «Ningún texto usa
+vocabulario técnico»: las tres limpias (portal-resumen, portal-roadmap y portal-proyectos) y el ancla
+portal-actividad. La frase sale de «Producto y contexto real», que describe lo que quiere ser el portal,
+no de las restricciones de la pantalla. Además, los datos del propio brief la contradicen: «2/5 ACs»,
+«US-01», «v1.1.0» o «Audit Log». Ninguna pantalla que enseñe esos datos podía cumplirlo
+(`revision-de-las-listas.md`, última sección).
+
+**Cómo.** `golden.mjs reparse` sobre una copia de la tercera medición, sin volver a lanzar al revisor.
+Lo que marcó en ese punto queda fuera, y la medición de origen no se toca. Hay un límite: el revisor vio
+el punto en su lista y sin él quizá habría marcado otra cosa. Solo una medición nueva lo confirmaría.
+
+| Cifra | Tercera | Relectura |
+|---|---|---|
+| Falsas alarmas | 9 de 12 | 9 de 12 |
+| «Block» en las limpias | 5 | 2 (participantes y panel-proyecto) |
+| Detección de la verificación | 22 de 24 | 22 de 24 |
+| Anclas | 2 de 7 | 2 de 7 |
+
+**Las cifras de la regla no cambian.** Los tres portales limpios pasan de «Block» a «Needs changes»
+porque fallan otros puntos de tarea. Cuatro variantes de los portales hacen lo mismo, y la detección no
+cambia.
+
+Las 9 falsas alarmas que quedan ya no salen de una lista mal escrita. Salen de juicios del revisor:
+- **alineación (F-17)** en cuatro: site-contacto, panel-actividad, portal-roadmap y portal-proyectos;
+- **texto cortado (F-18)** en dos: site-inicio y portal-resumen;
+- **un punto del brief** en tres: panel-proyecto (C-02, «Block»), panel-adopcion (C-04) y
+  portal-proyectos (C-03, junto con F-17);
+- **cifras que no salen del brief (F-15)** en participantes («Block»).
+
+Algunos de esos juicios pueden ser defectos de verdad de la pantalla real:
+- **portal-resumen.** La última actividad lleva `truncate` sin `title`: a 390 px se corta y no hay
+  forma de leerla entera. Está comprobado en el código congelado.
+- **portal-roadmap.** Según las medidas del revisor, las barras de avance empiezan en x distintas
+  (874, 691, 881 y 692 px). Está sin comprobar.
+
+Si se confirman, esas limpias no están limpias.
+
+**Siguiente:** que el propietario adjudique los «no cumple» de las limpias:
+- un defecto real se arregla en la pantalla congelada o la saca del grupo de limpias;
+- un juicio equivocado es una falsa alarma del revisor.
+
+Con 12 limpias, la regla (10 % o menos) deja como mucho una sin «Approve».
 
 ## Cómo se hizo cada cosa
 

@@ -198,4 +198,3 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | C-04 | 2 | pieza | no | El avance por historia va agrupado por fases, con su objetivo y su estado | «el avance por historia agrupado por fases con su objetivo y su estado» |
 | C-05 | 1 | pieza | no | Las especificaciones enseñan sus criterios | «las especificaciones con sus criterios» |
 | C-06 | 1 | dato | no | El objetivo de la fase es el 30 nov 2026 y el avance general, 2 de 5 criterios | «Objetivo 30 nov 2026» |
-| C-07 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

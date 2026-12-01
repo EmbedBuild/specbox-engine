@@ -135,4 +135,3 @@ Escrita a partir de este brief, sin mirar la pantalla (US-133). Los puntos fijos
 | C-04 | 1 | pieza | no | El avance lleva sus partidas y sus criterios cumplidos | «El avance del proyecto con sus partidas y sus criterios cumplidos» |
 | C-05 | 2 | pieza | no | Las pestañas llevan al roadmap, la actividad, los miembros y la configuración | «Las pestañas llevan al roadmap, la actividad, los miembros y la configuración.» |
 | C-06 | 1 | dato | no | El avance es del 40 %, con 2 partidas y 2/5 criterios | «2/5 ACs» |
-| C-07 | 1 | restricción | sí | Ningún texto usa vocabulario técnico | «sin vocabulario técnico» |

@@ -101,3 +101,45 @@ test('UC-13004 AC-04 · el README da las tres cifras de las dos mediciones y los
     assert.ok(al && part.includes(`${al.citan_brief} de ${al.total}`), `${m.name}: faltan los defectos altos que citan el brief`);
   }
 });
+
+// UC-13303 (US-133): la tercera medición, con la lista de comprobación.
+// contract: AC-03.pre1 AC-03.post1 AC-03.post2
+test('UC-13303 AC-03 · la tercera medición queda junto a las anteriores, con el mismo modelo y la misma nota, y se compara con la segunda', () => {
+  const all = measurements();
+  const second = all.find((m) => m.name.endsWith('-briefs-completos'));
+  const third = all.find((m) => m.name.endsWith('-lista'));
+  assert.ok(second && third, 'faltan la segunda o la tercera medición');
+  assert.deepEqual(third.meta.modelos, second.meta.modelos, 'otro modelo del revisor');
+  assert.equal(third.meta.nota_vista_congelada?.sha256, second.meta.nota_vista_congelada?.sha256, 'otra nota de vista congelada');
+  // Cambian, a propósito, la rúbrica y el encargo (la lista de comprobación).
+  assert.notEqual(third.meta.encargo.sha256, second.meta.encargo.sha256);
+  assert.equal(third.meta.casos.total, second.meta.casos.total);
+  assert.equal(third.meta.casos.con_error, 0);
+  assert.ok(third.meta.fecha > second.meta.fecha);
+  const report = readFileSync(join(third.dir, 'report.md'), 'utf8');
+  assert.match(report, new RegExp(`Anterior \\(${second.meta.fecha.slice(0, 10)}\\)`));
+  assert.match(report, /\| Detección de la verificación \|/);
+  assert.ok(third.cifras.cifras.deteccion_verificacion, 'la tercera guarda la detección de la verificación');
+});
+
+// contract: AC-04.pre1 AC-04.post1 AC-04.post2
+test('UC-13303 AC-04 · el README y la guía dan las cifras de la tercera, la definición de detección y si cumple la regla; el modo sigue en aviso', () => {
+  const third = measurements().find((m) => m.name.endsWith('-lista'));
+  const { falsas_alarmas: fa, deteccion_verificacion: dv, anclas: an } = third.cifras.cifras;
+  const readme = readFileSync(join(DEFAULT_SET, 'README.md'), 'utf8');
+  const start = readme.indexOf('## Tercera medición');
+  assert.ok(start >= 0, 'el README no tiene la sección de la tercera medición');
+  const part = readme.slice(start, readme.indexOf('\n## ', start + 5));
+  assert.ok(part.includes(third.name), 'la sección no dice qué medición es');
+  for (const [what, r] of [['falsas alarmas', fa], ['detección de la verificación', dv], ['anclas', an]]) {
+    assert.ok(part.includes(`${r.n} de ${r.de}`), `README · ${what}: falta «${r.n} de ${r.de}»`);
+  }
+  assert.match(part, third.cifras.regla_bloqueo.cumple ? /Cumple la regla/ : /No cumple la regla/);
+  const guide = readFileSync(join(DEFAULT_SET, '../../../../.claude/skills/design-review/reference/verify.md'), 'utf8');
+  const sec5 = guide.slice(guide.indexOf('## 5. Cuándo puede bloquear el veredicto'));
+  assert.match(sec5, /\*\*La medición vigente\*\* es la tercera/);
+  assert.ok(sec5.includes(third.name), 'la guía no enlaza la medición vigente');
+  assert.ok(sec5.includes(`${fa.n} de ${fa.de}`) && sec5.includes(`${dv.n} de ${dv.de}`), 'la guía no da las cifras');
+  assert.match(sec5, /Qué es detectar\.\*\* Cuenta la detección de la \*\*verificación entera\*\*/);
+  assert.match(sec5, /sigue en aviso/);
+});

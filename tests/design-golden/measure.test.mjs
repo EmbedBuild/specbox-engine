@@ -228,7 +228,7 @@ test('orden · measure con revisiones grabadas escribe la medición y su informe
     const r = spawnSync(process.execPath, [join(repoRoot, 'scripts/design-golden/golden.mjs'), 'measure', '--set', mini.dir, '--out', out, '--runner', 'recorded', '--recorded', mini.recorded, '--playwright', join(mini.dir, 'no-hay-playwright')], { encoding: 'utf8', cwd: mini.dir });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     for (const f of ['meta.json', 'results.jsonl', 'report.md', 'metricas.json']) assert.ok(existsSync(join(out, f)), `falta ${f}`);
-    assert.match(r.stdout, /falsas alarmas 0\/1 · detección 2\/2/);
+    assert.match(r.stdout, /falsas alarmas 0\/1 · detección de la verificación 2\/2 · del revisor solo 2\/2/);
     const again = spawnSync(process.execPath, [join(repoRoot, 'scripts/design-golden/golden.mjs'), 'report', '--set', mini.dir, '--from', out], { encoding: 'utf8' });
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /primera medición/);

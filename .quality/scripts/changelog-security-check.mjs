@@ -48,7 +48,8 @@ export const SECURITY_KEYWORDS = new RegExp(
       'authenticat\\w*', 'authoriz\\w*', 'autentic\\w*', 'autoriz\\w*',
       'permis\\w*', 'privileg\\w*', 'RLS', 'inyecci[oó]n', 'injection', 'XSS', 'CSRF',
       'rate[ -]?limit\\w*', 'caduc\\w*', 'expir\\w*', 'revoc\\w*',
-      'cifra\\w*', 'encrypt\\w*', 'degrad\\w*', 'downgrade\\w*',
+      // Cifrar, no cifras: «cifra» y «cifras» también son números (UC-12903).
+      'cifrad[oa]s?', 'cifrar\\w*', 'cifrando', 'descifr\\w*', 'encrypt\\w*', 'degrad\\w*', 'downgrade\\w*',
       'divulgaci[oó]n', 'disclosure',
     ].join('|') +
     ')\\b',

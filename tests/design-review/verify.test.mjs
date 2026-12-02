@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,6 +185,67 @@ test('UC-13403: la herramienta se mide a 1440 y 390, y sus fallos se unen por re
   assert.equal(m.length, 1);
   assert.deepEqual(m[0].anchos.sort((a, b) => a - b), [390, 1440]);
   assert.deepEqual(m[0].elementos, ['img.foto', 'img.otra']);
+});
+
+test('UC-13403 AC-01: axe-core se encuentra en el proyecto, con npm (en la raíz) y con pnpm (dentro de @axe-core/playwright)', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'axe-'));
+  const pkg = (dir, json, files = {}) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(json));
+    for (const [f, c] of Object.entries(files)) writeFileSync(join(dir, f), c);
+  };
+  try {
+    // npm: axe-core en la raíz de node_modules.
+    const npm = join(tmp, 'npm');
+    pkg(npm, { name: 'app' });
+    pkg(join(npm, 'node_modules/axe-core'), { name: 'axe-core', version: '9.1.0' }, { 'axe.min.js': '/* axe */' });
+    // En macOS /var es un enlace a /private/var: se compara el final de la ruta.
+    const enRaiz = loadAxe(undefined, npm);
+    assert.ok(enRaiz.path.endsWith('/npm/node_modules/axe-core/axe.min.js'), enRaiz.path);
+    assert.equal(enRaiz.version, '9.1.0');
+    // pnpm: solo @axe-core/playwright en la raíz, con un exports que solo publica «.», y axe-core dentro.
+    const pnpm = join(tmp, 'pnpm');
+    pkg(pnpm, { name: 'app' });
+    const play = join(pnpm, 'node_modules/@axe-core/playwright');
+    pkg(play, { name: '@axe-core/playwright', version: '4.13.0', exports: { '.': './index.js' } }, { 'index.js': 'module.exports = {};' });
+    pkg(join(play, 'node_modules/axe-core'), { name: 'axe-core', version: '4.13.0' }, { 'axe.min.js': '/* axe */' });
+    const found = loadAxe(undefined, pnpm);
+    assert.ok(found, 'con pnpm también se encuentra');
+    assert.equal(found.version, '4.13.0');
+    // Sin nada en el proyecto, null; una ruta dada que no existe no busca en otro sitio.
+    const vacio = join(tmp, 'vacio');
+    pkg(vacio, { name: 'app' });
+    assert.equal(loadAxe(undefined, vacio), null);
+    assert.equal(loadAxe(join(tmp, 'no-existe'), npm), null);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('UC-13403 AC-01: una página con CSP que bloquea los scripts se mide igual, sin abrirla con bypassCSP', needsAxe, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const csp = readFileSync(join(fixtures, 'accesibilidad.html'), 'utf8')
+      .replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`);
+    const target = join(out, 'csp.html');
+    writeFileSync(target, csp);
+    const r = await verify({ target, out, name: 'csp', axe: axeTool.path, widths: [1440, 390], playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(r.accesibilidad.medida, true, r.accesibilidad.motivo);
+    assert.ok(r.accesibilidad.fallos.some((f) => f.regla === 'image-alt'));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13403 AC-03: una ruta de --axe que no existe deja «accesibilidad sin medir» con el motivo', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'limpia.html'), out, name: 'ruta', axe: join(out, 'no-existe'), widths: [1440], playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(r.accesibilidad.medida, false);
+    assert.match(r.accesibilidad.motivo, /^accesibilidad sin medir: no está axe-core en /);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('UC-13403 AC-01: con axe-core, cada fallo a 1440 y 390 con su regla, su impacto y sus elementos', needsAxe, async () => {

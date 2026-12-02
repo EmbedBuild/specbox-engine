@@ -50,23 +50,22 @@ export function axeWidths(widths) {
 }
 
 /**
- * axe-core del proyecto, como Playwright (verify no instala nada): la ruta dada (`--axe`, fichero o
- * carpeta del paquete), `axe-core` del proyecto o el que trae `@axe-core/playwright`.
- * Devuelve {path, version} o null.
+ * axe-core del proyecto, como Playwright (verify no instala nada). Con una ruta dada (`--axe`,
+ * fichero o carpeta del paquete) solo esa; si no, `axe-core` del proyecto (npm lo deja en la raíz de
+ * node_modules) o el que trae `@axe-core/playwright` (pnpm lo anida dentro). Devuelve {path, version}
+ * o null.
  */
-export function loadAxe(explicit) {
+export function loadAxe(explicit, cwd = process.cwd()) {
   const file = (p) => {
-    if (!p) return null;
     const abs = resolve(p);
     const js = abs.endsWith('.js') ? abs : join(abs, 'axe.min.js');
     return existsSync(js) ? js : null;
   };
-  const req = createRequire(join(process.cwd(), 'package.json'));
-  const tries = [
-    () => file(explicit),
-    () => req.resolve('axe-core/axe.min.js'),
-    () => createRequire(req.resolve('@axe-core/playwright/package.json')).resolve('axe-core/axe.min.js'),
-  ];
+  const req = createRequire(join(cwd, 'package.json'));
+  // @axe-core/playwright solo exporta «.»: se resuelve su entrada y desde ella su axe-core.
+  const tries = explicit
+    ? [() => file(explicit)]
+    : [() => req.resolve('axe-core/axe.min.js'), () => createRequire(req.resolve('@axe-core/playwright')).resolve('axe-core/axe.min.js')];
   for (const t of tries) {
     try {
       const path = t();
@@ -79,9 +78,13 @@ export function loadAxe(explicit) {
   return null;
 }
 
-/** Los fallos de axe-core de una página (solo violaciones), con hasta 10 elementos por regla. */
+/**
+ * Los fallos de axe-core de una página (solo violaciones), con hasta 10 elementos por regla. axe se
+ * carga evaluando su código, no con una etiqueta <script>: así no lo frena el CSP de la página y no
+ * hace falta abrirla con bypassCSP (que la vería distinta de producción).
+ */
 export async function runAxe(page, axePath) {
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(readFileSync(axePath, 'utf8'));
   return page.evaluate(async () => {
     const r = await window.axe.run(document, { resultTypes: ['violations'] });
     return r.violations.map((v) => ({ regla: v.id, impacto: v.impact, ayuda: v.help, elementos: v.nodes.slice(0, 10).map((n) => n.target.join(' ')) }));
@@ -567,15 +570,15 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     }
   };
   // Accesibilidad (UC-13403): axe-core del proyecto a 1440 y 390; sin él, «accesibilidad sin medir».
-  const axeTool = axe === false ? null : loadAxe(axe);
+  const axeTool = axe === false ? null : loadAxe(axe || undefined);
   const axeAt = axeTool ? axeWidths(widths) : [];
   const axeByWidth = {};
+  let axeError = null;
   try {
     for (const [i, w] of widths.entries()) {
       // Por debajo de 480 px, un móvil táctil: pointer coarse y la etiqueta viewport de la página.
       const touch = w <= 480 ? { isMobile: true, hasTouch: true } : {};
-      // bypassCSP: la herramienta de accesibilidad se inyecta como script, también en páginas con CSP.
-      const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch, ...(axeAt.includes(w) ? { bypassCSP: true } : {}) });
+      const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch });
       await page.goto(url, { waitUntil: 'load', timeout: 60000 });
       await page.evaluate(settle);
       const medidas = await page.evaluate(measure, w);
@@ -586,25 +589,37 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       // Las reglas, antes de la captura: tras una captura de página completa el navegador deja de
       // emular el táctil (pointer: coarse) y un botón que crece en táctil se mediría pequeño.
       const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: i === 0 });
+      // La accesibilidad, también antes de la captura (táctil aún emulado). axe no cambia lo que se ve.
+      let axeFindings = [];
+      if (axeAt.includes(w) && !axeError) {
+        try {
+          const fallos = await runAxe(page, axeTool.path);
+          axeByWidth[w] = fallos;
+          axeFindings = fallos.filter((f) => AXE_SERIOUS.includes(f.impacto)).flatMap((f) => f.elementos.map((selector) => ({
+            regla: 'accesibilidad', selector, detalle: `${f.regla} (${f.impacto}): ${f.ayuda}`, ancho: w,
+          })));
+        } catch (e) {
+          axeError = `accesibilidad sin medir: axe-core falló a ${w} px (${String(e.message || e).split('\n')[0].slice(0, 160)})`;
+        }
+      }
       const shot = `${name}-${w}.${jpeg ? 'jpg' : 'png'}`;
       await page.screenshot({ path: join(out, shot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
       report.capturas[w] = shot;
       add(res.hallazgos, w);
+      add(axeFindings, w);
       report.numeros = [...new Set([...(report.numeros || []), ...numbersIn(res.texto)])];
       for (const [regla, n] of Object.entries(res.omitidos)) report.omitidos = { ...report.omitidos, [regla]: Math.max(n, report.omitidos?.[regla] || 0) };
-      // Después de la captura, para que el script inyectado no toque lo que se ve.
-      if (axeAt.includes(w)) {
-        const fallos = await runAxe(page, axeTool.path);
-        axeByWidth[w] = fallos;
-        add(fallos.filter((f) => AXE_SERIOUS.includes(f.impacto)).flatMap((f) => f.elementos.map((selector) => ({
-          regla: 'accesibilidad', selector, detalle: `${f.regla} (${f.impacto}): ${f.ayuda}`, ancho: w,
-        }))), w);
-      }
       await page.close();
     }
-    report.accesibilidad = axeTool
-      ? { medida: true, herramienta: `axe-core ${axeTool.version}`.trim(), anchos: axeAt, fallos: mergeAxe(axeByWidth) }
-      : { medida: false, motivo: AXE_UNMEASURED };
+    if (axeError) {
+      // Si axe falla en un ancho, no se queda medio medido: fuera sus hallazgos y «sin medir».
+      report.hallazgos = report.hallazgos.filter((f) => f.regla !== 'accesibilidad');
+      report.accesibilidad = { medida: false, motivo: axeError };
+    } else if (axeTool) {
+      report.accesibilidad = { medida: true, herramienta: `axe-core ${axeTool.version}`.trim(), anchos: axeAt, fallos: mergeAxe(axeByWidth) };
+    } else {
+      report.accesibilidad = { medida: false, motivo: typeof axe === 'string' ? `accesibilidad sin medir: no está axe-core en ${axe}` : AXE_UNMEASURED };
+    }
     // Movimiento: la misma página cargada con prefers-reduced-motion: reduce, recién cargada.
     const still = await browser.newPage({ viewport: { width: widths[0], height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     await still.goto(url, { waitUntil: 'load', timeout: 60000 });

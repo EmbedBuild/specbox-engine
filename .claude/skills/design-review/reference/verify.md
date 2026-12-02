@@ -50,12 +50,15 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   veredicto. Los menús (dentro de `nav` o con `role` de navegación, menú o pestañas) y las rejillas
   de tarjetas que no son listas no se multiplican. Los valores de los campos de formulario no se
   alargan.
-- **Accesibilidad (UC-13403):** si el proyecto tiene `axe-core` (o se pasa `--axe <ruta>`), se pasa a
-  1440 y 390 después de cada captura. Todos sus fallos van a `accesibilidad.fallos`, con su regla, su
-  impacto, su texto de ayuda, los elementos afectados y los anchos donde aparecen. Los graves y
-  críticos (`serious` y `critical`) son además hallazgos de la regla `accesibilidad`, el punto fijo
-  F-21 de la rúbrica. Sin la herramienta (o con `--no-axe`), el informe dice «accesibilidad sin
-  medir», F-21 no aplica y la verificación termina igual: no se instala nada.
+- **Accesibilidad (UC-13403):** si el proyecto tiene `axe-core` (en la raíz de `node_modules`, como
+  lo deja npm, o dentro de `@axe-core/playwright`, como lo deja pnpm) o se pasa `--axe <ruta>`, se
+  pasa a 1440 y 390 antes de cada captura (con el táctil aún emulado). Se carga evaluando su código,
+  así que el CSP de la página no lo frena y la página no se abre distinta. Todos sus fallos van a
+  `accesibilidad.fallos`, con su regla, su impacto, su texto de ayuda, los elementos afectados y los
+  anchos donde aparecen. Los graves y críticos (`serious` y `critical`) son además hallazgos de la
+  regla `accesibilidad`, el punto fijo F-21 de la rúbrica. Sin la herramienta (o con `--no-axe`), con
+  una ruta de `--axe` que no existe, o si axe falla en una página, el informe dice «accesibilidad sin
+  medir» con el motivo, F-21 no aplica y la verificación termina igual: no se instala nada.
 - **Código de salida:** `0` informe escrito; `2` el proyecto no tiene Playwright; `1` error. Con `2`
   se sigue sin capturas: el revisor trabaja sobre el código y la revisión dice que no hubo medición.
 

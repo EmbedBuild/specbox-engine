@@ -168,7 +168,9 @@ export function collectSignals() {
   const monoOtros = textEls.filter((el) => el.matches('button, a, label, p, li') && !inCode(el)
     && !el.closest('td, th, time, data, output') && isMono(family(el))).length;
 
-  // Una palabra del titular con otra cursiva, peso, color o familia.
+  // Una palabra del titular con otra cursiva, peso, familia o un color con tono (un contador gris no
+  // es un acento).
+  const chroma = (c) => (c ? Math.max(...c) - Math.min(...c) : 0);
   const acentoTitular = [];
   for (const h of document.querySelectorAll('h1, h2')) {
     if (!visible(h)) continue;
@@ -176,11 +178,11 @@ export function collectSignals() {
     const words = h.textContent.trim().split(/\s+/).length;
     for (const c of h.querySelectorAll('em, i, strong, b, span, mark')) {
       const t = c.textContent.trim();
-      if (!t || !visible(c)) continue;
+      if (!t || !/\p{L}/u.test(t) || !visible(c)) continue;
       const n = t.split(/\s+/).length;
       if (n > 3 || n >= words) continue;
       const cs = getComputedStyle(c);
-      if ((cs.fontStyle === 'italic' && hs.fontStyle !== 'italic') || cs.color !== hs.color
+      if ((cs.fontStyle === 'italic' && hs.fontStyle !== 'italic') || (cs.color !== hs.color && chroma(rgb(cs.color)) > 60)
         || Number(cs.fontWeight) - Number(hs.fontWeight) >= 200 || family(c) !== family(h)) {
         acentoTitular.push(t.slice(0, 40));
         break;
@@ -197,18 +199,31 @@ export function collectSignals() {
     return (bg && isYellow(bg)) || (/gradient\(/.test(cs.backgroundImage) && colorsIn(cs.backgroundImage, false).some(isYellow));
   }).length;
 
-  // Tarjetas iguales: 3 o más hermanas con icono, título y texto, con la misma etiqueta y clase.
+  // Tarjetas iguales: 3 o más hermanas con la misma etiqueta y clase, cada una con un icono que se ve
+  // (de 64 px o menos; una cursiva con texto no es un icono), un título y un texto, y al menos dos en la
+  // misma fila. Las secciones y bandas de la página no son tarjetas.
+  const iconIn = (k) => [...k.querySelectorAll('svg, img, i, [class*="icon"]')].some((ic) => {
+    if (!visible(ic)) return false;
+    const r = ic.getBoundingClientRect();
+    if (r.width > 64 || r.height > 64) return false;
+    return !(ic.tagName === 'I' && ic.textContent.trim() && !/icon|fa-|material|bi-|ph-/.test(cls(ic)));
+  });
+  const visibleIn = (k, sel) => [...k.querySelectorAll(sel)].some(visible);
   let tarjetas = 0;
   for (const parent of all) {
-    const kids = [...parent.children].filter(visible);
+    const kids = [...parent.children].filter((k) => visible(k) && !/^(SECTION|HEADER|FOOTER|MAIN|NAV|ASIDE)$/.test(k.tagName));
     if (kids.length < 3) continue;
-    const counts = {};
+    const groups = {};
     for (const k of kids) {
-      if (!(k.querySelector('svg, img, i, [class*="icon"]') && k.querySelector('h2, h3, h4, h5, strong') && k.querySelector('p'))) continue;
-      const sig = `${k.tagName}|${cls(k)}`;
-      counts[sig] = (counts[sig] || 0) + 1;
+      if (!(iconIn(k) && visibleIn(k, 'h2, h3, h4, h5, strong') && visibleIn(k, 'p'))) continue;
+      (groups[`${k.tagName}|${cls(k)}`] = groups[`${k.tagName}|${cls(k)}`] || []).push(k);
     }
-    tarjetas = Math.max(tarjetas, 0, ...Object.values(counts));
+    for (const g of Object.values(groups)) {
+      if (g.length < 3) continue;
+      const rows = {};
+      for (const k of g) { const t = Math.round(k.getBoundingClientRect().top / 8); rows[t] = (rows[t] || 0) + 1; }
+      if (Math.max(...Object.values(rows)) >= 2) tarjetas = Math.max(tarjetas, g.length);
+    }
   }
 
   const numeracion = textEls.filter((el) => /^0[1-9][.)]?$/.test(own(el))).length;
@@ -216,12 +231,17 @@ export function collectSignals() {
   // Sombras: cuántos elementos la llevan, si es la misma en todos, si es gris y si alguna es dura.
   const shadowed = all.filter((el) => { const s = getComputedStyle(el).boxShadow; return s && s !== 'none'; });
   const layers = (el) => getComputedStyle(el).boxShadow.split(/,(?![^(]*\))/);
+  // Sombra dura: sin desenfoque, desplazada 2 px o más y con un color que se ve (una línea de 1 px o
+  // una capa casi transparente de una sombra suave no lo son).
   let sombraDura = 0;
   for (const el of shadowed) {
     for (const layer of layers(el)) {
       if (/inset/.test(layer)) continue;
+      const color = (layer.match(/rgba?\([^)]*\)/) || [''])[0];
+      const parts = color.match(/[\d.]+/g) || [];
+      const alpha = /^rgba/.test(color) && parts.length > 3 ? Number(parts[3]) : 1;
       const nums = (layer.replace(/rgba?\([^)]*\)/, '').match(/-?\d+(\.\d+)?px/g) || []).map(parseFloat);
-      if (nums.length >= 3 && nums[2] === 0 && Math.abs(nums[0]) + Math.abs(nums[1]) > 0) { sombraDura++; break; }
+      if (nums.length >= 3 && nums[2] === 0 && Math.max(Math.abs(nums[0]), Math.abs(nums[1])) >= 2 && alpha >= 0.5) { sombraDura++; break; }
     }
   }
   const sombras = {
@@ -256,7 +276,13 @@ export function collectSignals() {
   for (const sheet of document.styleSheets) {
     let rules;
     try { rules = sheet.cssRules; } catch { continue; }
-    for (const r of rules) if (r.type === CSSRule.KEYFRAMES_RULE && /scale\(\s*0\s*[,)]/.test(r.cssText)) escala0 = true;
+    // También los @keyframes dentro de un @media o un @supports.
+    const scan = (list) => {
+      for (const r of list) {
+        if (r.type === CSSRule.KEYFRAMES_RULE) { if (/scale\(\s*0\s*[,)]/.test(r.cssText)) escala0 = true; } else if (r.cssRules) scan(r.cssRules);
+      }
+    };
+    scan(rules);
   }
 
   return {
@@ -287,8 +313,12 @@ export function detectMarks(s) {
   const acentos = s.acentos || [];
   const terracota = acentos.find((c) => dist(c, TERRACOTA) < 45);
   if (isCream(fondo) && terracota) add('R-01', `fondo ${toHex(fondo)} con acento ${toHex(terracota)}`, { colores: [fondo, terracota] });
-  const acido = acentos.find((c) => isAcid(c) || isVermilion(c));
-  if (isNearBlack(fondo) && acido) add('R-02', `fondo ${toHex(fondo)} con acento ${toHex(acido)}`, { colores: [fondo, acido] });
+  // R-02: el acento ácido o bermellón es el único color con tono y se repite (un botón rojo de borrar
+  // en modo oscuro no es la paleta).
+  const conTono = acentos.filter((c) => { const [, sat, l] = hsl(c); return sat > 0.45 && l > 0.25 && l < 0.8; });
+  const acido = conTono.find((c) => isAcid(c) || isVermilion(c));
+  const unico = acido && conTono.every((c) => dist(c, acido) < 40) && conTono.length >= 2;
+  if (isNearBlack(fondo) && unico) add('R-02', `fondo ${toHex(fondo)} con un único acento ${toHex(acido)}`, { colores: [fondo, acido] });
   const artesana = acentos.find((c) => ARTESANA.some((a) => dist(c, a) < 35));
   if (isCream(fondo) && artesana && !terracota) add('R-03', `fondo ${toHex(fondo)} con acento ${toHex(artesana)}`, { colores: [fondo, artesana] });
   const violeta = (s.degradados || []).find((st) => st.filter(isBlueViolet).length >= 2 && st.some(isViolet));

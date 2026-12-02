@@ -769,6 +769,7 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     system: readSystem(process.cwd(), tokens),
   });
   if (!signals) report.marcas.sin_senales = 'no se pudieron leer las señales de la página: solo cuentan las reglas medidas';
+  if (tokens && !existsSync(tokens)) report.marcas.tokens_no_encontrados = `no existe ${tokens}: no se miró el sistema de diseño`;
   if (previous) {
     const prev = JSON.parse(readFileSync(previous, 'utf8'));
     const sourcesText = sources.filter((s) => existsSync(s)).map((s) => readFileSync(s, 'utf8')).join('\n');
@@ -863,6 +864,7 @@ async function main() {
     const mk = r.marcas;
     lines.push(`  marcas de «Lo que se rehúsa»: ${mk.total}${mk.lista.length ? ` (${mk.lista.map((m) => `${m.id}: ${m.detalle}`).join('; ')})` : ''}`);
     if (mk.aviso) lines.push(`  aviso: ${mk.aviso}`);
+    for (const nota of [mk.sin_senales, mk.tokens_no_encontrados].filter(Boolean)) lines.push(`  marcas: ${nota}`);
     for (const p of mk.pedidas) lines.push(`  ${p.id} ${p.motivo} (${p.fuente}: «${p.frase}»), no cuenta`);
     lines.push(`  informe: ${join(args.out, `${args.name || 'pantalla'}-verify.json`)}`);
     console.log(lines.join('\n'));

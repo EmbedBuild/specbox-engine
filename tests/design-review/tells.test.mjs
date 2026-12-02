@@ -51,7 +51,10 @@ test('UC-14102: las entradas se leen de la lista «Lo que se rehúsa», con su i
 test('UC-14102 AC-01: las señales de la página se convierten en las marcas de su entrada', () => {
   assert.deepEqual(detectMarks(NEUTRAL), []);
   assert.deepEqual(ids(detectMarks({ ...NEUTRAL, fondo: [244, 241, 234], acentos: [[217, 119, 87]] })), ['R-01']);
-  assert.deepEqual(ids(detectMarks({ ...NEUTRAL, fondo: [12, 12, 14], acentos: [[163, 230, 53]] })), ['R-02']);
+  assert.deepEqual(ids(detectMarks({ ...NEUTRAL, fondo: [12, 12, 14], acentos: [[163, 230, 53], [163, 230, 53]] })), ['R-02']);
+  // Un solo botón rojo de borrar en modo oscuro, o el ácido junto a otro color con tono, no son R-02.
+  assert.deepEqual(detectMarks({ ...NEUTRAL, fondo: [12, 12, 14], acentos: [[220, 38, 38]] }), []);
+  assert.deepEqual(detectMarks({ ...NEUTRAL, fondo: [12, 12, 14], acentos: [[163, 230, 53], [163, 230, 53], [37, 99, 235]] }), []);
   assert.deepEqual(ids(detectMarks({ ...NEUTRAL, fondo: [245, 241, 234], acentos: [[176, 137, 71]] })), ['R-03']);
   assert.deepEqual(ids(detectMarks({ ...NEUTRAL, degradados: [[[79, 70, 229], [139, 92, 246]]] })), ['R-04']);
   assert.deepEqual(ids(detectMarks({ ...NEUTRAL, fuentes: { titulos: ['inter'], familias: ['inter'] } })), ['R-07']);
@@ -163,6 +166,30 @@ test('UC-14102 AC-01, AC-02 y AC-03: verify cuenta las marcas de la pantalla, av
     const limpia = await verify({ target: join(fixtures, 'limpia.html'), out, name: 'l', widths: [1440], axe: false,
       playwright: process.env.SPECBOX_PLAYWRIGHT });
     assert.deepEqual([limpia.marcas.total, limpia.marcas.aviso, limpia.marcas.lista], [0, null, []]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+// Evaluador de UC-14102: una pantalla normal no cuenta marcas que no tiene.
+test('UC-14102 AC-01 (evaluador): ni bandas de página, ni cursivas, ni líneas de 1 px, ni sombras suaves cuentan', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  const run = (target, name) => verify({ target, out, name, widths: [1440], axe: false, playwright: process.env.SPECBOX_PLAYWRIGHT });
+  try {
+    // Bandas con imagen, la línea de la cabecera, una sombra suave en capas, cursivas y un contador gris.
+    const normal = await run(join(fixtures, 'normal.html'), 'n');
+    assert.deepEqual(normal.marcas.lista, [], JSON.stringify(normal.marcas.lista));
+    // La rejilla de tarjetas iguales sí, y sola no da aviso.
+    const tarjetas = await run(join(fixtures, 'tarjetas.html'), 't');
+    assert.deepEqual(tarjetas.marcas.lista.map((m) => m.id), ['R-12']);
+    assert.equal(tarjetas.marcas.aviso, null);
+    // Una pantalla real de la prueba UC-9001 en la que los revisores no vieron ninguna marca.
+    const v4 = await run(join(repoRoot, 'doc/research/design-review-benchmark/variantes/P2-V4.html'), 'v4');
+    assert.deepEqual(v4.marcas.lista, [], JSON.stringify(v4.marcas.lista));
+    // Si el fichero de --tokens no existe, lo dice.
+    const sinTokens = await verify({ target: join(fixtures, 'limpia.html'), out, name: 's', widths: [1440], axe: false,
+      tokens: join(out, 'no-existe.json'), playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.match(sinTokens.marcas.tokens_no_encontrados, /no existe .*no-existe\.json/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

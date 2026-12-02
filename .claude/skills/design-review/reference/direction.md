@@ -95,8 +95,8 @@ los diseños a una convergencia visual concreta. Es dirección encubierta. Esta 
 [rubric.md](rubric.md) piden decisiones que se comprueban, no adjetivos de gusto.
 
 La prueba `tests/design-review/vocabulario.test.mjs` del engine vigila una lista de esas frases en esta
-guía, la rúbrica, el encargo del revisor y las superficies: si una vuelve, falla. Esta tabla es lo
-único que puede nombrarlas.
+guía, la rúbrica, el encargo del revisor y las superficies, también partidas entre dos líneas: si una
+vuelve, falla. Solo en esta sección se pueden nombrar, y siempre citadas entre «».
 
 | Frase quitada | Dónde estaba | Qué dice ahora | Fecha |
 |---|---|---|---|

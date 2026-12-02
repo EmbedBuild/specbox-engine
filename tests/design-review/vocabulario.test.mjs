@@ -29,32 +29,44 @@ const WATCHED = [
   'inolvidables?', 'exquisit[oa]s?', 'bonit[oa]s?', 'bell[oa]s?', 'icónic[oa]s?', 'calidad de museo',
   'de primer nivel', 'con personalidad', 'que enamore', 'wow', 'museum quality', 'stunning',
   'beautiful', 'delightful', 'world-class',
+  // El bloque «Visual Direction» de la guía va en inglés.
+  'bold', 'elegant', 'sophisticated', 'ambitious', 'iconic', 'polished', 'striking', 'sleek', 'gorgeous',
 ];
 
 const WATCHED_FILES = ['rubric.md', 'direction.md', 'reviewer-brief.md', 'surfaces.md'];
 const REGISTRY = '## Frases de gusto que se quitaron';
 
-const watchedRegex = (source) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`, 'iu');
+const watchedRegex = (source) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${source.replace(/ /g, '\\s+')})(?![\\p{L}\\p{N}])`, 'iu');
 
 function findWatched(text) {
   const hits = [];
-  text.split('\n').forEach((line, i) => {
+  const lines = text.split('\n');
+  lines.forEach((line, i) => {
     for (const source of WATCHED) {
       const m = line.match(watchedRegex(source));
-      if (m) hits.push({ line: i + 1, phrase: m[0] });
+      if (m) { hits.push({ line: i + 1, phrase: m[0] }); continue; }
+      // Una frase de varias palabras puede quedar partida entre esta línea y la siguiente.
+      if (source.includes(' ') && i + 1 < lines.length) {
+        const next = lines[i + 1].replace(/^\s*>?\s*/, '');
+        const j = `${line} ${next}`.match(watchedRegex(source));
+        if (j && !watchedRegex(source).test(next)) hits.push({ line: i + 1, phrase: j[0].replace(/\s+/g, ' ') });
+      }
     }
   });
   return hits;
 }
 
-/** Quita la sección del registro, que es lo único que puede nombrar las frases. */
+/**
+ * En la sección del registro las frases solo se pueden nombrar citadas entre «»: se quitan las citas
+ * y el resto de la sección se vigila como cualquier otro texto.
+ */
 function withoutRegistry(md) {
   const start = md.indexOf(REGISTRY);
   if (start === -1) return md;
   const next = md.indexOf('\n## ', start + REGISTRY.length);
-  // Se sustituye por líneas vacías para que los números de línea de los hallazgos sigan siendo los del fichero.
-  const removed = md.slice(start, next === -1 ? md.length : next);
-  return md.slice(0, start) + '\n'.repeat(removed.split('\n').length - 1) + (next === -1 ? '' : md.slice(next));
+  const end = next === -1 ? md.length : next;
+  return md.slice(0, start) + md.slice(start, end).replace(/«[^»\n]*»/g, '«»') + md.slice(end);
 }
 
 function registryRows(md) {
@@ -106,8 +118,8 @@ test('UC-14101 AC-01: la lista lleva su versión, y cada entrada su identificado
       ids.push(id);
     }
   }
+  // Sin mínimo de entradas: «Cómo se cambia» permite retirar una que deje de ser un default.
   assert.equal(new Set(ids).size, ids.length, 'hay identificadores repetidos');
-  assert.ok(ids.length >= 32, `solo ${ids.length} entradas`);
 });
 
 test('UC-14101 AC-02: cada cambio está en el historial con versión, fecha y motivo, y la cabecera es la última', () => {
@@ -154,4 +166,14 @@ test('UC-14101 AC-03: la vigilancia detecta la frase en cualquier forma y no con
   // «bello» dentro de «cabellos» o «embellecido» no es la frase.
   assert.deepEqual(findWatched('los cabellos y el embellecido'), []);
   assert.deepEqual(findWatched('Un color, un significado.'), []);
+  // Partida entre dos líneas (también en una cita «>») sigue siendo la frase (evaluador de UC-14101).
+  assert.deepEqual(findWatched('los mejores tienen calidad de\nmuseo, como pide').map((h) => h.phrase), ['calidad de museo']);
+  assert.deepEqual(findWatched('> are museum\n> quality').map((h) => [h.line, h.phrase]), [[1, 'museum quality']]);
+});
+
+test('UC-14101 AC-03: en el registro solo se pueden nombrar citadas; fuera de las comillas se vigilan', () => {
+  const md = read('direction.md');
+  assert.deepEqual(findWatched(withoutRegistry(md)), []);
+  const conAñadido = `${md.trimEnd()}\n\nUna pieza memorable y audaz.\n`;
+  assert.deepEqual(findWatched(withoutRegistry(conAñadido)).map((h) => h.phrase), ['memorable', 'audaz']);
 });

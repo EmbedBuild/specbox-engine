@@ -86,6 +86,30 @@ def test_trailers_and_neutral_words_do_not_count_as_security(tmp_path):
     assert result["security_commits"] == []
 
 
+def test_cifras_de_numeros_no_son_cifrado(tmp_path):
+    # «cifras» y «cifra» son números (el commit #420 hablaba de las cifras de una medición), no cifrado.
+    numeros = [
+        {"subject": "docs(golden): relectura de la tercera medición", "body": "Corrige las cifras.", "files": ["doc/a.md"]},
+        {"subject": "docs: la cifra de usuarios activos del mes", "body": "", "files": ["doc/b.md"]},
+    ]
+    code, result, _ = _run(tmp_path, _changelog("### Changed\n\n- nada\n"), numeros)
+    assert code == 0, result
+    assert result["security_commits"] == []
+
+
+@pytest.mark.parametrize("subject", [
+    "feat: la copia de la base va cifrada en R2",
+    "feat: el volcado se guarda cifrado",
+    "feat: cifrar la copia antes de subirla",
+    "fix: descifrar la copia antes de restaurar",
+])
+def test_cifrado_sigue_contando_como_seguridad(tmp_path, subject):
+    commit = {"subject": subject, "body": "", "files": ["ops/backup/x.sh"]}
+    code, result, _ = _run(tmp_path, _changelog("### Changed\n\n- nada\n"), [commit])
+    assert code == 1, result
+    assert result["security_commits"][0]["reasons"][0].startswith("mensaje: «")
+
+
 def test_sensitive_file_counts_even_with_a_neutral_message(tmp_path):
     commit = {"subject": "docs: actualiza un fichero", "body": "", "files": ["SECURITY.md"]}
     code, result, _ = _run(tmp_path, _changelog("### Changed\n\n- nada\n"), [commit])

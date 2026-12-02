@@ -25,8 +25,10 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   [brief.md](brief.md)): a 1440 y 390, la pantalla se captura después de cada una
   (`{pantalla}-{ancho}-i01.jpg`…) y se le pasan las reglas en ese estado. Lo que solo aparece
   entonces es un hallazgo con `interaccion: I-01`, que cuenta para el veredicto como los demás.
-  `interacciones` en el informe lleva cada una con sus capturas y sus hallazgos nuevos; si el
-  elemento no está, «interacción no encontrada» y ninguna captura.
+  `interacciones` en el informe lleva cada una con sus capturas y sus hallazgos nuevos. El elemento se
+  busca en cada ancho: un menú que solo se ve en móvil se mide a 390, y `sin_medir` dice en qué ancho
+  no estaba. Si no se ve en ninguno, «interacción no encontrada» y ninguna captura; si la interacción
+  lleva a otra página, ese ancho no se mide («la interacción lleva a otra página»).
 - **Destino:** la URL de la pantalla con el servidor de desarrollo levantado (el `webServer` o la
   `baseURL` de `playwright.config`), o el fichero HTML del candidato. Con un fichero, cada hallazgo
   lleva la línea donde está el elemento.

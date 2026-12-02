@@ -341,6 +341,43 @@ test('UC-13404 AC-01 y AC-03: una captura tras cada interacción con sus reglas,
   }
 });
 
+// Evaluador de UC-13404: un elemento que solo se ve en un ancho se mide donde se ve.
+test('UC-13404 AC-01 y AC-03: el elemento que solo se ve en un ancho se mide ahí, y el que lleva a otra página no se mide', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({
+      target: join(fixtures, 'interacciones-anchos.html'), out, name: 'r', widths: [1440, 390], axe: false,
+      playwright: process.env.SPECBOX_PLAYWRIGHT,
+      interactions: [
+        { id: 'I-01', nombre: 'Abrir el menú', accion: 'clic', selector: 'button.hamburguesa' },
+        { id: 'I-02', nombre: 'Ver el detalle', accion: 'clic', selector: 'button.escritorio' },
+        { id: 'I-03', nombre: 'Ir a otra página', accion: 'clic', selector: 'a.otra' },
+      ],
+    });
+    const [menu, detalle, enlace] = r.interacciones;
+    // El menú de móvil: captura a 390, y a 1440 no está.
+    assert.equal(menu.encontrada, true);
+    assert.deepEqual(menu.capturas, { 390: 'r-390-i01.png' });
+    assert.deepEqual(menu.sin_medir, { 1440: 'interacción no encontrada' });
+    assert.ok(!existsSync(join(out, 'r-1440-i01.png')));
+    // El botón de escritorio: captura a 1440 y su hallazgo, marcado con la interacción; a 390 no está.
+    assert.equal(detalle.encontrada, true);
+    assert.deepEqual(detalle.capturas, { 1440: 'r-1440-i02.png' });
+    assert.deepEqual(detalle.sin_medir, { 390: 'interacción no encontrada' });
+    const delDetalle = r.hallazgos.filter((f) => f.interaccion === 'I-02');
+    assert.equal(delDetalle.length, detalle.hallazgos_nuevos);
+    assert.ok(delDetalle.some((f) => f.regla === 'contraste' && f.ancho === 1440), JSON.stringify(delDetalle));
+    // El enlace lleva a otra página: no se mide ni se captura la de destino.
+    assert.equal(enlace.encontrada, false);
+    assert.equal(enlace.motivo, 'la interacción lleva a otra página');
+    assert.deepEqual(enlace.capturas, {});
+    assert.equal(r.hallazgos.filter((f) => f.interaccion === 'I-03').length, 0);
+    assert.ok(!existsSync(join(out, 'r-1440-i03.png')) && !existsSync(join(out, 'r-390-i03.png')));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('UC-13404 AC-02: el encargo del revisor le pasa las capturas de cada interacción', () => {
   const brief = readFileSync(join(repoRoot, '.claude/skills/design-review/reference/reviewer-brief.md'), 'utf8');
   const encargo = /<!-- encargo:inicio -->([\s\S]*?)<!-- encargo:fin -->/.exec(brief)[1];

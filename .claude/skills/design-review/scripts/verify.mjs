@@ -668,39 +668,51 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     }
     // Interacciones del brief (UC-13404): a los anchos del revisor (1440 y 390), la pantalla después
     // de cada interacción, con sus reglas. Lo que solo aparece entonces es un hallazgo de la pantalla,
-    // marcado con la interacción; una interacción cuyo elemento no está no lleva captura.
+    // marcado con la interacción. El elemento se busca en cada ancho (un menú de móvil no está a
+    // 1440): se mide donde se ve, y la interacción es «no encontrada», sin captura, solo si no se ve
+    // en ninguno. Si la interacción lleva a otra página, ese ancho no se mide.
     if (interactions.length) {
       const baseKeys = new Set(report.hallazgos.map(findingKey));
       const seen = new Map();
+      const docOf = (u) => { try { const x = new URL(u); x.hash = ''; return x.href; } catch { return u; } };
       report.interacciones = [];
       for (const x of interactions.slice(0, MAX_INTERACTIONS)) {
         const item = { id: x.id, nombre: x.nombre, accion: x.accion, selector: x.selector, encontrada: true, capturas: {}, hallazgos_nuevos: 0 };
+        const sinMedir = {};
         for (const w of axeWidths(widths)) {
           const touch = w <= 480 ? { isMobile: true, hasTouch: true } : {};
           const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch });
           await page.goto(url, { waitUntil: 'load', timeout: 60000 });
           await page.evaluate(settle);
           const handle = x.selector ? await page.$(x.selector).catch(() => null) : null;
+          // Un elemento oculto a este ancho cuenta como no encontrado aquí.
+          const visible = handle ? await handle.isVisible().catch(() => false) : false;
           let done = false;
-          if (handle) {
+          if (visible) {
             try {
               if (x.accion === 'clic') await handle.click({ timeout: 3000 });
               else if (x.accion === 'encima') await handle.hover({ timeout: 3000 });
               else await handle.focus();
               done = true;
-            } catch { /* no se pudo: se trata como no encontrada */ }
+            } catch { /* no se pudo: se trata como no encontrada a este ancho */ }
           }
           if (!done) {
             await page.close();
-            Object.assign(item, { encontrada: false, motivo: 'interacción no encontrada', capturas: {} });
-            break;
+            sinMedir[w] = 'interacción no encontrada';
+            continue;
           }
           // Sin recorrer la página (cerraría un menú abierto): solo se espera a las animaciones finitas.
+          await page.waitForLoadState('load').catch(() => {});
           await page.evaluate(async () => {
             const fin = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
             await Promise.race([Promise.all(fin.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 2000))]);
             await new Promise((r) => setTimeout(r, 150));
-          });
+          }).catch(() => {});
+          if (docOf(page.url()) !== docOf(url)) {
+            await page.close();
+            sinMedir[w] = 'la interacción lleva a otra página';
+            continue;
+          }
           const m = await page.evaluate(measure, w);
           const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: false });
           const shot = `${name}-${w}-${x.id.toLowerCase().replace('-', '')}.${jpeg ? 'jpg' : 'png'}`;
@@ -721,6 +733,13 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
             report.hallazgos.push(g);
             item.hallazgos_nuevos++;
           }
+        }
+        if (!Object.keys(item.capturas).length) {
+          // Sin ningún ancho medido no hay captura ni hallazgos de esta interacción.
+          const motivos = Object.values(sinMedir);
+          Object.assign(item, { encontrada: false, motivo: motivos.find((mo) => mo !== 'interacción no encontrada') || 'interacción no encontrada' });
+        } else if (Object.keys(sinMedir).length) {
+          item.sin_medir = Object.fromEntries(Object.entries(sinMedir).map(([w, mo]) => [Number(w), mo]));
         }
         report.interacciones.push(item);
       }
@@ -812,7 +831,8 @@ async function main() {
     }
     if (r.peor_caso && !worst) lines.push(`  peor caso a ${r.peor_caso.anchos.join(' y ')} px: nada nuevo`);
     for (const x of r.interacciones || []) {
-      lines.push(`  interacción ${x.id} «${x.nombre}» (${x.accion} en ${x.selector}): ${x.encontrada ? `${x.hallazgos_nuevos} hallazgos nuevos · ${Object.values(x.capturas).join(', ')}` : x.motivo}`);
+      const fuera = Object.entries(x.sin_medir || {}).map(([w, mo]) => ` (a ${w} px: ${mo})`).join('');
+      lines.push(`  interacción ${x.id} «${x.nombre}» (${x.accion} en ${x.selector}): ${x.encontrada ? `${x.hallazgos_nuevos} hallazgos nuevos · ${Object.values(x.capturas).join(', ')}${fuera}` : x.motivo}`);
     }
     if (r.accesibilidad?.medida) {
       const graves = r.accesibilidad.fallos.filter((f) => AXE_SERIOUS.includes(f.impacto));

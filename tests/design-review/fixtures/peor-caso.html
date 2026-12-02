@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo falla con datos de peor caso</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  /* 200 px y una sola línea: «Reforma cocina» cabe; «Reforma cocina Reforma cocina», no. */
+  .etiqueta { display: inline-block; width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Tres pastillas de 80 px en fila caben a 320 (288 útiles); nueve, no. */
+  .fila { display: flex; gap: 0; margin: 16px 0 0; padding: 0; list-style: none; }
+  .fila li { flex: 0 0 80px; box-sizing: border-box; padding: 4px; border: 1px solid #d0d0d0; }
+</style>
+</head>
+<body>
+<main>
+  <span class="etiqueta">Reforma cocina</span>
+  <ul class="fila">
+    <li>Uno</li>
+    <li>Dos</li>
+    <li>Tres</li>
+  </ul>
+</main>
+</body>
+</html>

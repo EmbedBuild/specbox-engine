@@ -12,8 +12,10 @@
 //
 // Anchos por defecto (UC-13401): 1440, 1024, 768, 390 y 320; `--widths` los sustituye. Los de
 // 480 px o menos se miden como un móvil táctil (pointer: coarse). Además, el zoom del navegador al
-// 200 % sobre el primer ancho (la ventana de 1440 queda en 720 px CSS con densidad 2): lo que
-// desborda o se corta solo con zoom va aparte, en `zoom`, y no cambia los hallazgos ni el veredicto.
+// 200 % sobre el ancho mayor (la ventana de 1440 queda en 720 px CSS con densidad 2) y el peor caso
+// (UC-13402: textos al doble y listas por tres, al ancho de escritorio y al más estrecho): lo que
+// solo entonces desborda o se corta va aparte, en `zoom` y `peor_caso`, y no cambia los hallazgos ni
+// el veredicto.
 // El pulido medible (UC-9102) va en las mismas reglas: áreas de 44 px, cifras tabulares, estados de
 // los controles y movimiento con prefers-reduced-motion.
 //
@@ -49,17 +51,33 @@ export function findingsByWidth(hallazgos, widths) {
 }
 
 /**
- * Lo que solo aparece con el zoom al 200 %: desbordamiento del documento que sin zoom no estaba y
- * elementos con el texto cortado que sin zoom no lo estaban (por selector).
+ * Lo que solo aparece en una medición alterada (zoom al 200 %, textos al doble, listas por tres)
+ * frente a la de la pantalla tal cual: desbordamiento del documento que antes no estaba, elementos
+ * que ahora sobresalen y textos que ahora se cortan (por selector).
  */
-export function zoomOnly(base, zoomed) {
+export function newIn(base, other) {
   const cutBefore = new Set((base.cortados || []).map((c) => c.selector));
+  const outBefore = new Set((base.sobresalen || []).map((s) => s.selector));
   return {
-    desbordamiento: Boolean(zoomed.desborda && !base.desborda),
-    scrollWidth: zoomed.scrollWidth,
-    viewport: zoomed.viewport,
-    texto_cortado: (zoomed.cortados || []).filter((c) => !cutBefore.has(c.selector)),
+    desbordamiento: Boolean(other.desborda && !base.desborda),
+    scrollWidth: other.scrollWidth,
+    viewport: other.viewport,
+    sobresalen: (other.sobresalen || []).filter((s) => !outBefore.has(s.selector)),
+    texto_cortado: (other.cortados || []).filter((c) => !cutBefore.has(c.selector)),
   };
+}
+
+/** Lo que solo aparece con el zoom al 200 % (UC-13401). */
+export const zoomOnly = newIn;
+
+/** ¿La medición alterada trae algo que la pantalla tal cual no tenía? */
+export function hasNew(diff) {
+  return Boolean(diff.desbordamiento || diff.sobresalen?.length || diff.texto_cortado?.length);
+}
+
+/** Anchos del peor caso (UC-13402): el de escritorio y el más estrecho. */
+export function worstCaseWidths(widths) {
+  return [...new Set([widths[0], Math.min(...widths)])];
 }
 
 // ── Funciones puras (también las usan los tests) ─────────────────────────
@@ -376,6 +394,35 @@ function measure(vw) {
   return { viewport: vw, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, alto: de.scrollHeight, desborda: de.scrollWidth > vw, sobresalen, cortados };
 }
 
+// Peor caso (UC-13402), dentro de la página: «textos» repite cada texto visible una vez (queda el
+// doble de largo); «listas» añade dos copias de los elementos de cada lista, fila de tabla o lista de
+// definición (quedan tres veces). Devuelve cuántos textos o listas tocó.
+function stress(kind) {
+  if (kind === 'textos') {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let n = 0;
+    for (const t of nodes) {
+      const p = t.parentElement;
+      if (!p || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA'].includes(p.tagName)) continue;
+      const s = t.textContent;
+      if (s.replace(/\s/g, '').length < 2) continue;
+      t.textContent = `${s.replace(/\s+$/, '')} ${s.trim()}${/\s$/.test(s) ? ' ' : ''}`;
+      n++;
+    }
+    return n;
+  }
+  let n = 0;
+  for (const list of document.querySelectorAll('ul, ol, tbody, dl, [role=list]')) {
+    const items = [...list.children].filter((c) => ['LI', 'TR', 'DT', 'DD'].includes(c.tagName) || c.getAttribute('role') === 'listitem');
+    if (!items.length) continue;
+    for (let k = 0; k < 2; k++) for (const it of items) list.appendChild(it.cloneNode(true));
+    n++;
+  }
+  return n;
+}
+
 // ── Orquestación ─────────────────────────────────────────────────────────
 
 export function loadPlaywright(explicit) {
@@ -478,18 +525,38 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     await still.goto(url, { waitUntil: 'load', timeout: 60000 });
     add((await still.evaluate(inPage, { width: widths[0], motion: true })).hallazgos, widths[0]);
     await still.close();
-    // Zoom al 200 % (UC-13401): como el navegador, la ventana del primer ancho queda en la mitad de
-    // píxeles CSS con el doble de densidad. Solo desde 768 px: por debajo ya mide el ancho estrecho.
-    if (widths[0] >= 768) {
-      const zw = Math.round(widths[0] / ZOOM);
+    // Zoom al 200 % (UC-13401): como el navegador, la ventana del ancho mayor queda en la mitad de
+    // píxeles CSS con el doble de densidad. Solo desde 768 px: por debajo ya lo cubre el ancho estrecho,
+    // y el informe dice que se omitió.
+    const zoomBase = Math.max(...widths);
+    if (zoomBase >= 768) {
+      const zw = Math.round(zoomBase / ZOOM);
       const zoomed = await browser.newPage({ viewport: { width: zw, height: Math.round(900 / ZOOM) }, deviceScaleFactor: ZOOM });
       await zoomed.goto(url, { waitUntil: 'load', timeout: 60000 });
       await zoomed.evaluate(settle);
       const zm = await zoomed.evaluate(measure, zw);
-      const zshot = `${name}-${widths[0]}-zoom200.${jpeg ? 'jpg' : 'png'}`;
+      const zshot = `${name}-${zoomBase}-zoom200.${jpeg ? 'jpg' : 'png'}`;
       await zoomed.screenshot({ path: join(out, zshot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
       await zoomed.close();
-      report.zoom = { porcentaje: ZOOM * 100, ancho: widths[0], captura: zshot, ...zoomOnly(report.anchos[widths[0]], zm) };
+      report.zoom = { porcentaje: ZOOM * 100, ancho: zoomBase, captura: zshot, ...zoomOnly(report.anchos[zoomBase], zm) };
+    } else {
+      report.zoom = { porcentaje: ZOOM * 100, omitido: `ningún ancho de 768 px o más (el mayor es ${zoomBase})` };
+    }
+    // Peor caso (UC-13402): textos al doble y listas por tres, al ancho de escritorio y al más
+    // estrecho. Lo que solo entonces desborda, sobresale o se corta va aparte, en `peor_caso`: es un
+    // aviso y no entra en los hallazgos ni en el veredicto.
+    report.peor_caso = { anchos: worstCaseWidths(widths), textos: {}, listas: {} };
+    for (const w of report.peor_caso.anchos) {
+      for (const kind of ['textos', 'listas']) {
+        const touch = w <= 480 ? { isMobile: true, hasTouch: true } : {};
+        const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch });
+        await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+        await page.evaluate(settle);
+        const tocados = await page.evaluate(stress, kind);
+        const m = await page.evaluate(measure, w);
+        await page.close();
+        report.peor_caso[kind][w] = { tocados, ...newIn(report.anchos[w], m) };
+      }
     }
   } finally {
     await browser.close();
@@ -506,6 +573,8 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     desborda: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, m.desborda])),
     por_regla: Object.fromEntries(RULES.map((r) => [r, report.hallazgos.filter((f) => f.regla === r).length])),
     por_ancho: findingsByWidth(report.hallazgos, widths),
+    peor_caso: Object.fromEntries(['textos', 'listas'].map((k) => [k,
+      Object.entries(report.peor_caso?.[k] || {}).filter(([, d]) => hasNew(d)).map(([w]) => Number(w))])),
     omitidos: report.omitidos,
     dato_sin_fuente: report.dato_sin_fuente ? report.dato_sin_fuente.length : undefined,
   };
@@ -557,10 +626,15 @@ async function main() {
     const lines = [`verify · ${args.target} · ${(r.duracion_ms / 1000).toFixed(1)} s`];
     for (const [w, m] of Object.entries(r.anchos)) lines.push(`  ${w} px: scrollWidth ${m.scrollWidth}${m.desborda ? ` DESBORDA (${m.sobresalen.length} elementos sobresalen)` : ''}`);
     for (const [regla, n] of Object.entries(r.resumen.por_regla)) if (n) lines.push(`  ${regla}: ${n}${r.omitidos?.[regla] ? ` (y ${r.omitidos[regla]} más sin listar)` : ''}`);
-    if (r.zoom) {
-      const z = [r.zoom.desbordamiento ? `desborda (${r.zoom.scrollWidth} px en ${r.zoom.viewport})` : null,
-        r.zoom.texto_cortado.length ? `${r.zoom.texto_cortado.length} textos cortados` : null].filter(Boolean);
-      lines.push(`  zoom 200 % a ${r.zoom.ancho} px: ${z.length ? `${z.join(' · ')} (solo con zoom)` : 'nada nuevo'}`);
+    const describe = (d) => [d.desbordamiento ? `desborda (${d.scrollWidth} px en ${d.viewport})` : null,
+      d.sobresalen?.length ? `${d.sobresalen.length} elementos sobresalen` : null,
+      d.texto_cortado?.length ? `${d.texto_cortado.length} textos cortados` : null].filter(Boolean).join(' · ') || 'nada nuevo';
+    if (r.zoom?.omitido) lines.push(`  zoom 200 %: omitido, ${r.zoom.omitido}`);
+    else if (r.zoom) lines.push(`  zoom 200 % a ${r.zoom.ancho} px (solo con zoom): ${describe(r.zoom)}`);
+    for (const kind of ['textos', 'listas']) {
+      for (const [w, d] of Object.entries(r.peor_caso?.[kind] || {})) {
+        if (hasNew(d)) lines.push(`  peor caso, ${kind === 'textos' ? 'textos al doble' : 'listas por tres'} a ${w} px (aviso): ${describe(d)}`);
+      }
     }
     if (r.dato_sin_fuente && r.dato_sin_fuente.length) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.join(', ')}`);
     lines.push(`  informe: ${join(args.out, `${args.name || 'pantalla'}-verify.json`)}`);

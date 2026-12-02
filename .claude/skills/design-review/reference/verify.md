@@ -36,10 +36,17 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   y la evidencia de los AC puedan enlazarlas. Tarda unos 15 s por pantalla.
 - **Móvil de verdad:** los anchos de 480 px o menos (390 y 320) se miden como un móvil táctil
   (`pointer: coarse`), así que cuentan las reglas que la página pone para pantallas táctiles.
-- **Zoom al 200 %:** el primer ancho se mide además como lo deja el zoom del navegador (la ventana de
+- **Zoom al 200 %:** el ancho mayor se mide además como lo deja el zoom del navegador (la ventana de
   1440 queda en 720 px CSS con densidad 2). Lo que solo entonces desborda o corta un texto (overflow
   oculto, puntos suspensivos o `line-clamp`) va aparte, en `zoom`, con su captura. No entra en los
-  hallazgos ni cambia el veredicto: es un aviso de accesibilidad (WCAG 1.4.4).
+  hallazgos ni cambia el veredicto: es un aviso de accesibilidad (WCAG 1.4.4). Sin ningún ancho de
+  768 px o más, `zoom.omitido` dice por qué no se midió.
+- **Peor caso (UC-13402):** al ancho de escritorio y al más estrecho, la página se vuelve a medir con
+  cada texto visible repetido una vez (el doble de largo) y con cada lista (`ul`, `ol`, filas de
+  `tbody`, `dl`, `role=list`) con sus elementos por tres. Lo que solo entonces desborda, sobresale o
+  se corta va en `peor_caso.textos` y `peor_caso.listas`, por ancho, con cuántos textos o listas se
+  tocaron; `resumen.peor_caso` dice en qué anchos hubo algo. Es un aviso: no entra en los hallazgos
+  ni en el veredicto. Las rejillas de tarjetas que no son listas no se multiplican.
 - **Código de salida:** `0` informe escrito; `2` el proyecto no tiene Playwright; `1` error. Con `2`
   se sigue sin capturas: el revisor trabaja sobre el código y la revisión dice que no hubo medición.
 
@@ -144,9 +151,17 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 - Lo que el revisor vio fuera de la lista. No cambia el veredicto.
 
 ## Mediciones
-| Ancho | scrollWidth | Desborda | Sobresalen |
-| 1440 | … | no | — |
-| 390 | … | sí | `selector` (right: N px) |
+| Ancho | scrollWidth | Desborda | Sobresalen | Hallazgos de las reglas |
+| 1440 | … | no | — | 0 |
+| 1024 | … | no | — | 0 |
+| 768 | … | no | — | 1 |
+| 390 | … | sí | `selector` (right: N px) | 2 |
+| 320 | … | sí | `selector` (right: N px) | 3 |
+
+## Avisos (no cambian el veredicto)
+- Zoom al 200 % a 1440: nada nuevo | desborda (N px en 720) · N textos cortados (`selector`) | omitido: motivo
+- Peor caso, textos al doble: nada nuevo | a {ancho}: N elementos sobresalen · N textos cortados
+- Peor caso, listas por tres: nada nuevo | a {ancho}: desborda · N elementos sobresalen
 
 ## Hallazgos de las reglas
 | Regla | Dónde | Línea | Detalle | ¿Justificado por el brief? |

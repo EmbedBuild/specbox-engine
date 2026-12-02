@@ -59,6 +59,19 @@ function review(over = {}, { observaciones = [], extra = '' } = {}) {
 const verdictOf = (md, verify = VERIFY) => computeVerdict({ lista: LISTA, revision: md, verify, codigo: CODE, brief: BRIEF });
 const point = (r, id) => r.puntos.find((p) => p.id === id);
 
+// UC-13402 AC-03 · el peor caso y el zoom son avisos: con ellos el veredicto calculado es el mismo.
+test('UC-13402 AC-03: el veredicto calculado queda igual con el peor caso y el zoom en el informe', () => {
+  const desborda = { desbordamiento: true, scrollWidth: 700, viewport: 320, sobresalen: [{ selector: 'ul.fila > li', right: 700 }], texto_cortado: [{ selector: 'span.etiqueta', texto: 'Reforma' }] };
+  const conAvisos = {
+    ...VERIFY,
+    peor_caso: { anchos: [1440, 320], textos: { 1440: { tocados: 9, ...desborda }, 320: { tocados: 9, ...desborda } }, listas: { 320: { tocados: 1, ...desborda } } },
+    zoom: { porcentaje: 200, ancho: 1440, ...desborda },
+  };
+  for (const md of [review(), review({ 'C-02': { resultado: 'no cumple', zona: '`.evento-fila`' } })]) {
+    assert.deepEqual(verdictOf(md, conAvisos), verdictOf(md, VERIFY));
+  }
+});
+
 // ── AC-01 ────────────────────────────────────────────────────────────────
 
 test('AC-01: cada punto se lee con su resultado, su ancho, su zona y su motivo', () => {

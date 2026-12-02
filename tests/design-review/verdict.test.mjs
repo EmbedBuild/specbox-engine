@@ -178,6 +178,22 @@ test('AC-03: un punto de tarea que no es esencial y no cumple → Needs changes'
   assert.equal(verdictOf(review({ 'F-17': { resultado: 'no cumple', zona: '`.eventos-dia`' } })).veredicto, 'Needs changes');
 });
 
+// Evaluador de UC-13404: el punto de una interacción (I-NN) se lee de la revisión y cuenta.
+test('UC-13404 AC-02: el punto de una interacción se lee y su «no cumple» cuenta en el veredicto', () => {
+  const brief = `${BRIEF}\n## Interacciones\n\n| Interacción | Acción | Elemento |\n|---|---|---|\n| Abrir el menú | clic | \`button.abrir\` |\n`;
+  const lista = fullChecklist(brief, 'web');
+  assert.ok(lista.puntos.some((p) => p.id === 'I-01'));
+  const md = (res) => [
+    '## Lista de comprobación', '| Punto | Resultado | Ancho | Zona | Por qué |', '|---|---|---|---|---|',
+    ...lista.puntos.map((p) => `| ${p.id} | ${p.id === 'I-01' ? res : 'cumple'} | 1440 | 40,120,600,300 | Se ve en la captura tras el clic. |`),
+  ].join('\n');
+  const mal = computeVerdict({ lista, revision: md('no cumple'), verify: VERIFY, codigo: CODE, brief });
+  assert.deepEqual(mal.fallan, ['I-01']);
+  assert.equal(mal.veredicto, 'Needs changes');
+  const bien = computeVerdict({ lista, revision: md('cumple'), verify: VERIFY, codigo: CODE, brief });
+  assert.deepEqual([bien.veredicto, bien.sin_revisar], ['Approve', []]);
+});
+
 test('AC-03: un punto esencial sin revisar → sin veredicto', () => {
   const r = verdictOf(review({ 'C-02': null }));
   assert.equal(r.veredicto, 'sin veredicto');

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cada interacción en su ancho</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  button { min-width: 44px; min-height: 44px; border: 1px solid #555; background: #fff; }
+  button:active { background: #eee; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #1a1a1a; }
+  button:disabled { opacity: .5; }
+  a { display: inline-block; min-height: 44px; color: #1a1a1a; }
+  /* El menú de móvil solo se ve por debajo de 600 px; el botón de escritorio, solo por encima. */
+  .hamburguesa { display: none; }
+  @media (max-width: 600px) { .hamburguesa { display: inline-block; } .escritorio { display: none; } }
+  .menu, .detalle { display: none; }
+  .menu.abierto, .detalle.abierto { display: block; }
+  /* Lo que abre el botón de escritorio tiene poco contraste: solo se ve tras pulsarlo, a 1440. */
+  .detalle { color: #c4c4c4; }
+</style>
+</head>
+<body>
+<main>
+  <button class="hamburguesa" type="button">Abrir el menú</button>
+  <button class="escritorio" type="button">Ver el detalle</button>
+  <a class="otra" href="limpia.html">Ir a otra página</a>
+  <nav class="menu">Inicio, Pruebas, Ajustes</nav>
+  <p class="detalle">Detalle con poco contraste</p>
+</main>
+<script>
+  document.querySelector('.hamburguesa').addEventListener('click', () => document.querySelector('.menu').classList.add('abierto'));
+  document.querySelector('.escritorio').addEventListener('click', () => document.querySelector('.detalle').classList.add('abierto'));
+</script>
+</body>
+</html>

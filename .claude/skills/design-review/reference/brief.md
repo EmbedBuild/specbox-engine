@@ -65,6 +65,19 @@ node ~/.claude/skills/design-review/scripts/checklist.mjs check doc/design/{feat
 Sale con 1 y dice qué falla si una pregunta queda sin punto, un punto no dice de dónde sale, la lista
 pasa de 20 puntos o una frase no está en el brief.
 
+## Interacciones (opcional, UC-13404)
+
+Lo que solo aparece al usar la pantalla (un menú que se abre, el foco en el buscador, el detalle al
+pasar por encima) no sale en una captura en reposo. Si la pantalla lo tiene, el brief nombra hasta
+3 interacciones en su sección «## Interacciones», con la tabla `| Interacción | Acción | Elemento |`:
+la acción es `clic`, `foco` o `encima`, y el elemento, un selector CSS que esté en el código.
+
+`verify --brief` captura la pantalla a 1440 y 390 después de cada una y le pasa las reglas en ese
+estado; lo que solo aparece entonces es un hallazgo marcado con la interacción. La lista completa
+lleva un punto por cada una (I-01…, criterio 6), que el revisor juzga sobre sus capturas. Si el
+elemento no está, el informe dice «interacción no encontrada» y no hay captura. `checklist.mjs check`
+avisa de más de 3 interacciones, de una acción desconocida o de una sin elemento.
+
 ## Plantilla
 
 ```markdown
@@ -88,6 +101,12 @@ Tiene que responder en segundos a:
 N. Estados: vacío ({cuándo}), carga ({dónde}) y error ({cuál}), **en su sitio real**, no solo en
    una vitrina.
 
+## Interacciones
+{Opcional, hasta 3. Quítala si la pantalla no tiene nada que aparezca al usarla.}
+| Interacción | Acción | Elemento |
+|---|---|---|
+| {nombre corto} | {clic, foco o encima} | `{selector CSS}` |
+
 ## Datos reales de ejemplo
 {Tabla o lista con los datos. Hoy es {fecha}. Lo que falta, como [DATO REAL: …].}
 
@@ -97,7 +116,7 @@ N. Estados: vacío ({cuándo}), carga ({dónde}) y error ({cuál}), **en su siti
 ## Restricciones técnicas
 - Stack: {…}
 - Modo: {claro/oscuro}. Idioma y formatos: {…}.
-- Anchos: 1440 y 390 px sin scroll horizontal.
+- Anchos: 1440, 1024, 768, 390 y 320 px sin scroll horizontal.
 - Accesibilidad: contraste AA, foco visible, áreas de pulsación de 44 px en táctil y 40 px en escritorio.
 - Sin datos inventados, sin lorem ni marcas tipo «Acme».
 

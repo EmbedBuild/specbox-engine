@@ -122,6 +122,8 @@ export function prepareCase(caso, root, skillDir = SKILL_DIR, { frozenNote = tru
 export const CASE_PATHS = {
   brief: 'brief.md', lista: 'lista.json', rubrica: 'rubric.md', defaults: 'defaults.md', superficies: 'surfaces.md',
   captura_ancha: 'pantalla-1440.jpg', captura_estrecha: 'pantalla-390.jpg', mediciones: 'pantalla-verify.json', codigo: 'pantalla.html',
+  // UC-13404: las pantallas del conjunto no declaran interacciones.
+  capturas_interaccion: 'sin interacciones',
 };
 
 /**

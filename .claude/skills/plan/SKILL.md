@@ -1079,7 +1079,9 @@ Si el lienzo no cambió, no escribe nada. Detalle en `.claude/skills/design-revi
      `.claude/skills/design-review/reference/`;
    - `{captura_ancha}`: `{screen_name}.png` (o la de 1440 de `verify`); `{captura_estrecha}`: la de 390
      de `verify` o «sin captura a 390»;
-   - `{mediciones}`: el JSON de `verify` o «sin mediciones»; `{codigo}`: `doc/design/{feature}/{screen_name}.html`.
+   - `{mediciones}`: el JSON de `verify` o «sin mediciones»; `{codigo}`: `doc/design/{feature}/{screen_name}.html`;
+   - `{capturas_interaccion}`: las capturas de cada interacción del brief que dio `verify --brief`, con su
+     punto I-NN y su nombre, o «sin interacciones».
 
    Al encargo se le añade una línea: «El responsive se juzga al ancho del dispositivo del candidato
    (DESKTOP: 1440 px); que un candidato DESKTOP no se adapte a 390 px va en Observaciones». El

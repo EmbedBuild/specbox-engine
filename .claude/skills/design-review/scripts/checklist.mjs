@@ -17,6 +17,11 @@
 // reference/rubric.md y se añaden solos a la lista completa. Los que llevan una regla de verify.mjs
 // (RULES) o de flutter-rules.mjs (FLUTTER_RULES) los decide la medición, no el revisor.
 //
+// Interacciones (UC-13404): el brief puede nombrar hasta 3 en su sección «## Interacciones», con la
+// tabla | Interacción | Acción | Elemento | (acción: clic, foco o encima; elemento: un selector CSS).
+// verify.mjs captura la pantalla después de cada una y la lista completa lleva un punto por cada una
+// (I-01…), que juzga el revisor sobre esa captura.
+//
 // Uso:
 //   node checklist.mjs check <brief.md> [--platform web|flutter]   → sale con 1 si la lista no pasa
 //   node checklist.mjs list  <brief.md> [--platform web|flutter]   → JSON de la lista completa
@@ -28,6 +33,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const MAX_POINTS = 20;
+export const MAX_INTERACTIONS = 3;
+export const INTERACTION_ACTIONS = ['clic', 'foco', 'encima'];
 export const PLATFORMS = ['web', 'flutter'];
 export const SOURCE_KINDS = ['pregunta', 'pieza', 'dato', 'estado', 'restricción'];
 /** Criterios de tarea: los que mueven el veredicto (1 especificidad, 2 jerarquía, 6 estados, 7 responsive). */
@@ -77,6 +84,7 @@ function findSection(md, re) {
 }
 
 const CHECKLIST_TITLE = /^lista de comprobaci[oó]n\b/i;
+const INTERACTIONS_TITLE = /^interacciones\b/i;
 const QUESTIONS_TITLE = /^qui[eé]n la (usa|visita)\b/i;
 const PIECES_TITLE = /^((pantalla|p[aá]gina) a construir|qu[eé] ense[nñ]a la pantalla)\b/i;
 
@@ -133,6 +141,35 @@ function tableRows(lines, offset = 0) {
     rows.push({ cells, line: offset + i + 1, header });
   });
   return { header, rows };
+}
+
+// ── Interacciones (UC-13404) ─────────────────────────────────────────────
+
+/**
+ * Las interacciones del brief, de la tabla de su sección «Interacciones»: [{id, nombre, accion,
+ * selector}], con id I-01… en el orden de la tabla. Sin la sección, [].
+ */
+export function briefInteractions(md) {
+  const s = findSection(md, INTERACTIONS_TITLE);
+  if (!s) return [];
+  return tableRows(s.lines, s.start + 1).rows.map(({ cells }, i) => {
+    const [nombre = '', accion = '', elemento = ''] = cells.map(normalizeText);
+    return { id: `I-${String(i + 1).padStart(2, '0')}`, nombre, accion: accion.toLowerCase(), selector: elemento };
+  });
+}
+
+/** Los puntos de la lista que salen de las interacciones: uno por cada una, que juzga el revisor. */
+export function interactionPoints(md) {
+  return briefInteractions(md).slice(0, MAX_INTERACTIONS).map((x) => ({
+    id: x.id,
+    criterio: 6,
+    esencial: false,
+    regla: null,
+    decide: 'revisor',
+    texto: `Tras «${x.nombre}» (${x.accion} en ${x.selector}), la pantalla responde como dice el brief y nada se sale ni se corta`,
+    interaccion: { nombre: x.nombre, accion: x.accion, selector: x.selector },
+    fijo: false,
+  }));
 }
 
 function parseEssential(v) {
@@ -235,6 +272,14 @@ export function checkChecklist(md) {
       err('question_without_point', `La pregunta ${q.n} del brief («${q.text}») no tiene ningún punto.`);
     }
   }
+  const inters = briefInteractions(md);
+  if (inters.length > MAX_INTERACTIONS) {
+    err('too_many_interactions', `El brief nombra ${inters.length} interacciones y el máximo es ${MAX_INTERACTIONS}.`);
+  }
+  for (const x of inters) {
+    if (!INTERACTION_ACTIONS.includes(x.accion)) err('bad_interaction_action', `${x.id}: la acción «${x.accion}» no es clic, foco ni encima.`, x.id);
+    if (!x.selector) err('interaction_without_element', `${x.id}: falta el elemento (un selector CSS) de «${x.nombre}».`, x.id);
+  }
   return errors;
 }
 
@@ -282,7 +327,7 @@ export function fullChecklist(md, platform = 'web', rubricMd) {
     frase: p.frase,
     fijo: false,
   }));
-  return { platform, puntos: [...own, ...fixedPoints(platform, rubricMd)] };
+  return { platform, puntos: [...own, ...interactionPoints(md), ...fixedPoints(platform, rubricMd)] };
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────

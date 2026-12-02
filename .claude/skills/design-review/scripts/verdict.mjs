@@ -122,8 +122,11 @@ export function parseZone(v) {
  * Lee una revisión con la lista: {puntos: {id: {resultado, ancho, zona, porque}}, observaciones,
  * prioridades, revisor: {veredicto, total}} (lo del revisor solo se guarda: no cuenta).
  */
-/** ¿La fila empieza por un punto de la lista (C-01, F-07…), con o sin barra y con o sin negritas? */
-const POINT_ROW = /^\s*\|?\s*[*_`]*([CF]-\d{1,2})\b/i;
+/**
+ * ¿La fila empieza por un punto de la lista (C-01, F-07, I-01…), con o sin barra y con o sin negritas?
+ * I-NN son los puntos de las interacciones del brief (UC-13404).
+ */
+const POINT_ROW = /^\s*\|?\s*[*_`]*([CFI]-\d{1,2})\b/i;
 
 export function parseChecklistReview(md) {
   const lines = String(md ?? '').split('\n');
@@ -153,8 +156,8 @@ export function parseChecklistReview(md) {
       if (!row.includes('|') || isSeparator(row)) continue;
       const c = cells(row);
       // «C-1» es C-01.
-      const id = plain(c[iId] ?? '').replace(/[*_`]/g, '').toUpperCase().replace(/^([CF])-(\d)$/, '$1-0$2');
-      if (!/^[CF]-\d{2}$/.test(id) || id in puntos) continue;
+      const id = plain(c[iId] ?? '').replace(/[*_`]/g, '').toUpperCase().replace(/^([CFI])-(\d)$/, '$1-0$2');
+      if (!/^[CFI]-\d{2}$/.test(id) || id in puntos) continue;
       const w = plain(c[iW] ?? '').replace(/[*_`]/g, '').replace(/\s*px$/i, '');
       puntos[id] = {
         resultado: normResult(c[iRes]),

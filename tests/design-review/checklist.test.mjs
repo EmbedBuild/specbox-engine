@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   MAX_POINTS,
+  briefInteractions,
   briefPieces,
   briefQuestions,
   checkChecklist,
@@ -110,6 +111,42 @@ Los recuentos del periodo y la lista de eventos agrupada por día.
 `;
 
 const codes = (errors) => errors.map((e) => e.code).sort();
+
+// UC-13404 · una sección «Interacciones» con su tabla.
+const INTERACCIONES = (rows) => `
+## Interacciones
+
+| Interacción | Acción | Elemento |
+|---|---|---|
+${rows.join('\n')}
+`;
+
+test('UC-13404 AC-02: las interacciones del brief se leen y la lista lleva un punto por cada una', () => {
+  const md = NUMBERED + INTERACCIONES(['| Abrir el filtro | clic | `button.filtro` |', '| Foco en el buscador | foco | `input[type="search"]` |']) + NUMBERED_LIST;
+  assert.deepEqual(briefInteractions(md), [
+    { id: 'I-01', nombre: 'Abrir el filtro', accion: 'clic', selector: 'button.filtro' },
+    { id: 'I-02', nombre: 'Foco en el buscador', accion: 'foco', selector: 'input[type="search"]' },
+  ]);
+  assert.deepEqual(checkChecklist(md), [], 'la sección no estropea la lista');
+  const lista = fullChecklist(md);
+  const ids = lista.puntos.map((p) => p.id);
+  assert.deepEqual(ids.filter((id) => id.startsWith('I-')), ['I-01', 'I-02']);
+  const i01 = lista.puntos.find((p) => p.id === 'I-01');
+  assert.equal(i01.decide, 'revisor');
+  assert.equal(i01.criterio, 6);
+  assert.deepEqual(i01.interaccion, { nombre: 'Abrir el filtro', accion: 'clic', selector: 'button.filtro' });
+  assert.match(i01.texto, /Tras «Abrir el filtro»/);
+  // Sin sección, ningún punto de interacción.
+  assert.equal(fullChecklist(NUMBERED + NUMBERED_LIST).puntos.some((p) => p.id.startsWith('I-')), false);
+});
+
+test('UC-13404: la comprobación avisa de más de 3 interacciones, de una acción desconocida y de una sin elemento', () => {
+  const md = NUMBERED + INTERACCIONES([
+    '| Uno | clic | `a` |', '| Dos | doble clic | `b` |', '| Tres | foco | |', '| Cuatro | encima | `d` |',
+  ]) + NUMBERED_LIST;
+  assert.deepEqual(codes(checkChecklist(md)), ['bad_interaction_action', 'interaction_without_element', 'too_many_interactions']);
+  assert.equal(fullChecklist(md).puntos.filter((p) => p.id.startsWith('I-')).length, 3, 'la lista se queda en 3');
+});
 
 // ── Lectura del brief ────────────────────────────────────────────────────
 

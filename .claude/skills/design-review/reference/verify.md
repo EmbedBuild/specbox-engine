@@ -17,9 +17,18 @@ que use el Playwright que el proyecto ya tiene para sus e2e:
 
 ```bash
 node <skill>/scripts/verify.mjs <URL o fichero.html> \
-  --out doc/design/{feature}/verify --name {pantalla} --format jpeg
+  --out doc/design/{feature}/verify --name {pantalla} --format jpeg \
+  --brief doc/design/{feature}/{pantalla}.brief.md
 ```
 
+- **Interacciones (UC-13404):** con `--brief`, las de su sección «Interacciones» (hasta 3, ver
+  [brief.md](brief.md)): a 1440 y 390, la pantalla se captura después de cada una
+  (`{pantalla}-{ancho}-i01.jpg`…) y se le pasan las reglas en ese estado. Lo que solo aparece
+  entonces es un hallazgo con `interaccion: I-01`, que cuenta para el veredicto como los demás.
+  `interacciones` en el informe lleva cada una con sus capturas y sus hallazgos nuevos. El elemento se
+  busca en cada ancho: un menú que solo se ve en móvil se mide a 390, y `sin_medir` dice en qué ancho
+  no estaba. Si no se ve en ninguno, «interacción no encontrada» y ninguna captura; si la interacción
+  lleva a otra página, ese ancho no se mide («la interacción lleva a otra página»).
 - **Destino:** la URL de la pantalla con el servidor de desarrollo levantado (el `webServer` o la
   `baseURL` de `playwright.config`), o el fichero HTML del candidato. Con un fichero, cada hallazgo
   lleva la línea donde está el elemento.
@@ -89,7 +98,7 @@ Cada hallazgo trae `selector`, un fragmento del texto, el ancho donde aparece y,
 **Son mediciones, no veredictos.** El revisor las confirma en la captura o en el código antes de
 usarlas, y una puede estar justificada por el brief. Límites conocidos: el contraste se calcula
 contra los colores de fondo del árbol, no contra imágenes ni degradados (esos textos se saltan); lo
-que solo aparece con una interacción (hover, un clic, un menú abierto) no se mide; la línea es la
+que solo aparece con una interacción se mide solo si el brief la nombra (UC-13404); la línea es la
 primera que casa, así que en elementos repetidos o pintados por un script es una pista.
 
 ### Después de una corrección: `dato-sin-fuente`
@@ -176,6 +185,10 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 - Peor caso, textos al doble: nada nuevo | a {ancho}: N elementos sobresalen · N textos cortados
 - Peor caso, listas por tres: nada nuevo | a {ancho}: desborda · N elementos sobresalen
 - Accesibilidad: sin medir | N reglas con fallos (los graves y críticos ya están en los hallazgos)
+
+## Interacciones
+| Punto | Interacción | Acción y elemento | Capturas | Hallazgos nuevos |
+| I-01 | {nombre} | clic en `selector` | 1440 · 390 | N (o «interacción no encontrada») |
 
 ## Hallazgos de las reglas
 | Regla | Dónde | Línea | Detalle | ¿Justificado por el brief? |

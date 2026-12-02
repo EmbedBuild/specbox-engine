@@ -1567,9 +1567,12 @@ Desde la raíz del proyecto, para que use su Playwright:
 
 ```bash
 node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
-  --out doc/design/{feature}/verify --name {pantalla} --format jpeg
+  --out doc/design/{feature}/verify --name {pantalla} --format jpeg \
+  --brief doc/design/{feature}/{pantalla}.brief.md
 ```
 
+- Con `--brief`, también la pantalla después de cada interacción de su brief (UC-13404), con sus
+  capturas para el revisor.
 - Reglas con su ubicación a 1440, 1024, 768, 390 y 320 px (los dos últimos, como móvil táctil), y
   el zoom al 200 % a 1440 aparte (UC-13401). El revisor recibe las capturas de 1440 y 390.
 - El **pulido medible** no es una pasada aparte: va en las mismas reglas (`area-pulsacion` a 44 px

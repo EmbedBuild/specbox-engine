@@ -30,7 +30,9 @@ import {
   loadPlaywright,
   numbersIn,
   numbersWithoutSource,
+  hasNew,
   verify,
+  worstCaseWidths,
   zoomOnly,
 } from '../../.claude/skills/design-review/scripts/verify.mjs';
 
@@ -126,6 +128,52 @@ test('UC-13401 AC-03: con zoom al 200 % a 1440 px, lo que solo entonces desborda
     assert.ok(r.zoom.texto_cortado.some((c) => c.selector.includes('p.titular')));
     assert.ok(existsSync(join(out, r.zoom.captura)));
     assert.ok(!r.hallazgos.some((f) => f.regla === 'desbordamiento'), 'el zoom no entra en los hallazgos');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13402: el peor caso se mide al ancho de escritorio y al más estrecho', () => {
+  assert.deepEqual(worstCaseWidths([1440, 1024, 768, 390, 320]), [1440, 320]);
+  assert.deepEqual(worstCaseWidths([390, 1440]), [390]);
+  assert.equal(hasNew({ desbordamiento: false, sobresalen: [], texto_cortado: [] }), false);
+  assert.equal(hasNew({ desbordamiento: false, sobresalen: [], texto_cortado: [{ selector: 'p' }] }), true);
+});
+
+test('UC-13402 AC-01 y AC-02: textos al doble y listas por tres, con lo que solo entonces falla aparte', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'peor-caso.html'), out, name: 'peor', playwright: process.env.SPECBOX_PLAYWRIGHT });
+    // Tal cual, la pantalla está bien.
+    assert.deepEqual(r.hallazgos.filter((f) => f.regla === 'desbordamiento'), []);
+    assert.deepEqual(r.anchos[320].cortados, []);
+    assert.deepEqual(r.peor_caso.anchos, [1440, 320]);
+    // AC-01: con los textos al doble la etiqueta se corta, en los dos anchos.
+    for (const w of [1440, 320]) {
+      assert.ok(r.peor_caso.textos[w].tocados >= 4, `textos tocados a ${w}`);
+      assert.ok(r.peor_caso.textos[w].texto_cortado.some((c) => c.selector.includes('span.etiqueta')), `etiqueta cortada a ${w}`);
+    }
+    // AC-02: con las listas por tres, la fila de nueve pastillas desborda a 320 y no a 1440.
+    assert.equal(r.peor_caso.listas[320].tocados, 1);
+    assert.equal(r.peor_caso.listas[320].desbordamiento, true);
+    assert.ok(r.peor_caso.listas[320].sobresalen.some((s) => s.selector.includes('li')));
+    assert.equal(r.peor_caso.listas[1440].desbordamiento, false);
+    assert.deepEqual(r.resumen.peor_caso, { textos: [320, 1440], listas: [320] });
+    // AC-03: es un aviso aparte; los hallazgos de las reglas no cambian.
+    assert.ok(!r.hallazgos.some((f) => f.regla === 'desbordamiento'));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13401 (aviso del evaluador): con un primer ancho estrecho el zoom va al ancho mayor, y sin ninguno de 768 se dice', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'zoom.html'), out, name: 'z', widths: [390, 1440], playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(r.zoom.ancho, 1440);
+    assert.equal(r.zoom.desbordamiento, true);
+    const solo = await verify({ target: join(fixtures, 'limpia.html'), out, name: 's', widths: [390], playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.match(solo.zoom.omitido, /768/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

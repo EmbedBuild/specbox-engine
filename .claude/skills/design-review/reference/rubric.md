@@ -71,7 +71,7 @@ que no se escriben en el brief. `scripts/checklist.mjs` lee esta tabla y arma la
 
 | Punto | Plataforma | Criterio | Esencial | Regla | Qué se comprueba |
 |---|---|---|---|---|---|
-| F-01 | web | 7 | sí | desbordamiento | Sin scroll horizontal a 1440 ni a 390 px: nada sobresale del ancho sin estar recortado |
+| F-01 | web | 7 | sí | desbordamiento | Sin scroll horizontal a 1440, 1024, 768, 390 ni 320 px: nada sobresale del ancho sin estar recortado |
 | F-02 | web | 3 | no | texto-degradado | Ningún texto pintado con un degradado |
 | F-03 | web | 3 | no | borde-lateral | Ninguna tarjeta con una franja de color en un solo lado |
 | F-04 | web | 3 | no | eyebrow | Ningún rótulo en mayúsculas espaciadas encima de un título |
@@ -91,6 +91,10 @@ que no se escriben en el brief. `scripts/checklist.mjs` lee esta tabla y arma la
 | F-18 | web, flutter | 7 | no | — | Ningún texto queda cortado sin forma de leerlo entero |
 | F-19 | web, flutter | 4 | no | — | La escala tipográfica es clara: cada nivel se distingue del siguiente |
 | F-20 | web, flutter | 5 | no | — | Un color por significado: el mismo estado tiene el mismo color en toda la pantalla |
+| F-21 | web | 6 | no | accesibilidad | Sin fallos de accesibilidad graves ni críticos según la herramienta del proyecto (axe-core) |
+
+F-21 (UC-13403) solo se mide si el proyecto tiene axe-core (o `verify --axe`). Sin él, `verify` dice
+«accesibilidad sin medir» y `verdict.mjs` lo cuenta como «no aplica»: ni suma ni resta.
 
 ## Veredicto
 

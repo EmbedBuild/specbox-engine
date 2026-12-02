@@ -33,7 +33,8 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   capturas de 1440 y 390; los demás anchos son para las reglas.
 - **Salida:** `{pantalla}-{ancho}.jpg` por cada ancho (página completa; sin `--format jpeg`, PNG),
   `{pantalla}-1440-zoom200.jpg` y `{pantalla}-verify.json`. Se versionan con la pantalla para que la PR
-  y la evidencia de los AC puedan enlazarlas. Tarda unos 15 s por pantalla.
+  y la evidencia de los AC puedan enlazarlas. Tarda unos 20 s por pantalla, y hasta unos 50 s con la
+  herramienta de accesibilidad en una página larga (medido con la portada de specbox.build).
 - **Móvil de verdad:** los anchos de 480 px o menos (390 y 320) se miden como un móvil táctil
   (`pointer: coarse`), así que cuentan las reglas que la página pone para pantallas táctiles.
 - **Zoom al 200 %:** el ancho mayor se mide además como lo deja el zoom del navegador (la ventana de
@@ -41,12 +42,23 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   oculto, puntos suspensivos o `line-clamp`) va aparte, en `zoom`, con su captura. No entra en los
   hallazgos ni cambia el veredicto: es un aviso de accesibilidad (WCAG 1.4.4). Sin ningún ancho de
   768 px o más, `zoom.omitido` dice por qué no se midió.
-- **Peor caso (UC-13402):** al ancho de escritorio y al más estrecho, la página se vuelve a medir con
-  cada texto visible repetido una vez (el doble de largo) y con cada lista (`ul`, `ol`, filas de
-  `tbody`, `dl`, `role=list`) con sus elementos por tres. Lo que solo entonces desborda, sobresale o
-  se corta va en `peor_caso.textos` y `peor_caso.listas`, por ancho, con cuántos textos o listas se
-  tocaron; `resumen.peor_caso` dice en qué anchos hubo algo. Es un aviso: no entra en los hallazgos
-  ni en el veredicto. Las rejillas de tarjetas que no son listas no se multiplican.
+- **Peor caso (UC-13402):** al ancho mayor y al más estrecho, la página se vuelve a medir con cada
+  texto visible repetido una vez (el doble de largo) y con cada lista (`ul`, `ol`, filas de `tbody`,
+  `dl`, `role=list`) con sus elementos por tres. Lo que solo entonces desborda, sobresale o se corta
+  va en `peor_caso.textos` y `peor_caso.listas`, por ancho, con cuántos textos o listas se tocaron;
+  `resumen.peor_caso` dice en qué anchos hubo algo. Es un aviso: no entra en los hallazgos ni en el
+  veredicto. Los menús (dentro de `nav` o con `role` de navegación, menú o pestañas) y las rejillas
+  de tarjetas que no son listas no se multiplican. Los valores de los campos de formulario no se
+  alargan.
+- **Accesibilidad (UC-13403):** si el proyecto tiene `axe-core` (en la raíz de `node_modules`, como
+  lo deja npm, o dentro de `@axe-core/playwright`, como lo deja pnpm) o se pasa `--axe <ruta>`, se
+  pasa a 1440 y 390 antes de cada captura (con el táctil aún emulado). Se carga evaluando su código,
+  así que el CSP de la página no lo frena y la página no se abre distinta. Todos sus fallos van a
+  `accesibilidad.fallos`, con su regla, su impacto, su texto de ayuda, los elementos afectados y los
+  anchos donde aparecen. Los graves y críticos (`serious` y `critical`) son además hallazgos de la
+  regla `accesibilidad`, el punto fijo F-21 de la rúbrica. Sin la herramienta (o con `--no-axe`), con
+  una ruta de `--axe` que no existe, o si axe falla en una página, el informe dice «accesibilidad sin
+  medir» con el motivo, F-21 no aplica y la verificación termina igual: no se instala nada.
 - **Código de salida:** `0` informe escrito; `2` el proyecto no tiene Playwright; `1` error. Con `2`
   se sigue sin capturas: el revisor trabaja sobre el código y la revisión dice que no hubo medición.
 
@@ -68,6 +80,7 @@ Qué mide en cada ancho:
 | `cifras-tabulares` | Cifras que se comparan (en una tabla o repetidas con la misma forma) sin `tabular-nums` |
 | `estados-controles` | Hojas de estilo sin `:active`, `:focus-visible` o `:disabled` para los controles que hay |
 | `movimiento-reducido` | Animaciones que siguen activas al cargar con `prefers-reduced-motion: reduce` |
+| `accesibilidad` | A 1440 y 390, fallos graves y críticos de axe-core (solo si el proyecto lo tiene) |
 
 Cada hallazgo trae `selector`, un fragmento del texto, el ancho donde aparece y, con un fichero, la
 `linea`. Hay un tope de 40 por regla; los que pasan se cuentan en `resumen.omitidos`. Las cuatro
@@ -162,6 +175,7 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 - Zoom al 200 % a 1440: nada nuevo | desborda (N px en 720) · N textos cortados (`selector`) | omitido: motivo
 - Peor caso, textos al doble: nada nuevo | a {ancho}: N elementos sobresalen · N textos cortados
 - Peor caso, listas por tres: nada nuevo | a {ancho}: desborda · N elementos sobresalen
+- Accesibilidad: sin medir | N reglas con fallos (los graves y críticos ya están en los hallazgos)
 
 ## Hallazgos de las reglas
 | Regla | Dónde | Línea | Detalle | ¿Justificado por el brief? |

@@ -242,6 +242,11 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
       zona: mark?.zona ?? null,
       porque: mark?.porque ?? '',
     };
+    // UC-13403: la accesibilidad solo la decide la herramienta; si no se midió (sin axe-core, o un
+    // informe anterior), el punto no aplica y no mueve la nota.
+    if (p.regla === 'accesibilidad' && !verify?.accesibilidad?.medida) {
+      return { ...out, decide: 'medicion', estado: 'no aplica', motivo: 'accesibilidad sin medir' };
+    }
     if (p.regla && findings) {
       const own = findings.filter((f) => f.regla === p.regla);
       out.hallazgos = own.length;

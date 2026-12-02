@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallos de accesibilidad</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  .solo-icono { width: 44px; height: 44px; border: 1px solid #555; background: #fff; }
+  .solo-icono:active { background: #eee; }
+  .solo-icono:focus-visible { outline: 2px solid #1a1a1a; }
+  .solo-icono:disabled { opacity: .5; }
+  input { height: 44px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+  <!-- Fuera de cualquier región (region, moderado): va al informe, no a los hallazgos. -->
+  <p>Texto sin región.</p>
+  <main>
+    <h1>Pedidos</h1>
+    <!-- Imagen sin texto alternativo (image-alt, crítico). -->
+    <img class="foto" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACw=" width="44" height="44">
+    <!-- Botón sin nombre (button-name, crítico). -->
+    <button class="solo-icono"></button>
+    <!-- Campo sin etiqueta (label, crítico). -->
+    <input type="text" class="sin-etiqueta">
+  </main>
+</body>
+</html>

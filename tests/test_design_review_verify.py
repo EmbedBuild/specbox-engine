@@ -41,9 +41,12 @@ def _verify_md() -> str:
 
 
 @needs_node
+# La suite abre el navegador decenas de veces: ~105 s sola en un M4 Pro, más con el CI en paralelo.
+# El tope de 120 s por prueba de pyproject no le alcanza; el del subproceso (300 s) sí.
+@pytest.mark.timeout(300)
 def test_ac01_ac02_la_suite_de_node_pasa():
     res = subprocess.run(
-        [NODE, "--test", str(NODE_SUITE)], cwd=ENGINE_ROOT, capture_output=True, text=True, timeout=300
+        [NODE, "--test", str(NODE_SUITE)], check=False, cwd=ENGINE_ROOT, capture_output=True, text=True, timeout=300
     )
     assert res.returncode == 0, res.stdout[-4000:] + res.stderr[-2000:]
 
@@ -92,6 +95,7 @@ def test_ac04_sin_playwright_sale_con_codigo_2_sin_instalar_nada(tmp_path: Path)
     page.write_text("<!doctype html><title>p</title><p>Hola</p>", encoding="utf-8")
     res = subprocess.run(
         [NODE, str(SCRIPT), str(page), "--out", str(tmp_path / "out")],
+        check=False,
         cwd=tmp_path,
         capture_output=True,
         text=True,

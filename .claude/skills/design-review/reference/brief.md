@@ -75,8 +75,17 @@ la acción es `clic`, `foco` o `encima`, y el elemento, un selector CSS que est�
 `verify --brief` captura la pantalla a 1440 y 390 después de cada una y le pasa las reglas en ese
 estado; lo que solo aparece entonces es un hallazgo marcado con la interacción. La lista completa
 lleva un punto por cada una (I-01…, criterio 6), que el revisor juzga sobre sus capturas. Si el
-elemento no está, el informe dice «interacción no encontrada» y no hay captura. `checklist.mjs check`
-avisa de más de 3 interacciones, de una acción desconocida o de una sin elemento.
+elemento no se ve en ningún ancho, el informe dice «interacción no encontrada» y no hay captura.
+`checklist.mjs check` avisa de más de 3 interacciones, de una acción desconocida o de una sin elemento.
+
+## Marcas pedidas (opcional, UC-14102)
+
+`verify` cuenta en cada pantalla las marcas de [defaults.md](defaults.md) («Lo que se rehúsa»), y con
+3 o más avisa de una pantalla de plantilla. Si el producto pide una de esas soluciones (la marca usa
+Fraunces, el cartel del evento encadena datos con puntos medios), el brief lo dice en «## Marcas
+pedidas», una fila por entrada con la frase que lo pide entre «»: esa marca sale como «pedida por el
+brief» y no cuenta. Lo que ya está en los tokens del sistema de diseño (una familia o los colores de
+la marca) se reconoce solo.
 
 ## Plantilla
 
@@ -112,6 +121,12 @@ N. Estados: vacío ({cuándo}), carga ({dónde}) y error ({cuál}), **en su siti
 
 ## Marca y sistema
 {Sistema de diseño y tokens, o «sin sistema: la dirección decide».}
+
+## Marcas pedidas
+{Opcional. Quítala si el producto no pide nada de «Lo que se rehúsa».}
+| Entrada | Frase que lo pide |
+|---|---|
+| {R-NN de defaults.md} | «{frase literal del brief o de la marca}» |
 
 ## Restricciones técnicas
 - Stack: {…}

@@ -26,7 +26,9 @@ Lo que más puntos movió en la prueba fue una medición, no una opinión. Antes
   que ser más alta que el iframe, porque Chrome no pinta lo que queda fuera.
 - **Contraste WCAG** de los pares reales: cuerpo, secundario, placeholder, chips, botones y texto
   sobre fondos de estado.
-- **Tells:** se recorre [defaults.md](defaults.md) en el código y se cita la línea de cada uno.
+- **Tells:** `verify` ya cuenta los que se miden (`marcas`, con su R-NN y aviso de plantilla a partir
+  de 3; UC-14102). El revisor recorre [defaults.md](defaults.md) para los de `sin_detector` y cita la
+  línea de cada uno. Lo que el brief pide (`pedidas`) no cuenta.
 
 ## Los 8 criterios
 
@@ -38,8 +40,9 @@ puntos: ver «Veredicto».
    es un defecto de este criterio.**
 2. **Jerarquía.** ¿Responde en segundos a las tres preguntas del brief? (En Persuade: en menos de un
    minuto.) ¿La densidad es la adecuada para la superficie?
-3. **Tells.** Cuántos de [defaults.md](defaults.md) aparecen sin que el brief los justifique: 5 si no
-   hay ninguno, 0 si hay cinco o más.
+3. **Tells.** Cuántos de [defaults.md](defaults.md) aparecen sin que el brief los justifique (las
+   `marcas` de `verify` más los que el revisor ve de `sin_detector`): 5 si no hay ninguno, 0 si hay
+   cinco o más.
 4. **Tipografía.** Elección deliberada, escala clara, medida de línea, `tabular-nums` en cifras y sin
    mayúsculas innecesarias.
 5. **Color.** Paleta comprometida y coherente, un color por significado, neutros entonados y contraste

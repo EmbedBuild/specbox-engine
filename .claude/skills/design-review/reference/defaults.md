@@ -1,6 +1,6 @@
 # Lo que se rehúsa salvo que el brief lo pida
 
-**Versión 2**, del 2026-12-02. Cada cambio sube la versión y deja su fila en el
+**Versión 3**, del 2026-12-02. Cada cambio sube la versión y deja su fila en el
 [historial](#historial), con la fecha y el motivo.
 
 Estos son los defaults de la UI generada por modelos en 2026: aparecen sea cual sea el producto. No
@@ -81,10 +81,14 @@ la prueba comparativa de SpecBox (`doc/research/design-review-benchmark/` del en
 ## Cómo se aplica
 
 1. En la **dirección**: la pasada 2 de [direction.md](direction.md) recorre esta lista contra el plan.
-2. En la **verificación**: el criterio 3 de [rubric.md](rubric.md) cuenta los que aparecen, con su
-   línea, y descuenta según cuántos haya.
-3. Un detector por patrones ayuda, pero **no decide**: el texto del propio brief («ESBK 2026 ·
-   Navarra I») no es un tell aunque lleve puntos medios. Cada hallazgo se comprueba en el código.
+2. En la **verificación**: `verify` cuenta las marcas de esta lista que se ven en la pantalla
+   (`scripts/tells.mjs`, por su identificador) y, con 3 o más, avisa de una pantalla de plantilla. Lo
+   que el brief pide en «## Marcas pedidas», o lo que ya está en los tokens del sistema de diseño, sale
+   como «pedida por el brief» y no cuenta: el texto del propio brief («ESBK 2026 · Navarra I») no es un
+   tell aunque lleve puntos medios. Las entradas sin detector (R-05, R-13, R-15, R-21 y R-31) las mira
+   el revisor.
+3. El criterio 3 de [rubric.md](rubric.md) parte de esa cuenta y descuenta según cuántas haya. El
+   detector **no decide** el veredicto: cada marca se comprueba en la captura y en el código.
 
 ## Cómo se cambia
 
@@ -101,3 +105,4 @@ la prueba comparativa de SpecBox (`doc/research/design-review-benchmark/` del en
 |---|---|---|---|
 | 1 | 2026-10-10 | Primera lista: 32 entradas en seis grupos (UC-9003). | Recoger los defaults de la UI hecha con modelos que señalan las cinco fuentes y que se vieron en la prueba UC-9001. |
 | 2 | 2026-12-02 | Versión, identificador, fecha y fuente en cada entrada, e historial (UC-14101). Ninguna entrada cambia. | Que la lista no se quede vieja: saber desde cuándo está cada entrada y de dónde sale permite revisarla y quitar lo que deje de ser un default. |
+| 3 | 2026-12-02 | «Cómo se aplica»: `verify` cuenta las marcas por pantalla, con aviso a partir de 3 y las pedidas por el brief aparte (UC-14102). Ninguna entrada cambia. | Contar las marcas de una pantalla en vez de vetarlas una a una: una sola puede ser una decisión; tres o más juntas son la plantilla. |

@@ -29,6 +29,15 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   busca en cada ancho: un menú que solo se ve en móvil se mide a 390, y `sin_medir` dice en qué ancho
   no estaba. Si no se ve en ninguno, «interacción no encontrada» y ninguna captura; si la interacción
   lleva a otra página, ese ancho no se mide («la interacción lleva a otra página»).
+- **Marcas de «Lo que se rehúsa» (UC-14102):** `marcas` en el informe cuenta las entradas de
+  [defaults.md](defaults.md) que se ven en la pantalla (`scripts/tells.mjs`: paleta, tipografía,
+  estructura, superficies, texto y movimiento), con el número, cuáles son (`lista`, con su R-NN) y,
+  con 3 o más, `aviso` de pantalla de plantilla. Las reglas que ya se miden (eyebrow, texto con
+  degradado, borde lateral, emoji, `transition: all`, bucles sin movimiento reducido) cuentan como su
+  marca. Lo que pide el brief («## Marcas pedidas», ver [brief.md](brief.md)) o los tokens del sistema
+  de diseño (`--tokens`, o donde los buscan los ganchos del engine) va en `pedidas` como «pedida por el
+  brief» y no cuenta. `sin_detector` dice qué entradas no se miden: las mira el revisor. Las marcas no
+  cambian el veredicto.
 - **Destino:** la URL de la pantalla con el servidor de desarrollo levantado (el `webServer` o la
   `baseURL` de `playwright.config`), o el fichero HTML del candidato. Con un fichero, cada hallazgo
   lleva la línea donde está el elemento.
@@ -185,6 +194,7 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 - Peor caso, textos al doble: nada nuevo | a {ancho}: N elementos sobresalen · N textos cortados
 - Peor caso, listas por tres: nada nuevo | a {ancho}: desborda · N elementos sobresalen
 - Accesibilidad: sin medir | N reglas con fallos (los graves y críticos ya están en los hallazgos)
+- Marcas de «Lo que se rehúsa»: N (R-NN: detalle; …) | pantalla de plantilla: N marcas · pedidas por el brief: R-NN («frase»)
 
 ## Interacciones
 | Punto | Interacción | Acción y elemento | Capturas | Hallazgos nuevos |

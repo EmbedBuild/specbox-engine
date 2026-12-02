@@ -5,6 +5,12 @@
 //   node verify.mjs <fichero.html | URL> --out <dir> [--name <pantalla>] [--widths 1440,1024,768,390,320]
 //                   [--previous <verify.json>] [--sources <brief.md,prd.md>] [--format png|jpeg]
 //                   [--playwright <ruta>] [--axe <ruta de axe-core> | --no-axe]
+//                   [--brief <brief.md>] [--tokens <design-system.tokens.json>]
+//
+// Marcas de «Lo que se rehúsa» (UC-14102): `marcas` cuenta las de reference/defaults.md que se ven en
+// la pantalla (tells.mjs), con aviso de pantalla de plantilla a partir de 3. Las que pide el brief
+// (sección «Marcas pedidas») o el sistema de diseño (sus tokens; por defecto, donde los buscan los
+// ganchos del engine) van aparte como «pedida por el brief» y no cuentan. No cambian el veredicto.
 //
 // Accesibilidad (UC-13403): con axe-core en el proyecto (o --axe <ruta>), sus fallos a 1440 y
 // 390 van a `accesibilidad`; los graves y críticos, además, a los hallazgos (regla `accesibilidad`, el
@@ -34,6 +40,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { MAX_INTERACTIONS, briefInteractions } from './checklist.mjs';
+import { collectSignals, countMarks, detectMarks, marksFromFindings, readSystem, requestedMarks } from './tells.mjs';
 
 export const RULES = [
   'desbordamiento', 'texto-degradado', 'borde-lateral', 'eyebrow', 'transition-all',
@@ -544,9 +551,11 @@ export async function launch(pw) {
 
 const findingKey = (f) => `${f.regla}|${f.selector}${['estados-controles', 'accesibilidad'].includes(f.regla) ? `|${f.detalle}` : ''}`;
 
-export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe, brief, interactions }) {
+export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe, brief, interactions, tokens }) {
   // UC-13404: las interacciones vienen dadas o del brief (sección «Interacciones»).
-  interactions = interactions ?? (brief && existsSync(brief) ? briefInteractions(readFileSync(brief, 'utf8')) : []);
+  const briefText = brief && existsSync(brief) ? readFileSync(brief, 'utf8') : '';
+  interactions = interactions ?? briefInteractions(briefText);
+  let signals = null;
   const started = Date.now();
   const pw = loadPlaywright(playwright);
   if (!pw) {
@@ -593,6 +602,8 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       // Las reglas, antes de la captura: tras una captura de página completa el navegador deja de
       // emular el táctil (pointer: coarse) y un botón que crece en táctil se mediría pequeño.
       const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: i === 0 });
+      // Las marcas de «Lo que se rehúsa» (UC-14102), una vez por pantalla, en el primer ancho.
+      if (i === 0) signals = await page.evaluate(collectSignals).catch(() => null);
       // La accesibilidad, también antes de la captura (táctil aún emulado). axe no cambia lo que se ve.
       let axeFindings = [];
       if (axeAt.includes(w) && !axeError) {
@@ -750,6 +761,14 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
   for (const f of report.hallazgos) {
     if (sourceLines && f.regla !== 'desbordamiento') f.linea = findSourceLine(sourceLines, f);
   }
+  // Marcas de «Lo que se rehúsa» (UC-14102): las de las señales y las de las reglas que ya se miden.
+  // Las que pide el brief o el sistema de diseño van aparte y no cuentan; con 3 o más, aviso.
+  report.marcas = countMarks({
+    marks: [...detectMarks(signals), ...marksFromFindings(report.hallazgos)],
+    requested: requestedMarks(briefText),
+    system: readSystem(process.cwd(), tokens),
+  });
+  if (!signals) report.marcas.sin_senales = 'no se pudieron leer las señales de la página: solo cuentan las reglas medidas';
   if (previous) {
     const prev = JSON.parse(readFileSync(previous, 'utf8'));
     const sourcesText = sources.filter((s) => existsSync(s)).map((s) => readFileSync(s, 'utf8')).join('\n');
@@ -766,6 +785,7 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       Object.entries(report.peor_caso?.[k] || {}).filter(([, d]) => hasNew(d)).map(([w]) => Number(w))])),
     omitidos: report.omitidos,
     dato_sin_fuente: report.dato_sin_fuente ? report.dato_sin_fuente.length : undefined,
+    marcas: report.marcas.total,
   };
   report.duracion_ms = Date.now() - started;
   writeFileSync(join(out, `${name}-verify.json`), JSON.stringify(report, null, 2));
@@ -788,6 +808,7 @@ function parseArgs(argv) {
     else if (a === '--axe') args.axe = next();
     else if (a === '--no-axe') args.axe = false;
     else if (a === '--brief') args.brief = next();
+    else if (a === '--tokens') args.tokens = next();
     else rest.push(a);
   }
   args.target = rest[0];
@@ -797,7 +818,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.target || !args.out) {
-    console.error('Uso: node verify.mjs <fichero.html | URL> --out <dir> [--name pantalla] [--widths 1440,1024,768,390,320] [--previous verify.json] [--sources brief.md,prd.md] [--format png|jpeg]');
+    console.error('Uso: node verify.mjs <fichero.html | URL> --out <dir> [--name pantalla] [--widths 1440,1024,768,390,320] [--previous verify.json] [--sources brief.md,prd.md] [--format png|jpeg] [--brief brief.md] [--tokens design-system.tokens.json]');
     process.exit(1);
   }
   if (!isAbsolute(args.out)) args.out = resolve(args.out);
@@ -839,6 +860,10 @@ async function main() {
       lines.push(`  accesibilidad (${r.accesibilidad.herramienta} a ${r.accesibilidad.anchos.join(' y ')} px): ${r.accesibilidad.fallos.length} reglas con fallos, ${graves.length} graves o críticas${graves.length ? ` (${graves.map((f) => f.regla).join(', ')})` : ''}`);
     } else if (r.accesibilidad) lines.push(`  ${r.accesibilidad.motivo}`);
     if (r.dato_sin_fuente && r.dato_sin_fuente.length) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.join(', ')}`);
+    const mk = r.marcas;
+    lines.push(`  marcas de «Lo que se rehúsa»: ${mk.total}${mk.lista.length ? ` (${mk.lista.map((m) => `${m.id}: ${m.detalle}`).join('; ')})` : ''}`);
+    if (mk.aviso) lines.push(`  aviso: ${mk.aviso}`);
+    for (const p of mk.pedidas) lines.push(`  ${p.id} ${p.motivo} (${p.fuente}: «${p.frase}»), no cuenta`);
     lines.push(`  informe: ${join(args.out, `${args.name || 'pantalla'}-verify.json`)}`);
     console.log(lines.join('\n'));
   } catch (e) {

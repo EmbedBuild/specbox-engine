@@ -18,6 +18,7 @@ este texto: si cambia, hay que volver a medir al revisor.
 | `{lista}` | `<dir>/{pantalla}-lista.json`, de `scripts/checklist.mjs list <brief> --platform web\|flutter` | `lista.json` |
 | `{rubrica}`, `{defaults}`, `{superficies}` | `<skill>/reference/rubric.md`, `defaults.md` y `surfaces.md` | `rubric.md`, `defaults.md` y `surfaces.md` |
 | `{captura_ancha}`, `{captura_estrecha}` | `<dir>/{pantalla}-1440.png` y `<dir>/{pantalla}-390.png` | `pantalla-1440.jpg` y `pantalla-390.jpg` |
+| `{capturas_interaccion}` | Una línea por interacción del brief con su punto, su nombre y sus capturas, de `interacciones` en el verify.json: «I-01 · Abrir el menú: `<dir>/{pantalla}-1440-i01.png` y `<dir>/{pantalla}-390-i01.png`» (UC-13404); sin interacciones, «sin interacciones» | `sin interacciones` |
 | `{mediciones}` | `<dir>/{pantalla}-verify.json` | `pantalla-verify.json` |
 | `{codigo}` | las rutas del código de la pantalla | `pantalla.html` |
 
@@ -29,7 +30,9 @@ Lee, en este orden:
 2. La lista de comprobación de la pantalla: {lista}. Son los puntos de su brief y los fijos de su
    plataforma.
 3. La rúbrica: {rubrica}, con {defaults} y {superficies}.
-4. Las capturas: {captura_ancha} y {captura_estrecha}. Míralas enteras.
+4. Las capturas: {captura_ancha} y {captura_estrecha}. Míralas enteras. Las de después de cada
+   interacción del brief, con su nombre: {capturas_interaccion}. Cada punto I-xx se juzga en las
+   capturas de su interacción.
 5. Las mediciones y los hallazgos: {mediciones}.
 6. El código de la pantalla: {codigo}.
 

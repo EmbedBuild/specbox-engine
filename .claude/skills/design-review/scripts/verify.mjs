@@ -33,6 +33,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { MAX_INTERACTIONS, briefInteractions } from './checklist.mjs';
+
 export const RULES = [
   'desbordamiento', 'texto-degradado', 'borde-lateral', 'eyebrow', 'transition-all',
   'emoji-icono', 'contraste', 'area-pulsacion', 'cifras-tabulares', 'estados-controles',
@@ -542,7 +544,9 @@ export async function launch(pw) {
 
 const findingKey = (f) => `${f.regla}|${f.selector}${['estados-controles', 'accesibilidad'].includes(f.regla) ? `|${f.detalle}` : ''}`;
 
-export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe }) {
+export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe, brief, interactions }) {
+  // UC-13404: las interacciones vienen dadas o del brief (sección «Interacciones»).
+  interactions = interactions ?? (brief && existsSync(brief) ? briefInteractions(readFileSync(brief, 'utf8')) : []);
   const started = Date.now();
   const pw = loadPlaywright(playwright);
   if (!pw) {
@@ -618,7 +622,11 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     } else if (axeTool) {
       report.accesibilidad = { medida: true, herramienta: `axe-core ${axeTool.version}`.trim(), anchos: axeAt, fallos: mergeAxe(axeByWidth) };
     } else {
-      report.accesibilidad = { medida: false, motivo: typeof axe === 'string' ? `accesibilidad sin medir: no está axe-core en ${axe}` : AXE_UNMEASURED };
+      report.accesibilidad = {
+        medida: false,
+        motivo: axe === false ? 'accesibilidad sin medir: se pidió --no-axe'
+          : typeof axe === 'string' && axe ? `accesibilidad sin medir: no está axe-core en ${axe}` : AXE_UNMEASURED,
+      };
     }
     // Movimiento: la misma página cargada con prefers-reduced-motion: reduce, recién cargada.
     const still = await browser.newPage({ viewport: { width: widths[0], height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
@@ -656,6 +664,65 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
         const m = await page.evaluate(measure, w);
         await page.close();
         report.peor_caso[kind][w] = { tocados, ...newIn(report.anchos[w], m) };
+      }
+    }
+    // Interacciones del brief (UC-13404): a los anchos del revisor (1440 y 390), la pantalla después
+    // de cada interacción, con sus reglas. Lo que solo aparece entonces es un hallazgo de la pantalla,
+    // marcado con la interacción; una interacción cuyo elemento no está no lleva captura.
+    if (interactions.length) {
+      const baseKeys = new Set(report.hallazgos.map(findingKey));
+      const seen = new Map();
+      report.interacciones = [];
+      for (const x of interactions.slice(0, MAX_INTERACTIONS)) {
+        const item = { id: x.id, nombre: x.nombre, accion: x.accion, selector: x.selector, encontrada: true, capturas: {}, hallazgos_nuevos: 0 };
+        for (const w of axeWidths(widths)) {
+          const touch = w <= 480 ? { isMobile: true, hasTouch: true } : {};
+          const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch });
+          await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+          await page.evaluate(settle);
+          const handle = x.selector ? await page.$(x.selector).catch(() => null) : null;
+          let done = false;
+          if (handle) {
+            try {
+              if (x.accion === 'clic') await handle.click({ timeout: 3000 });
+              else if (x.accion === 'encima') await handle.hover({ timeout: 3000 });
+              else await handle.focus();
+              done = true;
+            } catch { /* no se pudo: se trata como no encontrada */ }
+          }
+          if (!done) {
+            await page.close();
+            Object.assign(item, { encontrada: false, motivo: 'interacción no encontrada', capturas: {} });
+            break;
+          }
+          // Sin recorrer la página (cerraría un menú abierto): solo se espera a las animaciones finitas.
+          await page.evaluate(async () => {
+            const fin = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+            await Promise.race([Promise.all(fin.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 2000))]);
+            await new Promise((r) => setTimeout(r, 150));
+          });
+          const m = await page.evaluate(measure, w);
+          const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: false });
+          const shot = `${name}-${w}-${x.id.toLowerCase().replace('-', '')}.${jpeg ? 'jpg' : 'png'}`;
+          await page.screenshot({ path: join(out, shot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
+          await page.close();
+          item.capturas[w] = shot;
+          const found = [
+            ...(m.desborda && !report.anchos[w]?.desborda
+              ? [{ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: `tras «${x.nombre}» el documento mide ${m.scrollWidth} px en una ventana de ${w}`, sobresalen: m.sobresalen }]
+              : []),
+            ...res.hallazgos.filter((f) => !baseKeys.has(findingKey(f))),
+          ];
+          for (const f of found) {
+            const key = `${findingKey(f)}|${x.id}`;
+            if (seen.has(key)) { const g = seen.get(key); g.anchos = [...new Set([...(g.anchos || [g.ancho]), w])]; continue; }
+            const g = { ...f, interaccion: x.id };
+            seen.set(key, g);
+            report.hallazgos.push(g);
+            item.hallazgos_nuevos++;
+          }
+        }
+        report.interacciones.push(item);
       }
     }
   } finally {
@@ -701,6 +768,7 @@ function parseArgs(argv) {
     else if (a === '--playwright') args.playwright = next();
     else if (a === '--axe') args.axe = next();
     else if (a === '--no-axe') args.axe = false;
+    else if (a === '--brief') args.brief = next();
     else rest.push(a);
   }
   args.target = rest[0];
@@ -743,6 +811,9 @@ async function main() {
       }
     }
     if (r.peor_caso && !worst) lines.push(`  peor caso a ${r.peor_caso.anchos.join(' y ')} px: nada nuevo`);
+    for (const x of r.interacciones || []) {
+      lines.push(`  interacción ${x.id} «${x.nombre}» (${x.accion} en ${x.selector}): ${x.encontrada ? `${x.hallazgos_nuevos} hallazgos nuevos · ${Object.values(x.capturas).join(', ')}` : x.motivo}`);
+    }
     if (r.accesibilidad?.medida) {
       const graves = r.accesibilidad.fallos.filter((f) => AXE_SERIOUS.includes(f.impacto));
       lines.push(`  accesibilidad (${r.accesibilidad.herramienta} a ${r.accesibilidad.anchos.join(' y ')} px): ${r.accesibilidad.fallos.length} reglas con fallos, ${graves.length} graves o críticas${graves.length ? ` (${graves.map((f) => f.regla).join(', ')})` : ''}`);

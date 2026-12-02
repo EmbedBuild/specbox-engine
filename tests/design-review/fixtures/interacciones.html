@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo falla al abrir el menú</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  .abrir { min-width: 44px; min-height: 44px; border: 1px solid #555; background: #fff; }
+  .abrir:active { background: #eee; }
+  .abrir:focus-visible, .buscar:focus-visible { outline: 2px solid #1a1a1a; }
+  .abrir:disabled { opacity: .5; }
+  .buscar { height: 44px; box-sizing: border-box; }
+  /* El panel está oculto; al abrirlo, su contenido mide 500 px: cabe a 1440 y no a 390. */
+  .panel { display: none; }
+  .panel.abierto { display: block; }
+  .panel .ancho { min-width: 500px; padding: 8px; border: 1px solid #d0d0d0; }
+</style>
+</head>
+<body>
+<main>
+  <button class="abrir" type="button">Abrir el menú</button>
+  <label>Buscar <input class="buscar" type="search"></label>
+  <div class="panel"><div class="ancho">Opciones del menú, en una fila de 500 px</div></div>
+</main>
+<script>
+  document.querySelector('.abrir').addEventListener('click', () => document.querySelector('.panel').classList.add('abierto'));
+</script>
+</body>
+</html>

@@ -285,8 +285,9 @@ test('UC-13403 AC-02: los fallos graves y críticos entran en los hallazgos medi
 test('UC-13403 AC-03: sin axe-core, «accesibilidad sin medir» y la verificación termina igual', needsPlaywright, () => {
   const out = mkdtempSync(join(tmpdir(), 'verify-'));
   try {
-    const res = spawnSync(process.execPath, [script, join(fixtures, 'limpia.html'), '--out', out, '--name', 'sin', '--no-axe',
-      '--playwright', process.env.SPECBOX_PLAYWRIGHT || ''], { encoding: 'utf8' });
+    // Ausencia real: se lanza desde una carpeta sin node_modules y sin --axe ni --no-axe.
+    const res = spawnSync(process.execPath, [script, join(fixtures, 'limpia.html'), '--out', out, '--name', 'sin',
+      '--playwright', process.env.SPECBOX_PLAYWRIGHT || ''], { encoding: 'utf8', cwd: out });
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /accesibilidad sin medir/);
     const r = JSON.parse(readFileSync(join(out, 'sin-verify.json'), 'utf8'));
@@ -297,6 +298,54 @@ test('UC-13403 AC-03: sin axe-core, «accesibilidad sin medir» y la verificaci�
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+// UC-13404 · capturas tras interactuar.
+test('UC-13404 AC-01 y AC-03: una captura tras cada interacción con sus reglas, y la que no encuentra su elemento, sin captura', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const brief = join(out, 'brief.md');
+    writeFileSync(brief, [
+      '# Brief: menú', '', '## Interacciones', '',
+      '| Interacción | Acción | Elemento |', '|---|---|---|',
+      '| Abrir el menú | clic | `button.abrir` |',
+      '| Foco en el buscador | foco | `input.buscar` |',
+      '| Abrir la ayuda | clic | `button.ayuda` |', '',
+    ].join('\n'));
+    const res = spawnSync(process.execPath, [script, join(fixtures, 'interacciones.html'), '--out', out, '--name', 'menu',
+      '--widths', '1440,390', '--brief', brief, '--no-axe', '--playwright', process.env.SPECBOX_PLAYWRIGHT || ''], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    const r = JSON.parse(readFileSync(join(out, 'menu-verify.json'), 'utf8'));
+    // En reposo no desborda.
+    assert.equal(r.anchos[390].desborda, false);
+    const [menu, foco, ayuda] = r.interacciones;
+    // AC-01: captura a 1440 y 390 tras abrir el menú, y su desbordamiento a 390 es un hallazgo de esa interacción.
+    assert.equal(menu.encontrada, true);
+    assert.deepEqual(menu.capturas, { 1440: 'menu-1440-i01.png', 390: 'menu-390-i01.png' });
+    for (const f of Object.values(menu.capturas)) assert.ok(existsSync(join(out, f)), f);
+    const desb = r.hallazgos.filter((f) => f.regla === 'desbordamiento');
+    assert.deepEqual(desb.map((f) => [f.interaccion, f.ancho]), [['I-01', 390]]);
+    assert.equal(menu.hallazgos_nuevos, 1);
+    assert.equal(foco.encontrada, true);
+    assert.equal(Object.keys(foco.capturas).length, 2);
+    // AC-03: el elemento no está: «interacción no encontrada», sin captura.
+    assert.equal(ayuda.encontrada, false);
+    assert.equal(ayuda.motivo, 'interacción no encontrada');
+    assert.deepEqual(ayuda.capturas, {});
+    assert.ok(!existsSync(join(out, 'menu-1440-i03.png')));
+    assert.match(res.stdout, /interacción I-03 «Abrir la ayuda» \(clic en button\.ayuda\): interacción no encontrada/);
+    // Con --no-axe el motivo lo dice (aviso del evaluador de UC-13403).
+    assert.equal(r.accesibilidad.motivo, 'accesibilidad sin medir: se pidió --no-axe');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13404 AC-02: el encargo del revisor le pasa las capturas de cada interacción', () => {
+  const brief = readFileSync(join(repoRoot, '.claude/skills/design-review/reference/reviewer-brief.md'), 'utf8');
+  const encargo = /<!-- encargo:inicio -->([\s\S]*?)<!-- encargo:fin -->/.exec(brief)[1];
+  assert.match(encargo, /\{capturas_interaccion\}/);
+  assert.match(encargo, /I-xx/);
 });
 
 test('UC-13401 (aviso del evaluador): con un primer ancho estrecho el zoom va al ancho mayor, y sin ninguno de 768 se dice', needsPlaywright, async () => {

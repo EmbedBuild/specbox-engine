@@ -130,7 +130,9 @@ export const CASE_PATHS = {
  */
 export async function measureRules(dir, { playwright, selector } = {}) {
   const verifyMod = await import('../../../.claude/skills/design-review/scripts/verify.mjs');
-  const report = await verifyMod.verify({ target: join(dir, 'pantalla.html'), out: dir, name: 'pantalla', format: 'jpeg', playwright });
+  // Los dos anchos de las mediciones anteriores: así siguen siendo comparables (UC-13401 subió los
+  // anchos por defecto a cinco; el conjunto congela sus pantallas a 1440 y 390).
+  const report = await verifyMod.verify({ target: join(dir, 'pantalla.html'), out: dir, name: 'pantalla', format: 'jpeg', widths: [1440, 390], playwright });
   // La ruta absoluta del caso no le dice nada al revisor y sí dice dónde se midió: fuera.
   report.objetivo = 'pantalla.html';
   writeFileSync(join(dir, 'pantalla-verify.json'), JSON.stringify(report, null, 2));

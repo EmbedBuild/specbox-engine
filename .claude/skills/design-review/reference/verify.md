@@ -28,15 +28,25 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
 - **Pantalla quieta:** antes de medir recorre la página (para que aparezca lo que entra al hacer
   scroll) y espera a las fuentes y al final de las animaciones, como mucho 5 s. Así la captura no
   sale a mitad de una animación de carga.
-- **Salida:** `{pantalla}-1440.jpg`, `{pantalla}-390.jpg` (página completa; sin `--format jpeg`,
-  PNG) y `{pantalla}-verify.json`. Se versionan con la pantalla para que la PR y la evidencia de los
-  AC puedan enlazarlas. Tarda segundos por pantalla.
-- **Móvil de verdad:** el ancho de 390 se mide como un móvil táctil (`pointer: coarse`), así que
-  cuentan las reglas que la página pone para pantallas táctiles.
+- **Anchos (UC-13401):** 1440, 1024, 768, 390 y 320 px. `--widths` los sustituye (por ejemplo
+  `--widths 1440,390`) y el informe registra los usados en `anchos_usados`. El revisor recibe las
+  capturas de 1440 y 390; los demás anchos son para las reglas.
+- **Salida:** `{pantalla}-{ancho}.jpg` por cada ancho (página completa; sin `--format jpeg`, PNG),
+  `{pantalla}-1440-zoom200.jpg` y `{pantalla}-verify.json`. Se versionan con la pantalla para que la PR
+  y la evidencia de los AC puedan enlazarlas. Tarda unos 15 s por pantalla.
+- **Móvil de verdad:** los anchos de 480 px o menos (390 y 320) se miden como un móvil táctil
+  (`pointer: coarse`), así que cuentan las reglas que la página pone para pantallas táctiles.
+- **Zoom al 200 %:** el primer ancho se mide además como lo deja el zoom del navegador (la ventana de
+  1440 queda en 720 px CSS con densidad 2). Lo que solo entonces desborda o corta un texto (overflow
+  oculto, puntos suspensivos o `line-clamp`) va aparte, en `zoom`, con su captura. No entra en los
+  hallazgos ni cambia el veredicto: es un aviso de accesibilidad (WCAG 1.4.4).
 - **Código de salida:** `0` informe escrito; `2` el proyecto no tiene Playwright; `1` error. Con `2`
   se sigue sin capturas: el revisor trabaja sobre el código y la revisión dice que no hubo medición.
 
-Qué mide en los dos anchos:
+`resumen.por_ancho` cuenta los hallazgos de cada regla en cada ancho (un hallazgo visto en varios
+anchos cuenta en cada uno).
+
+Qué mide en cada ancho:
 
 | Regla | Qué detecta |
 |---|---|
@@ -47,7 +57,7 @@ Qué mide en los dos anchos:
 | `transition-all` | `transition-property: all` |
 | `emoji-icono` | Pictogramas Unicode como icono de un botón, un enlace o un icono |
 | `contraste` | Texto por debajo de 4,5:1, o de 3:1 si es grande, contra su fondo efectivo |
-| `area-pulsacion` | A 390 px (táctil), controles de menos de 44 px, salvo enlaces dentro de un texto |
+| `area-pulsacion` | A 390 y 320 px (táctil), controles de menos de 44 px, salvo enlaces dentro de un texto |
 | `cifras-tabulares` | Cifras que se comparan (en una tabla o repetidas con la misma forma) sin `tabular-nums` |
 | `estados-controles` | Hojas de estilo sin `:active`, `:focus-visible` o `:disabled` para los controles que hay |
 | `movimiento-reducido` | Animaciones que siguen activas al cargar con `prefers-reduced-motion: reduce` |

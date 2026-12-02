@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo desborda a 320</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  /* 350 px de ancho mínimo: cabe a 390 (390 − 32 de relleno = 358) y no a 320. */
+  .tarjeta { min-width: 350px; box-sizing: border-box; padding: 12px; border: 1px solid #d0d0d0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Resumen</h1>
+  <div class="tarjeta">Tarjeta con un ancho mínimo de 350 px</div>
+</main>
+</body>
+</html>

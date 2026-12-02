@@ -10,9 +10,9 @@ El proceso condensa el de frontend-design (Anthropic) y el contrato de direcció
 (Paul Bakaus). Detalle de fuentes en [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 > **Condición del owner (UC-9001):** la dirección siempre va seguida de verificación (capturas reales
-> y revisión con [rubric.md](rubric.md)). Una dirección ambiciosa sin mirar el resultado es la
-> combinación más arriesgada: en la prueba, la dirección sin verificación rompió el móvil de una de las
-> dos pantallas; con verificación, quedó en la variante ganadora de las dos.
+> y revisión con [rubric.md](rubric.md)). Una dirección que se aleja de lo habitual, si nadie mira el
+> resultado, es la combinación más arriesgada: en la prueba, la dirección sin verificación rompió el
+> móvil de una de las dos pantallas; con verificación, quedó en la variante ganadora de las dos.
 
 ## Antes de empezar
 
@@ -38,8 +38,9 @@ Escríbelo corto, en este orden:
    `tabular-nums`.
 4. **Composición.** Un concepto en una frase y un wireframe ASCII del primer viewport a 1440 px y de
    cómo se reorganiza a 390 px. Indica la alineación.
-5. **Pieza propia.** Un solo elemento memorable con sentido en el dominio. Por ejemplo, una parrilla
-   donde cada marca es un participante pendiente o verificado. El resto, tranquilo.
+5. **Pieza propia.** Un solo elemento que sale del dominio y no tendría sentido en otro producto. Por
+   ejemplo, una parrilla donde cada marca es un participante pendiente o verificado. El resto,
+   tranquilo.
 6. **Principios.** De 2 a 4 reglas que hacen esta pantalla de este producto y no de otro.
 
 ## Pasada 2: revisión contra lo que saldría por defecto
@@ -85,3 +86,19 @@ Visual Direction (decided before designing; follow it instead of default pattern
 
 Con un Design System aplicado en Stitch, quita del bloque los colores, fuentes y radios: los pone
 Stitch desde el sistema.
+
+## Frases de gusto que se quitaron
+
+Una frase aspiracional que se repite en cada encargo empuja todos los diseños hacia el mismo aspecto:
+en el arnés de Anthropic, «the best designs are museum quality» en los criterios del evaluador llevó
+los diseños a una convergencia visual concreta. Es dirección encubierta. Esta guía y
+[rubric.md](rubric.md) piden decisiones que se comprueban, no adjetivos de gusto.
+
+La prueba `tests/design-review/vocabulario.test.mjs` del engine vigila una lista de esas frases en esta
+guía, la rúbrica, el encargo del revisor y las superficies: si una vuelve, falla. Esta tabla es lo
+único que puede nombrarlas.
+
+| Frase quitada | Dónde estaba | Qué dice ahora | Fecha |
+|---|---|---|---|
+| «memorable» | Pasada 1, pieza propia | «un solo elemento que sale del dominio y no tendría sentido en otro producto» | 2026-12-02 |
+| «ambiciosa» | Condición del owner | «una dirección que se aleja de lo habitual» | 2026-12-02 |

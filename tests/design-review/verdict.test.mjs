@@ -59,6 +59,26 @@ function review(over = {}, { observaciones = [], extra = '' } = {}) {
 const verdictOf = (md, verify = VERIFY) => computeVerdict({ lista: LISTA, revision: md, verify, codigo: CODE, brief: BRIEF });
 const point = (r, id) => r.puntos.find((p) => p.id === id);
 
+// UC-13403 AC-02 · los fallos graves de accesibilidad son un punto medido; sin medir, no aplica.
+test('UC-13403 AC-02: F-21 falla con un hallazgo de accesibilidad y no aplica si no se midió', () => {
+  const medido = {
+    ...VERIFY,
+    accesibilidad: { medida: true, herramienta: 'axe-core 4.13.0', anchos: [1440, 390], fallos: [] },
+    hallazgos: [...VERIFY.hallazgos, { regla: 'accesibilidad', selector: 'img.foto', detalle: 'image-alt (critical): Images must have alternative text', ancho: 1440 }],
+  };
+  const r = verdictOf(review(), medido);
+  assert.equal(point(r, 'F-21').estado, 'no cumple');
+  assert.equal(point(r, 'F-21').zona.valor, 'img.foto');
+  assert.notEqual(r.veredicto, 'Approve');
+  const limpio = verdictOf(review(), { ...VERIFY, accesibilidad: { medida: true, herramienta: 'axe-core 4.13.0', anchos: [1440, 390], fallos: [] } });
+  assert.equal(point(limpio, 'F-21').estado, 'cumple');
+  for (const sinMedir of [VERIFY, { ...VERIFY, accesibilidad: { medida: false, motivo: 'accesibilidad sin medir' } }]) {
+    const s = verdictOf(review(), sinMedir);
+    assert.equal(point(s, 'F-21').estado, 'no aplica');
+    assert.equal(point(s, 'F-21').motivo, 'accesibilidad sin medir');
+  }
+});
+
 // UC-13402 AC-03 · el peor caso y el zoom son avisos: con ellos el veredicto calculado es el mismo.
 test('UC-13402 AC-03: el veredicto calculado queda igual con el peor caso y el zoom en el informe', () => {
   const desborda = { desbordamiento: true, scrollWidth: 700, viewport: 320, sobresalen: [{ selector: 'ul.fila > li', right: 700 }], texto_cortado: [{ selector: 'span.etiqueta', texto: 'Reforma' }] };

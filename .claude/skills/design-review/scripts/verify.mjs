@@ -4,7 +4,11 @@
 // Uso:
 //   node verify.mjs <fichero.html | URL> --out <dir> [--name <pantalla>] [--widths 1440,1024,768,390,320]
 //                   [--previous <verify.json>] [--sources <brief.md,prd.md>] [--format png|jpeg]
-//                   [--playwright <ruta>]
+//                   [--playwright <ruta>] [--axe <ruta de axe-core> | --no-axe]
+//
+// Accesibilidad (UC-13403): con axe-core en el proyecto (o --axe <ruta>), sus fallos a 1440 y
+// 390 van a `accesibilidad`; los graves y críticos, además, a los hallazgos (regla `accesibilidad`, el
+// punto fijo F-21 de la rúbrica). Sin él: «accesibilidad sin medir», y el resto igual.
 //
 // No trae dependencias: usa el Playwright que el proyecto ya tiene para sus e2e (`playwright`,
 // `@playwright/test` o `playwright-core`). Prueba primero el Chrome del sistema y después el
@@ -32,8 +36,71 @@ import { pathToFileURL } from 'node:url';
 export const RULES = [
   'desbordamiento', 'texto-degradado', 'borde-lateral', 'eyebrow', 'transition-all',
   'emoji-icono', 'contraste', 'area-pulsacion', 'cifras-tabulares', 'estados-controles',
-  'movimiento-reducido',
+  'movimiento-reducido', 'accesibilidad',
 ];
+
+/** Impactos de axe-core que entran en los hallazgos (UC-13403); los demás solo van al informe. */
+export const AXE_SERIOUS = ['serious', 'critical'];
+export const AXE_UNMEASURED = 'accesibilidad sin medir: el proyecto no tiene axe-core (ni se pasó --axe)';
+
+/** Anchos de la herramienta de accesibilidad: 1440 y 390 si están; si no, el mayor y el menor. */
+export function axeWidths(widths) {
+  if (widths.includes(1440) && widths.includes(390)) return [1440, 390];
+  return [...new Set([Math.max(...widths), Math.min(...widths)])];
+}
+
+/**
+ * axe-core del proyecto, como Playwright (verify no instala nada): la ruta dada (`--axe`, fichero o
+ * carpeta del paquete), `axe-core` del proyecto o el que trae `@axe-core/playwright`.
+ * Devuelve {path, version} o null.
+ */
+export function loadAxe(explicit) {
+  const file = (p) => {
+    if (!p) return null;
+    const abs = resolve(p);
+    const js = abs.endsWith('.js') ? abs : join(abs, 'axe.min.js');
+    return existsSync(js) ? js : null;
+  };
+  const req = createRequire(join(process.cwd(), 'package.json'));
+  const tries = [
+    () => file(explicit),
+    () => req.resolve('axe-core/axe.min.js'),
+    () => createRequire(req.resolve('@axe-core/playwright/package.json')).resolve('axe-core/axe.min.js'),
+  ];
+  for (const t of tries) {
+    try {
+      const path = t();
+      if (!path) continue;
+      let version = '';
+      try { version = JSON.parse(readFileSync(join(path, '../package.json'), 'utf8')).version; } catch { /* sin versión */ }
+      return { path, version };
+    } catch { /* siguiente */ }
+  }
+  return null;
+}
+
+/** Los fallos de axe-core de una página (solo violaciones), con hasta 10 elementos por regla. */
+export async function runAxe(page, axePath) {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => {
+    const r = await window.axe.run(document, { resultTypes: ['violations'] });
+    return r.violations.map((v) => ({ regla: v.id, impacto: v.impact, ayuda: v.help, elementos: v.nodes.slice(0, 10).map((n) => n.target.join(' ')) }));
+  });
+}
+
+/** Une los fallos de varios anchos por regla, con los anchos donde aparecen. */
+export function mergeAxe(byWidth) {
+  const out = new Map();
+  for (const [w, fallos] of Object.entries(byWidth)) {
+    for (const f of fallos) {
+      const seen = out.get(f.regla) || { regla: f.regla, impacto: f.impacto, ayuda: f.ayuda, elementos: [], anchos: [] };
+      seen.elementos = [...new Set([...seen.elementos, ...f.elementos])];
+      seen.anchos = [...new Set([...seen.anchos, Number(w)])];
+      out.set(f.regla, seen);
+    }
+  }
+  return [...out.values()];
+}
 
 /** Anchos de la verificación web (UC-13401): el primero es el de escritorio, el que lleva el zoom. */
 export const DEFAULT_WIDTHS = [1440, 1024, 768, 390, 320];
@@ -75,9 +142,9 @@ export function hasNew(diff) {
   return Boolean(diff.desbordamiento || diff.sobresalen?.length || diff.texto_cortado?.length);
 }
 
-/** Anchos del peor caso (UC-13402): el de escritorio y el más estrecho. */
+/** Anchos del peor caso (UC-13402): el mayor (escritorio) y el más estrecho. */
 export function worstCaseWidths(widths) {
-  return [...new Set([widths[0], Math.min(...widths)])];
+  return [...new Set([Math.max(...widths), Math.min(...widths)])];
 }
 
 // ── Funciones puras (también las usan los tests) ─────────────────────────
@@ -415,6 +482,8 @@ function stress(kind) {
   }
   let n = 0;
   for (const list of document.querySelectorAll('ul, ol, tbody, dl, [role=list]')) {
+    // Los menús no son datos: no crecen con el uso.
+    if (list.closest('nav, [role=navigation], [role=menu], [role=menubar], [role=tablist]')) continue;
     const items = [...list.children].filter((c) => ['LI', 'TR', 'DT', 'DD'].includes(c.tagName) || c.getAttribute('role') === 'listitem');
     if (!items.length) continue;
     for (let k = 0; k < 2; k++) for (const it of items) list.appendChild(it.cloneNode(true));
@@ -468,9 +537,9 @@ export async function launch(pw) {
   throw last;
 }
 
-const findingKey = (f) => `${f.regla}|${f.selector}${f.regla === 'estados-controles' ? `|${f.detalle}` : ''}`;
+const findingKey = (f) => `${f.regla}|${f.selector}${['estados-controles', 'accesibilidad'].includes(f.regla) ? `|${f.detalle}` : ''}`;
 
-export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright }) {
+export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe }) {
   const started = Date.now();
   const pw = loadPlaywright(playwright);
   if (!pw) {
@@ -497,11 +566,16 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       else report.hallazgos.push(f);
     }
   };
+  // Accesibilidad (UC-13403): axe-core del proyecto a 1440 y 390; sin él, «accesibilidad sin medir».
+  const axeTool = axe === false ? null : loadAxe(axe);
+  const axeAt = axeTool ? axeWidths(widths) : [];
+  const axeByWidth = {};
   try {
     for (const [i, w] of widths.entries()) {
       // Por debajo de 480 px, un móvil táctil: pointer coarse y la etiqueta viewport de la página.
       const touch = w <= 480 ? { isMobile: true, hasTouch: true } : {};
-      const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch });
+      // bypassCSP: la herramienta de accesibilidad se inyecta como script, también en páginas con CSP.
+      const page = await browser.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, ...touch, ...(axeAt.includes(w) ? { bypassCSP: true } : {}) });
       await page.goto(url, { waitUntil: 'load', timeout: 60000 });
       await page.evaluate(settle);
       const medidas = await page.evaluate(measure, w);
@@ -518,8 +592,19 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       add(res.hallazgos, w);
       report.numeros = [...new Set([...(report.numeros || []), ...numbersIn(res.texto)])];
       for (const [regla, n] of Object.entries(res.omitidos)) report.omitidos = { ...report.omitidos, [regla]: Math.max(n, report.omitidos?.[regla] || 0) };
+      // Después de la captura, para que el script inyectado no toque lo que se ve.
+      if (axeAt.includes(w)) {
+        const fallos = await runAxe(page, axeTool.path);
+        axeByWidth[w] = fallos;
+        add(fallos.filter((f) => AXE_SERIOUS.includes(f.impacto)).flatMap((f) => f.elementos.map((selector) => ({
+          regla: 'accesibilidad', selector, detalle: `${f.regla} (${f.impacto}): ${f.ayuda}`, ancho: w,
+        }))), w);
+      }
       await page.close();
     }
+    report.accesibilidad = axeTool
+      ? { medida: true, herramienta: `axe-core ${axeTool.version}`.trim(), anchos: axeAt, fallos: mergeAxe(axeByWidth) }
+      : { medida: false, motivo: AXE_UNMEASURED };
     // Movimiento: la misma página cargada con prefers-reduced-motion: reduce, recién cargada.
     const still = await browser.newPage({ viewport: { width: widths[0], height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     await still.goto(url, { waitUntil: 'load', timeout: 60000 });
@@ -573,6 +658,9 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     desborda: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, m.desborda])),
     por_regla: Object.fromEntries(RULES.map((r) => [r, report.hallazgos.filter((f) => f.regla === r).length])),
     por_ancho: findingsByWidth(report.hallazgos, widths),
+    accesibilidad: report.accesibilidad?.medida
+      ? Object.fromEntries(['critical', 'serious', 'moderate', 'minor'].map((imp) => [imp, report.accesibilidad.fallos.filter((f) => f.impacto === imp).length]))
+      : 'sin medir',
     peor_caso: Object.fromEntries(['textos', 'listas'].map((k) => [k,
       Object.entries(report.peor_caso?.[k] || {}).filter(([, d]) => hasNew(d)).map(([w]) => Number(w))])),
     omitidos: report.omitidos,
@@ -596,6 +684,8 @@ function parseArgs(argv) {
     else if (a === '--sources') args.sources = next().split(',').filter(Boolean);
     else if (a === '--format') args.format = next();
     else if (a === '--playwright') args.playwright = next();
+    else if (a === '--axe') args.axe = next();
+    else if (a === '--no-axe') args.axe = false;
     else rest.push(a);
   }
   args.target = rest[0];
@@ -631,11 +721,17 @@ async function main() {
       d.texto_cortado?.length ? `${d.texto_cortado.length} textos cortados` : null].filter(Boolean).join(' · ') || 'nada nuevo';
     if (r.zoom?.omitido) lines.push(`  zoom 200 %: omitido, ${r.zoom.omitido}`);
     else if (r.zoom) lines.push(`  zoom 200 % a ${r.zoom.ancho} px (solo con zoom): ${describe(r.zoom)}`);
+    let worst = 0;
     for (const kind of ['textos', 'listas']) {
       for (const [w, d] of Object.entries(r.peor_caso?.[kind] || {})) {
-        if (hasNew(d)) lines.push(`  peor caso, ${kind === 'textos' ? 'textos al doble' : 'listas por tres'} a ${w} px (aviso): ${describe(d)}`);
+        if (hasNew(d)) { worst++; lines.push(`  peor caso, ${kind === 'textos' ? 'textos al doble' : 'listas por tres'} a ${w} px (aviso): ${describe(d)}`); }
       }
     }
+    if (r.peor_caso && !worst) lines.push(`  peor caso a ${r.peor_caso.anchos.join(' y ')} px: nada nuevo`);
+    if (r.accesibilidad?.medida) {
+      const graves = r.accesibilidad.fallos.filter((f) => AXE_SERIOUS.includes(f.impacto));
+      lines.push(`  accesibilidad (${r.accesibilidad.herramienta} a ${r.accesibilidad.anchos.join(' y ')} px): ${r.accesibilidad.fallos.length} reglas con fallos, ${graves.length} graves o críticas${graves.length ? ` (${graves.map((f) => f.regla).join(', ')})` : ''}`);
+    } else if (r.accesibilidad) lines.push(`  ${r.accesibilidad.motivo}`);
     if (r.dato_sin_fuente && r.dato_sin_fuente.length) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.join(', ')}`);
     lines.push(`  informe: ${join(args.out, `${args.name || 'pantalla'}-verify.json`)}`);
     console.log(lines.join('\n'));

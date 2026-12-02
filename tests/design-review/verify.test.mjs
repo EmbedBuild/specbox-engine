@@ -22,8 +22,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  AXE_UNMEASURED,
+  axeWidths,
   contrastRatio,
   DEFAULT_WIDTHS,
+  loadAxe,
+  mergeAxe,
   findSourceLine,
   findingsByWidth,
   hasEmoji,
@@ -41,6 +45,9 @@ const script = join(repoRoot, '.claude/skills/design-review/scripts/verify.mjs')
 const fixtures = join(repoRoot, 'tests/design-review/fixtures');
 const pw = loadPlaywright(process.env.SPECBOX_PLAYWRIGHT);
 const needsPlaywright = { skip: pw ? false : 'sin Playwright (SPECBOX_PLAYWRIGHT o el del proyecto)' };
+// UC-13403: axe-core de SPECBOX_AXE (ruta a axe.min.js o a la carpeta del paquete) o del proyecto.
+const axeTool = loadAxe(process.env.SPECBOX_AXE);
+const needsAxe = { skip: pw && axeTool ? false : 'sin Playwright o sin axe-core (SPECBOX_AXE)' };
 
 // ── Funciones puras ──────────────────────────────────────────────────────
 
@@ -133,9 +140,10 @@ test('UC-13401 AC-03: con zoom al 200 % a 1440 px, lo que solo entonces desborda
   }
 });
 
-test('UC-13402: el peor caso se mide al ancho de escritorio y al más estrecho', () => {
+test('UC-13402: el peor caso se mide al ancho mayor y al más estrecho', () => {
   assert.deepEqual(worstCaseWidths([1440, 1024, 768, 390, 320]), [1440, 320]);
-  assert.deepEqual(worstCaseWidths([390, 1440]), [390]);
+  assert.deepEqual(worstCaseWidths([390, 1440]), [1440, 390], 'el mayor aunque no vaya primero (aviso del evaluador)');
+  assert.deepEqual(worstCaseWidths([390]), [390]);
   assert.equal(hasNew({ desbordamiento: false, sobresalen: [], texto_cortado: [] }), false);
   assert.equal(hasNew({ desbordamiento: false, sobresalen: [], texto_cortado: [{ selector: 'p' }] }), true);
 });
@@ -161,6 +169,70 @@ test('UC-13402 AC-01 y AC-02: textos al doble y listas por tres, con lo que solo
     assert.deepEqual(r.resumen.peor_caso, { textos: [320, 1440], listas: [320] });
     // AC-03: es un aviso aparte; los hallazgos de las reglas no cambian.
     assert.ok(!r.hallazgos.some((f) => f.regla === 'desbordamiento'));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+// UC-13403 · accesibilidad con la herramienta del proyecto.
+test('UC-13403: la herramienta se mide a 1440 y 390, y sus fallos se unen por regla con sus anchos', () => {
+  assert.deepEqual(axeWidths([1440, 1024, 768, 390, 320]), [1440, 390]);
+  assert.deepEqual(axeWidths([1280, 360]), [1280, 360]);
+  const m = mergeAxe({
+    1440: [{ regla: 'image-alt', impacto: 'critical', ayuda: 'Images must have alternative text', elementos: ['img.foto'] }],
+    390: [{ regla: 'image-alt', impacto: 'critical', ayuda: 'Images must have alternative text', elementos: ['img.foto', 'img.otra'] }],
+  });
+  assert.equal(m.length, 1);
+  assert.deepEqual(m[0].anchos.sort((a, b) => a - b), [390, 1440]);
+  assert.deepEqual(m[0].elementos, ['img.foto', 'img.otra']);
+});
+
+test('UC-13403 AC-01: con axe-core, cada fallo a 1440 y 390 con su regla, su impacto y sus elementos', needsAxe, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'accesibilidad.html'), out, name: 'a11y', axe: axeTool.path, playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(r.accesibilidad.medida, true);
+    assert.match(r.accesibilidad.herramienta, /^axe-core \d/);
+    assert.deepEqual(r.accesibilidad.anchos, [1440, 390]);
+    const of = (id) => r.accesibilidad.fallos.find((f) => f.regla === id);
+    for (const [id, sel] of [['image-alt', 'img'], ['button-name', 'button'], ['label', 'input']]) {
+      assert.ok(of(id), `falta ${id}`);
+      assert.equal(of(id).impacto, 'critical');
+      assert.ok(of(id).elementos.some((e) => e.includes(sel)), `${id} sin su elemento`);
+      assert.deepEqual([...of(id).anchos].sort((a, b) => a - b), [390, 1440]);
+    }
+    assert.ok(of('region'), 'el fallo moderado va al informe');
+    assert.equal(r.resumen.accesibilidad.critical >= 3, true);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13403 AC-02: los fallos graves y críticos entran en los hallazgos medidos; los moderados no', needsAxe, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'accesibilidad.html'), out, name: 'a11y', axe: axeTool.path, playwright: process.env.SPECBOX_PLAYWRIGHT });
+    const a11y = r.hallazgos.filter((f) => f.regla === 'accesibilidad');
+    for (const id of ['image-alt', 'button-name', 'label']) assert.ok(a11y.some((f) => f.detalle.startsWith(`${id} (critical)`)), `${id} en los hallazgos`);
+    assert.ok(!a11y.some((f) => f.detalle.startsWith('region')), 'un fallo moderado no es un hallazgo');
+    assert.equal(r.resumen.por_regla.accesibilidad, a11y.length);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13403 AC-03: sin axe-core, «accesibilidad sin medir» y la verificación termina igual', needsPlaywright, () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const res = spawnSync(process.execPath, [script, join(fixtures, 'limpia.html'), '--out', out, '--name', 'sin', '--no-axe',
+      '--playwright', process.env.SPECBOX_PLAYWRIGHT || ''], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /accesibilidad sin medir/);
+    const r = JSON.parse(readFileSync(join(out, 'sin-verify.json'), 'utf8'));
+    assert.deepEqual(r.accesibilidad, { medida: false, motivo: AXE_UNMEASURED });
+    assert.equal(r.resumen.accesibilidad, 'sin medir');
+    assert.deepEqual(r.hallazgos, []);
+    assert.equal(Object.keys(r.anchos).length, 5);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

@@ -214,9 +214,18 @@ test('AC-03: cada regla de verify.mjs tiene un punto fijo web, y ninguno nombra 
   const web = fixedPoints('web');
   const ruled = web.filter((p) => p.regla);
   assert.deepEqual(ruled.map((p) => p.regla).sort(), [...RULES].sort());
-  assert.equal(ruled.length, 11);
+  assert.equal(ruled.length, 12);
   for (const p of ruled) assert.equal(p.decide, 'medicion', p.id);
   for (const p of web.filter((x) => !x.regla)) assert.equal(p.decide, 'revisor', p.id);
+});
+
+test('UC-13403 AC-02: la lista de una pantalla web incluye la accesibilidad como punto medido (F-21)', () => {
+  const f21 = fixedPoints('web').find((p) => p.regla === 'accesibilidad');
+  assert.ok(f21, 'falta el punto de accesibilidad');
+  assert.equal(f21.id, 'F-21');
+  assert.equal(f21.decide, 'medicion');
+  assert.equal(f21.criterio, 6, 'criterio de tarea: un fallo grave mueve el veredicto');
+  assert.equal(fixedPoints('flutter').some((p) => p.regla === 'accesibilidad'), false);
 });
 
 test('AC-03: cada regla de flutter-rules.mjs tiene un punto fijo Flutter', () => {

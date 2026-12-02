@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.52.0] — "Lupa"
+
+- No changes in the extension itself. The version follows the engine, whose design verification now
+  measures each screen at five widths and with zoom, with worst-case data, with the project's
+  accessibility tool and after each interaction in its brief, and counts the template marks it shows.
+
 ## [6.51.0] — "Casilla"
 
 - No changes in the extension itself. The version follows the engine, whose design reviewer now

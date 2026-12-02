@@ -1,8 +1,8 @@
-version: 6.51.0
-codename: "Casilla"
+version: 6.52.0
+codename: "Lupa"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-01
+release_date: 2026-12-02
 min_claude_code: "1.0.0"
 
 stacks:
@@ -681,8 +681,27 @@ features:
   # New (v6.51.0) — Casilla
   - design-review-checklist
   - computed-design-verdict
+  # New (v6.52.0) — Lupa
+  - design-verify-five-widths-and-zoom
+  - design-verify-worst-case-data
+  - design-verify-accessibility-axe
+  - design-verify-interactions
+  - refused-defaults-versioned
+  - template-marks-per-screen
 
 changelog:
+  6.52.0:
+    date: 2026-12-02
+    codename: "Lupa"
+    changes:
+      - "feat: /design-review verify measures at 1440, 1024, 768, 390 and 320 px by default (--widths replaces them and the report keeps the widths used), with findings per rule and width, and also with the browser zoom at 200 % on the widest width; what only overflows or gets cut with zoom goes apart, in `zoom` (UC-13401, #422)"
+      - "feat: worst-case data: verify repeats the measurement with every text doubled and every list tripled, at the desktop width and the narrowest one, and reports apart what only then overflows or gets cut; the verdict does not change (UC-13402, #423)"
+      - "feat: accessibility with the project's own axe-core (or --axe <path>): its failures at 1440 and 390 go to `accesibilidad`, the serious and critical ones are findings of the new fixed point F-21; without axe-core the report says «accesibilidad sin medir» and F-21 does not apply (UC-13403, #424)"
+      - "feat: interactions: a brief can name up to 3 (click, focus or hover on a selector); verify captures the screen after each one, at each width where the element is visible, and applies the rules in that state; the checklist gains one point per interaction (I-01…) that the reviewer judges on those captures and verdict.mjs reads; an element visible at no width is «interacción no encontrada», with no capture (UC-13404, #425)"
+      - "feat: «Lo que se rehúsa» (reference/defaults.md) is versioned: each of its 32 entries has an id (R-01…R-32), the date it entered and its source, and every change goes to its history with version, date and reason; the direction guide drops «memorable» and «ambiciosa» and a test watches a list of aspirational taste phrases in the rubric, the guide, the reviewer brief and the surfaces (UC-14101, #426)"
+      - "feat: verify counts the marks of «Lo que se rehúsa» on each screen (scripts/tells.mjs plus the rules it already measures) with their R-NN, and warns of a template screen from 3 marks; what the brief asks for (new optional section «Marcas pedidas») or the design system tokens already have is listed as «pedida por el brief» and does not count; marks do not change the verdict (UC-14102, #427)"
+      - "docs: the design reviewer measurement stops after the third run; /design-review stays in warn (#420, #421)"
+      - "fix: the pre-release changelog check no longer takes «cifras»/«cifra» (numbers) for encryption, and now recognizes «descifrar» (UC-12903, #428)"
   6.51.0:
     date: 2026-12-01
     codename: "Casilla"

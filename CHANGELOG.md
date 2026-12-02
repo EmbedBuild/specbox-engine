@@ -2,6 +2,83 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.52.0] - 2026-12-02 — "Lupa"
+
+US-134 y US-141 enteras (tanda 1 de EP-21): `/design-review verify` mira cada pantalla más de cerca
+antes de que la vea el revisor. La mide a cinco anchos y con zoom, con datos de peor caso, con la
+herramienta de accesibilidad del proyecto y tras cada interacción del brief. Además cuenta las marcas
+de la lista «Lo que se rehúsa», que ahora lleva versión, fecha y fuente. Nada de esto cambia el
+veredicto, que sigue en aviso.
+
+### Added
+
+- **Cinco anchos y zoom al 200 %** (UC-13401, #422).
+  - Por defecto, 1440, 1024, 768, 390 y 320 px; `--widths` los sustituye y el informe guarda los usados.
+  - Los hallazgos van por regla y por ancho.
+  - El zoom del navegador al 200 % sobre el ancho mayor: lo que solo desborda o se corta con zoom va
+    aparte, en `zoom`.
+- **Datos de peor caso** (UC-13402, #423): la medición se repite con cada texto al doble y cada lista
+  por tres, al ancho de escritorio y al más estrecho. Lo que solo entonces desborda o se corta va en
+  `peor_caso`, como aviso.
+- **Accesibilidad con el axe-core del proyecto** (UC-13403, #424).
+  - Sus fallos a 1440 y 390 van a `accesibilidad`. Los graves y críticos son hallazgos del punto fijo
+    nuevo F-21.
+  - `--axe <ruta>` lo indica a mano y `--no-axe` lo apaga.
+  - Sin axe-core, el informe dice «accesibilidad sin medir» y F-21 no aplica: ni suma ni resta.
+- **La pantalla tras cada interacción** (UC-13404, #425).
+  - El brief puede nombrar hasta 3 interacciones (clic, foco o encima sobre un selector).
+  - `verify --brief` captura la pantalla tras cada una, en cada ancho donde el elemento se ve, y le pasa
+    las reglas en ese estado.
+  - La lista gana un punto por interacción (I-01…), que el revisor juzga en esas capturas y que
+    `verdict.mjs` lee. Un elemento que no se ve en ningún ancho da «interacción no encontrada», sin
+    captura.
+- **Las marcas de «Lo que se rehúsa», contadas por pantalla** (UC-14102, #427).
+  - `scripts/tells.mjs` convierte lo que se ve en la página en las entradas de la lista (R-NN):
+    paleta, tipografía, estructura, superficies, texto y movimiento. Las reglas que ya se medían cuentan
+    como su marca.
+  - Con 3 marcas o más, aviso de pantalla de plantilla.
+  - Lo que pide el brief (sección opcional «Marcas pedidas») o ya tienen los tokens del sistema de
+    diseño sale como «pedida por el brief» y no cuenta.
+
+### Changed
+
+- **«Lo que se rehúsa» versionado** (UC-14101, #426).
+  - Cada una de sus 32 entradas lleva identificador (R-01…R-32), fecha de entrada y fuente.
+  - Cada cambio queda en su historial, con versión, fecha y motivo.
+- **La guía de dirección deja «memorable» y «ambiciosa»** (UC-14101) y registra las frases quitadas.
+  Una prueba vigila una lista de frases de gusto aspiracional en la rúbrica, la guía, el encargo del
+  revisor y las superficies.
+- **El criterio 3 de la rúbrica** parte de las marcas que cuenta `verify`. El revisor completa las
+  entradas sin detector.
+- **La medición del revisor de diseño se para tras la tercera** (#420, #421): `/design-review` sigue en
+  aviso.
+
+### Fixed
+
+- **La comprobación previa a la release** ya no toma «cifras» ni «cifra» (números) por cifrado, y
+  ahora reconoce «descifrar» (UC-12903, #428).
+
+### Decisions
+
+- Las marcas, el peor caso y el zoom son avisos: no cambian el veredicto. Una sola marca puede ser una
+  decisión; tres o más juntas son la plantilla.
+- La accesibilidad solo se mide con la herramienta que el proyecto ya tiene: verify sigue sin instalar
+  nada.
+
+### Compatibility
+
+- 100% backwards-compatible: con un brief sin «Interacciones» ni «Marcas pedidas», verify hace lo de
+  antes más las medidas nuevas, que van en sus propios campos del informe.
+
+### Tests
+
+- Pruebas nuevas en `tests/design-review/`: `verify.test.mjs` (anchos, zoom, peor caso, accesibilidad
+  e interacciones), `verdict.test.mjs` (F-21 y los puntos I-NN), `checklist.test.mjs` (interacciones),
+  `vocabulario.test.mjs` (UC-14101) y `tells.test.mjs` (UC-14102). Fixtures nuevas: `desborde-320`,
+  `zoom`, `peor-caso`, `accesibilidad`, `interacciones`, `interacciones-anchos`, `plantilla`, `normal` y
+  `tarjetas`.
+- `tests/test_design_review_verify.py`: la suite de navegador tiene 300 s dentro de pytest.
+
 ## [6.51.0] - 2026-12-01 — "Casilla"
 
 US-133 entera: la rúbrica del revisor de diseño pasa a ser una lista de comprobación por pantalla. El

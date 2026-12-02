@@ -1,4 +1,4 @@
-# SpecBox Engine v6.51.0
+# SpecBox Engine v6.52.0
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -421,7 +421,7 @@ Skills are auto-discoverable. Claude will use them when relevant. You can also i
 | /feedback | "report feedback", "found a bug", "this doesn't work" | direct | Full | AG-10 + GitHub issue + invalida acceptance |
 | /fix | "fix", "arregla este bug", "quick fix", or /manual-test with a board | direct | Full | US-127 — a small bug without PRD or plan: a test that reproduces it and fails first, a UC with one approved criterion (in the given story or «Arreglos sin PRD»), branch `fix/UC-XXXX-<slug>`, receipt, independent review (an isolated evaluator in «agresivo» or FreeForm, a person in the panel otherwise) and `complete_uc`; untracked files that were not added do not count; stops and proposes /prd over 5 files (tests aside), an API contract or a data migration (`scripts/scope.mjs`, the impact-radius rule), and /feedback when no test can reproduce the bug; without a board it says it needs one |
 | /check-designs | "check designs", "design compliance", "verify designs" | fork:Explore | Read-only | Retroactive Stitch compliance scan |
-| /design-review | "design review", "brief de pantalla", "dirección visual", "verifica la pantalla", "anti AI slop" | direct | Full | US-90/US-91 — brief y dirección por pantalla (sin brief no hay diseño); `verify`: reglas deterministas a 1440, 1024, 768, 390 y 320 px y con zoom al 200 % (web, UC-13401) o a 390 y 820 con pruebas de widgets (Flutter), y revisor aislado con la rúbrica sobre las capturas de 1440 y 390. US-130: el revisor se mide con el conjunto dorado (`scripts/design-golden/`, `golden.mjs measure`/`report`); US-133: el brief lleva su lista de comprobación (`scripts/checklist.mjs`), el revisor marca cada punto con su zona y el veredicto lo calcula `scripts/verdict.mjs`; la tercera medición (falsas alarmas 9/12, detección 22/24) aún no cumple la regla, así que el veredicto sigue en aviso hasta que una medición cumpla la regla de `reference/verify.md` §5 |
+| /design-review | "design review", "brief de pantalla", "dirección visual", "verifica la pantalla", "anti AI slop" | direct | Full | US-90/US-91 — brief y dirección por pantalla (sin brief no hay diseño); `verify`: reglas deterministas a 1440, 1024, 768, 390 y 320 px y con zoom al 200 % (web, UC-13401) o a 390 y 820 con pruebas de widgets (Flutter), y revisor aislado con la rúbrica sobre las capturas de 1440 y 390. En la web (US-134 y US-141, 6.52.0): datos de peor caso (textos al doble, listas por tres), accesibilidad con el axe-core del proyecto (punto fijo F-21), la pantalla tras cada interacción del brief (puntos I-NN) y las marcas de «Lo que se rehúsa» contadas por pantalla (`scripts/tells.mjs`, aviso de plantilla con 3 o más; lo que pide el brief o el sistema no cuenta); la lista `reference/defaults.md` lleva versión, fecha y fuente por entrada. US-130: el revisor se mide con el conjunto dorado (`scripts/design-golden/`, `golden.mjs measure`/`report`); US-133: el brief lleva su lista de comprobación (`scripts/checklist.mjs`), el revisor marca cada punto con su zona y el veredicto lo calcula `scripts/verdict.mjs`; la tercera medición (falsas alarmas 9/12, detección 22/24) aún no cumple la regla, así que el veredicto sigue en aviso hasta que una medición cumpla la regla de `reference/verify.md` §5 |
 | /acceptance-check | "check acceptance", "validate AC", "acceptance gate" | direct | Full | v5.0 — Standalone BDD acceptance without /implement |
 | /quickstart | "quickstart", "tutorial", "getting started" | direct | Full | v5.0 — Interactive onboarding tutorial (< 5 min) |
 | /release | "release", "bump version", "sube version", "prepara release" | direct | Full | v5.8 — Audit residuals + update version/changelog/docs + push |
@@ -3042,7 +3042,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.51.0 "Casilla"
+Current: v6.52.0 "Lupa"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

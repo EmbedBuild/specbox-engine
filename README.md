@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.51.0 — "Casilla" (sobre v6.50 "Vara")<br/>
+  v 6.52.0 — "Lupa" (sobre v6.51 "Casilla")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,26 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.52
+
+**v6.52.0 — "Lupa"** mira cada pantalla más de cerca antes de que la vea el revisor:
+
+- **Cinco anchos y zoom**: 1440, 1024, 768, 390 y 320 px, y el zoom del navegador al 200 %; lo que solo
+  falla con zoom va aparte.
+- **Datos de peor caso**: los textos al doble y las listas por tres; lo que solo entonces desborda o se
+  corta sale como aviso.
+- **Accesibilidad**: con el axe-core del proyecto, sus fallos graves son un punto fijo más (F-21); sin él,
+  el informe dice «sin medir».
+- **Tras cada interacción**: hasta 3 interacciones del brief (clic, foco o encima), con captura y reglas
+  en ese estado y un punto por cada una en la lista.
+- **«Lo que se rehúsa», con fecha y contador**: la lista lleva versión, fecha y fuente por entrada, y
+  `verify` cuenta sus marcas en cada pantalla; con 3 o más avisa de una pantalla de plantilla, y lo que
+  el brief pide no cuenta.
+
+100% backwards-compatible: el veredicto de diseño sigue en aviso y las marcas no lo cambian.
 
 ---
 
@@ -1164,7 +1184,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.51.0 — "Casilla" (over v6.50 "Vara")
+> v 6.52.0 — "Lupa" (over v6.51 "Casilla")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1178,6 +1198,26 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.52
+
+**v6.52.0 — "Lupa"** looks closer at every screen before the reviewer sees it:
+
+- **Five widths and zoom**: 1440, 1024, 768, 390 and 320 px, plus the browser zoom at 200 %; what only
+  fails with zoom goes apart.
+- **Worst-case data**: texts doubled and lists tripled; what only then overflows or gets cut is reported
+  as a warning.
+- **Accessibility**: with the project's axe-core, its serious failures are one more fixed point (F-21);
+  without it, the report says «not measured».
+- **After each interaction**: up to 3 interactions from the brief (click, focus or hover), with a capture
+  and the rules in that state, and one checklist point each.
+- **«What we refuse», dated and counted**: the list has a version, a date and a source per entry, and
+  `verify` counts its marks on each screen; 3 or more warn of a template screen, and what the brief
+  asks for does not count.
+
+100% backwards-compatible: the design verdict stays in warn and the marks do not change it.
+
+---
 
 ## What's new in v6.51
 

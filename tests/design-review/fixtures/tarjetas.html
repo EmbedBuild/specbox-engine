@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tres tarjetas iguales</title>
+<style>
+  /* Una sola marca: la rejilla de tarjetas iguales con icono, título y texto (R-12). */
+  body { margin: 0; font: 16px/1.5 Georgia, serif; color: #1f2328; background: #fff; }
+  main { max-width: 64rem; margin: 0 auto; padding: 1rem; }
+  .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .tarjeta { padding: 1rem; border: 1px solid #d0d7de; border-radius: 8px; }
+  .tarjeta svg { width: 24px; height: 24px; }
+  @media (max-width: 600px) { .rejilla { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lo que hace el taller</h1>
+  <div class="rejilla">
+    <div class="tarjeta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1f2328"/></svg><h3>Reparación</h3><p>Mecánica general y electricidad.</p></div>
+    <div class="tarjeta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1f2328"/></svg><h3>Revisión</h3><p>Antes de la inspección técnica.</p></div>
+    <div class="tarjeta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1f2328"/></svg><h3>Neumáticos</h3><p>Cambio, equilibrado y alineado.</p></div>
+  </div>
+</main>
+</body>
+</html>

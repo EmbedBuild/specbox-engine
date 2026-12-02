@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una pantalla de plantilla</title>
+<style>
+  /* Cinco marcas de «Lo que se rehúsa»: Inter como única voz (R-07), rótulo en mayúsculas sobre el
+     título (R-09), enlace que acaba en → (R-24), metadatos con puntos medios (R-25) y sombra dura
+     desplazada (R-20). Por lo demás, limpia: sin desbordar y con contraste. */
+  body { margin: 0; font: 16px/1.5 Inter, sans-serif; color: #1a1a1a; background: #fff; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  .rotulo { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; margin: 0; color: #444; }
+  h1 { font-size: 1.75rem; margin: .25rem 0 1rem; }
+  .meta { color: #444; }
+  .caja { padding: 1rem; border: 1px solid #1a1a1a; box-shadow: 4px 4px 0 #1a1a1a; margin: 1rem 0; }
+  a { display: inline-block; min-height: 44px; color: #1a1a1a; }
+  a:focus-visible { outline: 2px solid #1a1a1a; }
+</style>
+</head>
+<body>
+<main>
+  <p class="rotulo">Novedades</p>
+  <h1>Informe de la semana</h1>
+  <p class="meta">Equipo norte · 12 tareas · lunes 30</p>
+  <div class="caja">Las tareas de la semana, por persona.</div>
+  <a href="#detalle">Ver el detalle →</a>
+</main>
+</body>
+</html>

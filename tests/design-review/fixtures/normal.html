@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una pantalla normal</title>
+<style>
+  /* Sin ninguna marca de «Lo que se rehúsa» (evaluador de UC-14102): bandas de página con imagen
+     (no son tarjetas), la línea de 1 px de la cabecera y una sombra suave en capas (no son sombras
+     duras), cursivas dentro del texto (no son iconos) y un contador gris en un título (no es acento). */
+  body { margin: 0; font: 16px/1.5 "Source Serif 4", Georgia, serif; color: #1f2328; background: #fff; }
+  header { padding: 12px 16px; box-shadow: 0 1px 0 #d0d7de; }
+  main { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+  section.bloque { display: grid; grid-template-columns: 1fr 200px; gap: 1rem; padding: 2rem 0; }
+  section.bloque img { width: 200px; height: 120px; background: #eee; }
+  .panel { padding: 1rem; border-radius: 8px; box-shadow: 0 1px 0 rgba(0, 0, 0, .04), 0 8px 24px -12px rgba(0, 0, 0, .25); margin: 1rem 0; }
+  .contador { color: #59636e; font-weight: 400; }
+  button { min-height: 44px; padding: 0 16px; font: inherit; background: #1f2328; color: #fff; border: 0; border-radius: 6px; }
+  button:active { background: #000; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #1f2328; }
+  button:disabled { opacity: .5; }
+  a { display: inline-block; min-height: 44px; color: #0b57d0; }
+</style>
+</head>
+<body>
+<header><strong>Taller Hermanos Ríos</strong></header>
+<main>
+  <section class="bloque"><div><h2>Pedidos de hoy <span class="contador">(12)</span></h2><p>Los pedidos que entran hasta las <i>14:00</i> salen hoy.</p></div><img alt="Furgoneta" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></section>
+  <section class="bloque"><div><h2>Stock</h2><p>Las piezas con menos de <i>cinco</i> unidades.</p></div><img alt="Estantería" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></section>
+  <section class="bloque"><div><h2>Facturas</h2><p>Las pendientes de <i>cobro</i> de este mes.</p></div><img alt="Factura" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></section>
+  <div class="panel"><p>Resumen del día.</p></div>
+  <div class="panel"><p>Avisos.</p></div>
+  <div class="panel"><p>Notas.</p></div>
+  <div class="panel"><p>Tareas.</p></div>
+  <button type="button">Guardar cambios</button>
+  <a href="#pedidos">Ver los pedidos</a>
+</main>
+</body>
+</html>

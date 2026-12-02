@@ -34,7 +34,7 @@ sale» ni se rellena con datos inventados.
 |---|---|---|---|
 | `brief <pantalla>` | Usuario, las tres preguntas que la pantalla responde, datos reales, superficie y la lista de comprobación | `doc/design/{feature}/{pantalla}.brief.md` | [reference/brief.md](reference/brief.md) |
 | `direction <pantalla>` | Dirección visual revisada contra lo que saldría por defecto | `doc/design/{feature}/{pantalla}.direction.md` | [reference/direction.md](reference/direction.md) |
-| `verify <pantalla>` | Reglas deterministas a 1440, 1024, 768, 390 y 320 px, con zoom al 200 %, datos de peor caso, la accesibilidad de axe-core si el proyecto la tiene y la pantalla tras cada interacción del brief; capturas a 1440 y 390 para el revisor aislado | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
+| `verify <pantalla>` | Reglas deterministas a 1440, 1024, 768, 390 y 320 px, con zoom al 200 %, datos de peor caso, la accesibilidad de axe-core si el proyecto la tiene, la pantalla tras cada interacción del brief y las marcas de «Lo que se rehúsa» (aviso de plantilla con 3 o más); capturas a 1440 y 390 para el revisor aislado | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
 | `import <feature> [artboard…]` | Trae los artboards aprobados de un lienzo de Claude Design, congelados y con su origen | `doc/design/{feature}/{artboard}.html`, `canvas/`, `canvas.html`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
 | `comments <feature>` | Convierte los comentarios del lienzo en correcciones o en feedback del AC afectado | el lienzo, `.quality/evidence/{feature}/feedback/`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
 

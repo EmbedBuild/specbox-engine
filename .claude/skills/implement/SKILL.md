@@ -1570,7 +1570,8 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
   --out doc/design/{feature}/verify --name {pantalla} --format jpeg
 ```
 
-- Capturas a 1440 y 390 (este, como móvil táctil), desbordamiento y reglas con su ubicación.
+- Reglas con su ubicación a 1440, 1024, 768, 390 y 320 px (los dos últimos, como móvil táctil), y
+  el zoom al 200 % a 1440 aparte (UC-13401). El revisor recibe las capturas de 1440 y 390.
 - El **pulido medible** no es una pasada aparte: va en las mismas reglas (`area-pulsacion` a 44 px
   en táctil, `estados-controles` para `:active`, `:focus-visible` y `:disabled`,
   `movimiento-reducido` y `cifras-tabulares`) y en los criterios 6 y 8 de la rúbrica.

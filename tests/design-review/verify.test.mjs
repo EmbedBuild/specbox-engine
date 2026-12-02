@@ -23,12 +23,15 @@ import { fileURLToPath } from 'node:url';
 
 import {
   contrastRatio,
+  DEFAULT_WIDTHS,
   findSourceLine,
+  findingsByWidth,
   hasEmoji,
   loadPlaywright,
   numbersIn,
   numbersWithoutSource,
   verify,
+  zoomOnly,
 } from '../../.claude/skills/design-review/scripts/verify.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
@@ -70,7 +73,78 @@ test('cifras: se normalizan los separadores y se detectan las nuevas sin fuente'
   assert.deepEqual(numbersWithoutSource(antes, despues, 'El brief dice que la tasa es del 81 %'), ['12']);
 });
 
+// UC-13401 · funciones puras de los anchos y el zoom.
+test('UC-13401 AC-01: los hallazgos se cuentan por regla en cada ancho, también los vistos en varios', () => {
+  const por = findingsByWidth([
+    { regla: 'contraste', ancho: 1440, anchos: [1440, 390] },
+    { regla: 'desbordamiento', ancho: 320 },
+  ], DEFAULT_WIDTHS);
+  assert.deepEqual(Object.keys(por).map(Number).sort((a, b) => a - b), [320, 390, 768, 1024, 1440]);
+  assert.equal(por[1440].contraste, 1);
+  assert.equal(por[390].contraste, 1);
+  assert.equal(por[768].contraste, 0);
+  assert.equal(por[320].desbordamiento, 1);
+});
+
+test('UC-13401 AC-03: del zoom solo cuenta lo que sin zoom no estaba', () => {
+  const base = { desborda: false, cortados: [{ selector: 'p.ya' }] };
+  const z = zoomOnly(base, { desborda: true, scrollWidth: 932, viewport: 720, cortados: [{ selector: 'p.ya' }, { selector: 'p.nuevo' }] });
+  assert.equal(z.desbordamiento, true);
+  assert.deepEqual(z.texto_cortado.map((c) => c.selector), ['p.nuevo']);
+  assert.equal(zoomOnly({ desborda: true }, { desborda: true }).desbordamiento, false);
+});
+
 // ── Integración ──────────────────────────────────────────────────────────
+
+test('UC-13401 AC-01 y AC-02: cinco anchos por defecto y un desbordamiento que solo aparece a 320 px', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'desborde-320.html'), out, name: 'd320', playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.deepEqual(r.anchos_usados, [1440, 1024, 768, 390, 320]);
+    for (const w of [1440, 1024, 768, 390, 320]) assert.ok(existsSync(join(out, `d320-${w}.png`)), `captura a ${w}`);
+    assert.deepEqual(Object.fromEntries(Object.entries(r.anchos).map(([w, m]) => [w, m.desborda])),
+      { 320: true, 390: false, 768: false, 1024: false, 1440: false });
+    const desb = r.hallazgos.filter((f) => f.regla === 'desbordamiento');
+    assert.deepEqual(desb.map((f) => f.ancho), [320]);
+    assert.equal(r.resumen.por_ancho[320].desbordamiento, 1);
+    assert.equal(r.resumen.por_ancho[390].desbordamiento, 0);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13401 AC-03: con zoom al 200 % a 1440 px, lo que solo entonces desborda o se corta va aparte', needsPlaywright, async () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const r = await verify({ target: join(fixtures, 'zoom.html'), out, name: 'zoom', widths: [1440], playwright: process.env.SPECBOX_PLAYWRIGHT });
+    assert.equal(r.anchos[1440].desborda, false, 'sin zoom cabe');
+    assert.deepEqual(r.anchos[1440].cortados, [], 'sin zoom no se corta');
+    assert.equal(r.zoom.porcentaje, 200);
+    assert.equal(r.zoom.ancho, 1440);
+    assert.equal(r.zoom.viewport, 720);
+    assert.equal(r.zoom.desbordamiento, true);
+    assert.ok(r.zoom.texto_cortado.some((c) => c.selector.includes('p.titular')));
+    assert.ok(existsSync(join(out, r.zoom.captura)));
+    assert.ok(!r.hallazgos.some((f) => f.regla === 'desbordamiento'), 'el zoom no entra en los hallazgos');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('UC-13401 AC-04: --widths sustituye los cinco anchos y el informe registra los usados', needsPlaywright, () => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try {
+    const res = spawnSync(process.execPath, [script, join(fixtures, 'limpia.html'), '--out', out, '--name', 'dos',
+      '--widths', '1440,390', '--playwright', process.env.SPECBOX_PLAYWRIGHT || ''], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    const r = JSON.parse(readFileSync(join(out, 'dos-verify.json'), 'utf8'));
+    assert.deepEqual(r.anchos_usados, [1440, 390]);
+    assert.deepEqual(Object.keys(r.anchos).map(Number).sort((a, b) => a - b), [390, 1440]);
+    assert.deepEqual(Object.keys(r.resumen.por_ancho).map(Number).sort((a, b) => a - b), [390, 1440]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
 
 test('pantalla con tells: cada regla aparece con su ubicación y el desbordamiento con quién sobresale', needsPlaywright, async () => {
   const out = mkdtempSync(join(tmpdir(), 'verify-'));
@@ -115,7 +189,8 @@ test('pantalla limpia: sin hallazgos ni desbordamiento', needsPlaywright, async 
   try {
     const r = await verify({ target: join(fixtures, 'limpia.html'), out, name: 'limpia', playwright: process.env.SPECBOX_PLAYWRIGHT });
     assert.deepEqual(r.hallazgos, []);
-    assert.deepEqual(Object.values(r.resumen.desborda), [false, false]);
+    assert.equal(Object.values(r.resumen.desborda).length, 5);
+    assert.ok(Object.values(r.resumen.desborda).every((d) => d === false));
     assert.ok(r.duracion_ms < 180000, 'menos de 3 minutos por pantalla');
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -163,7 +238,8 @@ test('por URL, como lo llama /implement con la app servida: mide y captura en JP
   try {
     const url = `http://127.0.0.1:${server.address().port}/propuestas`;
     const r = await verify({ target: url, out, name: 'propuestas', format: 'jpeg', playwright: process.env.SPECBOX_PLAYWRIGHT });
-    assert.deepEqual(r.capturas, { 390: 'propuestas-390.jpg', 1440: 'propuestas-1440.jpg' });
+    assert.deepEqual(r.capturas, Object.fromEntries([1440, 1024, 768, 390, 320].map((w) => [w, `propuestas-${w}.jpg`])));
+    assert.equal(r.zoom.captura, 'propuestas-1440-zoom200.jpg');
     assert.ok(existsSync(join(out, 'propuestas-390.jpg')));
     assert.equal(r.anchos[390].desborda, true);
     assert.ok(r.hallazgos.some((f) => f.regla === 'contraste'));

@@ -2,7 +2,7 @@
 // /design-review verify (US-91 · UC-9101): mide una pantalla y aplica reglas deterministas.
 //
 // Uso:
-//   node verify.mjs <fichero.html | URL> --out <dir> [--name <pantalla>] [--widths 1440,390]
+//   node verify.mjs <fichero.html | URL> --out <dir> [--name <pantalla>] [--widths 1440,1024,768,390,320]
 //                   [--previous <verify.json>] [--sources <brief.md,prd.md>] [--format png|jpeg]
 //                   [--playwright <ruta>]
 //
@@ -10,9 +10,12 @@
 // `@playwright/test` o `playwright-core`). Prueba primero el Chrome del sistema y después el
 // Chromium de Playwright. Escribe <name>-<ancho>.png (o .jpg) y <name>-verify.json en --out.
 //
-// Los anchos de 480 px o menos se miden como un móvil táctil (pointer: coarse). El pulido medible
-// (UC-9102) va en las mismas reglas: áreas de 44 px, cifras tabulares, estados de los controles y
-// movimiento con prefers-reduced-motion.
+// Anchos por defecto (UC-13401): 1440, 1024, 768, 390 y 320; `--widths` los sustituye. Los de
+// 480 px o menos se miden como un móvil táctil (pointer: coarse). Además, el zoom del navegador al
+// 200 % sobre el primer ancho (la ventana de 1440 queda en 720 px CSS con densidad 2): lo que
+// desborda o se corta solo con zoom va aparte, en `zoom`, y no cambia los hallazgos ni el veredicto.
+// El pulido medible (UC-9102) va en las mismas reglas: áreas de 44 px, cifras tabulares, estados de
+// los controles y movimiento con prefers-reduced-motion.
 //
 // Flutter: si el destino es la prueba de captura (`…_design_review_test.dart`), delega en
 // verify-flutter.mjs (capturas a 390 y 820 con las pruebas de widgets y reglas del código Dart).
@@ -29,6 +32,35 @@ export const RULES = [
   'emoji-icono', 'contraste', 'area-pulsacion', 'cifras-tabulares', 'estados-controles',
   'movimiento-reducido',
 ];
+
+/** Anchos de la verificación web (UC-13401): el primero es el de escritorio, el que lleva el zoom. */
+export const DEFAULT_WIDTHS = [1440, 1024, 768, 390, 320];
+export const ZOOM = 2;
+
+/** Hallazgos de cada regla por ancho. Un hallazgo visto en varios anchos cuenta en cada uno. */
+export function findingsByWidth(hallazgos, widths) {
+  const out = Object.fromEntries(widths.map((w) => [w, Object.fromEntries(RULES.map((r) => [r, 0]))]));
+  for (const f of hallazgos) {
+    for (const w of f.anchos || [f.ancho]) {
+      if (out[w] && f.regla in out[w]) out[w][f.regla] += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Lo que solo aparece con el zoom al 200 %: desbordamiento del documento que sin zoom no estaba y
+ * elementos con el texto cortado que sin zoom no lo estaban (por selector).
+ */
+export function zoomOnly(base, zoomed) {
+  const cutBefore = new Set((base.cortados || []).map((c) => c.selector));
+  return {
+    desbordamiento: Boolean(zoomed.desborda && !base.desborda),
+    scrollWidth: zoomed.scrollWidth,
+    viewport: zoomed.viewport,
+    texto_cortado: (zoomed.cortados || []).filter((c) => !cutBefore.has(c.selector)),
+  };
+}
 
 // ── Funciones puras (también las usan los tests) ─────────────────────────
 
@@ -327,7 +359,21 @@ function measure(vw) {
     const cs = getComputedStyle(e);
     return r.width > 0 && r.right > vw + 1 && cs.visibility !== 'hidden' && cs.display !== 'none';
   }).slice(0, 15).map((e) => ({ selector: sel(e), right: Math.round(e.getBoundingClientRect().right) }));
-  return { viewport: vw, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, alto: de.scrollHeight, desborda: de.scrollWidth > vw, sobresalen };
+  // Texto cortado (UC-13401): un elemento con texto propio que esconde parte de él (overflow
+  // oculto, puntos suspensivos o line-clamp) y cuyo contenido no cabe en su caja.
+  const own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+  const cortados = [...document.querySelectorAll('body *')].filter((e) => {
+    const t = own(e);
+    if (t.length < 2) return false;
+    const cs = getComputedStyle(e);
+    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+    const hides = (v) => v === 'hidden' || v === 'clip';
+    const clamp = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+    const cutX = (hides(cs.overflowX) || cs.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1;
+    const cutY = (hides(cs.overflowY) || clamp) && e.scrollHeight > e.clientHeight + 1;
+    return e.clientWidth > 0 && (cutX || cutY);
+  }).slice(0, 15).map((e) => ({ selector: sel(e), texto: own(e).slice(0, 40) }));
+  return { viewport: vw, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, alto: de.scrollHeight, desborda: de.scrollWidth > vw, sobresalen, cortados };
 }
 
 // ── Orquestación ─────────────────────────────────────────────────────────
@@ -377,7 +423,7 @@ export async function launch(pw) {
 
 const findingKey = (f) => `${f.regla}|${f.selector}${f.regla === 'estados-controles' ? `|${f.detalle}` : ''}`;
 
-export async function verify({ target, out, name = 'pantalla', widths = [1440, 390], previous, sources = [], format = 'png', playwright }) {
+export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright }) {
   const started = Date.now();
   const pw = loadPlaywright(playwright);
   if (!pw) {
@@ -394,10 +440,10 @@ export async function verify({ target, out, name = 'pantalla', widths = [1440, 3
   mkdirSync(out, { recursive: true });
 
   const browser = await launch(pw);
-  const report = { version: 1, objetivo: target, fecha: new Date().toISOString(), anchos: {}, capturas: {}, hallazgos: [] };
+  const report = { version: 1, objetivo: target, fecha: new Date().toISOString(), anchos_usados: [...widths], anchos: {}, capturas: {}, hallazgos: [] };
   const jpeg = format === 'jpeg' || format === 'jpg';
   const add = (list, w) => {
-    // Una regla en el mismo elemento se cuenta una vez, aunque aparezca en los dos anchos.
+    // Una regla en el mismo elemento se cuenta una vez, aunque aparezca en varios anchos.
     for (const f of list) {
       const seen = report.hallazgos.find((g) => findingKey(g) === findingKey(f));
       if (seen) seen.anchos = [...new Set([...(seen.anchos || [seen.ancho]), w])];
@@ -432,6 +478,19 @@ export async function verify({ target, out, name = 'pantalla', widths = [1440, 3
     await still.goto(url, { waitUntil: 'load', timeout: 60000 });
     add((await still.evaluate(inPage, { width: widths[0], motion: true })).hallazgos, widths[0]);
     await still.close();
+    // Zoom al 200 % (UC-13401): como el navegador, la ventana del primer ancho queda en la mitad de
+    // píxeles CSS con el doble de densidad. Solo desde 768 px: por debajo ya mide el ancho estrecho.
+    if (widths[0] >= 768) {
+      const zw = Math.round(widths[0] / ZOOM);
+      const zoomed = await browser.newPage({ viewport: { width: zw, height: Math.round(900 / ZOOM) }, deviceScaleFactor: ZOOM });
+      await zoomed.goto(url, { waitUntil: 'load', timeout: 60000 });
+      await zoomed.evaluate(settle);
+      const zm = await zoomed.evaluate(measure, zw);
+      const zshot = `${name}-${widths[0]}-zoom200.${jpeg ? 'jpg' : 'png'}`;
+      await zoomed.screenshot({ path: join(out, zshot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
+      await zoomed.close();
+      report.zoom = { porcentaje: ZOOM * 100, ancho: widths[0], captura: zshot, ...zoomOnly(report.anchos[widths[0]], zm) };
+    }
   } finally {
     await browser.close();
   }
@@ -446,6 +505,7 @@ export async function verify({ target, out, name = 'pantalla', widths = [1440, 3
   report.resumen = {
     desborda: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, m.desborda])),
     por_regla: Object.fromEntries(RULES.map((r) => [r, report.hallazgos.filter((f) => f.regla === r).length])),
+    por_ancho: findingsByWidth(report.hallazgos, widths),
     omitidos: report.omitidos,
     dato_sin_fuente: report.dato_sin_fuente ? report.dato_sin_fuente.length : undefined,
   };
@@ -455,7 +515,7 @@ export async function verify({ target, out, name = 'pantalla', widths = [1440, 3
 }
 
 function parseArgs(argv) {
-  const args = { widths: [1440, 390], sources: [] };
+  const args = { widths: DEFAULT_WIDTHS, sources: [] };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -476,7 +536,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.target || !args.out) {
-    console.error('Uso: node verify.mjs <fichero.html | URL> --out <dir> [--name pantalla] [--widths 1440,390] [--previous verify.json] [--sources brief.md,prd.md] [--format png|jpeg]');
+    console.error('Uso: node verify.mjs <fichero.html | URL> --out <dir> [--name pantalla] [--widths 1440,1024,768,390,320] [--previous verify.json] [--sources brief.md,prd.md] [--format png|jpeg]');
     process.exit(1);
   }
   if (!isAbsolute(args.out)) args.out = resolve(args.out);
@@ -497,6 +557,11 @@ async function main() {
     const lines = [`verify · ${args.target} · ${(r.duracion_ms / 1000).toFixed(1)} s`];
     for (const [w, m] of Object.entries(r.anchos)) lines.push(`  ${w} px: scrollWidth ${m.scrollWidth}${m.desborda ? ` DESBORDA (${m.sobresalen.length} elementos sobresalen)` : ''}`);
     for (const [regla, n] of Object.entries(r.resumen.por_regla)) if (n) lines.push(`  ${regla}: ${n}${r.omitidos?.[regla] ? ` (y ${r.omitidos[regla]} más sin listar)` : ''}`);
+    if (r.zoom) {
+      const z = [r.zoom.desbordamiento ? `desborda (${r.zoom.scrollWidth} px en ${r.zoom.viewport})` : null,
+        r.zoom.texto_cortado.length ? `${r.zoom.texto_cortado.length} textos cortados` : null].filter(Boolean);
+      lines.push(`  zoom 200 % a ${r.zoom.ancho} px: ${z.length ? `${z.join(' · ')} (solo con zoom)` : 'nada nuevo'}`);
+    }
     if (r.dato_sin_fuente && r.dato_sin_fuente.length) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.join(', ')}`);
     lines.push(`  informe: ${join(args.out, `${args.name || 'pantalla'}-verify.json`)}`);
     console.log(lines.join('\n'));

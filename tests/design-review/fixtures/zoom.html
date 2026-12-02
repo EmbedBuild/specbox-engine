@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo falla con zoom al 200 %</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  /* 900 px de ancho mínimo: cabe a 1440 y no en los 720 px CSS del zoom al 200 %. */
+  .tabla { min-width: 900px; box-sizing: border-box; border: 1px solid #d0d0d0; padding: 8px; }
+  /* Media ventana de ancho, una sola línea con puntos suspensivos: a 1440 caben las 60 letras, a 720 no. */
+  .titular { width: 50vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<main>
+  <p class="titular">Informe trimestral de avance del proyecto de reforma integral</p>
+  <div class="tabla">Tabla de 900 px</div>
+</main>
+</body>
+</html>

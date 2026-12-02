@@ -701,6 +701,7 @@ changelog:
       - "feat: «Lo que se rehúsa» (reference/defaults.md) is versioned: each of its 32 entries has an id (R-01…R-32), the date it entered and its source, and every change goes to its history with version, date and reason; the direction guide drops «memorable» and «ambiciosa» and a test watches a list of aspirational taste phrases in the rubric, the guide, the reviewer brief and the surfaces (UC-14101, #426)"
       - "feat: verify counts the marks of «Lo que se rehúsa» on each screen (scripts/tells.mjs plus the rules it already measures) with their R-NN, and warns of a template screen from 3 marks; what the brief asks for (new optional section «Marcas pedidas») or the design system tokens already have is listed as «pedida por el brief» and does not count; marks do not change the verdict (UC-14102, #427)"
       - "docs: the design reviewer measurement stops after the third run; /design-review stays in warn (#420, #421)"
+      - "fix: the pre-release changelog check no longer takes «cifras»/«cifra» (numbers) for encryption, and now recognizes «descifrar» (UC-12903, #428)"
   6.51.0:
     date: 2026-12-01
     codename: "Casilla"

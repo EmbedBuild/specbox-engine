@@ -53,6 +53,11 @@ veredicto, que sigue en aviso.
 - **La medición del revisor de diseño se para tras la tercera** (#420, #421): `/design-review` sigue en
   aviso.
 
+### Fixed
+
+- **La comprobación previa a la release** ya no toma «cifras» ni «cifra» (números) por cifrado, y
+  ahora reconoce «descifrar» (UC-12903, #428).
+
 ### Decisions
 
 - Las marcas, el peor caso y el zoom son avisos: no cambian el veredicto. Una sola marca puede ser una

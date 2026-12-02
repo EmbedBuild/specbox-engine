@@ -103,8 +103,21 @@ def test_ac04_sin_playwright_sale_con_codigo_2_sin_instalar_nada(tmp_path: Path)
     assert not (tmp_path / "node_modules").exists()
 
 
+def _imports(path: Path) -> set[str]:
+    return {line.split("from")[-1].strip(" ';") for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("import ")}
+
+
 def test_ac04_el_script_no_trae_dependencias():
+    # Solo módulos de Node y scripts hermanos de la misma skill (UC-13404 lee las interacciones del brief
+    # con checklist.mjs); un hermano tampoco puede traer dependencias.
     script = SCRIPT.read_text(encoding="utf-8")
-    imports = {line.split("from")[-1].strip(" ';") for line in script.splitlines() if line.startswith("import ")}
-    assert imports <= {"node:module", "node:fs", "node:path", "node:url"}, imports
+    node_mods = {"node:module", "node:fs", "node:path", "node:url"}
+    imports = _imports(SCRIPT)
+    siblings = {i for i in imports if i.startswith("./") and i.endswith(".mjs")}
+    assert imports - siblings <= node_mods, imports
+    for sibling in siblings:
+        path = SCRIPT.parent / sibling[2:]
+        assert path.is_file(), sibling
+        assert {i for i in _imports(path) if not i.startswith("./")} <= node_mods, (sibling, _imports(path))
     assert "npm install" not in script and "npx" not in script

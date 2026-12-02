@@ -290,7 +290,8 @@ sigue en aviso.
 **Siguiente.** Sin volver a medir:
 - decidir si en los portales la restricción de vocabulario es esencial y qué palabras de los datos
   admite (hecho: ver la relectura de abajo);
-- decir en los briefs que «La pantalla, parte por parte» es fuente de las cifras.
+- decir en los briefs que «La pantalla, parte por parte» es fuente de las cifras (no se hace: ver
+  «Decisión: la medición se para aquí»).
 
 Después, `reparse` y `report` recalculan esta medición sin volver a lanzar al revisor, porque la lista
 la marca el revisor pero el veredicto lo calcula el guion.
@@ -336,11 +337,19 @@ Algunos de esos juicios pueden ser defectos de verdad de la pantalla real:
 
 Si se confirman, esas limpias no están limpias.
 
-**Siguiente:** que el propietario adjudique los «no cumple» de las limpias:
-- un defecto real se arregla en la pantalla congelada o la saca del grupo de limpias;
-- un juicio equivocado es una falsa alarma del revisor.
+### Decisión: la medición se para aquí (2026-12-02)
 
-Con 12 limpias, la regla (10 % o menos) deja como mucho una sin «Approve».
+Lo decidió el propietario. Con 12 limpias, la regla (10 % o menos) deja como mucho una sin «Approve».
+Aun llegando a esa una, la tasa real de falsas alarmas podría estar entre el 1 % y el 35 % (intervalo
+de Wilson al 95 %). Seguir corrigiendo la lista o adjudicando las limpias mediría más el examen que al
+revisor.
+
+- El veredicto de `/design-review` se queda en aviso (`specbox.design_review.mode = "warn"`). Como
+  aviso ya sirve: la verificación encuentra 22 de los 24 defectos sembrados.
+- No hay más mediciones de pago ni adjudicación de las limpias.
+- Se vuelve a medir solo si, en un proyecto real, se cuela un defecto que el revisor debía ver o los
+  avisos se empiezan a ignorar. El conjunto, `golden.mjs reparse` y las tres mediciones quedan listos
+  para ese momento.
 
 ## Cómo se hizo cada cosa
 

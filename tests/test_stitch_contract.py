@@ -54,6 +54,7 @@ CASES = [
     pytest.param("get_screen", ("123", "abc"), {}, id="get_screen"),
     pytest.param("fetch_screen_code", ("123", "abc"), {}, id="fetch_screen_code"),
     pytest.param("fetch_screen_image", ("123", "abc"), {}, id="fetch_screen_image"),
+    pytest.param("download_file", ("projects/123/files/h1",), {}, id="download_file"),
     pytest.param("generate_screen_from_text", ("123", "A login page in light mode"), {}, id="generate_screen_from_text"),
     pytest.param(
         "generate_screen_from_text", ("123", "A login page"), {"design_system": "9", "device_type": "AGNOSTIC"},
@@ -87,7 +88,7 @@ def _ok() -> httpx.Response:
 
 
 async def _sent(method: str, args: tuple, kwargs: dict) -> tuple[str, dict]:
-    """The first tool call a method makes (the fetch_* methods then download a URL)."""
+    """The first tool call a method makes (the fetch_* methods then call download_file)."""
     client = StitchClient(api_key="test-api-key-12345678")
     with respx.mock:
         route = respx.post(STITCH_MCP_URL).mock(return_value=_ok())
@@ -127,10 +128,10 @@ def test_every_client_call_has_a_case():
 
 
 def test_snapshot_is_the_current_api():
-    assert SCHEMA["tool_count"] == len(SCHEMA["tools"]) == 15
-    assert SCHEMA["fetched_at"] >= "2026-10-05"
+    assert SCHEMA["tool_count"] == len(SCHEMA["tools"]) == 18
+    assert SCHEMA["fetched_at"] >= "2026-12-04"
     names = {t["name"] for t in SCHEMA["tools"]}
-    assert {"get_project", "get_screen", "delete_project", "generate_variants"} <= names
+    assert {"get_project", "get_screen", "delete_project", "generate_variants", "download_file"} <= names
     assert not names & {"fetch_screen_code", "fetch_screen_image"}
 
 

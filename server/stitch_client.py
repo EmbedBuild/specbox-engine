@@ -4,19 +4,21 @@ Communicates with https://stitch.googleapis.com/mcp using the MCP
 JSON-RPC protocol over HTTP. Handles long timeouts for screen generation
 (up to 5 minutes) and API key authentication.
 
-The Stitch MCP exposes 15 tools (tools/list on 2026-10-05, saved in
+The Stitch MCP exposes 18 tools (tools/list on 2026-12-04, saved in
 ``.quality/evidence/stitch_smoke/mcp_tools_schema.json``; refresh it with
 ``python -m server.stitch_schema``):
-  - projects: create_project, get_project, list_projects, delete_project
-  - screens: list_screens, get_screen, generate_screen_from_text,
-    edit_screens, generate_variants
+  - projects: create_project, get_project, list_projects, update_project,
+    delete_project
+  - screens: list_screens, get_screen, download_file,
+    generate_screen_from_text, edit_screens, generate_variants, update_screen
   - design systems: upload_design_md, create_design_system,
     create_design_system_from_design_md, update_design_system,
     list_design_systems, apply_design_system
 
 ``delete_project`` has no wrapper on purpose: it is irreversible and nothing
-in the engine needs it. ``tests/test_stitch_contract.py`` validates every
-call below against that schema (UC-8408).
+in the engine needs it; ``update_project`` and ``update_screen`` have none
+yet. ``tests/test_stitch_contract.py`` validates every call below against
+that schema (UC-8408).
 
 Also exposes a REST batchCreate helper for DESIGN.md / HTML / image
 uploads that exceed ~5KB (the practical limit for the upload_design_md
@@ -409,45 +411,59 @@ class StitchClient:
         )
 
     async def fetch_screen_code(self, project_id: str, screen_id: str) -> dict[str, Any]:
-        """The HTML of a screen, downloaded from ``htmlCode.downloadUrl`` of :meth:`get_screen`.
+        """The HTML of a screen: ``download_file`` with the ``htmlCode.name`` of :meth:`get_screen`.
 
-        Stitch has no ``fetch_screen_code`` tool: the screen resource carries a
-        download URL instead (UC-8406).
+        Stitch has no ``fetch_screen_code`` tool (UC-8406). Since 2026-12 the
+        ``downloadUrl`` of a file answers 401 without credentials and a JSON
+        wrapper with them, so the file comes from ``download_file`` by its
+        resource name (UC-12904): the API key never leaves for another host.
         """
         screen = await self.get_screen(project_id, screen_id)
-        url = ((screen or {}).get("htmlCode") or {}).get("downloadUrl")
-        if not url:
-            raise StitchClientError(f"{screen_resource(project_id, screen_id)} has no htmlCode.downloadUrl")
-        resp = await self._download(url)
+        html_code = (screen or {}).get("htmlCode") or {}
+        name = html_code.get("name")
+        if not name:
+            raise StitchClientError(f"{screen_resource(project_id, screen_id)} has no htmlCode.name")
+        html = (await self.download_file(name)).get("html")
+        if html is None:
+            raise StitchClientError(f"{name} is not an HTML file")
         return {
             "screen": screen.get("name"),
             "title": screen.get("title"),
-            "html": resp.text,
-            "downloadUrl": url,
+            "html": html,
+            "file": name,
+            "downloadUrl": html_code.get("downloadUrl"),
         }
 
     async def fetch_screen_image(self, project_id: str, screen_id: str) -> dict[str, Any]:
-        """The screenshot of a screen (base64), from ``screenshot.downloadUrl`` of :meth:`get_screen`."""
+        """The screenshot of a screen (base64): ``download_file`` with the ``screenshot.name`` of :meth:`get_screen`."""
         screen = await self.get_screen(project_id, screen_id)
-        url = ((screen or {}).get("screenshot") or {}).get("downloadUrl")
-        if not url:
-            raise StitchClientError(f"{screen_resource(project_id, screen_id)} has no screenshot.downloadUrl")
-        resp = await self._download(url)
+        shot = (screen or {}).get("screenshot") or {}
+        name = shot.get("name")
+        if not name:
+            raise StitchClientError(f"{screen_resource(project_id, screen_id)} has no screenshot.name")
+        file = await self.download_file(name)
+        image = file.get("image")
+        if not image:
+            raise StitchClientError(f"{name} is not an image file")
+        mime = (file.get("imageMetadata") or {}).get("mimeType") or shot.get("mimeType")
+        if mime and "/" not in mime:
+            mime = f"image/{mime}"  # Stitch answers «png», not «image/png»
         return {
             "screen": screen.get("name"),
             "title": screen.get("title"),
-            "image_base64": base64.b64encode(resp.content).decode("ascii"),
-            "mime_type": resp.headers.get("content-type", "").split(";")[0] or None,
-            "downloadUrl": url,
+            "image_base64": image,
+            "mime_type": mime or None,
+            "file": name,
+            "downloadUrl": shot.get("downloadUrl"),
         }
 
-    async def _download(self, url: str) -> httpx.Response:
-        """GET a Stitch download URL with its own client: the API key never leaves for that host."""
-        async with httpx.AsyncClient(follow_redirects=True, timeout=httpx.Timeout(60.0, connect=10.0)) as client:
-            resp = await client.get(url)
-        if resp.status_code != 200:
-            raise StitchClientError(f"Download failed {resp.status_code} for {url.split('?')[0]}", code=resp.status_code)
-        return resp
+    async def download_file(self, name: str) -> Any:
+        """A screen file by its resource name ``projects/{p}/files/{f}``.
+
+        Answers ``html`` for HTML files, or ``image`` (base64) with
+        ``imageMetadata`` for images.
+        """
+        return await self._call_tool("download_file", {"name": name})
 
     # -- Generation --
 

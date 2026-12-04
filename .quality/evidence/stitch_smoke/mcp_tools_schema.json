@@ -1,9 +1,17 @@
 {
   "endpoint": "https://stitch.googleapis.com/mcp",
-  "fetched_at": "2026-10-05T20:57:02Z",
-  "tool_count": 15,
+  "fetched_at": "2026-12-04T23:15:19Z",
+  "tool_count": 18,
   "tools": [
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -20,14 +28,17 @@
                 "description": "Required. The id of the screen instance, **NOT** the source screen id. This is available in the screen instances in the Project info, fetched by `get_project`.",
                 "type": "string"
               },
+              "sourceAsset": {
+                "description": "Optional. The source asset of the screen instance (for DESIGN_V2 design system instances returned by BatchCreateScreens; ignored by V1 tools). Format: assets/{asset}. Only one of this field or sourceScreen should be set.",
+                "type": "string"
+              },
               "sourceScreen": {
-                "description": "Required. The source screen of the screen instance. The resource name of the source screen. Format: projects/{project}/screens/{screen}",
+                "description": "Optional. The source screen of the screen instance. The resource name of the source screen. Format: projects/{project}/screens/{screen} Required for V1 tools (`apply_design_system` and `/mcp/v1` `create_design_system_from_design_md`). Only one of this field or sourceAsset should be set.",
                 "type": "string"
               }
             },
             "required": [
-              "id",
-              "sourceScreen"
+              "id"
             ],
             "type": "object"
           }
@@ -156,7 +167,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -224,6 +235,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -1614,7 +1630,7 @@
                   true,
                   false,
                   false,
-                  false,
+                  true,
                   true,
                   false,
                   false
@@ -1624,7 +1640,7 @@
                   "Deprecated: Turbo agent is no longer supported.",
                   "This agent uses Gemini 3.0 Flash. The \"PRO\" name is a legacy from when it used Gemini 2.5 Pro.",
                   "The image agent, produces image screens.",
-                  "The Genie agent prototype agent.",
+                  "Deprecated: The Genie agent prototype agent is no longer supported.",
                   "Deprecated: The image pro agent is no longer supported.",
                   "The Hatter agent as a general assistant agent.",
                   "Agent powered by the Gemini 3.0 Thinking model. This became the new \"Pro\" agent after the Gemini 3 launch."
@@ -1883,6 +1899,15 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -2726,7 +2751,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -2741,6 +2766,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -3835,6 +3865,14 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -3851,14 +3889,17 @@
                 "description": "Required. The id of the screen instance, **NOT** the source screen id. This is available in the screen instances in the Project info, fetched by `get_project`.",
                 "type": "string"
               },
+              "sourceAsset": {
+                "description": "Optional. The source asset of the screen instance (for DESIGN_V2 design system instances returned by BatchCreateScreens; ignored by V1 tools). Format: assets/{asset}. Only one of this field or sourceScreen should be set.",
+                "type": "string"
+              },
               "sourceScreen": {
-                "description": "Required. The source screen of the screen instance. The resource name of the source screen. Format: projects/{project}/screens/{screen}",
+                "description": "Optional. The source screen of the screen instance. The resource name of the source screen. Format: projects/{project}/screens/{screen} Required for V1 tools (`apply_design_system` and `/mcp/v1` `create_design_system_from_design_md`). Only one of this field or sourceAsset should be set.",
                 "type": "string"
               }
             },
             "required": [
-              "id",
-              "sourceScreen"
+              "id"
             ],
             "type": "object"
           }
@@ -3938,7 +3979,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -5005,25 +5046,88 @@
             },
             "type": "object"
           },
-          "ProjectMetadata": {
-            "description": "Metadata relating to the project.",
+          "Permission": {
+            "description": "A single access grant binding a role to a grantee.",
             "properties": {
-              "isRemixed": {
-                "description": "Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
-                "type": "boolean"
+              "displayName": {
+                "description": "Output only. Display name of the user (resolved via People API).",
+                "readOnly": true,
+                "type": "string"
               },
-              "userRole": {
-                "description": "The Role of the user accessing the project.",
+              "email": {
+                "description": "Optional. The email address of the user or group. On write: the client provides the email; the backend resolves to GaiaID. On read: populated from People API (for users) or Gaia (for groups).",
+                "type": "string"
+              },
+              "id": {
+                "description": "Output only. Server-assigned unique identifier for this permission.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "photoUrl": {
+                "description": "Output only. Profile photo URL of the user.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "role": {
+                "description": "Optional. The role granted to this grantee.",
                 "enum": [
                   "ROLE_UNSPECIFIED",
                   "OWNER",
-                  "READER"
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
                 ],
                 "type": "string",
                 "x-google-enum-descriptions": [
                   "go/protodosdonts#unspecified-enum",
-                  "Represents the project owner (whose user_id is part of the primary key for Spanner)",
-                  "Represents users with permission to view the project and its assets"
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "type": {
+                "description": "Optional. The type of grantee (USER or GROUP). On write: optional; if unspecified, the backend infers whether the email resolves to a user or a Google Group. On read: populated by the server.",
+                "enum": [
+                  "TYPE_UNSPECIFIED",
+                  "USER",
+                  "GROUP"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified grantee type (defaults to USER when inferred or unspecified).",
+                  "An individual Google Account user.",
+                  "A Google Group (Baggins roster / GGG group)."
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "ProjectMetadata": {
+            "description": "Metadata relating to the project.",
+            "properties": {
+              "isRemixed": {
+                "description": "Output only. Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
+                "readOnly": true,
+                "type": "boolean"
+              },
+              "userRole": {
+                "description": "Output only. The Role of the user accessing the project.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "readOnly": true,
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
                 ]
               }
             },
@@ -5121,6 +5225,51 @@
             },
             "type": "object"
           },
+          "SharingSettings": {
+            "description": "Sharing and access control settings for a project. Modeled after Google Drive's sharing semantics where each permission binds a role (viewer, commenter, editor, owner) to a grantee.",
+            "properties": {
+              "accessType": {
+                "description": "Optional. The general access type for this project.",
+                "enum": [
+                  "ACCESS_TYPE_UNSPECIFIED",
+                  "RESTRICTED",
+                  "ANYONE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified access type.",
+                  "Only users explicitly granted permissions can access the project.",
+                  "Anyone with a Google account can access."
+                ]
+              },
+              "generalAccessRole": {
+                "description": "Optional. The role granted to general access users when access_type is ANYONE.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "permissions": {
+                "description": "Optional. The ordered list of user access grants on this project (at most 100 entries). On read (GetProject), this is populated with all current user grants. On write (UpdateProject), the client sends the full desired permission list - the backend diffs against the current state and applies changes.",
+                "items": {
+                  "$ref": "#/$defs/Permission"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "Typography": {
             "description": "A typography style token in a design system, defining the visual properties for a single text level (e.g. \"display-lg\", \"body-md\").",
             "properties": {
@@ -5198,6 +5347,11 @@
         },
         "description": "A project is a single app.",
         "properties": {
+          "appPreviewRegistered": {
+            "description": "Output only. Whether a live app preview has been registered for this project.",
+            "readOnly": true,
+            "type": "boolean"
+          },
           "backgroundTheme": {
             "description": "Optional. The background theme of the project.",
             "type": "string"
@@ -5207,6 +5361,21 @@
             "format": "date-time",
             "readOnly": true,
             "type": "string"
+          },
+          "dataBoundary": {
+            "description": "Optional. Immutable. The data boundary of the project. Immutable after creation.",
+            "enum": [
+              "DATA_BOUNDARY_UNSPECIFIED",
+              "WORKFORCE_1P",
+              "CONSUMER_3P"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified data boundary. Defaults to WORKFORCE_1P for Google workforce (@google.com) creators and CONSUMER_3P for external creators.",
+              "First-party Google workforce boundary (@google.com).",
+              "Third-party consumer boundary."
+            ],
+            "x-google-immutable": true
           },
           "designTheme": {
             "$ref": "#/$defs/DesignTheme",
@@ -5231,9 +5400,14 @@
               "A design that is not tied to a specific device."
             ]
           },
+          "localOnlySldrPath": {
+            "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
+            "type": "string"
+          },
           "metadata": {
             "$ref": "#/$defs/ProjectMetadata",
-            "description": "Metadata of the project."
+            "description": "Output only. Metadata of the project.",
+            "readOnly": true
           },
           "name": {
             "description": "Identifier. The resource name of the project. Format: projects/{project}",
@@ -5245,14 +5419,28 @@
             "enum": [
               "ORIGIN_UNSPECIFIED",
               "STITCH",
-              "IMPORTED_FROM_GALILEO"
+              "IMPORTED_FROM_GALILEO",
+              "WEB",
+              "REMIX",
+              "CLI",
+              "SDK",
+              "LOOP",
+              "MCP",
+              "API"
             ],
             "readOnly": true,
             "type": "string",
             "x-google-enum-descriptions": [
-              "Unspecified origin. By default, the project is created from Stitch.",
-              "The project is created from Stitch.",
-              "The project is imported from Galileo."
+              "Unspecified origin. Legacy projects without a recorded origin default to STITCH.",
+              "Created from Stitch before granular surface tracking (or when caller surface extensions are absent).",
+              "Legacy project imported from Galileo.",
+              "Created directly in the first-party Stitch web application.",
+              "Created by remixing or duplicating an existing Stitch project.",
+              "Created via the Stitch CLI.",
+              "Created via the Stitch SDK.",
+              "Created via Stitch Loop.",
+              "Created via a Model Context Protocol (MCP) client.",
+              "Created via direct REST or gRPC API calls."
             ]
           },
           "projectType": {
@@ -5280,7 +5468,7 @@
             ]
           },
           "readTime": {
-            "description": "Output only. The time the project was last read. Populated only when listing recently viewed projects.",
+            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
             "format": "date-time",
             "readOnly": true,
             "type": "string"
@@ -5292,6 +5480,14 @@
             },
             "readOnly": true,
             "type": "array"
+          },
+          "sharingSettings": {
+            "$ref": "#/$defs/SharingSettings",
+            "description": "Optional. Sharing and access control settings. Populated on GetProject when ContribService ACLs are available. Updatable via UpdateProject with update_mask \"sharing_settings\"."
+          },
+          "squashfsUri": {
+            "description": "Optional. Cloud Storage URI (gs://...) of the SquashFS skills/tools image mounted inside DevBox sandboxes for conversations in this project.",
+            "type": "string"
           },
           "thumbnailScreenshot": {
             "$ref": "#/$defs/File",
@@ -5320,6 +5516,11 @@
               "The project is visible to all users, and may be featured in the feed.",
               "The project is visible to only the creator."
             ]
+          },
+          "workspaceId": {
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "type": "string",
+            "x-google-immutable": true
           }
         },
         "type": "object"
@@ -5355,6 +5556,76 @@
       }
     },
     {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Downloads the content of a screen file: its HTML code or its screenshot.\n\n**Instructions for Tool Call:**\n*  Set `name` to the file's resource name from a screen's `html_code.name` or `screenshot.name` (returned by `get_screen`, `list_screens`, or the generation tools), e.g. `projects/4044680601076201931/files/ea26dc974c014bf28342b805ed0b7cfc`.\n*  Use this tool instead of fetching `download_url` directly: those URLs require credentials and return a JSON wrapper rather than the file.\n\n**Output:**\n*  `html` holds the raw HTML for HTML files.\n*  `image` holds the image bytes (base64-encoded in JSON) for images, with `image_metadata` (`mime_type`, `width`, `height`).\n",
+      "inputSchema": {
+        "description": "Request message for DownloadFile.",
+        "properties": {
+          "name": {
+            "description": "Required. The resource name of the file to download, as returned in a screen's `html_code.name` or `screenshot.name`. Format: `projects/{project}/files/{file}` Example: `projects/4044680601076201931/files/ea26dc974c014bf28342b805ed0b7cfc`",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "download_file",
+      "outputSchema": {
+        "$defs": {
+          "ImageMetadata": {
+            "description": "The metadata of an image file.",
+            "properties": {
+              "height": {
+                "description": "The height of the image.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "mimeType": {
+                "description": "The IANA media type of the image, for example \"image/png\".",
+                "type": "string"
+              },
+              "width": {
+                "description": "The width of the image.",
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "description": "Response message for DownloadFile.",
+        "properties": {
+          "html": {
+            "description": "The raw HTML code for HTML files. Only one of this field or image should be set.",
+            "type": "string"
+          },
+          "image": {
+            "description": "The binary data for image files. Only one of this field or html should be set.",
+            "format": "byte",
+            "type": "string"
+          },
+          "imageMetadata": {
+            "$ref": "#/$defs/ImageMetadata",
+            "description": "The metadata of the image. Only set for image files."
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -5519,7 +5790,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -5587,6 +5858,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -6977,7 +7253,7 @@
                   true,
                   false,
                   false,
-                  false,
+                  true,
                   true,
                   false,
                   false
@@ -6987,7 +7263,7 @@
                   "Deprecated: Turbo agent is no longer supported.",
                   "This agent uses Gemini 3.0 Flash. The \"PRO\" name is a legacy from when it used Gemini 2.5 Pro.",
                   "The image agent, produces image screens.",
-                  "The Genie agent prototype agent.",
+                  "Deprecated: The Genie agent prototype agent is no longer supported.",
                   "Deprecated: The image pro agent is no longer supported.",
                   "The Hatter agent as a general assistant agent.",
                   "Agent powered by the Gemini 3.0 Thinking model. This became the new \"Pro\" agent after the Gemini 3 launch."
@@ -7246,6 +7522,14 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -7406,7 +7690,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -7474,6 +7758,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -8864,7 +9153,7 @@
                   true,
                   false,
                   false,
-                  false,
+                  true,
                   true,
                   false,
                   false
@@ -8874,7 +9163,7 @@
                   "Deprecated: Turbo agent is no longer supported.",
                   "This agent uses Gemini 3.0 Flash. The \"PRO\" name is a legacy from when it used Gemini 2.5 Pro.",
                   "The image agent, produces image screens.",
-                  "The Genie agent prototype agent.",
+                  "Deprecated: The Genie agent prototype agent is no longer supported.",
                   "Deprecated: The image pro agent is no longer supported.",
                   "The Hatter agent as a general assistant agent.",
                   "Agent powered by the Gemini 3.0 Thinking model. This became the new \"Pro\" agent after the Gemini 3 launch."
@@ -9113,8 +9402,12 @@
         },
         "description": "Response message for GenerateScreenFromText.",
         "properties": {
+          "conversationId": {
+            "description": "The conversation ID in which the screen generation turn ran (populated for DESIGN_V2 projects).",
+            "type": "string"
+          },
           "outputComponents": {
-            "description": "The generated output components.",
+            "description": "The generated output components (populated for V1 projects).",
             "items": {
               "$ref": "#/$defs/SessionOutputComponent"
             },
@@ -9124,8 +9417,19 @@
             "description": "The project ID of the generated screen. This is the same as the input project ID.",
             "type": "string"
           },
+          "responseText": {
+            "description": "The markdown text response from the agent for this turn (populated for DESIGN_V2 projects).",
+            "type": "string"
+          },
+          "screens": {
+            "description": "The screens created or updated during this turn (populated for DESIGN_V2 projects). Uses v1.Screen while `output_components` (which transitively embeds v1.Screen) remains on this message so MCP JSON schema generation does not collide on `{Screen=[v1.Screen, mcp.Screen]}`.",
+            "items": {
+              "$ref": "#/$defs/Screen"
+            },
+            "type": "array"
+          },
           "sessionId": {
-            "description": "The session ID of the generated screen.",
+            "description": "The session ID of the generated screen (populated for V1 projects).",
             "type": "string"
           }
         },
@@ -9133,6 +9437,14 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -9354,7 +9666,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -9422,6 +9734,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -10812,7 +11129,7 @@
                   true,
                   false,
                   false,
-                  false,
+                  true,
                   true,
                   false,
                   false
@@ -10822,7 +11139,7 @@
                   "Deprecated: Turbo agent is no longer supported.",
                   "This agent uses Gemini 3.0 Flash. The \"PRO\" name is a legacy from when it used Gemini 2.5 Pro.",
                   "The image agent, produces image screens.",
-                  "The Genie agent prototype agent.",
+                  "Deprecated: The Genie agent prototype agent is no longer supported.",
                   "Deprecated: The image pro agent is no longer supported.",
                   "The Hatter agent as a general assistant agent.",
                   "Agent powered by the Gemini 3.0 Thinking model. This became the new \"Pro\" agent after the Gemini 3 launch."
@@ -11081,6 +11398,15 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
@@ -11111,7 +11437,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -12178,25 +12504,88 @@
             },
             "type": "object"
           },
-          "ProjectMetadata": {
-            "description": "Metadata relating to the project.",
+          "Permission": {
+            "description": "A single access grant binding a role to a grantee.",
             "properties": {
-              "isRemixed": {
-                "description": "Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
-                "type": "boolean"
+              "displayName": {
+                "description": "Output only. Display name of the user (resolved via People API).",
+                "readOnly": true,
+                "type": "string"
               },
-              "userRole": {
-                "description": "The Role of the user accessing the project.",
+              "email": {
+                "description": "Optional. The email address of the user or group. On write: the client provides the email; the backend resolves to GaiaID. On read: populated from People API (for users) or Gaia (for groups).",
+                "type": "string"
+              },
+              "id": {
+                "description": "Output only. Server-assigned unique identifier for this permission.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "photoUrl": {
+                "description": "Output only. Profile photo URL of the user.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "role": {
+                "description": "Optional. The role granted to this grantee.",
                 "enum": [
                   "ROLE_UNSPECIFIED",
                   "OWNER",
-                  "READER"
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
                 ],
                 "type": "string",
                 "x-google-enum-descriptions": [
                   "go/protodosdonts#unspecified-enum",
-                  "Represents the project owner (whose user_id is part of the primary key for Spanner)",
-                  "Represents users with permission to view the project and its assets"
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "type": {
+                "description": "Optional. The type of grantee (USER or GROUP). On write: optional; if unspecified, the backend infers whether the email resolves to a user or a Google Group. On read: populated by the server.",
+                "enum": [
+                  "TYPE_UNSPECIFIED",
+                  "USER",
+                  "GROUP"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified grantee type (defaults to USER when inferred or unspecified).",
+                  "An individual Google Account user.",
+                  "A Google Group (Baggins roster / GGG group)."
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "ProjectMetadata": {
+            "description": "Metadata relating to the project.",
+            "properties": {
+              "isRemixed": {
+                "description": "Output only. Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
+                "readOnly": true,
+                "type": "boolean"
+              },
+              "userRole": {
+                "description": "Output only. The Role of the user accessing the project.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "readOnly": true,
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
                 ]
               }
             },
@@ -12294,6 +12683,51 @@
             },
             "type": "object"
           },
+          "SharingSettings": {
+            "description": "Sharing and access control settings for a project. Modeled after Google Drive's sharing semantics where each permission binds a role (viewer, commenter, editor, owner) to a grantee.",
+            "properties": {
+              "accessType": {
+                "description": "Optional. The general access type for this project.",
+                "enum": [
+                  "ACCESS_TYPE_UNSPECIFIED",
+                  "RESTRICTED",
+                  "ANYONE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified access type.",
+                  "Only users explicitly granted permissions can access the project.",
+                  "Anyone with a Google account can access."
+                ]
+              },
+              "generalAccessRole": {
+                "description": "Optional. The role granted to general access users when access_type is ANYONE.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "permissions": {
+                "description": "Optional. The ordered list of user access grants on this project (at most 100 entries). On read (GetProject), this is populated with all current user grants. On write (UpdateProject), the client sends the full desired permission list - the backend diffs against the current state and applies changes.",
+                "items": {
+                  "$ref": "#/$defs/Permission"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "Typography": {
             "description": "A typography style token in a design system, defining the visual properties for a single text level (e.g. \"display-lg\", \"body-md\").",
             "properties": {
@@ -12371,6 +12805,11 @@
         },
         "description": "A project is a single app.",
         "properties": {
+          "appPreviewRegistered": {
+            "description": "Output only. Whether a live app preview has been registered for this project.",
+            "readOnly": true,
+            "type": "boolean"
+          },
           "backgroundTheme": {
             "description": "Optional. The background theme of the project.",
             "type": "string"
@@ -12380,6 +12819,21 @@
             "format": "date-time",
             "readOnly": true,
             "type": "string"
+          },
+          "dataBoundary": {
+            "description": "Optional. Immutable. The data boundary of the project. Immutable after creation.",
+            "enum": [
+              "DATA_BOUNDARY_UNSPECIFIED",
+              "WORKFORCE_1P",
+              "CONSUMER_3P"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified data boundary. Defaults to WORKFORCE_1P for Google workforce (@google.com) creators and CONSUMER_3P for external creators.",
+              "First-party Google workforce boundary (@google.com).",
+              "Third-party consumer boundary."
+            ],
+            "x-google-immutable": true
           },
           "designTheme": {
             "$ref": "#/$defs/DesignTheme",
@@ -12404,9 +12858,14 @@
               "A design that is not tied to a specific device."
             ]
           },
+          "localOnlySldrPath": {
+            "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
+            "type": "string"
+          },
           "metadata": {
             "$ref": "#/$defs/ProjectMetadata",
-            "description": "Metadata of the project."
+            "description": "Output only. Metadata of the project.",
+            "readOnly": true
           },
           "name": {
             "description": "Identifier. The resource name of the project. Format: projects/{project}",
@@ -12418,14 +12877,28 @@
             "enum": [
               "ORIGIN_UNSPECIFIED",
               "STITCH",
-              "IMPORTED_FROM_GALILEO"
+              "IMPORTED_FROM_GALILEO",
+              "WEB",
+              "REMIX",
+              "CLI",
+              "SDK",
+              "LOOP",
+              "MCP",
+              "API"
             ],
             "readOnly": true,
             "type": "string",
             "x-google-enum-descriptions": [
-              "Unspecified origin. By default, the project is created from Stitch.",
-              "The project is created from Stitch.",
-              "The project is imported from Galileo."
+              "Unspecified origin. Legacy projects without a recorded origin default to STITCH.",
+              "Created from Stitch before granular surface tracking (or when caller surface extensions are absent).",
+              "Legacy project imported from Galileo.",
+              "Created directly in the first-party Stitch web application.",
+              "Created by remixing or duplicating an existing Stitch project.",
+              "Created via the Stitch CLI.",
+              "Created via the Stitch SDK.",
+              "Created via Stitch Loop.",
+              "Created via a Model Context Protocol (MCP) client.",
+              "Created via direct REST or gRPC API calls."
             ]
           },
           "projectType": {
@@ -12453,7 +12926,7 @@
             ]
           },
           "readTime": {
-            "description": "Output only. The time the project was last read. Populated only when listing recently viewed projects.",
+            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
             "format": "date-time",
             "readOnly": true,
             "type": "string"
@@ -12465,6 +12938,14 @@
             },
             "readOnly": true,
             "type": "array"
+          },
+          "sharingSettings": {
+            "$ref": "#/$defs/SharingSettings",
+            "description": "Optional. Sharing and access control settings. Populated on GetProject when ContribService ACLs are available. Updatable via UpdateProject with update_mask \"sharing_settings\"."
+          },
+          "squashfsUri": {
+            "description": "Optional. Cloud Storage URI (gs://...) of the SquashFS skills/tools image mounted inside DevBox sandboxes for conversations in this project.",
+            "type": "string"
           },
           "thumbnailScreenshot": {
             "$ref": "#/$defs/File",
@@ -12493,12 +12974,26 @@
               "The project is visible to all users, and may be featured in the feed.",
               "The project is visible to only the creator."
             ]
+          },
+          "workspaceId": {
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "type": "string",
+            "x-google-immutable": true
           }
         },
         "type": "object"
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      },
       "annotations": {
         "openWorldHint": false,
         "readOnlyHint": true
@@ -12636,6 +13131,26 @@
             "type": "string",
             "x-google-identifier": true
           },
+          "screenType": {
+            "description": "The type of the screen (e.g., DESIGN, DOCUMENT, IMAGE, PROTOTYPE).",
+            "enum": [
+              "SCREEN_TYPE_UNSPECIFIED",
+              "DESIGN",
+              "IMAGE",
+              "PROTOTYPE",
+              "DOCUMENT",
+              "PROTOTYPE_V2"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "If the screen type is unspecified, it is assumed to be a DESIGN.",
+              "A design screen.",
+              "A pure image.",
+              "A design prototype.",
+              "A document like a PRD.",
+              "A design prototype v2."
+            ]
+          },
           "screenshot": {
             "$ref": "#/$defs/File",
             "description": "The screenshot of the screen."
@@ -12703,7 +13218,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -12718,6 +13233,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -13804,12 +14324,21 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Lists all Stitch projects accessible to the user. By default, it lists projects owned by the user.\n",
+      "description": "Lists Stitch projects accessible to the user, most recently updated first. By default, it lists projects owned by the user.\nResults are paginated (default 50, max 100 per page). If `next_page_token` is non-empty, call `list_projects` again with `page_token` set to it to fetch more projects.\nProjects are returned in a lightweight view without screens or the design system markdown. Use `get_project` and `list_screens` for project details.\n",
       "inputSchema": {
         "description": "Request message for ListProjects.",
         "properties": {
           "filter": {
             "description": "Optional. A filter to apply to the list of projects, following a subset of AIP-160. This service supports filtering on the `view` field. Supported filters: * `view=owned`: Lists only projects owned by the user. This is the default behavior if no filter is specified. * `view=shared`: Lists only projects shared with the user. Example: `view=owned`",
+            "type": "string"
+          },
+          "pageSize": {
+            "description": "Optional. The maximum number of projects to return in one page. Defaults to 50 when unset or 0. The maximum value is 100; larger values are coerced to 100. Results are sorted by most recently updated first.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageToken": {
+            "description": "Optional. A page token returned as `next_page_token` by a previous `list_projects` call. Pass it, with the same `filter`, to fetch the next page. Leave empty to fetch the first page.",
             "type": "string"
           }
         },
@@ -13825,7 +14354,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -14892,9 +15421,71 @@
             },
             "type": "object"
           },
+          "Permission": {
+            "description": "A single access grant binding a role to a grantee.",
+            "properties": {
+              "displayName": {
+                "description": "Output only. Display name of the user (resolved via People API).",
+                "readOnly": true,
+                "type": "string"
+              },
+              "email": {
+                "description": "Optional. The email address of the user or group. On write: the client provides the email; the backend resolves to GaiaID. On read: populated from People API (for users) or Gaia (for groups).",
+                "type": "string"
+              },
+              "id": {
+                "description": "Output only. Server-assigned unique identifier for this permission.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "photoUrl": {
+                "description": "Output only. Profile photo URL of the user.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "role": {
+                "description": "Optional. The role granted to this grantee.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "type": {
+                "description": "Optional. The type of grantee (USER or GROUP). On write: optional; if unspecified, the backend infers whether the email resolves to a user or a Google Group. On read: populated by the server.",
+                "enum": [
+                  "TYPE_UNSPECIFIED",
+                  "USER",
+                  "GROUP"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified grantee type (defaults to USER when inferred or unspecified).",
+                  "An individual Google Account user.",
+                  "A Google Group (Baggins roster / GGG group)."
+                ]
+              }
+            },
+            "type": "object"
+          },
           "Project": {
             "description": "A project is a single app.",
             "properties": {
+              "appPreviewRegistered": {
+                "description": "Output only. Whether a live app preview has been registered for this project.",
+                "readOnly": true,
+                "type": "boolean"
+              },
               "backgroundTheme": {
                 "description": "Optional. The background theme of the project.",
                 "type": "string"
@@ -14904,6 +15495,21 @@
                 "format": "date-time",
                 "readOnly": true,
                 "type": "string"
+              },
+              "dataBoundary": {
+                "description": "Optional. Immutable. The data boundary of the project. Immutable after creation.",
+                "enum": [
+                  "DATA_BOUNDARY_UNSPECIFIED",
+                  "WORKFORCE_1P",
+                  "CONSUMER_3P"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified data boundary. Defaults to WORKFORCE_1P for Google workforce (@google.com) creators and CONSUMER_3P for external creators.",
+                  "First-party Google workforce boundary (@google.com).",
+                  "Third-party consumer boundary."
+                ],
+                "x-google-immutable": true
               },
               "designTheme": {
                 "$ref": "#/$defs/DesignTheme",
@@ -14928,9 +15534,14 @@
                   "A design that is not tied to a specific device."
                 ]
               },
+              "localOnlySldrPath": {
+                "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
+                "type": "string"
+              },
               "metadata": {
                 "$ref": "#/$defs/ProjectMetadata",
-                "description": "Metadata of the project."
+                "description": "Output only. Metadata of the project.",
+                "readOnly": true
               },
               "name": {
                 "description": "Identifier. The resource name of the project. Format: projects/{project}",
@@ -14942,14 +15553,28 @@
                 "enum": [
                   "ORIGIN_UNSPECIFIED",
                   "STITCH",
-                  "IMPORTED_FROM_GALILEO"
+                  "IMPORTED_FROM_GALILEO",
+                  "WEB",
+                  "REMIX",
+                  "CLI",
+                  "SDK",
+                  "LOOP",
+                  "MCP",
+                  "API"
                 ],
                 "readOnly": true,
                 "type": "string",
                 "x-google-enum-descriptions": [
-                  "Unspecified origin. By default, the project is created from Stitch.",
-                  "The project is created from Stitch.",
-                  "The project is imported from Galileo."
+                  "Unspecified origin. Legacy projects without a recorded origin default to STITCH.",
+                  "Created from Stitch before granular surface tracking (or when caller surface extensions are absent).",
+                  "Legacy project imported from Galileo.",
+                  "Created directly in the first-party Stitch web application.",
+                  "Created by remixing or duplicating an existing Stitch project.",
+                  "Created via the Stitch CLI.",
+                  "Created via the Stitch SDK.",
+                  "Created via Stitch Loop.",
+                  "Created via a Model Context Protocol (MCP) client.",
+                  "Created via direct REST or gRPC API calls."
                 ]
               },
               "projectType": {
@@ -14977,7 +15602,7 @@
                 ]
               },
               "readTime": {
-                "description": "Output only. The time the project was last read. Populated only when listing recently viewed projects.",
+                "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
                 "format": "date-time",
                 "readOnly": true,
                 "type": "string"
@@ -14989,6 +15614,14 @@
                 },
                 "readOnly": true,
                 "type": "array"
+              },
+              "sharingSettings": {
+                "$ref": "#/$defs/SharingSettings",
+                "description": "Optional. Sharing and access control settings. Populated on GetProject when ContribService ACLs are available. Updatable via UpdateProject with update_mask \"sharing_settings\"."
+              },
+              "squashfsUri": {
+                "description": "Optional. Cloud Storage URI (gs://...) of the SquashFS skills/tools image mounted inside DevBox sandboxes for conversations in this project.",
+                "type": "string"
               },
               "thumbnailScreenshot": {
                 "$ref": "#/$defs/File",
@@ -15017,6 +15650,11 @@
                   "The project is visible to all users, and may be featured in the feed.",
                   "The project is visible to only the creator."
                 ]
+              },
+              "workspaceId": {
+                "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+                "type": "string",
+                "x-google-immutable": true
               }
             },
             "type": "object"
@@ -15025,21 +15663,27 @@
             "description": "Metadata relating to the project.",
             "properties": {
               "isRemixed": {
-                "description": "Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
+                "description": "Output only. Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
+                "readOnly": true,
                 "type": "boolean"
               },
               "userRole": {
-                "description": "The Role of the user accessing the project.",
+                "description": "Output only. The Role of the user accessing the project.",
                 "enum": [
                   "ROLE_UNSPECIFIED",
                   "OWNER",
-                  "READER"
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
                 ],
+                "readOnly": true,
                 "type": "string",
                 "x-google-enum-descriptions": [
                   "go/protodosdonts#unspecified-enum",
-                  "Represents the project owner (whose user_id is part of the primary key for Spanner)",
-                  "Represents users with permission to view the project and its assets"
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
                 ]
               }
             },
@@ -15137,6 +15781,51 @@
             },
             "type": "object"
           },
+          "SharingSettings": {
+            "description": "Sharing and access control settings for a project. Modeled after Google Drive's sharing semantics where each permission binds a role (viewer, commenter, editor, owner) to a grantee.",
+            "properties": {
+              "accessType": {
+                "description": "Optional. The general access type for this project.",
+                "enum": [
+                  "ACCESS_TYPE_UNSPECIFIED",
+                  "RESTRICTED",
+                  "ANYONE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified access type.",
+                  "Only users explicitly granted permissions can access the project.",
+                  "Anyone with a Google account can access."
+                ]
+              },
+              "generalAccessRole": {
+                "description": "Optional. The role granted to general access users when access_type is ANYONE.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "permissions": {
+                "description": "Optional. The ordered list of user access grants on this project (at most 100 entries). On read (GetProject), this is populated with all current user grants. On write (UpdateProject), the client sends the full desired permission list - the backend diffs against the current state and applies changes.",
+                "items": {
+                  "$ref": "#/$defs/Permission"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "Typography": {
             "description": "A typography style token in a design system, defining the visual properties for a single text level (e.g. \"display-lg\", \"body-md\").",
             "properties": {
@@ -15214,8 +15903,12 @@
         },
         "description": "Response message for ListProjects.",
         "properties": {
+          "nextPageToken": {
+            "description": "A token to fetch the next page of projects. Pass it as `page_token` in the next `list_projects` call. Empty when there are no more projects.",
+            "type": "string"
+          },
           "projects": {
-            "description": "The projects for the given user, sorted by update time from the most recent to the least recent. Adding a new session to an existing project is considered as an update to the project.",
+            "description": "The projects for the given user, sorted by update time from the most recent to the least recent. Adding a new session to an existing project is considered as an update to the project. Projects are returned in a lightweight view: `screen_instances` and `design_theme.design_md` are omitted. Use `get_project` for full project details and `list_screens` for its screens.",
             "items": {
               "$ref": "#/$defs/Project"
             },
@@ -15226,6 +15919,15 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      },
       "annotations": {
         "openWorldHint": false,
         "readOnlyHint": true
@@ -15315,6 +16017,26 @@
                 "type": "string",
                 "x-google-identifier": true
               },
+              "screenType": {
+                "description": "The type of the screen (e.g., DESIGN, DOCUMENT, IMAGE, PROTOTYPE).",
+                "enum": [
+                  "SCREEN_TYPE_UNSPECIFIED",
+                  "DESIGN",
+                  "IMAGE",
+                  "PROTOTYPE",
+                  "DOCUMENT",
+                  "PROTOTYPE_V2"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "If the screen type is unspecified, it is assumed to be a DESIGN.",
+                  "A design screen.",
+                  "A pure image.",
+                  "A design prototype.",
+                  "A document like a PRD.",
+                  "A design prototype v2."
+                ]
+              },
               "screenshot": {
                 "$ref": "#/$defs/File",
                 "description": "The screenshot of the screen."
@@ -15393,6 +16115,15 @@
       }
     },
     {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stitch.googleapis.com/project-viewer",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      },
       "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
@@ -16243,7 +16974,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Optional. A component may have these sub tokens: - backgroundColor: - textColor: - typography: - rounded: - padding: The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
                 "type": "object"
               }
             },
@@ -16258,6 +16989,11 @@
               },
               "displayName": {
                 "description": "Optional. The display name of the design system.",
+                "type": "string"
+              },
+              "manifestJson": {
+                "description": "Output only. Serialized JSON design system manifest (`{identity, tokens, designMd, components, isGeneratingComponents}`), in the same format that `RenderCanvasNode` returns for design system nodes (`application/vnd.stitch.design-system+json`). Only populated for MCP `list_design_systems` requests.",
+                "readOnly": true,
                 "type": "string"
               },
               "styleGuidelines": {
@@ -17353,6 +18089,1906 @@
     },
     {
       "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Updates a Stitch project's metadata (such as title, background_theme, or visibility) and/or canvas screen instances (positions, dimensions, labels, or hidden state). Supports both V1 (PROJECT_DESIGN) and V2 (DESIGN_V2) projects.\n",
+      "inputSchema": {
+        "$defs": {
+          "ScreenInstance": {
+            "description": "An instance of a screen on the project. Next ID: 18",
+            "properties": {
+              "groupId": {
+                "description": "Optional. Group identifier for Genie Agent output grouping. Screens with the same groupId are rendered and interact as a group.",
+                "type": "string"
+              },
+              "groupName": {
+                "description": "Optional. Human-readable name for the group (e.g., \"Warm Minimalism\", \"Ethereal Glow\").",
+                "type": "string"
+              },
+              "height": {
+                "description": "Optional. The screen height.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "hidden": {
+                "description": "Optional. User driven action hiding screen from the canvas.",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "Optional. The screen instance id.",
+                "type": "string"
+              },
+              "isFavourite": {
+                "description": "Optional. Whether this screen is marked as a favourite by the user.",
+                "type": "boolean"
+              },
+              "isResized": {
+                "description": "Optional. Whether this screen has been resized by the user.",
+                "type": "boolean"
+              },
+              "label": {
+                "description": "Optional. The screen label.",
+                "type": "string"
+              },
+              "needsLayout": {
+                "description": "Optional. Whether this screen instance needs frontend layout positioning. Set by the PostProcessor when auto-linking screens that the agent generated but the frontend has not yet positioned on the canvas.",
+                "type": "boolean"
+              },
+              "sourceAsset": {
+                "description": "Optional. The resource name of the source asset. Format: assets/{asset}. Only one of the following fields should be set: this field, sourceScreen, textContent.",
+                "type": "string"
+              },
+              "sourceScreen": {
+                "description": "Optional. The resource name of the source screen. Format: projects/{project}/screens/{screen}. Only one of the following fields should be set: this field, sourceAsset, textContent.",
+                "type": "string"
+              },
+              "textContent": {
+                "description": "Optional. Text content for TEXT_INSTANCE nodes. Only one of the following fields should be set: this field, sourceScreen, sourceAsset.",
+                "type": "string"
+              },
+              "type": {
+                "description": "Optional. The type of screen instance.",
+                "enum": [
+                  "SCREEN_INSTANCE_TYPE_UNSPECIFIED",
+                  "SCREEN_INSTANCE",
+                  "DESIGN_SYSTEM_INSTANCE",
+                  "GROUP_INSTANCE",
+                  "TEXT_INSTANCE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "The unspecified value.",
+                  "A screen instance.",
+                  "A design system instance.",
+                  "A group instance.",
+                  "A text instance."
+                ]
+              },
+              "variantScreenInstance": {
+                "$ref": "#/$defs/ScreenInstance",
+                "description": "Optional. The variant Screen Instance."
+              },
+              "width": {
+                "description": "Optional. The screen width.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "x": {
+                "description": "Optional. The x position of the screen.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "y": {
+                "description": "Optional. The y position of the screen.",
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "description": "Request message for UpdateProject.",
+        "properties": {
+          "backgroundTheme": {
+            "description": "Optional. The background theme of the project.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Required. Identifier. The resource name of the project to update. Format: `projects/{project}` Example: `projects/4044680601076201931`",
+            "type": "string",
+            "x-google-identifier": true
+          },
+          "screenInstances": {
+            "description": "Optional. The screen instances on this project.",
+            "items": {
+              "$ref": "#/$defs/ScreenInstance"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Optional. The title of the project.",
+            "type": "string"
+          },
+          "updateMask": {
+            "description": "Optional. The list of fields to update (e.g., \"title\", \"background_theme\", \"visibility\", \"screen_instances\").",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visibility": {
+            "description": "Optional. The visibility setting of the project.",
+            "enum": [
+              "VISIBILITY_UNSPECIFIED",
+              "PUBLIC",
+              "PRIVATE"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified visibility. By default, the project is private.",
+              "The project is visible to all users, and may be featured in the feed.",
+              "The project is visible to only the creator."
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "update_project",
+      "outputSchema": {
+        "$defs": {
+          "ComponentTokens": {
+            "description": "A component style token in a design system.",
+            "properties": {
+              "tokens": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Optional. A component may have these sub tokens: - backgroundColor: <Color> - textColor: <Color> - typography: <Typography> - rounded: <Dimension> - padding: <Dimension> The value may be a literal value or a reference. A token reference must be wrapped in curly braces, and contain an object path to another value in the design system. The referenced object must be a primitive value, e.g. colors.primary-60, rather than an object, e.g. colors.",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "DesignTheme": {
+            "description": "The theme of the design. Next ID: 27 LINT.IfChange",
+            "properties": {
+              "backgroundDark": {
+                "deprecated": true,
+                "description": "Optional. DEPRECATED: The background color for dark mode (hex format, e.g., \"#1a1a1a\").",
+                "type": "string"
+              },
+              "backgroundLight": {
+                "deprecated": true,
+                "description": "Optional. DEPRECATED: The background color for light mode (hex format, e.g., \"#f8f8f8\").",
+                "type": "string"
+              },
+              "bodyFont": {
+                "description": "Optional. Body font.",
+                "enum": [
+                  "FONT_UNSPECIFIED",
+                  "BE_VIETNAM_PRO",
+                  "EPILOGUE",
+                  "INTER",
+                  "LEXEND",
+                  "MANROPE",
+                  "NEWSREADER",
+                  "NOTO_SERIF",
+                  "PLUS_JAKARTA_SANS",
+                  "PUBLIC_SANS",
+                  "SPACE_GROTESK",
+                  "SPLINE_SANS",
+                  "WORK_SANS",
+                  "DOMINE",
+                  "LIBRE_CASLON_TEXT",
+                  "EB_GARAMOND",
+                  "LITERATA",
+                  "SOURCE_SERIF_4",
+                  "SOURCE_SERIF_FOUR",
+                  "MONTSERRAT",
+                  "METROPHOBIC",
+                  "METROPOLIS",
+                  "SOURCE_SANS_3",
+                  "SOURCE_SANS_THREE",
+                  "NUNITO_SANS",
+                  "ARIMO",
+                  "HANKEN_GROTESK",
+                  "RUBIK",
+                  "GEIST",
+                  "DM_SANS",
+                  "IBM_PLEX_SANS",
+                  "SORA",
+                  "ANYBODY",
+                  "ANTON",
+                  "ARCHIVO_NARROW",
+                  "ATKINSON_HYPERLEGIBLE_NEXT",
+                  "BARLOW_CONDENSED",
+                  "BEBAS_NEUE",
+                  "BODONI_MODA",
+                  "BRICOLAGE_GROTESQUE",
+                  "CHIVO",
+                  "CLIMATE_CRISIS",
+                  "COMFORTAA",
+                  "COURIER_PRIME",
+                  "FIRA_SANS",
+                  "GOOGLE_SANS",
+                  "GOOGLE_SANS_CODE",
+                  "GOOGLE_SANS_FLEX",
+                  "GOOGLE_SANS_MONO",
+                  "GOOGLE_SANS_TEXT",
+                  "IBM_PLEX_SERIF",
+                  "JETBRAINS_MONO",
+                  "KARLA",
+                  "LIBRE_FRANKLIN",
+                  "MERRIWEATHER",
+                  "NOTO_SANS",
+                  "OPEN_SANS",
+                  "OSWALD",
+                  "OUTFIT",
+                  "PLAYFAIR_DISPLAY",
+                  "POIRET_ONE",
+                  "QUESTRIAL",
+                  "QUICKSAND",
+                  "RALEWAY",
+                  "ROBOTO_FLEX",
+                  "SPACE_MONO",
+                  "SYNE",
+                  "VOLLKORN"
+                ],
+                "type": "string",
+                "x-google-enum-deprecated": [
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  true,
+                  false,
+                  false,
+                  true,
+                  false,
+                  true,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "x-google-enum-descriptions": [
+                  "Unspecified font.",
+                  "Be Vietnam Pro font.",
+                  "Epilogue font.",
+                  "Inter font.",
+                  "Lexend font.",
+                  "Manrope font.",
+                  "Newsreader font.",
+                  "Noto Serif font.",
+                  "Plus Jakarta Sans font.",
+                  "Public Sans font.",
+                  "Space Grotesk font.",
+                  "Spline Sans font.",
+                  "Work Sans font.",
+                  "Domine font.",
+                  "Libre Caslon Text font.",
+                  "EB Garamond font.",
+                  "Literata font.",
+                  "Source Serif 4 font.",
+                  "Source Serif 4 font. Deprecated.",
+                  "Montserrat font.",
+                  "The Metrophobic font.",
+                  "Metropolis font. Deprecated.",
+                  "The Source Sans 3 font.",
+                  "Source Sans 3 font. Deprecated.",
+                  "Nunito Sans font.",
+                  "Arimo font.",
+                  "Hanken Grotesk font.",
+                  "Rubik font.",
+                  "Geist font.",
+                  "DM Sans font.",
+                  "IBM Plex Sans font.",
+                  "Sora font.",
+                  "Anybody font.",
+                  "Anton font.",
+                  "Archivo Narrow font.",
+                  "Atkinson Hyperlegible Next font.",
+                  "Barlow Condensed font.",
+                  "Bebas Neue font.",
+                  "Bodoni Moda font.",
+                  "Bricolage Grotesque font.",
+                  "Chivo font.",
+                  "Climate Crisis font.",
+                  "Comfortaa font.",
+                  "Courier Prime font.",
+                  "Fira Sans font.",
+                  "Google Sans font.",
+                  "Google Sans Code font.",
+                  "Google Sans Flex font.",
+                  "Google Sans Mono font.",
+                  "Google Sans Text font.",
+                  "IBM Plex Serif font.",
+                  "JetBrains Mono font.",
+                  "Karla font.",
+                  "Libre Franklin font.",
+                  "Merriweather font.",
+                  "Noto Sans font.",
+                  "Open Sans font.",
+                  "Oswald font.",
+                  "Outfit font.",
+                  "Playfair Display font.",
+                  "Poiret One font.",
+                  "Questrial font.",
+                  "Quicksand font.",
+                  "Raleway font.",
+                  "Roboto Flex font.",
+                  "Space Mono font.",
+                  "Syne font.",
+                  "Vollkorn font."
+                ]
+              },
+              "bodyFontFamily": {
+                "description": "Optional. Body font family name (e.g., \"Inter\", \"Roboto\").",
+                "type": "string"
+              },
+              "colorMode": {
+                "description": "Required. The mode of appearance of the design.",
+                "enum": [
+                  "COLOR_MODE_UNSPECIFIED",
+                  "LIGHT",
+                  "DARK"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified color mode.",
+                  "Light mode.",
+                  "Dark mode."
+                ]
+              },
+              "colorVariant": {
+                "description": "Optional. The variant of the dynamic color system.",
+                "enum": [
+                  "COLOR_VARIANT_UNSPECIFIED",
+                  "MONOCHROME",
+                  "NEUTRAL",
+                  "TONAL_SPOT",
+                  "VIBRANT",
+                  "EXPRESSIVE",
+                  "FIDELITY",
+                  "CONTENT",
+                  "RAINBOW",
+                  "FRUIT_SALAD"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified color variant.",
+                  "Monochrome variant.",
+                  "Neutral variant.",
+                  "Tonal spot variant.",
+                  "Vibrant variant.",
+                  "Expressive variant.",
+                  "Fidelity variant.",
+                  "Content variant.",
+                  "Rainbow variant.",
+                  "Fruit salad variant."
+                ]
+              },
+              "components": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/ComponentTokens"
+                },
+                "description": "Optional. Component tokens for the design system. Maps component names to their tokens.",
+                "type": "object"
+              },
+              "customColor": {
+                "description": "Optional. A custom theme primary color, or a seed color for the dynamic color system (hex format, e.g., \"#ff0000\").",
+                "type": "string"
+              },
+              "description": {
+                "deprecated": true,
+                "description": "Optional. A brief description of the theme aesthetic.",
+                "type": "string"
+              },
+              "designMd": {
+                "description": "Optional. A markdown file that describes the design system.",
+                "type": "string"
+              },
+              "font": {
+                "deprecated": true,
+                "description": "Optional. DEPRECATED: The font of the design. Planned to be deprecated in favor of `headline_font`, `body_font`, and `label_font`.",
+                "enum": [
+                  "FONT_UNSPECIFIED",
+                  "BE_VIETNAM_PRO",
+                  "EPILOGUE",
+                  "INTER",
+                  "LEXEND",
+                  "MANROPE",
+                  "NEWSREADER",
+                  "NOTO_SERIF",
+                  "PLUS_JAKARTA_SANS",
+                  "PUBLIC_SANS",
+                  "SPACE_GROTESK",
+                  "SPLINE_SANS",
+                  "WORK_SANS",
+                  "DOMINE",
+                  "LIBRE_CASLON_TEXT",
+                  "EB_GARAMOND",
+                  "LITERATA",
+                  "SOURCE_SERIF_4",
+                  "SOURCE_SERIF_FOUR",
+                  "MONTSERRAT",
+                  "METROPHOBIC",
+                  "METROPOLIS",
+                  "SOURCE_SANS_3",
+                  "SOURCE_SANS_THREE",
+                  "NUNITO_SANS",
+                  "ARIMO",
+                  "HANKEN_GROTESK",
+                  "RUBIK",
+                  "GEIST",
+                  "DM_SANS",
+                  "IBM_PLEX_SANS",
+                  "SORA",
+                  "ANYBODY",
+                  "ANTON",
+                  "ARCHIVO_NARROW",
+                  "ATKINSON_HYPERLEGIBLE_NEXT",
+                  "BARLOW_CONDENSED",
+                  "BEBAS_NEUE",
+                  "BODONI_MODA",
+                  "BRICOLAGE_GROTESQUE",
+                  "CHIVO",
+                  "CLIMATE_CRISIS",
+                  "COMFORTAA",
+                  "COURIER_PRIME",
+                  "FIRA_SANS",
+                  "GOOGLE_SANS",
+                  "GOOGLE_SANS_CODE",
+                  "GOOGLE_SANS_FLEX",
+                  "GOOGLE_SANS_MONO",
+                  "GOOGLE_SANS_TEXT",
+                  "IBM_PLEX_SERIF",
+                  "JETBRAINS_MONO",
+                  "KARLA",
+                  "LIBRE_FRANKLIN",
+                  "MERRIWEATHER",
+                  "NOTO_SANS",
+                  "OPEN_SANS",
+                  "OSWALD",
+                  "OUTFIT",
+                  "PLAYFAIR_DISPLAY",
+                  "POIRET_ONE",
+                  "QUESTRIAL",
+                  "QUICKSAND",
+                  "RALEWAY",
+                  "ROBOTO_FLEX",
+                  "SPACE_MONO",
+                  "SYNE",
+                  "VOLLKORN"
+                ],
+                "type": "string",
+                "x-google-enum-deprecated": [
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  true,
+                  false,
+                  false,
+                  true,
+                  false,
+                  true,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "x-google-enum-descriptions": [
+                  "Unspecified font.",
+                  "Be Vietnam Pro font.",
+                  "Epilogue font.",
+                  "Inter font.",
+                  "Lexend font.",
+                  "Manrope font.",
+                  "Newsreader font.",
+                  "Noto Serif font.",
+                  "Plus Jakarta Sans font.",
+                  "Public Sans font.",
+                  "Space Grotesk font.",
+                  "Spline Sans font.",
+                  "Work Sans font.",
+                  "Domine font.",
+                  "Libre Caslon Text font.",
+                  "EB Garamond font.",
+                  "Literata font.",
+                  "Source Serif 4 font.",
+                  "Source Serif 4 font. Deprecated.",
+                  "Montserrat font.",
+                  "The Metrophobic font.",
+                  "Metropolis font. Deprecated.",
+                  "The Source Sans 3 font.",
+                  "Source Sans 3 font. Deprecated.",
+                  "Nunito Sans font.",
+                  "Arimo font.",
+                  "Hanken Grotesk font.",
+                  "Rubik font.",
+                  "Geist font.",
+                  "DM Sans font.",
+                  "IBM Plex Sans font.",
+                  "Sora font.",
+                  "Anybody font.",
+                  "Anton font.",
+                  "Archivo Narrow font.",
+                  "Atkinson Hyperlegible Next font.",
+                  "Barlow Condensed font.",
+                  "Bebas Neue font.",
+                  "Bodoni Moda font.",
+                  "Bricolage Grotesque font.",
+                  "Chivo font.",
+                  "Climate Crisis font.",
+                  "Comfortaa font.",
+                  "Courier Prime font.",
+                  "Fira Sans font.",
+                  "Google Sans font.",
+                  "Google Sans Code font.",
+                  "Google Sans Flex font.",
+                  "Google Sans Mono font.",
+                  "Google Sans Text font.",
+                  "IBM Plex Serif font.",
+                  "JetBrains Mono font.",
+                  "Karla font.",
+                  "Libre Franklin font.",
+                  "Merriweather font.",
+                  "Noto Sans font.",
+                  "Open Sans font.",
+                  "Oswald font.",
+                  "Outfit font.",
+                  "Playfair Display font.",
+                  "Poiret One font.",
+                  "Questrial font.",
+                  "Quicksand font.",
+                  "Raleway font.",
+                  "Roboto Flex font.",
+                  "Space Mono font.",
+                  "Syne font.",
+                  "Vollkorn font."
+                ]
+              },
+              "headlineFont": {
+                "description": "Optional. Headline font.",
+                "enum": [
+                  "FONT_UNSPECIFIED",
+                  "BE_VIETNAM_PRO",
+                  "EPILOGUE",
+                  "INTER",
+                  "LEXEND",
+                  "MANROPE",
+                  "NEWSREADER",
+                  "NOTO_SERIF",
+                  "PLUS_JAKARTA_SANS",
+                  "PUBLIC_SANS",
+                  "SPACE_GROTESK",
+                  "SPLINE_SANS",
+                  "WORK_SANS",
+                  "DOMINE",
+                  "LIBRE_CASLON_TEXT",
+                  "EB_GARAMOND",
+                  "LITERATA",
+                  "SOURCE_SERIF_4",
+                  "SOURCE_SERIF_FOUR",
+                  "MONTSERRAT",
+                  "METROPHOBIC",
+                  "METROPOLIS",
+                  "SOURCE_SANS_3",
+                  "SOURCE_SANS_THREE",
+                  "NUNITO_SANS",
+                  "ARIMO",
+                  "HANKEN_GROTESK",
+                  "RUBIK",
+                  "GEIST",
+                  "DM_SANS",
+                  "IBM_PLEX_SANS",
+                  "SORA",
+                  "ANYBODY",
+                  "ANTON",
+                  "ARCHIVO_NARROW",
+                  "ATKINSON_HYPERLEGIBLE_NEXT",
+                  "BARLOW_CONDENSED",
+                  "BEBAS_NEUE",
+                  "BODONI_MODA",
+                  "BRICOLAGE_GROTESQUE",
+                  "CHIVO",
+                  "CLIMATE_CRISIS",
+                  "COMFORTAA",
+                  "COURIER_PRIME",
+                  "FIRA_SANS",
+                  "GOOGLE_SANS",
+                  "GOOGLE_SANS_CODE",
+                  "GOOGLE_SANS_FLEX",
+                  "GOOGLE_SANS_MONO",
+                  "GOOGLE_SANS_TEXT",
+                  "IBM_PLEX_SERIF",
+                  "JETBRAINS_MONO",
+                  "KARLA",
+                  "LIBRE_FRANKLIN",
+                  "MERRIWEATHER",
+                  "NOTO_SANS",
+                  "OPEN_SANS",
+                  "OSWALD",
+                  "OUTFIT",
+                  "PLAYFAIR_DISPLAY",
+                  "POIRET_ONE",
+                  "QUESTRIAL",
+                  "QUICKSAND",
+                  "RALEWAY",
+                  "ROBOTO_FLEX",
+                  "SPACE_MONO",
+                  "SYNE",
+                  "VOLLKORN"
+                ],
+                "type": "string",
+                "x-google-enum-deprecated": [
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  true,
+                  false,
+                  false,
+                  true,
+                  false,
+                  true,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "x-google-enum-descriptions": [
+                  "Unspecified font.",
+                  "Be Vietnam Pro font.",
+                  "Epilogue font.",
+                  "Inter font.",
+                  "Lexend font.",
+                  "Manrope font.",
+                  "Newsreader font.",
+                  "Noto Serif font.",
+                  "Plus Jakarta Sans font.",
+                  "Public Sans font.",
+                  "Space Grotesk font.",
+                  "Spline Sans font.",
+                  "Work Sans font.",
+                  "Domine font.",
+                  "Libre Caslon Text font.",
+                  "EB Garamond font.",
+                  "Literata font.",
+                  "Source Serif 4 font.",
+                  "Source Serif 4 font. Deprecated.",
+                  "Montserrat font.",
+                  "The Metrophobic font.",
+                  "Metropolis font. Deprecated.",
+                  "The Source Sans 3 font.",
+                  "Source Sans 3 font. Deprecated.",
+                  "Nunito Sans font.",
+                  "Arimo font.",
+                  "Hanken Grotesk font.",
+                  "Rubik font.",
+                  "Geist font.",
+                  "DM Sans font.",
+                  "IBM Plex Sans font.",
+                  "Sora font.",
+                  "Anybody font.",
+                  "Anton font.",
+                  "Archivo Narrow font.",
+                  "Atkinson Hyperlegible Next font.",
+                  "Barlow Condensed font.",
+                  "Bebas Neue font.",
+                  "Bodoni Moda font.",
+                  "Bricolage Grotesque font.",
+                  "Chivo font.",
+                  "Climate Crisis font.",
+                  "Comfortaa font.",
+                  "Courier Prime font.",
+                  "Fira Sans font.",
+                  "Google Sans font.",
+                  "Google Sans Code font.",
+                  "Google Sans Flex font.",
+                  "Google Sans Mono font.",
+                  "Google Sans Text font.",
+                  "IBM Plex Serif font.",
+                  "JetBrains Mono font.",
+                  "Karla font.",
+                  "Libre Franklin font.",
+                  "Merriweather font.",
+                  "Noto Sans font.",
+                  "Open Sans font.",
+                  "Oswald font.",
+                  "Outfit font.",
+                  "Playfair Display font.",
+                  "Poiret One font.",
+                  "Questrial font.",
+                  "Quicksand font.",
+                  "Raleway font.",
+                  "Roboto Flex font.",
+                  "Space Mono font.",
+                  "Syne font.",
+                  "Vollkorn font."
+                ]
+              },
+              "headlineFontFamily": {
+                "description": "Optional. Headline font family name (e.g., \"Inter\", \"Roboto\").",
+                "type": "string"
+              },
+              "labelFont": {
+                "description": "Optional. Label font.",
+                "enum": [
+                  "FONT_UNSPECIFIED",
+                  "BE_VIETNAM_PRO",
+                  "EPILOGUE",
+                  "INTER",
+                  "LEXEND",
+                  "MANROPE",
+                  "NEWSREADER",
+                  "NOTO_SERIF",
+                  "PLUS_JAKARTA_SANS",
+                  "PUBLIC_SANS",
+                  "SPACE_GROTESK",
+                  "SPLINE_SANS",
+                  "WORK_SANS",
+                  "DOMINE",
+                  "LIBRE_CASLON_TEXT",
+                  "EB_GARAMOND",
+                  "LITERATA",
+                  "SOURCE_SERIF_4",
+                  "SOURCE_SERIF_FOUR",
+                  "MONTSERRAT",
+                  "METROPHOBIC",
+                  "METROPOLIS",
+                  "SOURCE_SANS_3",
+                  "SOURCE_SANS_THREE",
+                  "NUNITO_SANS",
+                  "ARIMO",
+                  "HANKEN_GROTESK",
+                  "RUBIK",
+                  "GEIST",
+                  "DM_SANS",
+                  "IBM_PLEX_SANS",
+                  "SORA",
+                  "ANYBODY",
+                  "ANTON",
+                  "ARCHIVO_NARROW",
+                  "ATKINSON_HYPERLEGIBLE_NEXT",
+                  "BARLOW_CONDENSED",
+                  "BEBAS_NEUE",
+                  "BODONI_MODA",
+                  "BRICOLAGE_GROTESQUE",
+                  "CHIVO",
+                  "CLIMATE_CRISIS",
+                  "COMFORTAA",
+                  "COURIER_PRIME",
+                  "FIRA_SANS",
+                  "GOOGLE_SANS",
+                  "GOOGLE_SANS_CODE",
+                  "GOOGLE_SANS_FLEX",
+                  "GOOGLE_SANS_MONO",
+                  "GOOGLE_SANS_TEXT",
+                  "IBM_PLEX_SERIF",
+                  "JETBRAINS_MONO",
+                  "KARLA",
+                  "LIBRE_FRANKLIN",
+                  "MERRIWEATHER",
+                  "NOTO_SANS",
+                  "OPEN_SANS",
+                  "OSWALD",
+                  "OUTFIT",
+                  "PLAYFAIR_DISPLAY",
+                  "POIRET_ONE",
+                  "QUESTRIAL",
+                  "QUICKSAND",
+                  "RALEWAY",
+                  "ROBOTO_FLEX",
+                  "SPACE_MONO",
+                  "SYNE",
+                  "VOLLKORN"
+                ],
+                "type": "string",
+                "x-google-enum-deprecated": [
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  true,
+                  false,
+                  false,
+                  true,
+                  false,
+                  true,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "x-google-enum-descriptions": [
+                  "Unspecified font.",
+                  "Be Vietnam Pro font.",
+                  "Epilogue font.",
+                  "Inter font.",
+                  "Lexend font.",
+                  "Manrope font.",
+                  "Newsreader font.",
+                  "Noto Serif font.",
+                  "Plus Jakarta Sans font.",
+                  "Public Sans font.",
+                  "Space Grotesk font.",
+                  "Spline Sans font.",
+                  "Work Sans font.",
+                  "Domine font.",
+                  "Libre Caslon Text font.",
+                  "EB Garamond font.",
+                  "Literata font.",
+                  "Source Serif 4 font.",
+                  "Source Serif 4 font. Deprecated.",
+                  "Montserrat font.",
+                  "The Metrophobic font.",
+                  "Metropolis font. Deprecated.",
+                  "The Source Sans 3 font.",
+                  "Source Sans 3 font. Deprecated.",
+                  "Nunito Sans font.",
+                  "Arimo font.",
+                  "Hanken Grotesk font.",
+                  "Rubik font.",
+                  "Geist font.",
+                  "DM Sans font.",
+                  "IBM Plex Sans font.",
+                  "Sora font.",
+                  "Anybody font.",
+                  "Anton font.",
+                  "Archivo Narrow font.",
+                  "Atkinson Hyperlegible Next font.",
+                  "Barlow Condensed font.",
+                  "Bebas Neue font.",
+                  "Bodoni Moda font.",
+                  "Bricolage Grotesque font.",
+                  "Chivo font.",
+                  "Climate Crisis font.",
+                  "Comfortaa font.",
+                  "Courier Prime font.",
+                  "Fira Sans font.",
+                  "Google Sans font.",
+                  "Google Sans Code font.",
+                  "Google Sans Flex font.",
+                  "Google Sans Mono font.",
+                  "Google Sans Text font.",
+                  "IBM Plex Serif font.",
+                  "JetBrains Mono font.",
+                  "Karla font.",
+                  "Libre Franklin font.",
+                  "Merriweather font.",
+                  "Noto Sans font.",
+                  "Open Sans font.",
+                  "Oswald font.",
+                  "Outfit font.",
+                  "Playfair Display font.",
+                  "Poiret One font.",
+                  "Questrial font.",
+                  "Quicksand font.",
+                  "Raleway font.",
+                  "Roboto Flex font.",
+                  "Space Mono font.",
+                  "Syne font.",
+                  "Vollkorn font."
+                ]
+              },
+              "labelFontFamily": {
+                "description": "Optional. Label font family name (e.g., \"Inter\", \"Roboto\").",
+                "type": "string"
+              },
+              "namedColors": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Optional. The color scheme of the design. This is a map of color names to hex color codes. Example: {\"primary\": \"#ff0000\", \"secondary\": \"#00ff00\", \"tertiary\": \"#0000ff\"}",
+                "type": "object"
+              },
+              "overrideNeutralColor": {
+                "description": "Optional. Override neutral color for the dynamic color system (hex format, e.g., \"#ffffff\").",
+                "type": "string"
+              },
+              "overridePrimaryColor": {
+                "description": "Optional. Override primary color for the dynamic color system (hex format, e.g., \"#ff0000\").",
+                "type": "string"
+              },
+              "overrideSecondaryColor": {
+                "description": "Optional. Override secondary color for the dynamic color system (hex format, e.g., \"#00ff00\").",
+                "type": "string"
+              },
+              "overrideTertiaryColor": {
+                "description": "Optional. Override tertiary color for the dynamic color system (hex format, e.g., \"#0000ff\").",
+                "type": "string"
+              },
+              "preset": {
+                "deprecated": true,
+                "description": "Optional. DEPRECATED: The preset color of the design.",
+                "type": "string"
+              },
+              "roundness": {
+                "description": "Required. The roundness of the design.",
+                "enum": [
+                  "ROUNDNESS_UNSPECIFIED",
+                  "ROUND_TWO",
+                  "ROUND_FOUR",
+                  "ROUND_EIGHT",
+                  "ROUND_TWELVE",
+                  "ROUND_FULL"
+                ],
+                "type": "string",
+                "x-google-enum-deprecated": [
+                  false,
+                  true,
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "x-google-enum-descriptions": [
+                  "Unspecified roundness.",
+                  "Round 2. Unused.",
+                  "Round 4.",
+                  "Round 8.",
+                  "Round 12 or full",
+                  "Round full."
+                ]
+              },
+              "saturation": {
+                "deprecated": true,
+                "description": "Optional. DEPRECATED: The saturation of the design between 1 and 4.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "spacing": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Optional. Spacing units for the design system. Maps spacing names to their values.",
+                "type": "object"
+              },
+              "spacingScale": {
+                "description": "Optional. The spacing scale level (0=minimal, 1=compact, 2=normal, 3=spacious).",
+                "format": "int32",
+                "type": "integer"
+              },
+              "typography": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/Typography"
+                },
+                "description": "Optional. Typography scale for the design system. Maps level names (e.g. \"display-lg\", \"body-md\") to their Typography token.",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "File": {
+            "description": "A File resource.",
+            "properties": {
+              "downloadUrl": {
+                "description": "Optional. The URL of the file for download. For image files, this would be FIFE base URLs. Only one of the following fields should be set: this field, uploadBlobId, fileContentBase64.",
+                "type": "string"
+              },
+              "fileContentBase64": {
+                "description": "Optional. Input only. The base64-encoded string of the file content. Only one of the following fields should be set: this field, uploadBlobId, downloadUrl.",
+                "type": "string",
+                "writeOnly": true
+              },
+              "mimeType": {
+                "description": "Optional. The mime type of the file. E.g. \"image/png\", \"text/html\".",
+                "type": "string"
+              },
+              "name": {
+                "description": "Identifier. The resource name of the file. Format: projects/{project}/files/{file}",
+                "type": "string",
+                "x-google-identifier": true
+              },
+              "uploadBlobId": {
+                "description": "Optional. The BlobId from Scotty/contrib service file upload. This points to a temporary blobstore location of the file. Only one of the following fields should be set: this field, downloadUrl, fileContentBase64.",
+                "type": "string"
+              },
+              "userFeedback": {
+                "$ref": "#/$defs/UserFeedback",
+                "description": "Output only. The latest feedback submitted for the file.",
+                "readOnly": true
+              }
+            },
+            "type": "object"
+          },
+          "Permission": {
+            "description": "A single access grant binding a role to a grantee.",
+            "properties": {
+              "displayName": {
+                "description": "Output only. Display name of the user (resolved via People API).",
+                "readOnly": true,
+                "type": "string"
+              },
+              "email": {
+                "description": "Optional. The email address of the user or group. On write: the client provides the email; the backend resolves to GaiaID. On read: populated from People API (for users) or Gaia (for groups).",
+                "type": "string"
+              },
+              "id": {
+                "description": "Output only. Server-assigned unique identifier for this permission.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "photoUrl": {
+                "description": "Output only. Profile photo URL of the user.",
+                "readOnly": true,
+                "type": "string"
+              },
+              "role": {
+                "description": "Optional. The role granted to this grantee.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "type": {
+                "description": "Optional. The type of grantee (USER or GROUP). On write: optional; if unspecified, the backend infers whether the email resolves to a user or a Google Group. On read: populated by the server.",
+                "enum": [
+                  "TYPE_UNSPECIFIED",
+                  "USER",
+                  "GROUP"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified grantee type (defaults to USER when inferred or unspecified).",
+                  "An individual Google Account user.",
+                  "A Google Group (Baggins roster / GGG group)."
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "ProjectMetadata": {
+            "description": "Metadata relating to the project.",
+            "properties": {
+              "isRemixed": {
+                "description": "Output only. Whether this project was remixed or not. This allows the frontend to avoid polling for sessions since none will exist for a remixed project.",
+                "readOnly": true,
+                "type": "boolean"
+              },
+              "userRole": {
+                "description": "Output only. The Role of the user accessing the project.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "readOnly": true,
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "ScreenInstance": {
+            "description": "An instance of a screen on the project. Next ID: 18",
+            "properties": {
+              "groupId": {
+                "description": "Optional. Group identifier for Genie Agent output grouping. Screens with the same groupId are rendered and interact as a group.",
+                "type": "string"
+              },
+              "groupName": {
+                "description": "Optional. Human-readable name for the group (e.g., \"Warm Minimalism\", \"Ethereal Glow\").",
+                "type": "string"
+              },
+              "height": {
+                "description": "Optional. The screen height.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "hidden": {
+                "description": "Optional. User driven action hiding screen from the canvas.",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "Optional. The screen instance id.",
+                "type": "string"
+              },
+              "isFavourite": {
+                "description": "Optional. Whether this screen is marked as a favourite by the user.",
+                "type": "boolean"
+              },
+              "isResized": {
+                "description": "Optional. Whether this screen has been resized by the user.",
+                "type": "boolean"
+              },
+              "label": {
+                "description": "Optional. The screen label.",
+                "type": "string"
+              },
+              "needsLayout": {
+                "description": "Optional. Whether this screen instance needs frontend layout positioning. Set by the PostProcessor when auto-linking screens that the agent generated but the frontend has not yet positioned on the canvas.",
+                "type": "boolean"
+              },
+              "sourceAsset": {
+                "description": "Optional. The resource name of the source asset. Format: assets/{asset}. Only one of the following fields should be set: this field, sourceScreen, textContent.",
+                "type": "string"
+              },
+              "sourceScreen": {
+                "description": "Optional. The resource name of the source screen. Format: projects/{project}/screens/{screen}. Only one of the following fields should be set: this field, sourceAsset, textContent.",
+                "type": "string"
+              },
+              "textContent": {
+                "description": "Optional. Text content for TEXT_INSTANCE nodes. Only one of the following fields should be set: this field, sourceScreen, sourceAsset.",
+                "type": "string"
+              },
+              "type": {
+                "description": "Optional. The type of screen instance.",
+                "enum": [
+                  "SCREEN_INSTANCE_TYPE_UNSPECIFIED",
+                  "SCREEN_INSTANCE",
+                  "DESIGN_SYSTEM_INSTANCE",
+                  "GROUP_INSTANCE",
+                  "TEXT_INSTANCE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "The unspecified value.",
+                  "A screen instance.",
+                  "A design system instance.",
+                  "A group instance.",
+                  "A text instance."
+                ]
+              },
+              "variantScreenInstance": {
+                "$ref": "#/$defs/ScreenInstance",
+                "description": "Optional. The variant Screen Instance."
+              },
+              "width": {
+                "description": "Optional. The screen width.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "x": {
+                "description": "Optional. The x position of the screen.",
+                "format": "int32",
+                "type": "integer"
+              },
+              "y": {
+                "description": "Optional. The y position of the screen.",
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "SharingSettings": {
+            "description": "Sharing and access control settings for a project. Modeled after Google Drive's sharing semantics where each permission binds a role (viewer, commenter, editor, owner) to a grantee.",
+            "properties": {
+              "accessType": {
+                "description": "Optional. The general access type for this project.",
+                "enum": [
+                  "ACCESS_TYPE_UNSPECIFIED",
+                  "RESTRICTED",
+                  "ANYONE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified access type.",
+                  "Only users explicitly granted permissions can access the project.",
+                  "Anyone with a Google account can access."
+                ]
+              },
+              "generalAccessRole": {
+                "description": "Optional. The role granted to general access users when access_type is ANYONE.",
+                "enum": [
+                  "ROLE_UNSPECIFIED",
+                  "OWNER",
+                  "READER",
+                  "COMMENTER",
+                  "EDITOR"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "go/protodosdonts#unspecified-enum",
+                  "Full control: can edit, delete, share, and manage permissions.",
+                  "Can view the project and its assets.",
+                  "Can view and add comments but not edit content.",
+                  "Can edit project content (screens, assets, metadata) and add comments."
+                ]
+              },
+              "permissions": {
+                "description": "Optional. The ordered list of user access grants on this project (at most 100 entries). On read (GetProject), this is populated with all current user grants. On write (UpdateProject), the client sends the full desired permission list - the backend diffs against the current state and applies changes.",
+                "items": {
+                  "$ref": "#/$defs/Permission"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "Typography": {
+            "description": "A typography style token in a design system, defining the visual properties for a single text level (e.g. \"display-lg\", \"body-md\").",
+            "properties": {
+              "fontFamily": {
+                "description": "Optional. The CSS font-family value (e.g., \"Manrope\", \"Inter\").",
+                "type": "string"
+              },
+              "fontSize": {
+                "description": "Optional. The CSS font-size value (e.g., \"32px\", \"1rem\").",
+                "type": "string"
+              },
+              "fontWeight": {
+                "description": "Optional. The CSS font-weight value (e.g., \"400\", \"700\").",
+                "type": "string"
+              },
+              "letterSpacing": {
+                "description": "Optional. The CSS letter-spacing value (e.g., \"0px\", \"-0.02em\").",
+                "type": "string"
+              },
+              "lineHeight": {
+                "description": "Optional. The CSS line-height value (e.g., \"1.5\", \"40px\").",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "UserFeedback": {
+            "description": "User feedback for a given interaction.",
+            "properties": {
+              "comment": {
+                "description": "Optional. Additional comment for the rating.",
+                "type": "string"
+              },
+              "designFeedbackReason": {
+                "description": "Optional. The reason for the feedback for a design, if the rating is negative.",
+                "enum": [
+                  "DESIGN_FEEDBACK_REASON_UNSPECIFIED",
+                  "DESIGN_DOESNT_MATCH_PROMPT",
+                  "EDIT_DOESNT_MATCH_PROMPT",
+                  "DESCRIPTION_DOESNT_MATCH",
+                  "COMPONENT_ISSUE",
+                  "INCORRECT_THEME",
+                  "FIGMA_EXPORT_FAILED",
+                  "OTHER"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified reason.",
+                  "The design does not match the prompt.",
+                  "The edit does not match the prompt.",
+                  "The description does not match the design.",
+                  "There is an issue with a component in the design.",
+                  "The theme is incorrect.",
+                  "The Figma export failed.",
+                  "Other reason."
+                ]
+              },
+              "rating": {
+                "description": "Optional. The user rating of the interaction.",
+                "enum": [
+                  "RATING_UNSPECIFIED",
+                  "POSITIVE",
+                  "NEGATIVE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified rating.",
+                  "Positive rating.",
+                  "Negative rating."
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "description": "A project is a single app.",
+        "properties": {
+          "appPreviewRegistered": {
+            "description": "Output only. Whether a live app preview has been registered for this project.",
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "backgroundTheme": {
+            "description": "Optional. The background theme of the project.",
+            "type": "string"
+          },
+          "createTime": {
+            "description": "Output only. The time when the project was created.",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "dataBoundary": {
+            "description": "Optional. Immutable. The data boundary of the project. Immutable after creation.",
+            "enum": [
+              "DATA_BOUNDARY_UNSPECIFIED",
+              "WORKFORCE_1P",
+              "CONSUMER_3P"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified data boundary. Defaults to WORKFORCE_1P for Google workforce (@google.com) creators and CONSUMER_3P for external creators.",
+              "First-party Google workforce boundary (@google.com).",
+              "Third-party consumer boundary."
+            ],
+            "x-google-immutable": true
+          },
+          "designTheme": {
+            "$ref": "#/$defs/DesignTheme",
+            "description": "Output only. The theme used to generate the first design in the project.",
+            "readOnly": true
+          },
+          "deviceType": {
+            "description": "Optional. The device type of the project.",
+            "enum": [
+              "DEVICE_TYPE_UNSPECIFIED",
+              "MOBILE",
+              "DESKTOP",
+              "TABLET",
+              "AGNOSTIC"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified device type.",
+              "A design for a mobile device.",
+              "A design for a desktop device.",
+              "A design for a tablet device.",
+              "A design that is not tied to a specific device."
+            ]
+          },
+          "localOnlySldrPath": {
+            "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/ProjectMetadata",
+            "description": "Output only. Metadata of the project.",
+            "readOnly": true
+          },
+          "name": {
+            "description": "Identifier. The resource name of the project. Format: projects/{project}",
+            "type": "string",
+            "x-google-identifier": true
+          },
+          "origin": {
+            "description": "Output only. The origin of the project.",
+            "enum": [
+              "ORIGIN_UNSPECIFIED",
+              "STITCH",
+              "IMPORTED_FROM_GALILEO",
+              "WEB",
+              "REMIX",
+              "CLI",
+              "SDK",
+              "LOOP",
+              "MCP",
+              "API"
+            ],
+            "readOnly": true,
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified origin. Legacy projects without a recorded origin default to STITCH.",
+              "Created from Stitch before granular surface tracking (or when caller surface extensions are absent).",
+              "Legacy project imported from Galileo.",
+              "Created directly in the first-party Stitch web application.",
+              "Created by remixing or duplicating an existing Stitch project.",
+              "Created via the Stitch CLI.",
+              "Created via the Stitch SDK.",
+              "Created via Stitch Loop.",
+              "Created via a Model Context Protocol (MCP) client.",
+              "Created via direct REST or gRPC API calls."
+            ]
+          },
+          "projectType": {
+            "description": "Optional. The type of the project. If not specified, the project is a text to UI project.",
+            "enum": [
+              "PROJECT_TYPE_UNSPECIFIED",
+              "TEXT_TO_UI",
+              "TEXT_TO_UI_PRO",
+              "TEXT_TO_UI_PRO_IMAGE_SPACE",
+              "IMAGE_TO_UI",
+              "IMAGE_TO_UI_PRO",
+              "PROJECT_DESIGN",
+              "DESIGN_V2"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified project type. By default, the project is a text to UI project.",
+              "A text to UI project.",
+              "Pro version of text to UI project.",
+              "Deprecated. Pro version of text to UI project using image space for edits.",
+              "An image to UI project.",
+              "Deprecated.",
+              "A new design project.",
+              "A V2 design project."
+            ]
+          },
+          "readTime": {
+            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "screenInstances": {
+            "description": "Output only. The screen instances on this project.",
+            "items": {
+              "$ref": "#/$defs/ScreenInstance"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "sharingSettings": {
+            "$ref": "#/$defs/SharingSettings",
+            "description": "Optional. Sharing and access control settings. Populated on GetProject when ContribService ACLs are available. Updatable via UpdateProject with update_mask \"sharing_settings\"."
+          },
+          "squashfsUri": {
+            "description": "Optional. Cloud Storage URI (gs://...) of the SquashFS skills/tools image mounted inside DevBox sandboxes for conversations in this project.",
+            "type": "string"
+          },
+          "thumbnailScreenshot": {
+            "$ref": "#/$defs/File",
+            "description": "Optional. The screenshot to be used as the thumbnail for the project. Same as normal design screenshots, this contains the FIFE serving_base_url which requires additional FIFE URL options to be set for sizing."
+          },
+          "title": {
+            "description": "Optional. The title of the project.",
+            "type": "string"
+          },
+          "updateTime": {
+            "description": "Output only. The time when the project was last updated.",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "visibility": {
+            "description": "Optional. The visibility setting of the project.",
+            "enum": [
+              "VISIBILITY_UNSPECIFIED",
+              "PUBLIC",
+              "PRIVATE"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified visibility. By default, the project is private.",
+              "The project is visible to all users, and may be featured in the feed.",
+              "The project is visible to only the creator."
+            ]
+          },
+          "workspaceId": {
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "type": "string",
+            "x-google-immutable": true
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Updates the HTML code or screenshot of a specific screen within a Stitch project.\n",
+      "inputSchema": {
+        "description": "Request message for UpdateScreen.",
+        "properties": {
+          "htmlCodeBase64": {
+            "description": "Optional. The base64-encoded HTML code of the screen.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Required. Identifier. The resource name of the screen to update. Format: `projects/{project}/screens/{screen}` Example: `projects/4044680601076201931/screens/98b50e2ddc9943efb387052637738f61`",
+            "type": "string",
+            "x-google-identifier": true
+          },
+          "screenshotBase64": {
+            "description": "Optional. The base64-encoded screenshot image (PNG) of the screen.",
+            "type": "string"
+          },
+          "updateMask": {
+            "description": "Optional. The list of fields to update (e.g., \"html_code\", \"screenshot\").",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "update_screen",
+      "outputSchema": {
+        "$defs": {
+          "File": {
+            "description": "A File resource.",
+            "properties": {
+              "downloadUrl": {
+                "description": "Optional. The URL of the file for download. For image files, this would be FIFE base URLs. Only one of the following fields should be set: this field, uploadBlobId, fileContentBase64.",
+                "type": "string"
+              },
+              "fileContentBase64": {
+                "description": "Optional. Input only. The base64-encoded string of the file content. Only one of the following fields should be set: this field, uploadBlobId, downloadUrl.",
+                "type": "string",
+                "writeOnly": true
+              },
+              "mimeType": {
+                "description": "Optional. The mime type of the file. E.g. \"image/png\", \"text/html\".",
+                "type": "string"
+              },
+              "name": {
+                "description": "Identifier. The resource name of the file. Format: projects/{project}/files/{file}",
+                "type": "string",
+                "x-google-identifier": true
+              },
+              "uploadBlobId": {
+                "description": "Optional. The BlobId from Scotty/contrib service file upload. This points to a temporary blobstore location of the file. Only one of the following fields should be set: this field, downloadUrl, fileContentBase64.",
+                "type": "string"
+              },
+              "userFeedback": {
+                "$ref": "#/$defs/UserFeedback",
+                "description": "Output only. The latest feedback submitted for the file.",
+                "readOnly": true
+              }
+            },
+            "type": "object"
+          },
+          "UserFeedback": {
+            "description": "User feedback for a given interaction.",
+            "properties": {
+              "comment": {
+                "description": "Optional. Additional comment for the rating.",
+                "type": "string"
+              },
+              "designFeedbackReason": {
+                "description": "Optional. The reason for the feedback for a design, if the rating is negative.",
+                "enum": [
+                  "DESIGN_FEEDBACK_REASON_UNSPECIFIED",
+                  "DESIGN_DOESNT_MATCH_PROMPT",
+                  "EDIT_DOESNT_MATCH_PROMPT",
+                  "DESCRIPTION_DOESNT_MATCH",
+                  "COMPONENT_ISSUE",
+                  "INCORRECT_THEME",
+                  "FIGMA_EXPORT_FAILED",
+                  "OTHER"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified reason.",
+                  "The design does not match the prompt.",
+                  "The edit does not match the prompt.",
+                  "The description does not match the design.",
+                  "There is an issue with a component in the design.",
+                  "The theme is incorrect.",
+                  "The Figma export failed.",
+                  "Other reason."
+                ]
+              },
+              "rating": {
+                "description": "Optional. The user rating of the interaction.",
+                "enum": [
+                  "RATING_UNSPECIFIED",
+                  "POSITIVE",
+                  "NEGATIVE"
+                ],
+                "type": "string",
+                "x-google-enum-descriptions": [
+                  "Unspecified rating.",
+                  "Positive rating.",
+                  "Negative rating."
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "description": "A screen generated by the agent.",
+        "properties": {
+          "deviceType": {
+            "description": "The device type of the screen.",
+            "enum": [
+              "DEVICE_TYPE_UNSPECIFIED",
+              "MOBILE",
+              "DESKTOP",
+              "TABLET",
+              "AGNOSTIC"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "Unspecified device type.",
+              "A design for a mobile device.",
+              "A design for a desktop device.",
+              "A design for a tablet device.",
+              "A design that is not tied to a specific device."
+            ]
+          },
+          "height": {
+            "description": "The height of the screen.",
+            "type": "string"
+          },
+          "htmlCode": {
+            "$ref": "#/$defs/File",
+            "description": "The HTML code of the screen."
+          },
+          "name": {
+            "description": "Identifier. The name of the screen. Format: projects/{project}/screens/{screen}",
+            "type": "string",
+            "x-google-identifier": true
+          },
+          "screenType": {
+            "description": "The type of the screen (e.g., DESIGN, DOCUMENT, IMAGE, PROTOTYPE).",
+            "enum": [
+              "SCREEN_TYPE_UNSPECIFIED",
+              "DESIGN",
+              "IMAGE",
+              "PROTOTYPE",
+              "DOCUMENT",
+              "PROTOTYPE_V2"
+            ],
+            "type": "string",
+            "x-google-enum-descriptions": [
+              "If the screen type is unspecified, it is assumed to be a DESIGN.",
+              "A design screen.",
+              "A pure image.",
+              "A design prototype.",
+              "A document like a PRD.",
+              "A design prototype v2."
+            ]
+          },
+          "screenshot": {
+            "$ref": "#/$defs/File",
+            "description": "The screenshot of the screen."
+          },
+          "title": {
+            "description": "The title of the screen.",
+            "type": "string"
+          },
+          "width": {
+            "description": "The width of the screen.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
@@ -17363,7 +19999,7 @@
         "description": "Request message for UploadDesignMd.",
         "properties": {
           "designMdBase64": {
-            "description": "Required. The base64-encoded DESIGN.md content. The decoded content must be valid UTF-8; uploads with invalid UTF-8 bytes will be rejected. Run `base64 -w 0 ` to get the base64-encoded string.",
+            "description": "Required. The base64-encoded DESIGN.md content. The decoded content must be valid UTF-8; uploads with invalid UTF-8 bytes will be rejected. Run `base64 -w 0 <filename>` to get the base64-encoded string.",
             "type": "string"
           },
           "projectId": {

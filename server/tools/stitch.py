@@ -237,10 +237,12 @@ def register_stitch_tools(mcp: FastMCP, state_path: Path):
         stitch_project_id: str,
         screen_id: str,
     ) -> dict:
-        """Get a Stitch screen: title, size and where to download its HTML and screenshot.
+        """Get a Stitch screen: title, size and the names of its HTML and screenshot files.
 
-        Use when you need a screen's details or the URLs of its code
-        (`htmlCode.downloadUrl`) and its image (`screenshot.downloadUrl`).
+        Use when you need a screen's details. For its code or its image use
+        stitch_fetch_screen_code or stitch_fetch_screen_image: the
+        `downloadUrl` of each file needs credentials and does not return the
+        file itself.
 
         Args:
             project: SpecBox Engine project slug (to resolve the API Key).
@@ -560,7 +562,7 @@ def register_stitch_tools(mcp: FastMCP, state_path: Path):
             screen_id: The screen ID.
 
         Returns:
-            High-res screenshot (base64 encoded or URL).
+            High-res screenshot, base64 encoded, with its mime type.
         """
         try:
             client = await _get_client_for_project(ctx, project)

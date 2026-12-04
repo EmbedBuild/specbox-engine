@@ -82,6 +82,59 @@ class TestClient:
         await client.close()
 
 
+HTML_FILE = "projects/123/files/h1"
+PNG_FILE = "projects/123/files/p1"
+SCREEN_WITH_FILES = {
+    **SCREEN,
+    "htmlCode": {"name": HTML_FILE, "downloadUrl": HTML_URL, "mimeType": "text/html"},
+    "screenshot": {"name": PNG_FILE, "downloadUrl": PNG_URL, "mimeType": "image/png"},
+}
+
+
+def _stitch_since_december(files: dict):
+    """Stitch as of 2026-12: get_screen gives each file's name and download_file serves it.
+
+    The download URLs answer 401 without credentials (and a JSON wrapper with them),
+    so the client has to ask download_file for the file by its name.
+    """
+
+    def _answer(request: httpx.Request) -> httpx.Response:
+        params = json.loads(request.content)["params"]
+        if params["name"] == "get_screen":
+            return _rpc(SCREEN_WITH_FILES)
+        if params["name"] == "download_file":
+            return _rpc(files[params["arguments"]["name"]])
+        return httpx.Response(500)
+
+    api = respx.post(STITCH_MCP_URL).mock(side_effect=_answer)
+    respx.get(HTML_URL).mock(return_value=httpx.Response(401, text="unauthenticated"))
+    respx.get(PNG_URL).mock(return_value=httpx.Response(401, text="unauthenticated"))
+    return api
+
+
+class TestDownloadFile:
+    """Fix: the download URLs of get_screen answer 401 since 2026-12; download_file serves the file."""
+
+    @respx.mock
+    async def test_code_comes_from_download_file(self, client):
+        api = _stitch_since_december({HTML_FILE: {"html": "<!DOCTYPE html><html>hola</html>"}})
+        res = await client.fetch_screen_code("123", "abc")
+        assert res["html"] == "<!DOCTYPE html><html>hola</html>"
+        calls = [json.loads(c.request.content)["params"] for c in api.calls]
+        assert [c["name"] for c in calls] == ["get_screen", "download_file"]
+        assert calls[1]["arguments"] == {"name": HTML_FILE}
+        await client.close()
+
+    @respx.mock
+    async def test_image_comes_from_download_file(self, client):
+        b64 = base64.b64encode(PNG).decode("ascii")
+        _stitch_since_december({PNG_FILE: {"image": b64, "imageMetadata": {"mimeType": "png"}}})
+        res = await client.fetch_screen_image("123", "abc")
+        assert base64.b64decode(res["image_base64"]) == PNG
+        assert res["mime_type"] == "image/png"
+        await client.close()
+
+
 @pytest.fixture
 def tools(tmp_path: Path, monkeypatch):
     real = StitchClient(api_key="test-api-key-12345678")

@@ -237,6 +237,7 @@ specbox-engine/
 │   │   ├── app-docs-sync-guard.mjs
 │   │   ├── branch-guard.mjs
 │   │   ├── checkpoint-freshness-guard.mjs
+│   │   ├── ci-local-pr-guard.mjs
 │   │   ├── commit-spec-guard.mjs
 │   │   ├── context-budget-guard.mjs
 │   │   ├── contract-first-guard.mjs

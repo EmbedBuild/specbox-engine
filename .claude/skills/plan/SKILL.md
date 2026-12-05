@@ -624,6 +624,15 @@ Antes de guardar, llama a `check_plan_contract(plan_content=<el plan>, uc_criter
 - `unattributed` → el plan cubre varias UC y esos criterios no dicen de cuál son: escribe la UC delante
   («UC-XXXX AC-01») y repite.
 - Aviso de «Dependencias nuevas» → añade la sección (o «Ninguna»).
+- `contract_tests_missing` (UC-14804) → esa fase toca un contrato de API (openapi, `.proto`, GraphQL
+  o, con `impact={"api_globs": [...]}` de `specbox.impact`, el cliente de la API del proyecto) y su
+  línea **Ficheros:** no lleva la prueba de contrato. Añádela: una prueba de la e2e con «contrato» en
+  su nombre (`e2e/contrato-pedidos.spec.ts`) que pide la respuesta a la API y la base locales y la
+  compara con la simulación del cliente con `e2e/specbox/contrato.mjs`. Es un aviso: no cambia `ok`.
+
+Una fase con pruebas e2e de navegador cuenta con los módulos que instala `npx specbox e2e instalar`
+en `<carpeta del playwright.config>/e2e/specbox/`: sensores de pantalla, datos propios por prueba,
+paralelo e informe de inestables. Un proyecto sin e2e de navegador no los recibe: el plan no los cita.
 
 Las líneas que van dentro de un bloque de código son ejemplos y no cuentan. Los ficheros se escriben
 separados por comas (o entre comillas invertidas, o en una lista debajo de **Ficheros:**); un rango

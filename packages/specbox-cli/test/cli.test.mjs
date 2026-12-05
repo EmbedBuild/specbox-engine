@@ -71,8 +71,13 @@ test("parseArgs entiende la orden y las opciones", () => {
     since: null,
     until: null,
     projectName: null,
+    uc: null,
+    listOnly: false,
   });
   assert.equal(parseArgs(["--version"]).command, "version");
+  // UC-14804: e2e afectadas con su UC y --listar.
+  const afectadas = parseArgs(["e2e", "afectadas", "--uc", "uc-14804", "--listar", "--base", "main"]);
+  assert.deepEqual([afectadas.command, afectadas.args, afectadas.uc, afectadas.listOnly, afectadas.base], ["e2e", ["afectadas"], "UC-14804", true, "main"]);
   // UC-15001: ritmo con sus filtros.
   const ritmo = parseArgs(["ritmo", "--semanas", "4", "--hasta", "2026-12-05", "--proyecto", "manager", "--workers", "0"]);
   assert.deepEqual([ritmo.command, ritmo.weeks, ritmo.until, ritmo.projectName, ritmo.workers], ["ritmo", 4, "2026-12-05", "manager", 0]);

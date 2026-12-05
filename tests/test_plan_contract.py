@@ -85,6 +85,48 @@ async def test_an_older_plan_is_not_guessed_and_says_what_is_missing():
     assert out["phases"] == [] and out["dependencies"] is None
 
 
+API_PLAN = """# Plan: Pedidos
+### Fase 1: Contrato de pedidos
+**Criterios:** UC-702 AC-01
+**Ficheros:** docs/openapi.yaml, web/src/api/pedidos.ts
+### Fase 2: Cliente de pedidos
+**Criterios:** UC-702 AC-02
+**Ficheros:** web/src/api/pedidos.ts, web/src/pages/Pedidos.tsx
+### Fase 3: Esquema con su prueba
+**Criterios:** UC-702 AC-03
+**Ficheros:** schema.graphql, web/e2e/contrato-pedidos.spec.ts
+## Dependencias nuevas
+Ninguna
+"""
+
+
+async def test_a_phase_that_touches_an_api_contract_carries_its_contract_test():
+    """UC-14804 AC-03: check_plan_contract avisa de la fase de contrato de API sin su prueba de contrato."""
+    out = await check_plan_contract(API_PLAN, {"UC-702": ["AC-01", "AC-02", "AC-03"]}, "UC-702")
+    assert out["contract_tests_missing"] == [{"phase": "Fase 1: Contrato de pedidos", "files": ["docs/openapi.yaml"]}]
+    assert out["ok"] is True, "es un aviso: no cambia ok"
+    assert "prueba de contrato" in out["warnings"][0] and "Fase 1: Contrato de pedidos" in out["warnings"][0]
+    # Con los globs del proyecto, el cliente de la API también es contrato: la fase 2 también avisa.
+    with_globs = await check_plan_contract(
+        API_PLAN, {"UC-702": ["AC-01", "AC-02", "AC-03"]}, "UC-702", impact={"api_globs": ["web/src/api/**"]}
+    )
+    assert [p["phase"] for p in with_globs["contract_tests_missing"]] == ["Fase 1: Contrato de pedidos", "Fase 2: Cliente de pedidos"]
+    bad = await check_plan_contract(API_PLAN, {"UC-702": ["AC-01"]}, "UC-702", impact={"api_globs": "web"})
+    assert any("impact no vale" in w for w in bad["warnings"]) and len(bad["contract_tests_missing"]) == 1
+    # Un plan anterior (contrato 0) sigue igual.
+    old = await check_plan_contract(OLD_PLAN, {"UC-701": ["AC-01"]}, "UC-701")
+    assert "contract_tests_missing" not in old
+
+
+def test_a_contract_test_is_a_test_file_named_after_the_contract():
+    from server.tools.plan_contract import is_contract_test
+
+    for path in ("web/e2e/contrato-pedidos.spec.ts", "tests/test_contract_api.py", "`api/contract_test.go`", "e2e/contrato/pedidos.mjs"):
+        assert is_contract_test(path), path
+    for path in ("docs/contrato.md", "web/src/api/contrato.ts", "web/e2e/pedidos.spec.ts"):
+        assert not is_contract_test(path), path
+
+
 def test_the_plan_template_follows_the_contract():
     """AC-01: la plantilla de /plan lleva criterios y ficheros en cada fase y la sección de dependencias."""
     skill = (ROOT / ".claude/skills/plan/SKILL.md").read_text()

@@ -15,6 +15,7 @@
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red
  *   specbox e2e [estado|instalar|actualizar]   los sensores de pantalla en la e2e del proyecto
  *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
+ *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
  *
  * Todo se puede inyectar (`run`) para las pruebas.
  */
@@ -27,6 +28,7 @@ import { CLIENT, HOW_TO_CONNECT_URL, accountFor, resolveConfig, specboxHome } fr
 import { deviceId, hostLabel } from "../lib/device.mjs";
 import { runDrift } from "../lib/drift.mjs";
 import { loadPackagedE2e, runE2e } from "../lib/e2e.mjs";
+import { runAfectadas } from "../lib/e2e-afectadas.mjs";
 import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
@@ -40,6 +42,7 @@ export function parseArgs(argv) {
     command: null, server: null, cloud: null, browser: true, args: [], project: null, overwrite: [],
     base: null, json: false, summary: null,
     dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
+    uc: null, listOnly: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -52,6 +55,8 @@ export function parseArgs(argv) {
     else if (arg === "--json") opts.json = true;
     else if (arg === "--global") opts.global = true;
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
+    else if (arg === "--uc") opts.uc = String(argv[(i += 1)] ?? "").toUpperCase() || null;
+    else if (arg === "--listar" || arg === "--list") opts.listOnly = true;
     else if (arg === "--workers") opts.workers = Number(argv[(i += 1)]);
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
@@ -244,6 +249,20 @@ export async function run(argv, deps = {}) {
     case "e2e": {
       // UC-14801: los sensores de pantalla en <carpeta de la e2e>/specbox/, sin pisar lo retocado.
       const projectRoot = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
+      if (opts.args[0] === "afectadas" || opts.args[0] === "affected") {
+        // UC-14804: solo las pruebas de la UC y de lo cambiado; no necesita los sensores empaquetados.
+        return runAfectadas(
+          {
+            projectRoot,
+            app: opts.dir ? resolve(deps.cwd ?? process.cwd(), opts.dir) : null,
+            uc: opts.uc,
+            base: opts.base,
+            soloLista: opts.listOnly,
+            env,
+          },
+          { print, printErr, t, ...(deps.ejecutarPlaywright ? { ejecutar: deps.ejecutarPlaywright } : {}) },
+        );
+      }
       return runE2e(
         {
           action: opts.args[0] ?? "estado",

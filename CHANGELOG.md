@@ -21,6 +21,25 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
     De las 82 devoluciones del evaluador, la mayoría las habría cazado el CI local o una prueba del
     criterio. Lo determinista se comprueba en local, sin LLM.
 
+### Added
+
+- **Ninguna PR sale con el CI local en rojo** (UC-14803).
+  - Hook nuevo `ci-local-pr-guard` (PreToolUse sobre `gh pr create`). Lee el estado que deja el CI
+    local estándar de la copia donde se abre la PR y la detiene si la última ejecución:
+    - terminó en fallo en el commit actual (dice qué bloques fallaron y dónde están sus registros);
+    - es de otro commit (dice los dos y `bash scripts/ci-local.sh`);
+    - sigue en marcha, se interrumpió o no existe;
+    - solo corrió algunos bloques.
+  - En verde y completa en el commit actual pasa sin decir nada, en menos de 1 s: una llamada a git y
+    ninguna a la red. Un bloque en «aviso» no para.
+  - Un repo sin CI local estándar pasa; el aviso queda en `.quality/logs/ci-local-pr-guard.jsonl`,
+    como cada veredicto.
+  - Mira el repo donde se abre la PR (`cd repositorios/<satélite> && gh pr create`), no la carpeta de
+    la sesión, y no cuenta una mención entre comillas (`lib/shell-segments.mjs`, el troceado que ya
+    usaba impact-radius-guard).
+  - **Por qué.** Hasta ahora nada impedía abrir una PR con el CI local sin pasar o en rojo: lo
+    comprobaba el agente, si se acordaba.
+
 ### Changed
 
 - **Lo que sustituye a cada revisión** (UC-14903).
@@ -70,6 +89,10 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
   `npx specbox@latest hooks status --global` los lista y `hooks update --global` los quita con una
   copia fechada antes. Lo demás de ese fichero, también otros hooks, sigue igual. Después, `hooks
   update` en cada proyecto.
+- **El hook de las PR y la librería del CI local.** `hooks update` trae `ci-local-pr-guard`. Para que
+  una ejecución parcial no cuente hace falta la librería 1.3.0 del CI local estándar, que apunta
+  `"completo"` en `inicio.json`: `ci_local.py actualizar <repo>` (skill ci-local). Con una librería
+  anterior, una ejecución en verde del commit actual deja abrir la PR con una nota que lo pide.
 
 ## [6.52.0] - 2026-12-02 — "Lupa"
 

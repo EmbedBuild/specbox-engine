@@ -184,6 +184,12 @@
             "if": "Bash(*gh pr create*)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-review-gate.mjs\"",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "if": "Bash(*gh pr create*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-local-pr-guard.mjs\"",
+            "timeout": 10
           }
         ]
       },

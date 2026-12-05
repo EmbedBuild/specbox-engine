@@ -16,7 +16,7 @@
 # El estándar completo está en la skill ci-local (references/estandar.md). No se edita en el repo del proyecto:
 # se pone al día con «ci_local.py actualizar». Compatible con Bash 3.2 (macOS) y Bash 5 (Linux).
 
-CI_LIB_VERSION="1.2.1"
+CI_LIB_VERSION="1.3.0"
 CI_ESTANDAR=1
 
 # --- Utilidades ------------------------------------------------------------------------------------------------------
@@ -123,7 +123,7 @@ _ci_uso() {
 # Admite «-h», «--lista» y nombres de bloque. Un argumento que no es un bloque se ofrece a ci_argumento (si el
 # script la define y devuelve 0, se acepta). Sale con 2 ante un argumento desconocido, sin tocar nada.
 ci_abrir() {
-  local a b rama commit nucleos docker="" es_bloque pedidos previo
+  local a b rama commit nucleos docker="" es_bloque pedidos previo completo=false
   if [ -z "${CI_BLOQUES:-}" ]; then
     _ci_error "CI_BLOQUES está vacío: declara los bloques antes de ci_abrir"
     exit 2
@@ -203,6 +203,10 @@ ci_abrir() {
     # shellcheck disable=SC2086
     if _ci_en "$b" ${CI_DOCKER:-}; then docker="$docker $b"; fi
   done
+  # Completa: corre todos los bloques declarados (los elegidos, ya en el orden declarado y sin repetir, son todos).
+  # Quien comprueba que una rama pasó el CI entero (el hook de las PR de SpecBox) no cuenta una ejecución parcial.
+  # shellcheck disable=SC2086,SC2116  # echo sin comillas normaliza los espacios de la lista declarada
+  if [ "$CI_ELEGIDOS" = "$(echo $CI_BLOQUES)" ]; then completo=true; fi
   # shellcheck disable=SC2086
   _ci_escribir "$CI_DIR/inicio.json" m \
     "{" \
@@ -215,6 +219,7 @@ ci_abrir() {
     "  \"pid\": $$," \
     "  \"inicio\": $CI_INICIO," \
     "  \"bloques\": $(_ci_json_lista $CI_ELEGIDOS)," \
+    "  \"completo\": $completo," \
     "  \"docker\": $(_ci_json_lista $docker)" \
     "}"
   _CI_ARBOL0="$(git -C "$ROOT" status --porcelain 2>/dev/null | cksum)"

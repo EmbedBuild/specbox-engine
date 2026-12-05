@@ -168,6 +168,17 @@ const SCENARIOS = {
       return run('design-review-gate', p.dir, 'PreToolUse', 'mcp__SpecBox-MCP__move_uc', { uc_id: 'UC-1', target: 'review' });
     }],
   ],
+  // UC-14803: con el CI local estándar y sin ninguna ejecución, la PR no se abre; sin él, pasa con una nota.
+  'ci-local-pr-guard': [
+    ['CI estándar sin ejecución', 'block', (p) => {
+      p.write('scripts/ci-local/lib.sh', 'CI_LIB_VERSION="1.3.0"\n');
+      const base = mkdtempSync(join(tmpdir(), 'hook-channel-ci-'));
+      try {
+        return run('ci-local-pr-guard', p.dir, 'PreToolUse', 'Bash', { command: 'gh pr create --title x --body y' }, { CI_LOCAL_BASE: base, CI_LOCAL_LOGS: '' });
+      } finally { rmSync(base, { recursive: true, force: true }); }
+    }],
+    ['sin CI local estándar', 'note', (p) => run('ci-local-pr-guard', p.dir, 'PreToolUse', 'Bash', { command: 'gh pr create --title x --body y' })],
+  ],
   'quality-first-guard': [
     ['editar sin leer', 'block', (p) => run('quality-first-guard', p.dir, 'PreToolUse', 'Edit', { file_path: join(p.dir, 'README.md') })],
     ['crear un fichero nuevo', 'silent', (p) => run('quality-first-guard', p.dir, 'PreToolUse', 'Write', { file_path: join(p.dir, 'nuevo.ts') })],

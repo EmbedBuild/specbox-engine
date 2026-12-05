@@ -32,6 +32,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { readHookInput, gitDirForCommand, readJsonFile } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
+import { segments } from './lib/shell-segments.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordEnforcementEvent, recordCorrectionIfBlocked } from './lib/enforcement-events.mjs';
 import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './lib/heartbeat-send.mjs';
@@ -81,118 +82,6 @@ const mode = modoDe(politica, MEASURE);
 if (mode === 'off') process.exit(0);
 
 // ── Los ficheros del commit ─────────────────────────────────────────
-
-/**
- * La orden partida en llamadas (cada una, sus palabras con las comillas resueltas) por `&&`, `||`, `;`,
- * `|`, `&` y saltos de línea fuera de las comillas. El cuerpo de un heredoc y lo que va dentro de
- * `$(…)` no parten nada: un mensaje con «;» o «|» no es otra orden.
- */
-function segments(text) {
-  const out = [];
-  let words = [];
-  let cur = '';
-  let has = false;
-  let heredoc = null;
-  const pushWord = () => {
-    if (has) words.push(cur);
-    cur = '';
-    has = false;
-  };
-  const pushSeg = () => {
-    pushWord();
-    if (words.length) out.push(words);
-    words = [];
-  };
-  /** `$(…)` desde `i` (en el `$`): el índice tras su `)`, con los paréntesis contados. */
-  const skipSubst = (i) => {
-    let depth = 0;
-    let j = i + 1;
-    for (; j < text.length; j += 1) {
-      if (text[j] === '(') depth += 1;
-      else if (text[j] === ')') {
-        depth -= 1;
-        if (depth === 0) return j + 1;
-      }
-    }
-    return text.length;
-  };
-  for (let i = 0; i < text.length; ) {
-    const ch = text[i];
-    if (ch === "'") {
-      const j = text.indexOf("'", i + 1);
-      cur += text.slice(i + 1, j < 0 ? text.length : j);
-      has = true;
-      i = j < 0 ? text.length : j + 1;
-    } else if (ch === '"') {
-      let j = i + 1;
-      while (j < text.length && text[j] !== '"') {
-        if (text[j] === '\\' && j + 1 < text.length) { cur += text[j + 1]; j += 2; continue; }
-        if (text[j] === '$' && text[j + 1] === '(') { const k = skipSubst(j); cur += text.slice(j, k); j = k; continue; }
-        cur += text[j];
-        j += 1;
-      }
-      has = true;
-      i = j + 1;
-    } else if (ch === '\\' && i + 1 < text.length) {
-      cur += text[i + 1];
-      has = true;
-      i += 2;
-    } else if (ch === '$' && text[i + 1] === '(') {
-      const k = skipSubst(i);
-      cur += text.slice(i, k);
-      has = true;
-      i = k;
-    } else if (ch === '<' && text[i + 1] === '<' && text[i + 2] !== '<') {
-      pushWord();
-      let j = i + 2;
-      if (text[j] === '-') j += 1;
-      while (text[j] === ' ' || text[j] === '\t') j += 1;
-      let delim = '';
-      if (text[j] === "'" || text[j] === '"') {
-        const q = text[j];
-        const k = text.indexOf(q, j + 1);
-        delim = text.slice(j + 1, k < 0 ? text.length : k);
-        j = k < 0 ? text.length : k + 1;
-      } else {
-        while (j < text.length && /[^\s;&|<>()]/.test(text[j])) delim += text[j++];
-      }
-      heredoc = delim;
-      i = j;
-    } else if (ch === '\n') {
-      if (heredoc !== null) {
-        // El cuerpo del heredoc no es parte de la orden: hasta la línea con su delimitador.
-        let j = i + 1;
-        while (j < text.length) {
-          const e = text.indexOf('\n', j);
-          const line = text.slice(j, e < 0 ? text.length : e);
-          j = e < 0 ? text.length : e + 1;
-          if (line.trim() === heredoc) break;
-        }
-        heredoc = null;
-        pushSeg();
-        i = j;
-      } else {
-        pushSeg();
-        i += 1;
-      }
-    } else if ((ch === '&' && text[i + 1] === '&') || (ch === '|' && text[i + 1] === '|')) {
-      pushSeg();
-      i += 2;
-    } else if (ch === ';' || ch === '|' || ch === '&' || ch === '(' || ch === ')') {
-      pushSeg();
-      i += 1;
-    } else if (/\s/.test(ch)) {
-      pushWord();
-      i += 1;
-    } else {
-      cur += ch;
-      has = true;
-      i += 1;
-    }
-  }
-  pushSeg();
-  return out;
-}
 
 /** Los argumentos de cada llamada a `git <verbo>` de la orden. */
 function gitCalls(verb) {

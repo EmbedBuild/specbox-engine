@@ -46,6 +46,7 @@ const DESCRIPTIONS = {
   'pre-prd-discovery-check': 'Discovery gate before /prd',
   'app-docs-sync-guard': 'Canonical docs drift on commit',
   'session-heartbeat': 'Session heartbeat to the board, in the background (UC-9901)',
+  'ci-local-pr-guard': 'No PR without the local CI green and complete on the current commit (UC-14803)',
 };
 
 /** Ayudantes que no se registran en settings.json: los llama /implement. */

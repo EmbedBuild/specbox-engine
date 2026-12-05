@@ -2105,6 +2105,10 @@ git diff main..HEAD --stat
 
 ### 8.3 Crear PR
 
+> Antes, el CI local entero en verde en el commit actual (`bash scripts/ci-local.sh`). Si no, el hook
+> `ci-local-pr-guard` detiene `gh pr create` y dice qué falta: bloques en fallo, ejecución de otro
+> commit, parcial, en marcha o interrumpida (UC-14803).
+
 ```bash
 gh pr create \
   --title "[Feature] {Titulo del plan}" \

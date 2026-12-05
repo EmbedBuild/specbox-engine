@@ -79,6 +79,7 @@ const EXPECTED = {
   'app-docs-sync-guard': { Bash: { yes: COMMIT, no: [...PUSH, ...OTHER] } },
   'uc-lifecycle-guard': { Bash: { yes: PUSH, no: [...COMMIT, ...OTHER] } },
   'design-system-gate': { Bash: { yes: ['gh pr create --help', 'gh pr create --title x --body y'], no: ['gh pr list', ...PUSH, ...OTHER] } },
+  'ci-local-pr-guard': { Bash: { yes: ['gh pr create --title x --body y', 'cd repositorios/engine && gh pr create --fill'], no: ['gh pr list', 'gh pr merge 1', ...PUSH, ...OTHER] } },
   'spec-guard': {
     Write: { yes: ['src/app.ts', 'lib/util.dart', 'src/features/a/b.tsx'], no: ['docs/nota.md', 'README.md', 'test/src.ts'] },
     Edit: { yes: ['src/app.ts', 'lib/util.dart'], no: ['docs/nota.md'] },

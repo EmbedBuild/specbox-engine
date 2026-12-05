@@ -169,7 +169,7 @@ def test_the_template_sends_the_identity_and_registers_the_hook():
     for path in (".claude/settings.json", "templates/settings.json.template"):
         text = (ROOT / path).read_text()
         assert "approve_criteria|skip_enforcement)" in text, path
-        assert "node .claude/hooks/impact-radius-guard.mjs" in text, path
+        assert 'node \\"$CLAUDE_PROJECT_DIR/.claude/hooks/impact-radius-guard.mjs\\"' in text, path  # UC-14805
     engine = json.loads((ROOT / ".claude/settings.json").read_text())
     assert engine["impact"]["signature_globs"] == ["server/tools/*.py"]
 

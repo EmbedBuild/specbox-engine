@@ -10,27 +10,18 @@
  * identidad él mismo (dos hooks no cambian la misma llamada). Nunca bloquea.
  */
 
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { IDENTITY_TOOLS, withIdentity } from './lib/agent-identity.mjs';
 import { isRemoteMcp } from './lib/freeform-path.mjs';
 import { parseToolName } from './lib/freeform-fragment.mjs';
 import { readHookInput, readJsonFile } from './lib/utils.mjs';
+import { projectRoot } from './lib/project-root.mjs';
 
 const { event, toolName, toolInput, cwd, payload } = readHookInput();
 const parsed = parseToolName(toolName);
 if (event !== 'PreToolUse' || !parsed || !IDENTITY_TOOLS.has(parsed.tool)) process.exit(0);
 
-let root = cwd;
-try {
-  root = execFileSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], {
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: 5000,
-  }).trim() || cwd;
-} catch {
-  // fuera de un repositorio: se usa la carpeta actual
-}
+const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 const settings = readJsonFile(join(root, '.claude', 'settings.local.json'))?.specbox ?? {};
 if (settings.backend_type === 'freeform' && isRemoteMcp({ cwd: root })) process.exit(0); // freeform-fragment
 

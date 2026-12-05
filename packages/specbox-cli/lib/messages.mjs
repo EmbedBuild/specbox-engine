@@ -152,6 +152,14 @@ export function messages(lang) {
       if (status.settings_missing.length) {
         lines.push(es ? `  .claude/settings.json: faltan ${status.settings_missing.length} registros de hooks (se añaden)` : `  .claude/settings.json: ${status.settings_missing.length} hook registrations missing (will be added)`);
       }
+      const rewrite = status.settings_rewrite?.length ?? 0;
+      if (rewrite) {
+        lines.push(es ? `  .claude/settings.json: ${rewrite} rutas de hooks relativas (pasan a la del proyecto)` : `  .claude/settings.json: ${rewrite} relative hook paths (switch to the project path)`);
+      }
+      const remove = status.settings_remove?.length ?? 0;
+      if (remove) {
+        lines.push(es ? `  .claude/settings.json: ${remove} registros de scripts de /implement que no son hooks (se quitan)` : `  .claude/settings.json: ${remove} registrations of /implement scripts that are not hooks (will be removed)`);
+      }
       if (!status.differs) lines.push(es ? "  Todo al día." : "  Everything is up to date.");
       else lines.push(es ? `  ${status.hooks.length - differ.length} hooks al día.` : `  ${status.hooks.length - differ.length} hooks up to date.`);
       return lines.join("\n");
@@ -168,8 +176,30 @@ export function messages(lang) {
       if (r.settings_added) {
         lines.push(es ? `  .claude/settings.json: ${r.settings_added} registros añadidos (copia en ${r.settings_backup ?? "—"}).` : `  .claude/settings.json: ${r.settings_added} registrations added (copy in ${r.settings_backup ?? "—"}).`);
       }
+      if (r.settings_rewritten) {
+        lines.push(es ? `  .claude/settings.json: ${r.settings_rewritten} rutas actualizadas a la del proyecto; tus retoques siguen (copia en ${r.settings_backup ?? "—"}).` : `  .claude/settings.json: ${r.settings_rewritten} paths updated to the project path; your changes stay (copy in ${r.settings_backup ?? "—"}).`);
+      }
+      if (r.settings_removed) {
+        lines.push(es ? `  .claude/settings.json: ${r.settings_removed} registros de scripts de /implement quitados (no son hooks).` : `  .claude/settings.json: ${r.settings_removed} registrations of /implement scripts removed (they are not hooks).`);
+      }
       return lines.join("\n");
     },
+    hooksGlobalStatus: (g) => {
+      if (!g.exists) return es ? `${g.path} no existe: no hay nada que limpiar.` : `${g.path} does not exist: nothing to clean.`;
+      if (!g.specbox.length) return es ? `${g.path} no tiene registros de hooks de SpecBox.` : `${g.path} has no SpecBox hook registrations.`;
+      const lines = [
+        es
+          ? `${g.path}: ${g.specbox.length} registros de hooks de SpecBox. Los hooks se registran en cada proyecto; en el fichero global se ejecutan en todos y fallan fuera de la raíz.`
+          : `${g.path}: ${g.specbox.length} SpecBox hook registrations. Hooks are registered in each project; in the global file they run everywhere and fail outside the project root.`,
+      ];
+      for (const r of g.specbox) lines.push(`  ${r.event}${r.matcher ? ` (${r.matcher})` : ""}: ${r.command}`);
+      lines.push(es ? "  Se quitan con: specbox hooks update --global (con copia antes)." : "  Remove them with: specbox hooks update --global (with a copy first).");
+      return lines.join("\n");
+    },
+    hooksGlobalCleaned: (r) =>
+      es
+        ? `✓ ${r.path}: ${r.removed.length} registros quitados (copia en ${r.backup}). Lo demás sigue igual.\n  En cada proyecto, ejecuta specbox hooks update para registrar sus hooks con la ruta del proyecto.`
+        : `✓ ${r.path}: ${r.removed.length} registrations removed (copy in ${r.backup}). Everything else stays.\n  In each project, run specbox hooks update to register its hooks with the project path.`,
     loggedOut: (name, remote) =>
       es
         ? `✓ Dispositivo desconectado: «${name}».${remote ? "" : "\n  ⚠ No se pudo avisar al panel: desconéctalo también en Perfil → Dispositivos conectados."}\n  Claude Code seguirá configurado y se conectará sin cuenta hasta que vuelvas a ejecutar specbox login.`

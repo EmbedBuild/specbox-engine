@@ -169,6 +169,12 @@ compárala con la tuya (`diff .claude/hooks/<hook>.mjs .claude/hooks/<hook>.mjs.
   `npx specbox hooks update --overwrite <hook>`;
 - si no, pásale tu cambio a la versión nueva o quédate con la tuya y borra el `.new`.
 
+**Desde la 6.53.0 los registros llevan la ruta del proyecto** (`$CLAUDE_PROJECT_DIR`), para que los
+hooks se encuentren aunque la sesión cambie de carpeta. La actualización reescribe en su sitio las
+rutas antiguas y conserva tus retoques (matcher, condición, tope, argumentos). Si una instalación
+anterior copió los hooks a `~/.claude/settings.json`, `npx specbox@latest hooks update --global` los
+quita de ahí, con copia antes; después, `hooks update` en cada proyecto.
+
 Detalle: [doc/guides/hooks.md](../doc/guides/hooks.md#cómo-se-actualizan-en-un-proyecto).
 
 ## Referencia rapida

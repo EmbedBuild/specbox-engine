@@ -20,6 +20,9 @@ import { findFiles, readJsonFile, fileExists } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { recogerDecisiones, textoDeDecisiones } from './lib/decisiones.mjs';
 import { parseAutoZones } from './lib/app-spec-zones.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
+
+enterProjectRoot(process.cwd()); // UC-14805: el traspaso y la UC activa, los del proyecto
 
 const HANDOFF_PATH = '.quality/handoff.md';
 const APP_SPEC_PATH = 'doc/app/app_spec.md';

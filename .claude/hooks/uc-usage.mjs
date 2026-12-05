@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { getProjectConfig } from './lib/config.mjs';
 import { MAX_IDS, informe, leerDesde, rutaCursor, sumarUso, transcriptDe } from './lib/uc-usage.mjs';
 import { fileAge, mkdir, readHookInput, readJsonFile } from './lib/utils.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 const DIR = '.quality/uc_usage';
 /** Un envío en curso más reciente que esto hace esperar al siguiente evento (sin contar doble). */
@@ -47,7 +48,8 @@ function asegurarIgnorados() {
 
 try {
   if (process.env.SPECBOX_UC_USAGE === 'off') process.exit(0);
-  const { event, toolInput, payload } = readHookInput();
+  const { event, toolInput, payload, cwd } = readHookInput();
+  enterProjectRoot(cwd); // UC-14805: el cursor y el marcador, los del proyecto
   const { boardId, backendType } = getProjectConfig();
   if (backendType !== 'native' || !boardId) process.exit(0);
 

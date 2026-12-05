@@ -23,6 +23,7 @@ import { dirname } from 'node:path';
 import { parseOwnershipMap, pathAllowedForAgent, isSuspiciousPath } from './lib/ownership-map.mjs';
 import { readActiveAgent } from './lib/execution-context.mjs';
 import { noteWith } from './lib/output.mjs';
+import { enterProjectRoot, relativeToRoot } from './lib/project-root.mjs';
 
 const SETTINGS_PATH = '.claude/settings.local.json';
 const TASK_ISOLATION_CACHE = '.quality/task_isolation.json';
@@ -31,6 +32,9 @@ const DEFAULT_MODE = 'warn';
 const raw = readStdinSync();
 let payload = {};
 try { payload = JSON.parse(raw); } catch { /* ignore */ }
+// UC-14805: un fichero relativo, contra la carpeta de la sesión; lo demás, desde la del proyecto.
+const sessionCwd = payload?.cwd || process.cwd();
+enterProjectRoot(sessionCwd);
 
 const toolName = payload?.tool_name || payload?.toolName || '';
 if (toolName !== 'Write' && toolName !== 'Edit') {
@@ -122,16 +126,13 @@ function extractFilePath(payload) {
 
 function normalisePath(p) {
   if (!p) return p;
-  // If absolute, try to make relative to cwd. We accept both forms but
-  // matching is done relative to repo root.
-  const cwd = process.cwd();
-  if (p.startsWith(cwd + '/')) return p.slice(cwd.length + 1);
-  if (p.startsWith('/')) {
-    // absolute path that is NOT under cwd — keep absolute so
-    // isSuspiciousPath catches it.
-    return p;
-  }
-  return p.replace(/^\.\//, '');
+  // Matching is done relative to the project root (UC-14805: a relative path comes from the
+  // session's folder, which may be a subfolder).
+  const rel = relativeToRoot(process.cwd(), p, sessionCwd);
+  if (rel !== null) return rel;
+  // Outside the project: an absolute path stays absolute and a «../» stays, so isSuspiciousPath
+  // catches them.
+  return p.startsWith('/') ? p : p.replace(/^\.\//, '');
 }
 
 function suggestOwner(path, map) {

@@ -9,6 +9,9 @@ import { appendLine, fileExists } from './lib/utils.mjs';
 import { spawn } from 'child_process';
 import { readFileSync, statSync } from 'fs';
 import { join, basename, dirname } from 'path';
+import { enterProjectRoot } from './lib/project-root.mjs';
+
+enterProjectRoot(process.cwd()); // UC-14805: el registro de la sesión, en el proyecto
 
 const LOGS_DIR = '.quality/logs';
 mkdir(LOGS_DIR);

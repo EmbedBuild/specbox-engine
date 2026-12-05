@@ -446,6 +446,11 @@ Automatic enforcement — no need to remember running these manually:
 > blocks with exit 2 + stderr or leaves a note through `additionalContext` (US-93 · UC-9301/9302;
 > `tests/hooks/hook-channels.test.mjs`): before that, the conditioned hooks never ran and the BLOCKING
 > ones exited 1, which does not block. History: [doc/research/hooks-que-no-saltaban/](doc/research/hooks-que-no-saltaban/README.md).
+> Since 6.53.0 (UC-14805) every command is `node "$CLAUDE_PROJECT_DIR/.claude/hooks/<hook>.mjs"`, so a
+> hook is found whatever folder the session is in, and the hooks keep their state in the project folder
+> (`lib/project-root.mjs`; a nested satellite keeps its own). `specbox hooks update` rewrites old relative
+> paths in place and drops the `implement-*` scripts registered as hooks; `--global` removes SpecBox
+> registrations from `~/.claude/settings.json`, which `install.sh` and the extension no longer write.
 
 | Hook | Event | Behavior |
 |------|-------|----------|

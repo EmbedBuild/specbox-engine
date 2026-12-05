@@ -383,22 +383,15 @@ if [ -f "$ENGINE_DIR/.gga" ] && [ ! -f ".gga" ] && [ "$ENGINE_DIR" != "$(pwd)" ]
 fi
 echo ""
 
-## --- INSTALL SETTINGS (v3.5) ---
+## --- SETTINGS (UC-14805, 6.53.0) ---
+# Los registros de hooks del engine son del proyecto (node "$CLAUDE_PROJECT_DIR/.claude/hooks/…"):
+# copiados a ~/.claude/settings.json se ejecutaban en todos los proyectos y fallaban fuera de la raíz.
+# Cada proyecto registra los suyos con `specbox hooks update`; los que copió una instalación anterior
+# se quitan con `specbox hooks update --global` (hace copia antes). Este script no toca ese fichero.
 
-if [ -f "$ENGINE_DIR/.claude/settings.json" ]; then
-    if [ -f "$HOME/.claude/settings.json" ]; then
-        echo -e "${YELLOW}  ~/.claude/settings.json already exists. Manual merge needed.${NC}"
-        echo -e "  New settings at: $ENGINE_DIR/.claude/settings.json"
-    else
-        if [ "$DRY_RUN" = true ]; then
-            echo -e "  Would install: ${GREEN}settings.json${NC}"
-        else
-            cp "$ENGINE_DIR/.claude/settings.json" "$HOME/.claude/settings.json"
-            echo -e "  ${GREEN}Settings installed${NC}"
-        fi
-    fi
-    echo ""
-fi
+echo -e "  Hooks: se registran en cada proyecto (${GREEN}npx specbox@latest hooks update${NC})."
+echo -e "  Si ~/.claude/settings.json tiene registros de SpecBox de una instalación anterior: ${GREEN}npx specbox@latest hooks update --global${NC}"
+echo ""
 
 ## --- INSTALL VSCODE EXTENSION (v5.21) ---
 

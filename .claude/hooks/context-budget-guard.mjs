@@ -32,6 +32,7 @@ import { noteWith } from './lib/output.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { leerPolitica, modoDe, textoDeMedida } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 const DEFAULT_BUDGET = 16000;
 const TEMPLATE_MODE = 'warn';
@@ -46,6 +47,7 @@ const SUBAGENT_TOOLS = new Set(['Agent', 'Task']);
 const raw = readStdinSync();
 let payload = {};
 try { payload = JSON.parse(raw); } catch { /* ignore */ }
+enterProjectRoot(payload?.cwd); // UC-14805: .quality/ y settings del proyecto, también desde otra carpeta
 
 const toolName = payload?.tool_name || payload?.toolName || '';
 if (!SUBAGENT_TOOLS.has(toolName)) {

@@ -306,7 +306,8 @@ async def provision_native_project(
     # (``EmbedBuild/specbox-manager`` → "Specbox Manager") instead of copying the
     # raw ``owner/repo`` slug — which left the Cloud panel showing a cryptic title.
     # A ``None`` name on re-provision still preserves the stored name (COALESCE),
-    # never clobbering an admin-edited one.
+    # never clobbering an admin-edited one; only a stored name that is still the
+    # raw id is replaced by the derived one (UC-12905).
     effective_name = name if name else humanize_project_name(canonical)
 
     async with pool.acquire() as conn:
@@ -393,7 +394,11 @@ async def provision_native_project(
                 INSERT INTO projects (project_id, name, backend_type, board_url, meta, organization_id)
                 VALUES ($1, $2, 'native', $3, jsonb_build_object('enforcement', $6::jsonb), $5)
                 ON CONFLICT (project_id) DO UPDATE
-                    SET name = COALESCE($4, projects.name),
+                    SET name = COALESCE(
+                            $4,
+                            CASE WHEN projects.name = projects.project_id
+                                 THEN EXCLUDED.name ELSE projects.name END
+                        ),
                         board_url = EXCLUDED.board_url,
                         updated_at = now()
                 """,

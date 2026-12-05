@@ -3,7 +3,8 @@ name: fix
 description: >
   Arregla un bug pequeño sin PRD ni plan, pero con su UC y su criterio en el tablero: prueba que
   reproduce el bug y falla, UC en la historia indicada o en la de bugs del proyecto, criterio
-  aprobado, rama fix/, arreglo que deja la prueba en verde, recibo, visto bueno independiente y cierre.
+  aprobado, rama fix/, arreglo que deja la prueba en verde, recibo, aceptación de una persona (fuera de
+  «agresivo») y cierre.
   Para y propone /prd si el arreglo toca más de 5 ficheros, un contrato de API o una migración de
   datos, y propone /feedback si el bug no se puede reproducir con una prueba. Use when the user
   says "fix", "arregla este bug", "corrige el bug", "quick fix", "arreglo rápido", or when
@@ -50,7 +51,7 @@ Antes de tocar el tablero:
 1. Diagnostica la causa leyendo el código (el mensaje, el log, la captura que te den).
 2. Escribe **una prueba que reproduce el bug** en la carpeta de pruebas normal del proyecto
    (`tests/`, `test/`, `__tests__/`, `*_test.go`…), **nunca** en las de aceptación
-   (`tests/acceptance/`, `test/acceptance/`, `e2e/acceptance/`, `.maestro/`): esas son de AG-09a.
+   (`tests/acceptance/`, `test/acceptance/`, `e2e/acceptance/`, `.maestro/`): esas son las que prueban los criterios de la UC.
 3. Ejecútala y comprueba que **falla por el bug** (la aserción sobre el comportamiento roto), no por
    un error de importación, de sintaxis o de entorno. Apunta la orden exacta que la ejecuta.
    Si no estás en la rama principal, comprueba que el bug también está en ella (la rama `fix/` sale
@@ -210,18 +211,16 @@ Con más de 5 ficheros, un contrato de API o una migración de datos (UC-12701 A
 3. CI local del proyecto si lo tiene (`bash scripts/ci-local.sh`), push y PR:
    `fix(UC-XXXX): <el bug>`, con el bug, la causa, la prueba (falla antes, pasa después) y los
    ficheros.
-4. **El visto bueno de alguien que no lo implementó**, como 8.5.1c de /implement (medida
-   `independent_review`, que el hook `merge-guard` mira antes de fusionar):
-   - **En autopilot «agresivo» o en FreeForm**: un **evaluador aislado** (herramienta Agent,
-     subagente `general-purpose`) que solo recibe la UC (`get_uc`), su criterio, su recibo y el diff
-     de la PR. Comprueba que la prueba reproduce el bug y que el arreglo no rompe nada, y registra
-     `record_review_verdict(board_id, uc_id, verdict="accepted")` o `verdict="returned"` con un
-     `reason` de 10 a 500 caracteres. Con «returned», corrige, vuelve a marcar el recibo y repite.
+4. **La aceptación de una persona**, como 8.5.1c de /implement (medida `human_acceptance`, que el
+   hook `merge-guard` mira antes de fusionar). Sin evaluador aislado ni `record_review_verdict`
+   (UC-14903): la prueba que falla antes y pasa después y el CI local ya son la comprobación.
+   - **En autopilot «agresivo» o en FreeForm**: no se pide nada más; no lances ningún subagente de
+     revisión.
    - **En los demás casos** (native en «low», «conservador» o «equilibrado»): una **persona** acepta
      la UC en revisión desde el panel. Avísala con el enlace a la UC y a la PR y espera: no fusiones
-     antes. El veredicto de un subagente no cuenta ahí para la medida.
-   - **En Trello o Plane** (sin panel; `merge-guard` no los mira): una persona revisa la PR y dice
-     en la conversación que la acepta; en «agresivo», el evaluador aislado.
+     antes.
+   - **En Trello o Plane** (sin panel; `merge-guard` no los mira): fuera de «agresivo», una persona
+     revisa la PR y dice en la conversación que la acepta.
    - Con la medida en «block», `merge-guard` detiene la fusión hasta tenerlo; en «warn» avisa, pero
      /fix espera igual.
 
@@ -241,7 +240,7 @@ Con más de 5 ficheros, un contrato de API o una migración de datos (UC-12701 A
 - Criterio: «…» (aprobado por <persona>)
 - Prueba: <orden> — falla en <commit de la prueba>, pasa en <commit del arreglo>
 - PR: #<n> (fusionada) · ficheros: <N>
-- Revisión: <veredicto>
+- Aceptación: <persona en el panel / no hace falta (agresivo o FreeForm)>
 ```
 
 ## Reglas

@@ -3,8 +3,8 @@ name: design-review
 description: >
   Design criteria for each screen before it is drawn or coded: a brief grounded in the
   project's real users, questions and data, a visual direction checked against the
-  generic defaults of AI-made UI, and a verification of the result with real screenshots,
-  deterministic rules and an isolated reviewer. Use when the user says "design review", "brief
+  generic defaults of AI-made UI, and a verification of the result with real screenshots and
+  deterministic rules (the visual judgement stays with the person who accepts). Use when the user says "design review", "brief
   de pantalla", "dirección visual", "verifica la pantalla", "diseña con criterio", "anti AI
   slop", or before generating a screen with Stitch, Claude Design or code.
 context: direct
@@ -34,7 +34,7 @@ sale» ni se rellena con datos inventados.
 |---|---|---|---|
 | `brief <pantalla>` | Usuario, las tres preguntas que la pantalla responde, datos reales, superficie y la lista de comprobación | `doc/design/{feature}/{pantalla}.brief.md` | [reference/brief.md](reference/brief.md) |
 | `direction <pantalla>` | Dirección visual revisada contra lo que saldría por defecto | `doc/design/{feature}/{pantalla}.direction.md` | [reference/direction.md](reference/direction.md) |
-| `verify <pantalla>` | Reglas deterministas a 1440, 1024, 768, 390 y 320 px, con zoom al 200 %, datos de peor caso, la accesibilidad de axe-core si el proyecto la tiene, la pantalla tras cada interacción del brief y las marcas de «Lo que se rehúsa» (aviso de plantilla con 3 o más); capturas a 1440 y 390 para el revisor aislado | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
+| `verify <pantalla>` | Reglas deterministas a 1440, 1024, 768, 390 y 320 px, con zoom al 200 %, datos de peor caso, la accesibilidad de axe-core si el proyecto la tiene, la pantalla tras cada interacción del brief y las marcas de «Lo que se rehúsa» (aviso de plantilla con 3 o más); capturas a 1440 y 390; veredicto solo con lo medido | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
 | `import <feature> [artboard…]` | Trae los artboards aprobados de un lienzo de Claude Design, congelados y con su origen | `doc/design/{feature}/{artboard}.html`, `canvas/`, `canvas.html`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
 | `comments <feature>` | Convierte los comentarios del lienzo en correcciones o en feedback del AC afectado | el lienzo, `.quality/evidence/{feature}/feedback/`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
 
@@ -88,21 +88,23 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
 
 ## `/design-review verify <pantalla>`
 
-1. **Comprueba que existe el brief y que su lista pasa** (`scripts/checklist.mjs check`). Sin
-   brief, el revisor no sabe qué tenía que resolver. Si un brief anterior no tiene la lista,
-   escríbela antes de revisar, a partir del brief y sin mirar la pantalla, y anótalo en el
-   `.verify.md` («Lista escrita en la verificación»).
+> **Sin revisor aislado (UC-14903, 6.53.0).** El informe sale solo de las medidas deterministas; el
+> juicio visual de lo que no se mide queda en la aceptación de la persona.
+
+1. **Comprueba que existe el brief y que su lista pasa** (`scripts/checklist.mjs check`). Si un brief
+   anterior no tiene la lista, escríbela antes de medir, a partir del brief y sin mirar la pantalla, y
+   anótalo en el `.verify.md` («Lista escrita en la verificación»).
 2. Mide desde la raíz del proyecto con `scripts/verify.mjs` (destino: la URL con el servidor de
    desarrollo levantado o el HTML del candidato). Usa el Playwright del proyecto y no instala nada;
    si no lo hay, sale con código 2 y se sigue sin capturas, diciéndolo. **En Flutter** (hay
    `pubspec.yaml`), el destino es la prueba de captura de la pantalla y las reglas son las de
    [reference/flutter.md](reference/flutter.md): capturas a 390 y 820 sin simulador, 48 dp.
-3. Pasa brief, lista (`scripts/checklist.mjs list`), rúbrica, capturas, JSON y código a un **subagente
-   aislado** con el encargo de [reference/verify.md](reference/verify.md): marca cada punto con su zona.
-4. El veredicto lo calcula `scripts/verdict.mjs` con la lista. Escribe `{pantalla}.verify.md`: veredicto,
-   tarea y estética, tres problemas prioritarios, lista marcada, mediciones y hallazgos.
-5. Como mucho una ronda de corrección. Después, otra medición con `--previous` y `--sources`:
-   una cifra nueva sin fuente es un defecto.
+3. El veredicto lo calcula `scripts/verdict.mjs --solo-medidas` con la lista (`scripts/checklist.mjs
+   list`), el JSON de verify y el código: «Block» si falla un punto esencial medido, «Needs changes»
+   si falla otro, «Approve» si no. Nunca «sin veredicto». Escribe `{pantalla}.verify.md`: veredicto,
+   tres problemas prioritarios, puntos medidos, mediciones y hallazgos.
+4. Como mucho una ronda de corrección, en la misma sesión. Después, otra medición con `--previous` y
+   `--sources`: una cifra nueva sin fuente es un defecto.
 
 ## `/design-review import <feature> [artboard…]`
 
@@ -125,12 +127,11 @@ Referencias compartidas, que se cargan solo cuando hacen falta:
 
 Esta skill es la base de EP-16 y la consumen:
 - `/plan` (Pasos 6.1 y 6.4b, UC-9004): pide el brief y la dirección antes de construir el prompt, y
-  critica cada candidato de Stitch o Claude Design con [reference/rubric.md](reference/rubric.md) en
-  un subagente aislado, con una sola ronda de corrección.
+  mide cada candidato de Stitch o Claude Design con `verify` y `verdict.mjs --solo-medidas`; una
+  edición como mucho, si mide un hallazgo alto.
 - `/implement` (Paso 6.5, UC-9102): `verify` de cada pantalla implementada, con una ronda de
-  corrección y el veredicto en la PR y en la evidencia. `specbox.design_review.mode` decide si un
-  «Block» solo avisa (`warn`, por defecto) o para el paso a revisión (`block`). No se pasa a `block`
-  sin una medición del revisor que cumpla la regla de [reference/verify.md](reference/verify.md) §5.
+  corrección y el veredicto medido en la PR y en la evidencia. `specbox.design_review.mode` decide si
+  un «Block» medido solo avisa (`warn`, por defecto) o para el paso a revisión (`block`).
 - `/visual-setup` (UC-9002): proceso de dirección y lista de lo que se rehúsa, a nivel de proyecto.
 
 ## Lo que esta skill no hace

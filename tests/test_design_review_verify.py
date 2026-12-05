@@ -3,7 +3,8 @@
 - AC-01 y AC-02: el script mide a 1440 y 390 y aplica las reglas con su ubicación. Lo prueba la suite
   de Node (tests/design-review/verify.test.mjs), que aquí se lanza dentro de pytest. La integración con
   navegador necesita Playwright (SPECBOX_PLAYWRIGHT o el del proyecto) y se salta si no está.
-- AC-03: revisor aislado con la rúbrica de 8 criterios y veredicto con los tres problemas prioritarios.
+- AC-03: veredicto con los tres problemas prioritarios; desde UC-14903 (6.53.0) solo con lo medido, sin
+  revisor aislado.
 - AC-04: sin dependencias nuevas: usa el Playwright del proyecto y, si no lo hay, sale con código 2.
 """
 
@@ -59,9 +60,10 @@ def test_ac02_cada_regla_del_script_esta_documentada():
         assert f"`{rule}`" in reference, f"reference/verify.md no explica {rule}"
 
 
-def test_ac03_revisor_aislado_con_la_rubrica_y_tres_problemas():
+def test_ac03_veredicto_medido_sin_revisor_y_tres_problemas():
     reference = _verify_md()
-    assert "subagente" in reference and "Quien diseñó no se revisa" in reference
+    assert "Sin revisor aislado (UC-14903, 6.53.0)" in reference
+    assert "## 2. El veredicto, solo con lo medido" in reference and "Quien diseñó no se revisa" not in reference
     assert "rubric.md" in reference
     assert "Tres problemas prioritarios" in reference
     assert "Block | Needs changes | Approve" in reference
@@ -70,7 +72,8 @@ def test_ac03_revisor_aislado_con_la_rubrica_y_tres_problemas():
 def test_uc13302_ac06_verify_usa_la_lista_y_calcula_el_veredicto():
     reference = (SKILL_DIR / "reference" / "verify.md").read_text(encoding="utf-8")
     assert "checklist.mjs list" in reference, "la lista completa se arma antes de revisar"
-    assert "scripts/verdict.mjs" in reference and "El veredicto\nlo calcula" in reference
+    assert "scripts/verdict.mjs --solo-medidas" in reference and "El veredicto\nlo calcula" in reference
+    assert "Nunca sale «sin veredicto»" in reference
     assert "Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: Block | Needs changes | Approve" in reference
     assert "## Lista de comprobación" in reference and "## Observaciones" in reference
     assert "los puntos que no cumplen" in reference, "la ronda de corrección apunta a los puntos que fallan"

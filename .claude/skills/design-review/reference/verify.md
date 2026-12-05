@@ -1,9 +1,13 @@
 # Verificar una pantalla
 
 `/design-review verify <pantalla>` mira el resultado, no la intención: mide la pantalla en un navegador
-real, aplica reglas que no dependen de opinión y se la pasa a un revisor que no la ha diseñado. En la
-prueba UC-9001 fue, con el brief, la capa que más subió la nota (+5,75/40), y lo que más puntos movió
-fue una medición: el `scrollWidth` a 390 px.
+real y aplica reglas que no dependen de opinión. En la prueba UC-9001 lo que más puntos movió fue una
+medición: el `scrollWidth` a 390 px.
+
+**Sin revisor aislado (UC-14903, 6.53.0).** Hasta la 6.52.0 la pantalla pasaba además por un revisor en
+un subagente. Se retiró: su tercera medición no cumplió la regla de la sección 5 (falsas alarmas en 9
+de 12 pantallas limpias) y costaba más llamadas de las que ahorraba. El veredicto sale solo de lo
+medido, y el juicio visual de lo que no se mide queda en la aceptación de la persona.
 
 Sirve para una pantalla implementada (lo llama `/implement`) y para un candidato en HTML de Stitch o
 Claude Design. En una app Flutter, las capturas salen de las pruebas de widgets y las reglas se leen
@@ -36,7 +40,7 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   degradado, borde lateral, emoji, `transition: all`, bucles sin movimiento reducido) cuentan como su
   marca. Lo que pide el brief («## Marcas pedidas», ver [brief.md](brief.md)) o los tokens del sistema
   de diseño (`--tokens`, o donde los buscan los ganchos del engine) va en `pedidas` como «pedida por el
-  brief» y no cuenta. `sin_detector` dice qué entradas no se miden: las mira el revisor. Las marcas no
+  brief» y no cuenta. `sin_detector` dice qué entradas no se miden: las mira la persona al aceptar. Las marcas no
   cambian el veredicto.
 - **Destino:** la URL de la pantalla con el servidor de desarrollo levantado (el `webServer` o la
   `baseURL` de `playwright.config`), o el fichero HTML del candidato. Con un fichero, cada hallazgo
@@ -47,8 +51,8 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   scroll) y espera a las fuentes y al final de las animaciones, como mucho 5 s. Así la captura no
   sale a mitad de una animación de carga.
 - **Anchos (UC-13401):** 1440, 1024, 768, 390 y 320 px. `--widths` los sustituye (por ejemplo
-  `--widths 1440,390`) y el informe registra los usados en `anchos_usados`. El revisor recibe las
-  capturas de 1440 y 390; los demás anchos son para las reglas.
+  `--widths 1440,390`) y el informe registra los usados en `anchos_usados`. Las capturas de 1440
+  y 390 van a la evidencia; los demás anchos son para las reglas.
 - **Salida:** `{pantalla}-{ancho}.jpg` por cada ancho (página completa; sin `--format jpeg`, PNG),
   `{pantalla}-1440-zoom200.jpg` y `{pantalla}-verify.json`. Se versionan con la pantalla para que la PR
   y la evidencia de los AC puedan enlazarlas. Tarda unos 20 s por pantalla, y hasta unos 50 s con la
@@ -78,7 +82,7 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   una ruta de `--axe` que no existe, o si axe falla en una página, el informe dice «accesibilidad sin
   medir» con el motivo, F-21 no aplica y la verificación termina igual: no se instala nada.
 - **Código de salida:** `0` informe escrito; `2` el proyecto no tiene Playwright; `1` error. Con `2`
-  se sigue sin capturas: el revisor trabaja sobre el código y la revisión dice que no hubo medición.
+  se sigue sin capturas: no hay veredicto medido y el `.verify.md` dice que no hubo medición.
 
 `resumen.por_ancho` cuenta los hallazgos de cada regla en cada ancho (un hallazgo visto en varios
 anchos cuenta en cada uno).
@@ -104,8 +108,8 @@ Cada hallazgo trae `selector`, un fragmento del texto, el ancho donde aparece y,
 `linea`. Hay un tope de 40 por regla; los que pasan se cuentan en `resumen.omitidos`. Las cuatro
 últimas son el pulido medible de la rúbrica (criterios 6 y 8): no hay una pasada de pulido aparte.
 
-**Son mediciones, no veredictos.** El revisor las confirma en la captura o en el código antes de
-usarlas, y una puede estar justificada por el brief. Límites conocidos: el contraste se calcula
+**Son mediciones.** Una puede estar justificada por el brief; el veredicto medido la cuenta igual y el
+`.verify.md` lo dice («¿Justificado por el brief?»). Límites conocidos: el contraste se calcula
 contra los colores de fondo del árbol, no contra imágenes ni degradados (esos textos se saltan); lo
 que solo aparece con una interacción se mide solo si el brief la nombra (UC-13404); la línea es la
 primera que casa, así que en elementos repetidos o pintados por un script es una pista.
@@ -122,10 +126,9 @@ node <skill>/scripts/verify.mjs <destino> --out <dir> --name {pantalla}-r1 \
 fuentes. En la prueba, el diseñador inventó un participante y unos recuentos para cumplir la crítica:
 cada cifra de esa lista es un defecto del criterio 1 hasta que alguien diga de dónde sale.
 
-## 2. Revisar, en un subagente aislado
+## 2. El veredicto, solo con lo medido
 
-Quien diseñó no se revisa. Antes, la lista completa de la pantalla (la del brief y los puntos fijos de
-su plataforma):
+Antes, la lista completa de la pantalla (la del brief y los puntos fijos de su plataforma):
 
 ```bash
 node <skill>/scripts/checklist.mjs list doc/design/{feature}/{pantalla}.brief.md --platform web \
@@ -135,25 +138,26 @@ node <skill>/scripts/checklist.mjs list doc/design/{feature}/{pantalla}.brief.md
 Si el brief no tiene lista (es anterior a US-133), se escribe ahora, a partir del brief y sin mirar la
 pantalla, y el `.verify.md` lo anota («Lista escrita en la verificación»).
 
-Lanza un subagente (herramienta Agent) **sin** el razonamiento ni la conversación de quien diseñó, con
-el encargo de [reviewer-brief.md](reviewer-brief.md): el texto entre sus marcas, con los huecos
-cambiados por las rutas de esta pantalla (la tabla del mismo fichero dice cuáles). Es el mismo texto
-con el que se mide al revisor en el conjunto dorado; no lo copies aquí ni lo reescribas al lanzarlo.
-
-El revisor devuelve la lista marcada punto a punto y sus observaciones, sin veredicto. **El veredicto
-lo calcula** `scripts/verdict.mjs` con la regla de [rubric.md](rubric.md):
+**El veredicto
+lo calcula** `scripts/verdict.mjs --solo-medidas`, sin revisión: cuentan solo los puntos de la lista
+que tienen regla, y los decide la medición.
 
 ```bash
-node <skill>/scripts/verdict.mjs --review <revisión.md> \
+node <skill>/scripts/verdict.mjs --solo-medidas \
   --checklist doc/design/{feature}/verify/{pantalla}-lista.json \
-  --brief doc/design/{feature}/{pantalla}.brief.md \
   --verify doc/design/{feature}/verify/{pantalla}-verify.json --code <código de la pantalla> \
   --out doc/design/{feature}/verify/{pantalla}-veredicto.json
 ```
 
-Escribe la línea `Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X` y el JSON con los puntos
-que fallan, los que quedan sin justificar o sin revisar y las observaciones. Si sale «sin veredicto»
-(un punto esencial sin revisar), se repite la revisión con un subagente nuevo.
+- **Block**: falla un punto esencial medido (el desbordamiento). Es el «hallazgo alto».
+- **Needs changes**: falla otro punto medido.
+- **Approve**: ningún punto medido falla.
+
+Nunca sale «sin veredicto»: no queda ningún punto que alguien tenga que revisar. Escribe la línea
+`Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X` (las notas, solo sobre lo medido), y el JSON
+con los puntos que fallan, los tres problemas prioritarios (`prioridades`) y cuántos puntos quedan sin
+medir (`sin_medir`: los juzga la persona al aceptar). La rúbrica de los ocho criterios está en
+[rubric.md](rubric.md).
 
 ## 3. Escribir `{pantalla}.verify.md`
 
@@ -162,7 +166,7 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 ```markdown
 # Verificación: {pantalla}
 
-> {fecha} · Destino: {URL o fichero} · Revisor: subagente aislado · Ronda: 0 | 1
+> {fecha} · Destino: {URL o fichero} · Veredicto: solo medidas · Ronda: 0 | 1
 
 **Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: Block | Needs changes | Approve**
 
@@ -172,14 +176,14 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 3. …
 
 ## Lista de comprobación
-| Punto | Criterio | Esencial | Resultado | Ancho | Zona | Por qué |
-(los puntos que no cumplen primero; «sin justificar» y «sin revisar» marcados como tales)
+| Punto | Criterio | Esencial | Resultado | Ancho | Zona | Regla |
+(los puntos medidos, los que no cumplen primero; al final, cuántos quedan sin medir)
 
 ## Notas
 | # | Criterio | Nota (de sus puntos) |
 
 ## Observaciones
-- Lo que el revisor vio fuera de la lista. No cambia el veredicto.
+- Lo que la medición señala fuera de la lista (avisos, marcas de plantilla). No cambia el veredicto.
 
 ## Mediciones
 | Ancho | scrollWidth | Desborda | Sobresalen | Hallazgos de las reglas |
@@ -212,14 +216,20 @@ Capturas, lista y veredicto: `doc/design/{feature}/verify/{pantalla}-*`
 
 ## 4. Una ronda de corrección, como mucho
 
-Con «Needs changes» o «Block», se arreglan los puntos que no cumplen (los de `fallan` en el JSON del
-veredicto, cada uno con su zona) con las reglas de la ronda de [rubric.md](rubric.md): una sola ronda,
-sin inventar datos (lo que falte va como `[DATO REAL: …]`) y con motivo escrito para lo que no se
-aplique. Después se vuelve a medir con `--previous` y
-`--sources`, se revisa otra vez en un subagente nuevo y el `.verify.md` se actualiza con la ronda 1.
-No hay ronda 2: lo que quede va al veredicto y a la evidencia.
+Con «Needs changes» o «Block», la misma sesión arregla los puntos que no cumplen (los de `fallan` en el
+JSON del veredicto, cada uno con su zona) con las reglas de la ronda de [rubric.md](rubric.md): una sola
+ronda, sin inventar datos (lo que falte va como `[DATO REAL: …]`) y con motivo escrito para lo que no
+se aplique. Después se vuelve a medir con `--previous` y `--sources`, se recalcula con `--solo-medidas`
+y el `.verify.md` se actualiza con la ronda 1. No hay ronda 2: lo que quede va al veredicto y a la
+evidencia.
 
 ## 5. Cuándo puede bloquear el veredicto
+
+**Desde la 6.53.0 (UC-14903)** el veredicto sale solo de lo medido: un «Block» es un punto esencial que
+falla en la medición, sin opinión de por medio. Con `specbox.design_review.mode` en `block`, el hook
+`design-review-gate` solo para el paso a revisión con ese «Block» medido. La regla de abajo es la que se
+fijó para el revisor aislado; se conserva como historia, porque su última medición no la cumplió y es
+una de las razones por las que se retiró.
 
 El veredicto empieza y sigue **en aviso**: con `specbox.design_review.mode` en `warn`, el valor por
 defecto, un «Block» va a la PR y a la evidencia pero no para nada. Pasarlo a `block` es decisión de
@@ -253,8 +263,8 @@ o [surfaces.md](surfaces.md)) o **el encargo que recibe** ([reviewer-brief.md](r
 También al cambiar cómo prepara la medición cada caso, como la nota de vista congelada que lleva su
 brief. Cada medición guarda el modelo y la huella de la rúbrica, del encargo y de esa nota, y su
 informe se compara con la anterior: una medición hecha con otro modelo, otra rúbrica u otro encargo no
-vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo;
-en `/implement` es un subagente del modelo de la sesión, así que vale para ese modelo.
+vale para el revisor de hoy. La medición lanza al revisor con la CLI sin interfaz y el mismo encargo.
+Desde la 6.53.0, `/implement` ya no lanza ese revisor.
 
 **La medición vigente** es la tercera, del 2026-12-01 con `claude-opus-5-5`, la lista de comprobación
 y el veredicto calculado (`doc/research/design-review-benchmark/golden/mediciones/2026-12-01-claude-opus-5-5-lista/report.md`

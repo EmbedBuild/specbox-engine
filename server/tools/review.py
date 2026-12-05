@@ -1,5 +1,9 @@
 """record_review_verdict — el veredicto de quien revisa una UC (US-124 · UC-12402).
 
+Desde la 6.53.0 (UC-14903) ya no decide la fusión: el evaluador aislado se retiró y merge-guard solo
+pide la aceptación de una persona. La tool se sigue aceptando para los clientes anteriores, que
+todavía la llaman al cerrar una UC: guarda el veredicto como antes y la respuesta lo dice (``note``).
+
 Un agente evaluador (AG-09b en un subagente) registra «aceptada» o «devuelta» para una UC en
 revisión. El tablero guarda quién lo dio, desde qué contexto de Claude Code (lo pone un hook, no el
 modelo) y si era independiente de quien implementó; rechaza el veredicto del mismo contexto que
@@ -21,6 +25,12 @@ from ._content_passing import returns_items_content
 from ..auth_gateway import get_session_backend
 
 logger = structlog.get_logger("review")
+
+#: Lo que dice cada veredicto registrado desde la 6.53.0 (UC-14903).
+RETIRED_NOTE = (
+    "Kept for older clients: since SpecBox 6.53.0 an agent's verdict no longer decides the merge. "
+    "Outside «agresivo» a person accepts the UC in the panel; in «agresivo» nothing else is needed."
+)
 
 
 def _error(code: str, message: str, **extra: Any) -> dict[str, Any]:
@@ -46,7 +56,8 @@ async def record_review_verdict(
     `client_agent_type`) is filled by the agent-identity / freeform-fragment hooks from the hook
     input, never by the model. A verdict from the same context that started the UC is rejected
     with SAME_AGENT_VERDICT; one without that context is kept but does not count as independent.
-    The merge-guard hook (measure independent_review) reads these verdicts before `gh pr merge`.
+    Since 6.53.0 (UC-14903) these verdicts no longer decide a merge: merge-guard only asks for a
+    person's acceptance (measure human_acceptance). The tool stays for older clients.
 
     Returns:
         {success, uc_id, verdict, independent, by: {kind, developer_id, session_id, agent_id,
@@ -110,11 +121,13 @@ async def record_review_verdict(
                    **{k: saved[k] for k in ("session_id", "agent_id", "agent_type") if saved.get(k)}},
             "at": saved["at"],
         }
+        notes = [RETIRED_NOTE]
         if not saved["independent"]:
-            result["note"] = (
-                "Kept, but it does not count as independent: it came without the Claude Code context "
+            notes.append(
+                "It does not count as independent: it came without the Claude Code context "
                 "(the agent-identity hook) or from the main session of a UC whose implementer is unknown."
             )
+        result["note"] = " ".join(notes)
         if items_content is not None:
             result["items_content"] = backend.get_items_content()
         return result
@@ -123,10 +136,11 @@ async def record_review_verdict(
 
 
 def register_review_tools(mcp_instance) -> None:
-    """Registra la tool de revisión independiente (US-124 · UC-12402)."""
+    """Registra la tool de veredictos (US-124 · UC-12402; sin peso en la fusión desde UC-14903)."""
     mcp_instance.tool(
         description="Register the review verdict («accepted» or «returned», with a reason) of an "
-        "evaluator on a UC in review. The Claude Code context comes from a hook; a verdict from "
-        "the same context that implemented the UC is rejected (SAME_AGENT_VERDICT). merge-guard "
-        "reads these verdicts (measure independent_review) before gh pr merge."
+        "evaluator on a UC in review. Kept for clients older than 6.53.0: since then an agent's "
+        "verdict no longer decides the merge (merge-guard only asks for a person's acceptance, "
+        "measure human_acceptance). A verdict from the same context that implemented the UC is "
+        "rejected (SAME_AGENT_VERDICT)."
     )(record_review_verdict)

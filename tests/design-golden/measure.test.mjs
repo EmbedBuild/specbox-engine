@@ -70,11 +70,12 @@ test('AC-01 · el revisor recibe el encargo de un único fichero, el mismo que u
   assert.doesNotMatch(filled, /\{[a-z_]+\}/, 'queda un hueco sin rellenar');
   for (const path of ['brief.md', 'lista.json', 'rubric.md', 'pantalla-1440.jpg', 'pantalla-390.jpg', 'pantalla-verify.json', 'pantalla.html']) assert.ok(filled.includes(path), `el encargo no nombra ${path}`);
   assert.throws(() => fillBrief('Lee {brief} y {otra}', { brief: 'b.md' }), /el encargo pide \{otra\}/);
-  // La guía y /implement remiten a ese fichero en lugar de llevar su propia copia del texto.
+  // La guía remite a ese fichero en lugar de llevar su propia copia del texto. Desde UC-14903 (6.53.0)
+  // /implement ya no lanza al revisor: el encargo solo lo usa la medición del conjunto dorado.
   const verifyMd = readFileSync(join(SKILL_DIR, 'reference/verify.md'), 'utf8');
   assert.match(verifyMd, /\(reviewer-brief\.md\)/);
   assert.doesNotMatch(verifyMd, /Revisa una pantalla\. No la has diseñado/);
-  assert.match(readFileSync(join(repoRoot, '.claude/skills/implement/SKILL.md'), 'utf8'), /design-review\/reference\/reviewer-brief\.md/);
+  assert.doesNotMatch(readFileSync(join(repoRoot, '.claude/skills/implement/SKILL.md'), 'utf8'), /reviewer-brief\.md/);
 });
 
 // contract: AC-01.pre1 AC-01.post2

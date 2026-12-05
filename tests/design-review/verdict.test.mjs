@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { fullChecklist } from '../../.claude/skills/design-review/scripts/checklist.mjs';
 import {
+  computeMeasuredVerdict,
   computeVerdict,
   normResult,
   parseChecklistReview,
@@ -404,4 +405,60 @@ test('«cumple parcialmente» no cumple, y «C-1» es C-01', () => {
   assert.equal(normResult('cumple en parte'), 'no cumple');
   const md = review().replace('| C-01 | cumple |', '| C-1 | cumple |');
   assert.equal(parseChecklistReview(md).puntos['C-01'].resultado, 'cumple');
+});
+
+// ── UC-14903: el veredicto solo con lo medido, sin revisor ─────────────────
+
+const measured = (hallazgos = [], extra = {}) => computeMeasuredVerdict({ lista: LISTA, verify: { ...VERIFY, hallazgos, ...extra }, codigo: CODE, brief: BRIEF });
+
+test('UC-14903 AC-04: sin hallazgos, «Approve», y solo cuentan los puntos con regla', () => {
+  const r = measured();
+  assert.equal(r.veredicto, 'Approve');
+  assert.equal(r.modo, 'solo-medidas');
+  assert.ok(r.puntos.length > 0 && r.puntos.every((p) => p.regla), 'solo puntos medidos');
+  assert.equal(r.sin_medir, LISTA.puntos.filter((p) => !p.regla).length);
+  assert.deepEqual(r.sin_revisar, []);
+});
+
+test('UC-14903 AC-04: un hallazgo alto (punto esencial medido) da «Block»; otro, «Needs changes»', () => {
+  const desborda = { regla: 'desbordamiento', selector: 'html', ancho: 390, detalle: 'el documento mide 520 px en una ventana de 390' };
+  const contraste = { regla: 'contraste', selector: '.etiqueta', ancho: 1440, detalle: 'contraste 2,9:1' };
+  const block = measured([desborda, contraste]);
+  assert.equal(block.veredicto, 'Block');
+  assert.deepEqual(block.fallan.sort(), ['F-01', 'F-07']);
+  assert.match(block.prioridades[0], /^\*\*F-01 \(390, `html`\):\*\* el documento mide 520 px/, 'el esencial va primero');
+  assert.equal(measured([contraste]).veredicto, 'Needs changes');
+});
+
+test('UC-14903 AC-04: nunca sale «sin veredicto», aunque ningún punto esté revisado', () => {
+  for (const hallazgos of [[], [{ regla: 'contraste', selector: '.x', ancho: 390 }]]) {
+    const r = measured(hallazgos);
+    assert.notEqual(r.veredicto, 'sin veredicto');
+    assert.ok(['Approve', 'Needs changes', 'Block'].includes(r.veredicto));
+  }
+  // La accesibilidad sin medir no aplica: no deja el veredicto colgando.
+  assert.equal(measured([], { accesibilidad: { medida: false } }).puntos.find((p) => p.id === 'F-21').estado, 'no aplica');
+});
+
+test('UC-14903 AC-04: sin la medición de verify no hay veredicto medido', () => {
+  assert.throws(() => computeMeasuredVerdict({ lista: LISTA, verify: null }), /necesita la medición de verify/);
+});
+
+test('UC-14903 AC-04: la orden --solo-medidas no pide revisión y escribe la línea que lee la puerta', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'verdict-solo-'));
+  try {
+    const verify = join(tmp, 'verify.json');
+    writeFileSync(verify, JSON.stringify({ ...VERIFY, hallazgos: [{ regla: 'desbordamiento', selector: 'html', ancho: 390, detalle: 'desborda' }] }));
+    const out = join(tmp, 'veredicto.json');
+    const r = spawnSync(process.execPath, [script, '--solo-medidas', '--verify', verify, '--brief', join(dir, 'brief.md'), '--code', join(dir, 'pantalla.html'), '--out', out], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Veredicto: Block\b/);
+    assert.equal(JSON.parse(readFileSync(out, 'utf8')).modo, 'solo-medidas');
+    // Sin --verify, la orden no puede calcularlo.
+    const sin = spawnSync(process.execPath, [script, '--solo-medidas', '--brief', join(dir, 'brief.md')], { encoding: 'utf8' });
+    assert.equal(sin.status, 1);
+    assert.match(sin.stderr, /--solo-medidas --verify/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

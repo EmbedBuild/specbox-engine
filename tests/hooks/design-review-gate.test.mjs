@@ -161,12 +161,10 @@ test('UC-13302 AC-06: lee el veredicto de las verificaciones nuevas, con la list
       r.done();
     }
   }
-  // Una revisión sin veredicto (un punto esencial sin revisar) tampoco pasa en modo bloqueante.
+  // UC-14903: sin revisor no hay «sin veredicto»; uno antiguo ya no para nada, ni en modo bloqueante.
   const incomplete = repo({ mode: 'block', content: VERIFY_LISTA('sin veredicto') });
   try {
-    const res = run(incomplete, ...toReview);
-    assert.equal(res.status, 2);
-    assert.match(res.stderr, /sin veredicto: un punto esencial quedó sin revisar/);
+    assert.equal(run(incomplete, ...toReview).status, 0, 'solo un «Block» medido para');
   } finally {
     incomplete.done();
   }

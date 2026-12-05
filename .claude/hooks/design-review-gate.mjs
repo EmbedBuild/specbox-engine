@@ -14,9 +14,12 @@
  *
  *   `.claude/settings.local.json` → `specbox.design_review.mode`
  *     warn  — (default) the verdict goes to the PR and the evidence; nothing stops here
- *     block — a «Block» verdict, or a review left «sin veredicto» (an essential point of the
- *             checklist not reviewed, UC-13302), stops the transition (exit 2) with the
- *             screens and their three priority problems
+ *     block — a «Block» verdict stops the transition (exit 2) with the screens and their three
+ *             priority problems. Since 6.53.0 (UC-14903) the verdict comes only from the
+ *             measured rules (`verdict.mjs --solo-medidas`): a «Block» is a measured finding on
+ *             an essential point. «sin veredicto» (a reviewer left an essential point unreviewed,
+ *             UC-13302) no longer stops anything: there is no reviewer, and the visual judgement
+ *             of what is not measured is the person's acceptance.
  *     off   — no check
  *
  * Changing the mode never requires touching the skill.
@@ -76,25 +79,25 @@ function readVerification(rel) {
   return { rel, verdict, problems };
 }
 
-const blocked = changedVerifications().map(readVerification).filter((v) => v && /^(block|sin veredicto)$/i.test(v.verdict || ''));
+const blocked = changedVerifications().map(readVerification).filter((v) => v && /^block$/i.test(v.verdict || ''));
 if (blocked.length === 0) process.exit(0);
 
 const lines = [
   '',
   '============================================================',
-  '  DESIGN REVIEW: hay pantallas con «Block» o sin veredicto — paso a revisión bloqueado',
+  '  DESIGN REVIEW: hay pantallas con «Block» medido — paso a revisión bloqueado',
   '============================================================',
   '  El proyecto está en modo bloqueante (specbox.design_review.mode = "block").',
   '',
 ];
 for (const v of blocked) {
-  lines.push(`  ${v.rel}${/^sin veredicto$/i.test(v.verdict) ? ' (sin veredicto: un punto esencial quedó sin revisar; repite la revisión)' : ''}`);
+  lines.push(`  ${v.rel}`);
   for (const p of v.problems.slice(0, 3)) lines.push(`    ${p}`);
 }
 lines.push(
   '',
-  '  Qué hacer: aplica la ronda de corrección del Paso 6.5 de /implement (una sola, sin',
-  '  inventar datos), vuelve a medir con --previous y --sources y actualiza el .verify.md.',
+  '  Qué hacer: corrige en la misma sesión lo que mide cada hallazgo (sin inventar datos),',
+  '  vuelve a medir con verify y verdict.mjs --solo-medidas y actualiza el .verify.md.',
   '  Para entregar con el veredicto a la vista, el modo "warn" lo lleva a la PR sin bloquear.',
   '============================================================',
   '',

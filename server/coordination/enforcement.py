@@ -1,7 +1,7 @@
 """Las medidas de EP-20 tienen un modo por proyecto (US-122 · UC-12212).
 
 EP-20 («Lo que la spec pide, el motor lo impone») añade medidas que pueden detener el trabajo:
-la calidad de la spec al empezar una UC, la evidencia al cerrarla, la revisión independiente…
+la calidad de la spec al empezar una UC, la evidencia al cerrarla, la aceptación de una persona…
 Un proyecto que ya existía no puede amanecer bloqueado por una regla que no conocía, así que cada
 medida tiene un modo por proyecto:
 
@@ -76,8 +76,9 @@ MEASURES: dict[str, Measure] = {
         Measure("pending_decisions", "marcas «por decidir» al empezar una UC", "US-123", since="6.39.0"),
         # UC-12401: complete_uc la comprueba antes de cerrar, y el hook merge-guard antes de fusionar.
         Measure("closing_evidence", "evidencia que pasa al cerrar una UC", "US-124", since="6.41.0"),
-        # UC-12402: el hook merge-guard la comprueba antes de fusionar (veredictos en el tablero).
-        Measure("independent_review", "revisión independiente antes de fusionar", "US-124", since="6.42.0"),
+        # UC-14903: el hook merge-guard pide la aceptación de una persona antes de fusionar, fuera del
+        # autopilot «agresivo». Sustituye a «independent_review» (UC-12402), retirada en la 6.53.0.
+        Measure("human_acceptance", "aceptación de una persona antes de fusionar", "UC-14903", since="6.53.0"),
         Measure("ac_approval", "criterios aprobados al empezar una UC", "US-125", since="6.44.0"),
         # UC-12602: la orden `specbox drift` (el bloque «desviacion» del CI local) la lee del tablero.
         Measure("drift_gate", "puerta de desviación en el CI local", "US-126", since="6.46.0"),
@@ -90,6 +91,13 @@ MEASURES: dict[str, Measure] = {
         # siempre; los que se reconocen por primera vez (solo el bloque `specbox`) empiezan en «warn».
         Measure("commit_on_main", "commit en main o master", "UC-12215", since="6.37.0"),
     )
+}
+
+
+#: Medidas retiradas → (la que la sustituye, versión en que se retiró). Lo guardado con la clave antigua se
+#: lee como la nueva mientras la nueva no tenga modo propio; no se reescribe ninguna fila (UC-14903).
+RETIRED_MEASURES: dict[str, tuple[str, str]] = {
+    "independent_review": ("human_acceptance", "6.53.0"),
 }
 
 
@@ -120,6 +128,13 @@ def _stored(raw: Any) -> dict[str, Any]:
     for key, entry in measures.items():
         if key in MEASURES and isinstance(entry, dict) and entry.get("mode") in MODES:
             clean[key] = dict(entry)
+    # UC-14903: una medida retirada cuenta como la que la sustituye si esta no tiene modo propio.
+    for old, (new, _version) in RETIRED_MEASURES.items():
+        entry = measures.get(old)
+        if new not in clean and isinstance(entry, dict) and entry.get("mode") in MODES:
+            clean[new] = dict(entry)
+    skips = [{**s, "measure": RETIRED_MEASURES[s["measure"]][0]} if s.get("measure") in RETIRED_MEASURES else s
+             for s in skips]
     out: dict[str, Any] = {"schema": SCHEMA, "origin": origin, "measures": clean, "skips": skips}
     # UC-12606: los saltos ya gastados por un hook, con el commit y el contenido en que se gastaron.
     used = [u for u in raw.get("used_skips") or [] if isinstance(u, dict)] if isinstance(raw.get("used_skips"), list) else []
@@ -213,6 +228,13 @@ def threshold_of(raw: Any) -> float:
 
 
 def _known(measure: str) -> Measure:
+    if measure in RETIRED_MEASURES:
+        new, version = RETIRED_MEASURES[measure]
+        raise PolicyError(
+            "RETIRED_MEASURE",
+            f"La medida {measure!r} se retiró en la {version}: la sustituye {new!r} "
+            f"({MEASURES[new].label}). Usa {new!r}.",
+        )
     if measure not in MEASURES:
         raise PolicyError(
             "UNKNOWN_MEASURE",
@@ -695,20 +717,19 @@ def _eval_closing_evidence(uc: dict[str, Any]) -> str | None:
     return closing_evidence_reason(closing_evidence_result(uc))
 
 
-def _eval_independent_review(uc: dict[str, Any]) -> str | None:
-    """UC-12402: una UC en revisión sin aceptación de una persona ni veredicto independiente.
+def _eval_human_acceptance(uc: dict[str, Any]) -> str | None:
+    """UC-14903: una UC en revisión que ninguna persona ha aceptado.
 
-    El nivel de autopilot es del cliente: el informe cuenta como suficiente lo que vale en «agresivo»
-    (una persona o un evaluador independiente); fuera de él, merge-guard pide además la persona.
+    El nivel de autopilot es del cliente: el informe cuenta lo que merge-guard detendría fuera de
+    «agresivo» (en «agresivo» no se pide nada). Los veredictos de un agente no cuentan.
     """
     if uc.get("state") != "review":
         return None
-    from ..review import AGGRESSIVE, independent_review_result
+    from ..review import human_acceptance_result
 
-    result = independent_review_result(
+    result = human_acceptance_result(
         human_acceptance={"accepted": True} if uc.get("human_accepted") else None,
         verdicts=uc.get("review_verdicts") or [],
-        level=AGGRESSIVE,
     )
     return None if result["ok"] else result["reason"]
 
@@ -730,7 +751,7 @@ IMPACT_EVALUATORS = {
     "spec_quality": _eval_spec_quality,
     "pending_decisions": _eval_pending_decisions,
     "closing_evidence": _eval_closing_evidence,
-    "independent_review": _eval_independent_review,
+    "human_acceptance": _eval_human_acceptance,
     "ac_approval": _eval_ac_approval,
 }
 NOT_MEASURABLE = {

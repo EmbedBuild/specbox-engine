@@ -815,7 +815,7 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
      a otro ancho, no una copia.
 6. **Anotar en el plan** («Fuente de diseño»): la dirección del lienzo y, por pantalla, sus dos
    artboards.
-7. **Crítica**: 6.4b, sobre la copia congelada del lienzo.
+7. **Medición**: 6.4b, sobre la copia congelada del lienzo.
 
 ### 6.0 Detectar Proyecto Stitch
 
@@ -1023,8 +1023,8 @@ parcial y consume menos cuota.
 
 #### 6.3.4 Confirmación entre pantallas
 
-- Presentar el resultado de la pantalla generada al usuario, **junto al veredicto de la crítica
-  de 6.4b** (total, veredicto y defectos principales).
+- Presentar el resultado de la pantalla generada al usuario, **junto al veredicto medido de
+  6.4b** (veredicto y hallazgos principales).
 - Esperar confirmación antes de la siguiente pantalla. En autopilot, el veredicto no detiene el
   plan (ver 6.4b).
 
@@ -1051,66 +1051,44 @@ UC-9202). Por cada artboard aprobado deja:
 
 Si el lienzo no cambió, no escribe nada. Detalle en `.claude/skills/design-review/reference/canvas.md`.
 
-### 6.4b Criticar el candidato antes de darlo por bueno (US-90 · UC-9004)
+### 6.4b Medir el candidato antes de darlo por bueno (US-90 · UC-9004; sin revisor desde UC-14903)
 
 > **Por qué.** En la prueba UC-9001, los candidatos de Stitch sacaron 5,5 y 12 sobre 40: solo
-> escritorio, datos del brief alterados y tells. La verificación con un revisor aislado fue la capa
-> que más subió las pantallas (+5,75/40). Un candidato no se guarda sin pasar por aquí.
+> escritorio, datos del brief alterados y tells. Un candidato no se guarda sin pasar por aquí.
+>
+> **Solo lo medido (UC-14903, 6.53.0).** El revisor aislado se retiró: costaba más llamadas de las que
+> ahorraba. El candidato pasa por `verify` y su veredicto sale de `verdict.mjs --solo-medidas`; el
+> juicio visual de lo que no se mide lo hace la persona que aprueba el diseño.
 >
 > **Alcance.** Toda pantalla de Stitch y todo artboard de un lienzo de Claude Design (US-92 · UC-9201).
-> El lienzo no se abre ni se captura: se critica la **copia congelada**. `/design-review import`
+> El lienzo no se abre ni se captura: se mide la **copia congelada**. `/design-review import`
 > (UC-9202), con `--out <scratch>/critica`, todos los artboards de la feature y `--states` con los
-> estados del brief (vacío, carga, error…), la deja sin motor. A esa copia se le pasa `verify` (1440 y
-> 390) y el revisor aislado, que recibe también las vistas de cada estado. La «edición» de Needs changes es
-> una revisión de ese artboard en el lienzo, siguiendo la guía del tipo. Después se vuelve a importar y
-> a revisar. Si la edición puntúa menos, se vuelve a publicar la fuente anterior.
-> **Rúbrica:** `.claude/skills/design-review/reference/rubric.md`.
+> estados del brief (vacío, carga, error…), la deja sin motor. A esa copia se le pasa `verify`.
+> **Reglas:** `.claude/skills/design-review/reference/verify.md`.
 
 1. **Captura.** `stitch_fetch_screen_image(project, stitch_project_id, screen_id)` y guardar
-   `result.image_base64` en `doc/design/{feature}/{screen_name}.png`. Si el proyecto tiene Playwright,
-   capturar además el HTML de 6.4 al ancho del dispositivo del candidato (1440 px en DESKTOP, 390 px en
-   MOBILE) y medir `scrollWidth` («Mediciones antes de opinar» en la rúbrica).
-2. **Revisor aislado.** Lanzar un subagente (herramienta Agent, `general-purpose`) que **no** reciba el
-   prompt de Stitch ni el razonamiento de este plan, con el encargo de
-   `.claude/skills/design-review/reference/reviewer-brief.md` (el texto entre sus marcas). Sus huecos:
-   - `{brief}`: `doc/design/{feature}/{screen_name}.brief.md`;
-   - `{lista}`: la lista completa del candidato, de `node .claude/skills/design-review/scripts/checklist.mjs
-     list doc/design/{feature}/{screen_name}.brief.md > doc/design/{feature}/{screen_name}-lista.json`;
-   - `{rubrica}`, `{defaults}` y `{superficies}`: `rubric.md`, `defaults.md` y `surfaces.md` de
-     `.claude/skills/design-review/reference/`;
-   - `{captura_ancha}`: `{screen_name}.png` (o la de 1440 de `verify`); `{captura_estrecha}`: la de 390
-     de `verify` o «sin captura a 390»;
-   - `{mediciones}`: el JSON de `verify` o «sin mediciones»; `{codigo}`: `doc/design/{feature}/{screen_name}.html`;
-   - `{capturas_interaccion}`: las capturas de cada interacción del brief que dio `verify --brief`, con su
-     punto I-NN y su nombre, o «sin interacciones».
-
-   Al encargo se le añade una línea: «El responsive se juzga al ancho del dispositivo del candidato
-   (DESKTOP: 1440 px); que un candidato DESKTOP no se adapte a 390 px va en Observaciones». El
-   revisor marca cada punto con su zona y no escribe veredicto.
-3. **Veredicto calculado.** `node .claude/skills/design-review/scripts/verdict.mjs --review <revisión>
-   --checklist doc/design/{feature}/{screen_name}-lista.json --brief <brief> [--verify <json>] --code
-   doc/design/{feature}/{screen_name}.html` da la línea con total, tarea, estética y veredicto.
-   - **Approve:** seguir.
-   - **Needs changes:** **una sola** edición. Llamar a `stitch_edit_screen(project,
-     stitch_project_id, screen_id, prompt=<los puntos que no cumplen, uno por línea con su zona>)`. El
-     prompt de edición no pide datos que el brief no da: lo que falte se pide como marcador visible.
-     Después, traer el HTML y la captura de la versión editada, pasarla por un revisor aislado nuevo
-     con el mismo encargo y calcular su veredicto. **Se conserva la versión con mejor total**, que
-     queda en `{screen_name}.html`; la otra, con su `screen_id`, se anota en la revisión.
-   - **Block:** no se edita a ciegas. En modo interactivo, se propone al usuario regenerar con el
-     prompt corregido. En autopilot, se avisa y se anota (paso 6).
-4. **Guardar la revisión junto al diseño**: `doc/design/{feature}/{screen_name}.review.md`, con:
-   - la línea del veredicto calculado (total, tarea, estética y veredicto);
-   - la lista marcada y las observaciones;
-   - si hubo edición, los totales antes y después y qué versión se conservó (con su `screen_id`).
+   `result.image_base64` en `doc/design/{feature}/{screen_name}.png`.
+2. **Medir.** Si el proyecto tiene Playwright, `verify` sobre el HTML de 6.4 al ancho del dispositivo
+   del candidato (1440 px en DESKTOP, 390 px en MOBILE), con `--brief` para las interacciones. Sin
+   Playwright no hay medición: el candidato se guarda «sin medir» y lo juzga la persona.
+3. **Veredicto medido.** `node .claude/skills/design-review/scripts/verdict.mjs --solo-medidas --verify
+   <json> --checklist doc/design/{feature}/{screen_name}-lista.json --code doc/design/{feature}/{screen_name}.html`
+   (la lista sale de `checklist.mjs list <brief>`).
+   - **Approve** o **Needs changes:** seguir; los hallazgos quedan anotados.
+   - **Block** (un hallazgo alto: falla un punto esencial medido, como el desbordamiento): **una sola**
+     edición con `stitch_edit_screen(project, stitch_project_id, screen_id, prompt=<los hallazgos, uno
+     por línea con su zona>)`, sin pedir datos que el brief no da. Se vuelve a medir y **se conserva la
+     versión con menos hallazgos**, que queda en `{screen_name}.html`; la otra, con su `screen_id`, se
+     anota. Si sigue en «Block», en modo interactivo se propone regenerar; en autopilot se avisa.
+4. **Guardar la medición junto al diseño**: `doc/design/{feature}/{screen_name}.review.md`, con la
+   línea del veredicto medido, los hallazgos y, si hubo edición, el antes y el después.
 5. **Anotar en el plan** de la feature la tabla «Revisión de candidatos»:
 
-   | Pantalla | Screen ID conservado | Total | Veredicto | Edición (antes → después) |
+   | Pantalla | Screen ID conservado | Veredicto medido | Hallazgos | Edición (antes → después) |
    |---|---|---|---|---|
 
 6. **Autopilot.** El veredicto **avisa y no detiene el plan** (modo `warn`): queda en la tabla del
-   paso 5 y en el resumen final. Un «Block» se lista además en el resumen como pendiente de decisión
-   del usuario.
+   paso 5 y en el resumen final. Un «Block» se lista además como pendiente de decisión del usuario.
 
 ### 6.5 Registrar prompts usados
 
@@ -1183,8 +1161,8 @@ stitch_build_site_batched_v2(
   `total_screens`, `total_batches`, `unified_pass_applied`.
 - Para descargar el HTML de cada pantalla generada por el batched build,
   seguir usando `mcp__stitch__get_screen` (Paso 6.4) screen-by-screen.
-- Cada pantalla del lote, una vez descargada, pasa por la crítica de 6.4b como cualquier otra
-  (con su brief, su revisor aislado y una sola edición). El lote no se da por bueno en bloque.
+- Cada pantalla del lote, una vez descargada, pasa por la medición de 6.4b como cualquier otra
+  (con su brief y, como mucho, una edición si mide un hallazgo alto). El lote no se da por bueno en bloque.
 
 ---
 
@@ -1254,12 +1232,12 @@ producción son los tokens del sistema; ver «Fuente de diseño» en el plan)
 
 ### Revisión de candidatos (6.4b):
 
-| Pantalla | Total | Veredicto | Edición (antes → después) |
-|----------|-------|-----------|---------------------------|
-| [nombre] | [N]/40 | Approve / Needs changes / Block | [—, o 18 → 26] |
+| Pantalla | Veredicto medido | Hallazgos | Edición (antes → después) |
+|----------|------------------|-----------|---------------------------|
+| [nombre] | Approve / Needs changes / Block | [N] | [—, o 4 → 1] |
 
 > Los «Block» quedan pendientes de tu decisión: regenerar con el prompt corregido o seguir.
-> Revisiones completas en `doc/design/[feature]/[pantalla].review.md`.
+> Mediciones completas en `doc/design/[feature]/[pantalla].review.md`.
 
 > Si `stitch_designs: PENDING` — /implement bloqueará la implementación hasta que
 > los diseños se generen manualmente o se re-ejecute /plan con config Stitch.

@@ -97,7 +97,7 @@ contesta en el chat.
 **Reglas inviolables**:
 - Image cost > presupuesto **nunca** auto-confirma. Para subir el límite, edita `app_spec.md` sección 5 → autopilot.
 - Escribir código en main lo bloquea el hook `spec-guard.mjs` y los commits en main, `commit-spec-guard.mjs`. /implement no debe intentar bypassearlo.
-- Acceptance Validator (AG-09b) verdict ACCEPTED **no** se auto-confirma — eso es validación de calidad y vive aparte del autopilot.
+- La aceptación de la UC fuera de «agresivo» es de una persona en el panel (Paso 8.5.1c): el autopilot no la da por hecha.
 
 Tras cada auto-decisión visible al usuario:
 
@@ -536,7 +536,7 @@ ls doc/design/${feature}/*.html 2>/dev/null | wc -l
 **Por que este bloqueo es necesario:**
 - Sin diseños previos, el design-to-code genera UI sin referencia visual
 - El agente en autopilot inventa layouts que no fueron aprobados por el usuario
-- Se pierde la trazabilidad diseño → codigo que AG-08 verifica
+- Se pierde la trazabilidad diseño → codigo que vigila el hook `design-gate`
 - El resultado es UI generica en lugar de UI intencional derivada de VEG/Stitch
 
 ### 0.5d.1 Retrofit: Enforcement progresivo para proyectos legacy
@@ -554,20 +554,20 @@ ls doc/design/${feature}/*.html 2>/dev/null | wc -l
   │     Recomendacion: ejecutar /plan para generar diseños antes de implementar.
   │     Este proyecto esta en modo retrofit — el gate no bloquea aun."
   │   → Continuar implementacion (el codigo se genera sin diseño)
-  │   → AG-08 Check 6 reporta como INFO, no CRITICAL
+  │   → la trazabilidad de diseño (design-gate) avisa como INFO, no CRITICAL
   │   → /check-designs muestra deuda de diseño acumulada
   │
   ├── L1 (compliance 30-79%): Proyecto en transicion
   │   → Paso 0.5d BLOQUEA solo si el plan es nuevo (post-v4.2.0)
   │   → Planes legacy (sin campo stitch_designs) → WARNING + continuar
   │   → Planes nuevos (con campo stitch_designs) → BLOCK si PENDING/missing
-  │   → AG-08 Check 6: CRITICAL solo en archivos nuevos del diff
+  │   → trazabilidad de diseño: CRITICAL solo en archivos nuevos del diff
   │   → Archivos existentes modificados: WARNING (no CRITICAL)
   │   → complianceRate solo puede subir (ratchet)
   │
   └── L2 (compliance >= 80%): Proyecto alineado
       → Paso 0.5d BLOQUEA siempre (comportamiento estandar)
-      → AG-08 Check 6: CRITICAL en todo archivo de presentation/pages/
+      → trazabilidad de diseño: CRITICAL en todo archivo de presentation/pages/
       → Sin excepciones — el proyecto ya esta alineado
 ```
 
@@ -655,9 +655,14 @@ Cada fase del plan se ejecuta en un **sub-agente (Task) con contexto limpio e in
 | Apps Script | AG-07 Apps Script | Seccion de la fase + patrones GAS |
 | n8n / Workflows | AG-05 n8n Specialist | Seccion de la fase + patrones n8n |
 | QA / Tests | AG-04 QA Validation | Archivos creados en fases previas (paths) |
-| Quality Audit | AG-08 Quality Auditor | Evidence + baseline |
-| Acceptance Tests | AG-09a Acceptance Tester | PRD con AC-XX + codigo implementado |
-| Acceptance Gate | AG-09b Acceptance Validator | Evidence de AG-09a + audit de AG-08 |
+
+> **Sin revisiones en cadena (UC-14903, 6.53.0).** /implement ya no lanza AG-08 (Quality Audit),
+> AG-09a (Acceptance Tests), AG-09b (Acceptance Gate) ni un evaluador aislado: la calidad la mide el
+> CI local (`bash scripts/ci-local.sh` o el `ci:local` del proyecto: lint, pruebas, cobertura con
+> trinquete), el contrato y las pruebas de aceptación los escribe **la misma sesión** que implementa
+> (Paso 7.5), y el recibo de cada criterio es el resultado de su prueba (Paso 7.7). Fuera del autopilot
+> «agresivo», antes de fusionar acepta una persona en el panel (Paso 8.5.1c). Las definiciones de
+> `agents/` siguen ahí para `/audit` y `/acceptance-check`.
 
 ### 2.2 Orden de ejecucion (secuencial)
 
@@ -672,9 +677,7 @@ Orquestador: Parsea plan → Extrae fases → Persiste plan en Engram
   ├─ Task(AG-05): n8n (si aplica) → reporte → checkpoint
   ├─ Task(Orq.): Integracion (DI, routing) → commit
   ├─ Task(AG-04): QA → reporte → checkpoint
-  ├─ Task(AG-08): Quality Audit → veredicto GO/NO-GO
-  ├─ Task(AG-09a): Acceptance Tests → evidencia
-  ├─ Task(AG-09b): Acceptance Gate → veredicto ACCEPTED/REJECTED
+  ├─ Orquestador: contrato y pruebas de aceptación (misma sesión) → CI local → recibos
   |
   └─ Orquestador: Consolida → Push → PR → mem_session_summary
 ```
@@ -744,8 +747,9 @@ resultado como candidato (D18). Para cada pantalla del plan que no tenga HTML:
 5. **Guardar** con `stitch_fetch_screen_code` en `doc/design/{feature}/{screen_name}.html`, con el
    `html_banner` de la respuesta como **primera línea** (`/plan` 6.4): el fichero es un candidato
    para decidir disposición y flujo, nunca fuente de producción.
-6. **Revisar el candidato** con la crítica de candidatos de `/plan` (6.4b): revisor aislado, una
-   sola edición y se queda la mejor versión. En autopilot avisa y sigue.
+6. **Medir el candidato** como en `/plan` (6.4b): `verify` y `verdict.mjs --solo-medidas`, sin
+   revisor; una edición como mucho si mide un hallazgo alto, y se queda la mejor versión. En autopilot
+   avisa y sigue.
 7. **Registrar** el prompt en `doc/design/{feature}/{feature}_stitch_prompts.md` (`/plan` 6.5).
 
 **Prohibido aquí:** `mcp__stitch__generate_screen_from_text` y `mcp__stitch__get_screen`
@@ -935,10 +939,8 @@ Si el MCP no estaba disponible, fallo, o el usuario eligio `skip`:
    veg_images_pending = true
    ```
    Este flag tiene consecuencias en pasos posteriores:
-   - **Paso 7.6 (AG-08 Quality Audit)**: Si `veg_images_pending == true`:
-     - AG-08 verdict = **CONDITIONAL GO** como maximo (nunca GO pleno)
-     - Razon: "VEG Pilar 1 no completado — {N} imagenes usan placeholders CSS"
-     - AG-08 DEBE listar las imagenes pendientes en su report
+   - **Paso 7.6 (calidad)**: Si `veg_images_pending == true`, el resumen de calidad lo dice:
+     "VEG Pilar 1 no completado — {N} imagenes usan placeholders CSS", con la lista de pendientes.
    - **Paso 8 (PR body)**: Anadir banner visible:
      ```
      > ⚠️ **VEG Pilar 1 incompleto**: Este PR usa {N} imagenes placeholder.
@@ -1109,10 +1111,10 @@ Cada archivo de pagina/pantalla generado por design-to-code DEBE incluir un come
 # Generated from: doc/design/{feature}/{screen}.html
 ```
 
-**Regla**: Si el archivo no tiene este comentario, AG-08 lo reportara como violacion de trazabilidad en el Check 6 (Design Traceability).
+**Regla**: Si el archivo no tiene este comentario, el hook `design-gate` lo avisa al escribirlo (trazabilidad de diseño).
 
-> La verificación de cada pantalla (capturas, reglas, revisor aislado y una ronda de corrección)
-> se hace en el **Paso 6.5**, cuando la pantalla ya está integrada y se puede servir.
+> La verificación de cada pantalla (capturas y reglas medidas, sin revisor) se hace en el **Paso
+> 6.5**, cuando la pantalla ya está integrada y se puede servir.
 
 ### 4.4 Commit parcial de diseños
 
@@ -1216,8 +1218,8 @@ If the result exceeds 30% of context window → split the phase into sub-phases.
 
 ### 5.0 Protocolo de delegacion (v5.32.0 — bloque reusable)
 
-> Este bloque se aplica ANTES de cada `Task(AG-XX)` del Paso 5.1 y de los
-> Pasos 7.5 (AG-09a) / 7.7 (AG-09b). Garantiza:
+> Este bloque se aplica ANTES de cada `Task(AG-XX)` del Paso 5.1. Los Pasos 7.5 y 7.7
+> ya no delegan (UC-14903): los hace la misma sesión. Garantiza:
 > - aislamiento real de contexto por Task
 > - validacion mecanica de budget (16k tokens por defecto, ver
 >   `context-budget-guard.mjs`, que vigila la herramienta de subagentes de
@@ -1572,9 +1574,9 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
 ```
 
 - Con `--brief`, también la pantalla después de cada interacción de su brief (UC-13404), con sus
-  capturas para el revisor.
+  capturas.
 - Reglas con su ubicación a 1440, 1024, 768, 390 y 320 px (los dos últimos, como móvil táctil), y
-  el zoom al 200 % a 1440 aparte (UC-13401). El revisor recibe las capturas de 1440 y 390.
+  el zoom al 200 % a 1440 aparte (UC-13401).
 - El **pulido medible** no es una pasada aparte: va en las mismas reglas (`area-pulsacion` a 44 px
   en táctil, `estados-controles` para `:active`, `:focus-visible` y `:disabled`,
   `movimiento-reducido` y `cifras-tabulares`) y en los criterios 6 y 8 de la rúbrica.
@@ -1586,29 +1588,39 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
   capturas a 390 y 820, desbordamientos con su línea y las reglas en Dart (48 dp, escala de texto,
   movimiento). Ver `design-review/reference/flutter.md`.
 
-### 6.5.3 Revisar en un subagente aislado
+### 6.5.3 El veredicto, solo con lo medido (UC-14903)
 
-1. La lista completa de la pantalla (US-133): `node ~/.claude/skills/design-review/scripts/checklist.mjs
+Sin revisor aislado: desde la 6.53.0 el veredicto sale solo de las reglas medidas, y el juicio visual
+de lo que no se mide queda en la aceptación de la persona (Paso 8.5.1c).
+
+1. La lista de la pantalla (US-133): `node ~/.claude/skills/design-review/scripts/checklist.mjs
    list doc/design/{feature}/{pantalla}.brief.md --platform web > doc/design/{feature}/verify/{pantalla}-lista.json`
    (`--platform flutter` en Flutter). Si el brief no tiene lista, se escribe antes, a partir del brief.
-2. Lanzar el revisor con el encargo de `design-review/reference/reviewer-brief.md` (brief, lista,
-   rúbrica, capturas, JSON y código; el mismo texto con el que se mide al revisor en el conjunto
-   dorado), sin el razonamiento de quien implementó. Devuelve cada punto marcado con su zona.
-3. **El veredicto lo calcula** `design-review/scripts/verdict.mjs` con la revisión, la lista, el JSON
-   de verify y el código (`design-review/reference/verify.md`, sección 2). El que escriba el revisor
-   no cuenta.
-4. Escribir `doc/design/{feature}/{pantalla}.verify.md` con la plantilla de la referencia: la línea
-   «Total · Tarea · Estética · Veredicto», la lista marcada y las observaciones.
+2. **El veredicto lo calcula** `verdict.mjs --solo-medidas` con la lista, el JSON de verify y el código
+   (`design-review/reference/verify.md`, sección 2): «Block» si falla un punto esencial medido (el
+   desbordamiento), «Needs changes» si falla otro punto medido, «Approve» si no. Nunca sale «sin
+   veredicto».
 
-### 6.5.4 Una ronda de corrección (si el veredicto no es «Approve»)
+```bash
+node ~/.claude/skills/design-review/scripts/verdict.mjs --solo-medidas \
+  --verify doc/design/{feature}/verify/{pantalla}-verify.json \
+  --checklist doc/design/{feature}/verify/{pantalla}-lista.json --code <fichero de la pantalla> \
+  --out doc/design/{feature}/verify/{pantalla}-veredicto.json
+```
 
-1. AG-02 arregla los puntos que no cumplen (`fallan` en el JSON del veredicto, cada uno con su zona)
-   con las reglas de la ronda de `design-review/reference/rubric.md`:
+3. Escribir `doc/design/{feature}/{pantalla}.verify.md` con la plantilla de la referencia: la línea
+   «Total · Tarea · Estética · Veredicto», los puntos medidos y los tres problemas prioritarios
+   (`prioridades` del JSON).
+
+### 6.5.4 Corregir lo medido (si el veredicto no es «Approve»)
+
+1. La misma sesión arregla los puntos que no cumplen (`fallan` en el JSON del veredicto, cada uno
+   con su zona) con las reglas de `design-review/reference/rubric.md`:
    - **sin datos inventados:** si un punto pide un dato que ni el brief ni el PRD dan, la pantalla
      lo muestra como pendiente con un marcador visible (`[DATO REAL: …]`) y se avisa al usuario;
    - los valores, de los tokens del sistema (D18);
    - lo que no se aplique queda en el `.verify.md` con su motivo.
-2. Medir otra vez, con la medición anterior y las fuentes:
+2. Medir otra vez, con la medición anterior y las fuentes, y recalcular con `--solo-medidas`:
 
 ```bash
 node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
@@ -1618,8 +1630,7 @@ node ~/.claude/skills/design-review/scripts/verify.mjs <url> \
 ```
 
    Cada cifra de `dato_sin_fuente` es un defecto del criterio 1 hasta que se diga de dónde sale.
-3. Revisión nueva en otro subagente aislado, veredicto calculado otra vez con `verdict.mjs` y
-   `.verify.md` actualizado con la ronda 1. **No hay ronda 2:** lo que quede va al veredicto y a la
+3. `.verify.md` actualizado con la ronda 1. **No hay ronda 2:** lo que quede va al veredicto y a la
    evidencia.
 
 ### 6.5.5 Evidencia
@@ -1709,10 +1720,14 @@ git commit -m "test({feature}): add tests with 85%+ coverage"
 
 ---
 
-## Paso 7.5: Acceptance Tests con Gherkin BDD (AG-09a)
+## Paso 7.5: Acceptance Tests con Gherkin BDD (en esta misma sesión)
 
 > Generar y ejecutar tests BDD en formato Gherkin que validen acceptance criteria del PRD.
 > PRD es OBLIGATORIO. Sin PRD no hay AC-XX → no hay acceptance tests → pipeline PARA.
+>
+> **Sin agente aparte (UC-14903).** El contrato y las pruebas de aceptación los escribe la misma
+> sesión que implementa, junto a sus pruebas: no se lanza AG-09a. `agents/acceptance-tester.md` queda
+> como guía de cómo escribirlas.
 
 ### 7.5.0 El contrato de cada criterio, antes de las pruebas (UC-12801)
 
@@ -1725,7 +1740,7 @@ git commit -m "test({feature}): add tests with 85%+ coverage"
    100 detectados con contrato frente a 91 sin él, sin falsos positivos en ninguno
    (`.quality/evidence/UC-12801/contract-eval/report.md` del engine). Un proyecto que ponga
    `acceptance.contract: false` lo salta, y entonces pone también la medida `contract_first` en «off».
-1. Con los criterios vigentes de la UC (`get_uc`, sin los retirados), AG-09a escribe
+1. Con los criterios vigentes de la UC (`get_uc`, sin los retirados), esta misma sesión escribe
    `.quality/evidence/{feature}/acceptance/contract.json` (formato en
    `doc/specs/results-json-spec.md`, «Contrato de cada criterio»). Por cada criterio:
    - `pre`: lo que tiene que ser cierto antes (datos, sesión, estado), cada una con su id
@@ -1772,7 +1787,7 @@ Extraer sección "Criterios de Aceptación > Funcionales":
 
 ### 7.5.2 Generar archivos .feature
 
-Delegar a AG-09a (ver `agents/acceptance-tester.md`).
+Escríbelos en esta misma sesión, con la guía de `agents/acceptance-tester.md` (no se delega).
 
 Generar un archivo `.feature` por cada UC del plan actual, con un `Escenario` por cada AC-XX:
 
@@ -1943,7 +1958,8 @@ git commit -m "test(acceptance): E2E acceptance tests + evidence report for UC-X
 
 **NOTA (UC-12401)**: un acceptance test que falla no se esconde: su criterio se marca con
 `"passed": false` en 8.5.1b, antes de fusionar, y el autopilot para ahí con el criterio que falla
-en el informe. Aquí se reportan los fallos y AG-09b decide el veredicto en el Paso 7.7.
+en el informe. Aquí se reportan los fallos; en el Paso 7.7 el recibo de cada criterio es el
+resultado de su prueba.
 
 ### 7.5.11 Commit comprobado (UC-11702)
 
@@ -1959,71 +1975,37 @@ printf '{"tested_commit":"%s","repo":"%s","branch":"%s"}\n' "$TESTED_COMMIT" "$R
 ```
 
 - Se apunta aquí, en la rama: los recibos de 8.5.1b lo usan antes de fusionar, y tras 8.5.3 `HEAD` ya no es el comprobado.
-- Si el healing de 7.7.3 cambia código, se vuelven a pasar las pruebas y se reescribe el fichero con
+- Si una corrección de 7.7 cambia código, se vuelven a pasar las pruebas y se reescribe el fichero con
   el `HEAD` nuevo. Un commit posterior que no toca código (evidencia, docs) no lo cambia.
 - El servidor del board no ve tu git: el commit solo llega si lo pone el recibo (`commit`, `repo`).
 
 ---
 
-## Paso 7.6: Quality Audit (AG-08)
+## Paso 7.6: Calidad en el CI local (sin AG-08)
 
-> Ejecutar AG-08 Quality Auditor para verificar calidad de código.
-> Ver `agents/quality-auditor.md` para checks completos.
+> **UC-14903.** Ya no se lanza AG-08: lo que comprobaba (pruebas que no son triviales, cobertura sin
+> exclusiones, capas, convenciones, código muerto) lo mide el CI local del proyecto, que es
+> determinista y no gasta llamadas. `agents/quality-auditor.md` sigue para `/audit`.
 
-Ejecutar audit completo:
-1. Test Quality Audit (tests reales, no triviales)
-2. Coverage Legitimacy Audit (sin exclusiones tramposas)
-3. Architecture Compliance Audit (capas respetadas)
-4. Convention Compliance Audit (patrones del stack)
-5. Dead Code Detection (no aumentó)
-
-Generar `.quality/evidence/{feature}/audit.json` y `.quality/evidence/{feature}/report.md`.
-
-Emitir veredicto: **GO / CONDITIONAL GO / NO-GO**
-
-Si **NO-GO** → Aplicar self-healing (ver Self-Healing Protocol) y re-auditar. Máximo 2 intentos.
+1. `bash scripts/ci-local.sh` (o el `ci:local` del proyecto). Todo en verde; si un bloque falla, se
+   corrige en esta sesión y se vuelve a pasar ese bloque. Máximo 2 intentos antes de parar e informar.
+2. Si `veg_images_pending == true`, el resumen de la PR lo dice (Paso 3.5.4).
+3. El resumen del CI (bloques y resultado) va a la PR, en «Test Plan».
 
 ---
 
-## Paso 7.7: Acceptance Gate (AG-09b)
+## Paso 7.7: El recibo de cada criterio es su prueba (sin AG-09b)
 
-> Validación independiente de que la feature cumple los acceptance criteria.
-> PRD es obligatorio (Paso 7.5 ya lo verifico). Si llegamos aqui, el PRD existe.
+> **UC-14903.** Ya no hay Acceptance Gate en un subagente: el veredicto de cada criterio es el
+> resultado de su prueba de aceptación (Paso 7.5), y su recibo lo lleva en 8.5.1b (`test`,
+> `files`, `phase`, `commit`, `repo`). PRD es obligatorio (el Paso 7.5 ya lo verificó).
 
-### 7.7.1 Ejecutar AG-09b Acceptance Validator
-
-Delegar a AG-09b (ver `agents/acceptance-validator.md`). El validador recibe:
-- PRD con AC-XX (misma fuente que 7.5.1)
-- `git diff main..HEAD` (código implementado)
-- Resultados de tests unitarios (AG-04, Paso 7)
-- Resultados de acceptance tests (AG-09a, Paso 7.5)
-- El contrato de la UC (`contract.json`, Paso 7.5.0): comprueba que cada prueba cita su `pre` y su
-  `post` y que cada `post` acaba en una aserción de la prueba (UC-12801)
-- Screenshots/evidencia generada
-- audit.json de AG-08 (Paso 7.6)
-
-### 7.7.2 Evaluar veredicto
-
-```
-ACCEPTED    → Continuar a Paso 8 (crear PR)
-CONDITIONAL → Healing (ver 7.7.3), luego re-validar
-REJECTED    → Healing (ver 7.7.3), luego re-validar
-```
-
-### 7.7.3 Healing de Acceptance
-
-Si CONDITIONAL o REJECTED:
-1. Leer `acceptance-report.json` → identificar criterios FAIL
-2. Para cada criterio FAIL:
-   - Falta código → implementar lo faltante
-   - Falta test → AG-09a regenera solo los fallidos
-   - Test falla → corregir implementación o test
-3. Re-ejecutar acceptance tests (solo los fallidos)
-4. Re-ejecutar validaciones: lint + compile + AG-09b
-5. **Máximo 2 intentos** de healing de acceptance
-6. Si tras 2 intentos sigue REJECTED → reportar al humano con `acceptance-report.md`
-
-### 7.7.4 Registrar healing
+1. Cada criterio vigente de la UC tiene al menos una prueba que lo cita (`results.json`) y el contrato
+   está completo: `check_acceptance_contract(..., results_content=<results.json>)` con `ok: true`.
+2. Un criterio cuya prueba falla se corrige en esta sesión (código o prueba, nunca para esconder el
+   fallo) y se vuelven a pasar las de ese criterio. **Máximo 2 intentos**; si sigue fallando, se marca
+   con `"passed": false` en 8.5.1b y se informa al humano.
+3. Cada corrección queda registrada:
 
 ```bash
 node .claude/hooks/implement-healing.mjs {feature} acceptance {level} "{action}" "{result}"
@@ -2152,16 +2134,15 @@ Modo: `{warn / block}` · Cifras sin fuente tras la corrección: {ninguna / list
 
 ## Acceptance Evidence
 
-{Generar tabla desde acceptance-report.json de AG-09b. Si no hay PRD/AC-XX, omitir sección.}
+{Generar tabla desde results.json de las pruebas de aceptación (Paso 7.5). Si no hay PRD/AC-XX, omitir sección.}
 
 | Criterio | Status | Evidencia |
 |----------|--------|-----------|
 | AC-01: {descripción} | ✅ PASS | [screenshot](evidence/AC-01.png) |
 | AC-02: {descripción} | ✅ PASS | [screenshot](evidence/AC-02.png) |
-| AC-XX: {descripción} | ⚠️ CONDITIONAL | [trace](evidence/AC-XX_trace.zip) |
+| AC-XX: {descripción} | ❌ FAIL | [trace](evidence/AC-XX_trace.zip) |
 
-**AG-09 Verdict**: {ACCEPTED / CONDITIONAL / REJECTED}
-**AG-08 Verdict**: {GO / CONDITIONAL GO / NO-GO}
+**CI local**: {bloques en verde / el que falla} · **Aceptación de la persona**: {pedida en el panel / no hace falta (agresivo)}
 
 ## Test Plan
 
@@ -2255,13 +2236,12 @@ VALIDACION 4: ¿El flag veg_images_pending esta activo?
 ### 8.5.1 Verificar condiciones de auto-merge
 
 Auto-merge SOLO si se cumplen TODAS estas condiciones:
-- AG-08 verdict = **GO** o **CONDITIONAL GO**
-- AG-09b verdict = **ACCEPTED** (no INVALIDATED)
+- El CI local está en verde (Paso 7.6)
 - Todos los acceptance tests pasan
 - **Cada criterio de la UC está hecho con un recibo que pasa** (8.5.1b; lo comprueba el hook
   `merge-guard`, medida `closing_evidence`, UC-12401)
-- **La UC tiene el visto bueno de alguien que no la implementó** (8.5.1c; medida `independent_review`,
-  UC-12402): un evaluador aislado en autopilot «agresivo», una persona en el panel en los demás niveles
+- **Fuera de «agresivo», una persona aceptó la UC en el panel** (8.5.1c; medida `human_acceptance`,
+  UC-14903). En «agresivo» no hace falta: no se lanza ningún evaluador
 - El usuario ha confirmado modo autopilot
 - **No hay feedback abierto con severity critical o major** (verificar feedback-summary.json)
 - **No hay VEG images pendientes** (`veg_images_pending == false`) — NUEVO v4.0.1
@@ -2279,9 +2259,8 @@ Si existe `.quality/evidence/${feature}/feedback-summary.json`:
          → Si el bloqueo es por feedback:
            "⚠️ Merge bloqueado: {N} feedback tickets abiertos ({blocking_ids})"
            "Resolver con /feedback resolve FB-NNN o aprobar manualmente"
-         → Si el bloqueo es por AG-09b INVALIDATED:
-           "⚠️ AG-09b verdict fue INVALIDATED por feedback {FB-NNN}."
-           "Re-ejecutar /implement para re-validar o resolver feedback primero."
+         → Si un feedback invalida un criterio ya marcado:
+           "⚠️ El feedback {FB-NNN} invalida {AC-XX}: corrígelo y vuelve a marcarlo."
          → Cuando el usuario apruebe: continuar con 8.5.2
 ```
 
@@ -2375,21 +2354,16 @@ Antes del merge, escribir el Implementation Status en el PRD:
    tener varios recibos. `get_uc` marca como «sin prueba que se repita» (`flags`) el criterio hecho
    que no tiene ningún recibo `test` que pase: la suite de no regresión no lo vuelve a comprobar.
 
-### 8.5.1c Veredicto independiente antes de fusionar (UC-12402)
+### 8.5.1c Aceptación de la persona antes de fusionar (UC-14903)
 
-> Quien implementa no da el visto bueno a su propio trabajo. El hook `merge-guard` (medida
-> `independent_review`) mira el tablero antes de `gh pr merge`. El hook `agent-identity` pone el
-> contexto de Claude Code (sesión y agente) en `start_uc` y en `record_review_verdict`: el tablero sabe
-> quién implementó y rechaza el veredicto del mismo contexto (`SAME_AGENT_VERDICT`).
+> Desde la 6.53.0 no hay evaluador aislado ni `record_review_verdict`: lo que cazaba ya lo cazan el CI
+> local y las pruebas de cada criterio. El hook `merge-guard` (medida `human_acceptance`) solo mira
+> si una persona aceptó la UC.
 
-- **Autopilot «agresivo»**: lanza un **evaluador aislado** (herramienta Agent, subagente `general-purpose`
-  con el encargo de AG-09b). No recibe tu razonamiento ni tu plan: solo la UC (`get_uc`), sus criterios,
-  sus recibos y el diff de la PR. Revisa que cada criterio está demostrado y llama a
-  `record_review_verdict(board_id, uc_id, verdict="accepted")`, o `verdict="returned"` con un `reason` de
-  10 a 500 caracteres que diga qué corregir. Un veredicto «devuelta» para el autopilot: corrige, vuelve a
-  marcar y repite el evaluador.
-- **Otros niveles**: una **persona** acepta la UC en revisión desde el panel (UC-12404). Avisa con el
-  enlace a la UC y espera: no fusiones antes.
+- **Autopilot «agresivo»**: no se pide nada más. No lances ningún subagente de revisión.
+- **Otros niveles**: una **persona** acepta la UC en revisión desde el panel («Aceptar UC», UC-12404).
+  Avisa con el enlace a la UC y espera: no fusiones antes. Si la devuelve, corrige, vuelve a marcar
+  los criterios y espera otra vez su aceptación.
 - En «warn» la fusión sigue y `merge-guard` avisa de lo que falta; en «block» la detiene hasta tenerlo.
 
 ### 8.5.2 Merge
@@ -2643,8 +2617,9 @@ TODOS los intentos de self-healing se registran en `.quality/evidence/${feature}
 - [ ] PRD con acceptance criteria (AC-XX) localizado
 - [ ] Acceptance tests generados (1 por criterio funcional)
 - [ ] Evidencia visual capturada (screenshots/traces)
-- [ ] AG-08 veredicto GO o CONDITIONAL GO
-- [ ] AG-09 veredicto ACCEPTED
+- [ ] CI local en verde
+- [ ] Cada criterio con un recibo que pasa (su prueba)
+- [ ] Fuera de «agresivo», la UC aceptada por una persona en el panel
 - [ ] PR creada con secciones Design Review (si hay pantallas) y Acceptance Evidence
 - [ ] Work item actualizado (si aplica)
 - [ ] Self-healing log limpio (0 level 3+ events)
@@ -2664,9 +2639,9 @@ TODOS los intentos de self-healing se registran en `.quality/evidence/${feature}
 | PR body | Summary + Changes + Stitch + Acceptance Evidence + Test Plan |
 | Acceptance tests | `test/acceptance/` o `tests/acceptance/` |
 | Evidencia acceptance | `.quality/evidence/{feature}/acceptance/` |
-| AG-08 veredicto | GO / CONDITIONAL GO / NO-GO |
-| AG-09 veredicto | ACCEPTED / CONDITIONAL / REJECTED |
-| Merge secuencial | Auto-merge si AG-08=GO + AG-09=ACCEPTED |
+| Calidad | CI local en verde (sin AG-08) |
+| Aceptación | Recibo de cada criterio = su prueba; fuera de «agresivo», una persona en el panel |
+| Merge secuencial | Auto-merge con CI en verde, criterios demostrados y, si hace falta, la persona |
 
 ---
 

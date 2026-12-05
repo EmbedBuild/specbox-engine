@@ -72,7 +72,9 @@ test('AC-03 · sin ajuste del proyecto, un «Block» no detiene nada; la plantil
   assert.match(section, /con `specbox\.design_review\.mode` en `warn`, el valor por\s+defecto/);
   assert.match(section, /\*\*no se pasa a bloqueo sin una medición del revisor que cumpla esta regla\*\*/);
   const skill = readFileSync(join(repoRoot, '.claude/skills/design-review/SKILL.md'), 'utf8');
-  assert.match(skill, /No se pasa a `block`\s+sin una medición del revisor que cumpla la regla/);
+  // UC-14903: sin revisor, lo que para en «block» es un «Block» medido; la regla del revisor queda como historia.
+  assert.match(skill, /si\s+un «Block» medido solo avisa \(`warn`, por defecto\) o para el paso a revisión \(`block`\)/);
+  assert.match(section, /Desde la 6\.53\.0 \(UC-14903\)\*\* el veredicto sale solo de lo medido/);
 });
 
 // contract: AC-04.pre1 AC-04.post1

@@ -32,7 +32,7 @@ export const MEASURES = {
   spec_quality: 'warn',
   pending_decisions: 'warn',
   closing_evidence: 'warn',
-  independent_review: 'warn',
+  human_acceptance: 'warn',
   ac_approval: 'warn',
   drift_gate: 'warn',
   impact_radius: 'warn',
@@ -40,10 +40,20 @@ export const MEASURES = {
   commit_on_main: 'warn',
 };
 
+/**
+ * Medidas retiradas → la que las sustituye (UC-14903). Lo guardado con la clave antigua se lee como la
+ * nueva mientras la nueva no tenga modo propio, igual que en el servidor.
+ */
+export const RETIRED_MEASURES = { independent_review: 'human_acceptance' };
+
 /** El modo de cada medida a partir de lo guardado (o null), como effective_policy del servidor. */
 export function modosDe(raw, backendType) {
   const origin = raw && (raw.origin === 'new' || raw.origin === 'existing') ? raw.origin : 'existing';
-  const guardadas = raw && typeof raw.measures === 'object' && raw.measures ? raw.measures : {};
+  const leidas = raw && typeof raw.measures === 'object' && raw.measures ? raw.measures : {};
+  const guardadas = { ...leidas };
+  for (const [vieja, nueva] of Object.entries(RETIRED_MEASURES)) {
+    if (!MODES.includes(guardadas[nueva]?.mode) && MODES.includes(leidas[vieja]?.mode)) guardadas[nueva] = leidas[vieja];
+  }
   const modos = {};
   const explicitas = [];
   const bloqueaDesde = {};

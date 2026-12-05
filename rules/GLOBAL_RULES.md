@@ -188,8 +188,8 @@ Si detectas que estas implementando sin haber llamado a `start_uc`:
 | Motion package falla install | BLOQUEAR, no continuar sin motion | VEG Pilar 2 no es opcional |
 | VEG images pending al crear PR | Crear PR como **draft**, no bloquear | El usuario revisa cuando puede |
 | start_uc() falla 2 veces | **PARAR pipeline**, no continuar | Trello/Plane desincronizado es peor |
-| AG-09b CONDITIONAL | Healing (max 2 intentos), luego PARAR | No preguntar "¿continuo?" |
-| AG-09b INVALIDATED por feedback | Resolver feedback PRIMERO, luego re-validar | No ofrecer "o re-ejecutar /implement" |
+| La prueba de un criterio falla | Corregir (max 2 intentos), luego PARAR | No preguntar "¿continuo?" |
+| Feedback invalida un criterio | Resolver feedback PRIMERO, luego repetir su prueba | No ofrecer "o re-ejecutar /implement" |
 | PRD no encontrado | **PARAR pipeline** — PRD es obligatorio | Sin PRD no hay AC-XX que validar |
 | Healing budget excedido (8) | **PARAR pipeline**, generar report | No seguir intentando |
 
@@ -217,7 +217,9 @@ Si detectas que estas implementando sin haber llamado a `start_uc`:
 El `evidenceStep()` helper captura screenshot fullpage en cada paso (PASS y FAIL).
 El HTML Evidence Report se genera automaticamente con screenshots embebidos base64.
 
-### Reglas de AG-09a (Acceptance Tester)
+### Reglas de las pruebas de aceptación (guía de AG-09a)
+
+> Desde la 6.53.0 (UC-14903) las escribe la misma sesión que implementa: /implement no lanza AG-09a.
 
 1. Un `.feature` por UC, un `Escenario` por AC-XX — **todos los AC-XX del PRD deben estar cubiertos**
 2. Si el .feature tiene menos Escenarios que AC-XX en el PRD → **ERROR**, no WARNING
@@ -226,12 +228,13 @@ El HTML Evidence Report se genera automaticamente con screenshots embebidos base
 5. **Flutter/React**: Reporter `html` + `json` OBLIGATORIO (genera Playwright HTML report + JSON)
 6. **Flutter/React**: HTML Evidence Report con screenshots base64 OBLIGATORIO (Paso 7.5.7)
 
-### Reglas de AG-09b (Acceptance Validator)
+### El recibo de cada criterio es su prueba (sin AG-09b desde 6.53.0)
 
-1. AG-09b valida contra la lista completa de AC-XX del PRD, no contra el .feature
-2. Si un AC-XX del PRD no tiene Escenario correspondiente → **REJECTED** (no CONDITIONAL)
-3. CONDITIONAL: maximo 2 intentos de healing, luego PARAR
-4. REJECTED: reportar al humano inmediatamente, no reintentar
+1. Cuenta la lista completa de AC-XX vigentes de la UC, no la del .feature
+2. Si un AC-XX no tiene Escenario correspondiente → la UC no está lista (no se marca el criterio)
+3. Una prueba que falla: maximo 2 intentos de correccion, luego PARAR
+4. Si sigue fallando: el criterio se marca con `passed: false` y se informa al humano
+5. No se lanza ningun subagente de revision: lo determinista lo comprueba el CI local (UC-14903)
 
 ### Healing budget
 
@@ -638,8 +641,9 @@ AG-04 genera unit tests. AG-08 audita calidad de código. AG-09 valida cumplimie
 - Los tests producen evidencia visual (screenshots, traces, response logs)
 - La evidencia es coherente con lo que el criterio describe
 
-**AG-09a** (Acceptance Tester) genera los tests. **AG-09b** (Acceptance Validator) valida el cumplimiento.
-AG-09b emite veredicto ACCEPTED/CONDITIONAL/REJECTED antes de crear PR.
+La misma sesión que implementa escribe los tests (guía de AG-09a) y el resultado de cada uno es el
+recibo de su criterio. Desde la 6.53.0 (UC-14903) no hay Acceptance Validator (AG-09b) en /implement:
+`/acceptance-check` sigue usándolo a demanda.
 
 ### Acceptance Tests (todos los stacks)
 
@@ -669,9 +673,9 @@ AG-10 captura observaciones de testing manual del desarrollador:
 - Feedback estructurado con severity, expected vs actual, y linkage a AC-XX
 - Persistencia dual: `.quality/evidence/{feature}/feedback/FB-NNN.json` + GitHub issue
 - Feedback critical/major bloquea auto-merge (Paso 8.5)
-- Feedback puede invalidar un veredicto ACCEPTED previo de AG-09b (AC-XX → INVALIDATED)
+- Feedback puede invalidar un criterio ya marcado (AC-XX → INVALIDATED)
 - Resolucion via `/feedback resolve` cambia AC-XX a NEEDS_REVALIDATION
-- AG-09b debe re-validar despues de resolucion de feedback antes de que el merge proceda
+- La prueba del criterio se repite y se vuelve a marcar despues de resolver el feedback, antes de que el merge proceda
 - `feedback-summary.json` agrega estado por feature: total, open, resolved, blocking
 
 ---

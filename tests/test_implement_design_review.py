@@ -37,7 +37,8 @@ def test_ac01_el_pulido_va_en_las_reglas_y_no_en_una_pasada_aparte():
 
 def test_ac02_ejecuta_verify_y_adjunta_la_evidencia():
     assert "design-review/scripts/verify.mjs" in PASO_65
-    assert "subagente aislado" in PASO_65
+    # UC-14903: el veredicto sale solo de lo medido, sin revisor aislado.
+    assert "--solo-medidas" in PASO_65 and "reviewer-brief" not in PASO_65
     assert '"type": "screenshot"' in PASO_65
     assert 'attach_evidence(board_id, uc_id, "uc", "ag09"' in PASO_65
     assert "{pantalla}.verify.md" in PASO_65

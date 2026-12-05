@@ -51,7 +51,7 @@ def test_the_board_calls_go_in_the_order_the_measures_need():
     # spec_quality, ac_approval y spec_in_pr: el motivo sin PRD entra en el marcador con start_uc.
     order = ["add_uc(", "validate_ac_quality(", "update_uc(board_id, uc_id, no_prd_reason", "approve_criteria(",
              "start_uc(board_id, uc_id)", "mark_ac_batch(", 'move_uc(board_id, uc_id, "review")',
-             "record_review_verdict(", "gh pr merge", "complete_uc("]
+             "**La aceptación de una persona**", "gh pr merge", "complete_uc("]
     positions = [_pos(FIX, step) for step in order]
     assert positions == sorted(positions), "los pasos del tablero no van en el orden que piden las medidas"
     # La aprobación la da la persona, desde la sesión principal.
@@ -63,7 +63,7 @@ def test_ac02_the_test_fails_first_and_goes_alone_on_the_fix_branch():
     assert "falla por el bug" in FIX
     assert "git switch -c fix/UC-XXXX-<slug>" in FIX
     assert _pos(FIX, "Commit de **la prueba sola**") < _pos(FIX, "## Paso 6 — El arreglo")
-    # Nunca en las carpetas de aceptación (son de AG-09a).
+    # Nunca en las carpetas de aceptación (son las de los criterios de la UC).
     assert "**nunca** en las de aceptación" in FIX and "tests/acceptance/" in FIX
 
 
@@ -103,10 +103,12 @@ def test_ac07_a_bug_without_a_reproducing_test_goes_to_feedback():
     assert _pos(FIX, "**Si no se puede reproducir con una prueba**") < _pos(FIX, "## Paso 2 — La historia")
 
 
-def test_the_independent_review_follows_the_rule_of_the_measure():
-    # merge-guard solo acepta el veredicto de un evaluador en «agresivo» o en FreeForm; si no, una persona.
-    review = FIX[_pos(FIX, "4. **El visto bueno de alguien que no lo implementó**"):_pos(FIX, "## Paso 10")]
-    assert "«agresivo» o en FreeForm" in review and "record_review_verdict(" in review
+def test_the_acceptance_follows_the_rule_of_the_measure():
+    # UC-14903: sin evaluador aislado; en «agresivo» o FreeForm nada más, si no una persona en el panel.
+    review = FIX[_pos(FIX, "4. **La aceptación de una persona**"):_pos(FIX, "## Paso 10")]
+    assert "«agresivo» o en FreeForm" in review and "human_acceptance" in review
+    assert "record_review_verdict(" not in FIX and "evaluador aislado (" not in FIX
+    assert "no lances ningún subagente de\n     revisión" in review or "no lances ningún subagente de revisión" in review
     assert "una **persona** acepta" in review and "no fusiones" in review
 
 

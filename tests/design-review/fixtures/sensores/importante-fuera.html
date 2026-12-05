@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importantes</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
+  button { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit; }
+  .menu-movil { display: none; }
+  @media (max-width: 767px) { .menu-movil { display: inline-block; } .menu-escritorio { display: none; } }
+  /* El total se corta con puntos suspensivos a cualquier ancho. */
+  .total { display: inline-block; width: 64px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* «Guardar» queda por debajo de los 900 px de alto de la ventana. */
+  .guardar { position: absolute; top: 960px; left: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <nav class="menu-escritorio" data-importante="Menú">Inicio · Pedidos · Ajustes</nav>
+  <button class="menu-movil" type="button" data-importante="Menú del móvil">Menú</button>
+  <span class="total" data-importante="Total del pedido">Total: 1.284,40 €</span>
+</header>
+<main style="padding: 16px">
+  <h1>Pedido</h1>
+</main>
+<button class="guardar" type="button" data-importante="Guardar">Guardar</button>
+</body>
+</html>

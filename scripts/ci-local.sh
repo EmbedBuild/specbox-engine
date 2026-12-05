@@ -133,7 +133,7 @@ extension() {
     ci_paso "Pruebas" node --test tests/*.test.mjs
 }
 
-paquete_cli() { # el paquete publica solo bin, lib, hooks y README (specbox-cli.yml)
+paquete_cli() { # el paquete publica solo bin, lib, hooks, e2e y README (specbox-cli.yml)
   npm pack --dry-run --json > "$CI_DIR/cli-pack.json" || return 1
   PACK_JSON="$CI_DIR/cli-pack.json" node -e "
     // npm ≤ 11 prints an array; npm ≥ 12 prints an object keyed by package name.
@@ -142,9 +142,11 @@ paquete_cli() { # el paquete publica solo bin, lib, hooks y README (specbox-cli.
     const files = (pkg.files || []).map(f => f.path);
     if (!files.length) { console.error('npm pack no devolvió ficheros:', JSON.stringify(out).slice(0, 300)); process.exit(1); }
     // UC-11201: hooks/ lo genera prepack (scripts/pack-hooks.mjs) con su manifest.
-    const bad = files.filter(p => !/^(bin|lib|hooks)\//.test(p) && !['README.md', 'package.json'].includes(p));
+    const bad = files.filter(p => !/^(bin|lib|hooks|e2e)\//.test(p) && !['README.md', 'package.json'].includes(p));
     if (bad.length) { console.error('Ficheros inesperados en el paquete:', bad); process.exit(1); }
     if (!files.includes('hooks/hooks-manifest.json')) { console.error('Falta hooks/hooks-manifest.json (prepack)'); process.exit(1); }
+    // UC-14801: e2e/ son los sensores de pantalla, del mismo prepack.
+    for (const f of ['e2e/e2e-manifest.json', 'e2e/sensores.mjs', 'e2e/medidas.mjs']) if (!files.includes(f)) { console.error('Falta ' + f + ' (prepack)'); process.exit(1); }
     console.log(files.join('\n'));
   "
 }

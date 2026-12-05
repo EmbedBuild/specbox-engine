@@ -13,6 +13,8 @@
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red
+ *   specbox e2e [estado|instalar|actualizar]   los sensores de pantalla en la e2e del proyecto
+ *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
  *
  * Todo se puede inyectar (`run`) para las pruebas.
  */
@@ -24,6 +26,7 @@ import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } 
 import { CLIENT, HOW_TO_CONNECT_URL, accountFor, resolveConfig, specboxHome } from "../lib/config.mjs";
 import { deviceId, hostLabel } from "../lib/device.mjs";
 import { runDrift } from "../lib/drift.mjs";
+import { loadPackagedE2e, runE2e } from "../lib/e2e.mjs";
 import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
@@ -237,6 +240,20 @@ export async function run(argv, deps = {}) {
       if (!status.differs) return 0;
       print(t.hooksUpdated(updateHooks({ projectRoot, packaged, overwrite: opts.overwrite })));
       return 0;
+    }
+    case "e2e": {
+      // UC-14801: los sensores de pantalla en <carpeta de la e2e>/specbox/, sin pisar lo retocado.
+      const projectRoot = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
+      return runE2e(
+        {
+          action: opts.args[0] ?? "estado",
+          projectRoot,
+          dir: opts.dir ? resolve(deps.cwd ?? process.cwd(), opts.dir) : null,
+          overwrite: opts.overwrite,
+          packaged: (deps.loadPackagedE2e ?? loadPackagedE2e)(),
+        },
+        { print, printErr, t },
+      );
     }
     case "drift": {
       // UC-12602: la puerta de desviación. El tablero se lee con la identidad de este equipo.

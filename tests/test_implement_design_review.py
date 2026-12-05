@@ -30,7 +30,9 @@ def test_ac01_el_pulido_va_en_las_reglas_y_no_en_una_pasada_aparte():
     for regla in ("cifras-tabulares", "estados-controles", "movimiento-reducido"):
         assert f"'{regla}'" in VERIFY_SCRIPT
         assert f"`{regla}`" in PASO_65
-    assert "const TAP = 44;" in VERIFY_SCRIPT
+    # UC-14801: el área de pulsación la mide el módulo compartido con los sensores de la e2e.
+    assert "export const TAP_MIN = 44;" in VERIFY_SCRIPT
+    assert "areasPulsacion, { width: w, min: TAP_MIN }" in VERIFY_SCRIPT
     assert "isMobile: true, hasTouch: true" in VERIFY_SCRIPT
     assert "no es una pasada aparte" in PASO_65
 

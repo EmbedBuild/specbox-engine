@@ -41,6 +41,7 @@ import { pathToFileURL } from 'node:url';
 
 import { MAX_INTERACTIONS, briefInteractions } from './checklist.mjs';
 import { collectSignals, countMarks, detectMarks, marksFromFindings, readSystem, requestedMarks } from './tells.mjs';
+import { areasPulsacion, measure, stress } from './lib/medidas.mjs';
 
 export const RULES = [
   'desbordamiento', 'texto-degradado', 'borde-lateral', 'eyebrow', 'transition-all',
@@ -233,7 +234,7 @@ export function numbersWithoutSource(previous, current, sourcesText) {
 
 // ── Lo que se ejecuta dentro de la página (autocontenido) ────────────────
 
-function inPage({ width, tap, states, motion }) {
+function inPage({ width, states, motion }) {
   const MAX = 40;
   const out = [];
   // Lo que mide 1 px o menos (sr-only, entradas ocultas con clip) no se ve: no cuenta.
@@ -326,28 +327,7 @@ function inPage({ width, tap, states, motion }) {
 
   const all = [...document.querySelectorAll('body *')].filter((el) => !['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(el.tagName) && visible(el));
 
-  // Áreas de pulsación: solo en el ancho de móvil, donde se pulsa con el dedo (44 px).
-  if (tap) {
-    const TAP = 44;
-    const interactive = all.filter((el) => el.matches('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [tabindex]:not([tabindex="-1"])'));
-    for (const el of interactive) {
-      if (el.disabled) continue;
-      // Excepción WCAG 2.5.8: enlaces dentro de un texto.
-      if (el.tagName === 'A' && el.parentElement && ['P', 'LI', 'SPAN', 'TD', 'DD', 'SMALL', 'EM', 'STRONG'].includes(el.parentElement.tagName) && ownText(el.parentElement).length > 0) continue;
-      if (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label') && el.closest('label').getBoundingClientRect().height >= TAP) continue;
-      const r = el.getBoundingClientRect();
-      let w = r.width;
-      let h = r.height;
-      for (const pseudo of ['::before', '::after']) {
-        const ps = getComputedStyle(el, pseudo);
-        if (ps.content === 'none' || ps.position !== 'absolute') continue;
-        const [t, rr, b, l] = [ps.top, ps.right, ps.bottom, ps.left].map(parseFloat);
-        if ([t, rr, b, l].every(Number.isFinite)) { w = Math.max(w, r.width - l - rr); h = Math.max(h, r.height - t - b); }
-        else { const pw = parseFloat(ps.width); const ph = parseFloat(ps.height); if (Number.isFinite(pw)) w = Math.max(w, pw); if (Number.isFinite(ph)) h = Math.max(h, ph); }
-      }
-      if (w < TAP || h < TAP) push('area-pulsacion', el, `${Math.round(w)}×${Math.round(h)} px (mínimo ${TAP} en táctil)`);
-    }
-  }
+  // Las áreas de pulsación se miden aparte, con `areasPulsacion` de lib/medidas.mjs (UC-14801).
 
   // Estados de los controles: la hoja de estilos tiene que definir :active, :focus-visible y
   // :disabled. Una hoja de otro origen no se puede leer: si hay alguna (salvo las de fuentes) y no
@@ -436,74 +416,6 @@ function inPage({ width, tap, states, motion }) {
   return { hallazgos: out, omitidos, texto: document.body.innerText };
 }
 
-function measure(vw) {
-  const de = document.documentElement;
-  const sel = (el) => {
-    const parts = [];
-    let node = el;
-    for (let d = 0; node && node.nodeType === 1 && node !== document.body && d < 4; d++) {
-      let p = node.tagName.toLowerCase();
-      if (node.id) { parts.unshift(`${p}#${node.id}`); break; }
-      const cls = typeof node.className === 'string' ? node.className.trim().split(/\s+/)[0] : '';
-      if (cls) p += `.${cls}`;
-      parts.unshift(p);
-      node = node.parentElement;
-    }
-    return parts.join(' > ');
-  };
-  const sobresalen = [...document.querySelectorAll('body *')].filter((e) => {
-    const r = e.getBoundingClientRect();
-    const cs = getComputedStyle(e);
-    return r.width > 0 && r.right > vw + 1 && cs.visibility !== 'hidden' && cs.display !== 'none';
-  }).slice(0, 15).map((e) => ({ selector: sel(e), right: Math.round(e.getBoundingClientRect().right) }));
-  // Texto cortado (UC-13401): un elemento con texto propio que esconde parte de él (overflow
-  // oculto, puntos suspensivos o line-clamp) y cuyo contenido no cabe en su caja.
-  const own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
-  const cortados = [...document.querySelectorAll('body *')].filter((e) => {
-    const t = own(e);
-    if (t.length < 2) return false;
-    const cs = getComputedStyle(e);
-    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-    const hides = (v) => v === 'hidden' || v === 'clip';
-    const clamp = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
-    const cutX = (hides(cs.overflowX) || cs.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1;
-    const cutY = (hides(cs.overflowY) || clamp) && e.scrollHeight > e.clientHeight + 1;
-    return e.clientWidth > 0 && (cutX || cutY);
-  }).slice(0, 15).map((e) => ({ selector: sel(e), texto: own(e).slice(0, 40) }));
-  return { viewport: vw, scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, alto: de.scrollHeight, desborda: de.scrollWidth > vw, sobresalen, cortados };
-}
-
-// Peor caso (UC-13402), dentro de la página: «textos» repite cada texto visible una vez (queda el
-// doble de largo); «listas» añade dos copias de los elementos de cada lista, fila de tabla o lista de
-// definición (quedan tres veces). Devuelve cuántos textos o listas tocó.
-function stress(kind) {
-  if (kind === 'textos') {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    let n = 0;
-    for (const t of nodes) {
-      const p = t.parentElement;
-      if (!p || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA'].includes(p.tagName)) continue;
-      const s = t.textContent;
-      if (s.replace(/\s/g, '').length < 2) continue;
-      t.textContent = `${s.replace(/\s+$/, '')} ${s.trim()}${/\s$/.test(s) ? ' ' : ''}`;
-      n++;
-    }
-    return n;
-  }
-  let n = 0;
-  for (const list of document.querySelectorAll('ul, ol, tbody, dl, [role=list]')) {
-    // Los menús no son datos: no crecen con el uso.
-    if (list.closest('nav, [role=navigation], [role=menu], [role=menubar], [role=tablist]')) continue;
-    const items = [...list.children].filter((c) => ['LI', 'TR', 'DT', 'DD'].includes(c.tagName) || c.getAttribute('role') === 'listitem');
-    if (!items.length) continue;
-    for (let k = 0; k < 2; k++) for (const it of items) list.appendChild(it.cloneNode(true));
-    n++;
-  }
-  return n;
-}
-
 // ── Orquestación ─────────────────────────────────────────────────────────
 
 export function loadPlaywright(explicit) {
@@ -551,6 +463,35 @@ export async function launch(pw) {
 
 const findingKey = (f) => `${f.regla}|${f.selector}${['estados-controles', 'accesibilidad'].includes(f.regla) ? `|${f.detalle}` : ''}`;
 
+// Las áreas de pulsación (lib/medidas.mjs, UC-14801) entran en las reglas como antes: sin repetir
+// elemento y con el mismo tope de 40 hallazgos por regla; los que pasan se cuentan en `omitidos`.
+export const TAP_MIN = 44;
+export function mergeTap(res, list, max = 40) {
+  for (const f of list) {
+    if (res.hallazgos.some((g) => g.regla === f.regla && g.selector === f.selector)) continue;
+    if (res.hallazgos.filter((g) => g.regla === f.regla).length >= max) {
+      res.omitidos[f.regla] = (res.omitidos[f.regla] || 0) + 1;
+      continue;
+    }
+    res.hallazgos.push(f);
+  }
+  return res;
+}
+
+/** Las reglas de la pantalla a `w` px: las de la página y, si es táctil (≤ 480), las áreas de pulsación. */
+async function rulesAt(page, w, states) {
+  const res = await page.evaluate(inPage, { width: w, states });
+  if (w <= 480) mergeTap(res, await page.evaluate(areasPulsacion, { width: w, min: TAP_MIN }));
+  return res;
+}
+
+/** El detalle del desbordamiento: el documento que se desplaza o, si lo esconde, lo que se sale. */
+export function overflowDetail(m, w, prefix = '') {
+  if (m.scrollWidth > w) return `${prefix}el documento mide ${m.scrollWidth} px en una ventana de ${w}`;
+  const quien = m.masAncho ? `${m.masAncho.selector} (${m.masAncho.ancho} px)` : 'un elemento';
+  return `${prefix}${quien} se sale ${m.desbordePx} px de una ventana de ${w} y el documento lo esconde`;
+}
+
 export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_WIDTHS, previous, sources = [], format = 'png', playwright, axe, brief, interactions, tokens }) {
   // UC-13404: las interacciones vienen dadas o del brief (sección «Interacciones»).
   const briefText = brief && existsSync(brief) ? readFileSync(brief, 'utf8') : '';
@@ -597,11 +538,11 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       const medidas = await page.evaluate(measure, w);
       report.anchos[w] = medidas;
       if (medidas.desborda) {
-        report.hallazgos.push({ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: `el documento mide ${medidas.scrollWidth} px en una ventana de ${w}`, sobresalen: medidas.sobresalen });
+        report.hallazgos.push({ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: overflowDetail(medidas, w), sobresalen: medidas.sobresalen });
       }
       // Las reglas, antes de la captura: tras una captura de página completa el navegador deja de
       // emular el táctil (pointer: coarse) y un botón que crece en táctil se mediría pequeño.
-      const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: i === 0 });
+      const res = await rulesAt(page, w, i === 0);
       // Las marcas de «Lo que se rehúsa» (UC-14102), una vez por pantalla, en el primer ancho.
       if (i === 0) signals = await page.evaluate(collectSignals).catch(() => null);
       // La accesibilidad, también antes de la captura (táctil aún emulado). axe no cambia lo que se ve.
@@ -725,14 +666,14 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
             continue;
           }
           const m = await page.evaluate(measure, w);
-          const res = await page.evaluate(inPage, { width: w, tap: w <= 480, states: false });
+          const res = await rulesAt(page, w, false);
           const shot = `${name}-${w}-${x.id.toLowerCase().replace('-', '')}.${jpeg ? 'jpg' : 'png'}`;
           await page.screenshot({ path: join(out, shot), fullPage: true, ...(jpeg ? { type: 'jpeg', quality: 75 } : {}) });
           await page.close();
           item.capturas[w] = shot;
           const found = [
             ...(m.desborda && !report.anchos[w]?.desborda
-              ? [{ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: `tras «${x.nombre}» el documento mide ${m.scrollWidth} px en una ventana de ${w}`, sobresalen: m.sobresalen }]
+              ? [{ regla: 'desbordamiento', selector: 'html', ancho: w, detalle: overflowDetail(m, w, `tras «${x.nombre}» `), sobresalen: m.sobresalen }]
               : []),
             ...res.hallazgos.filter((f) => !baseKeys.has(findingKey(f))),
           ];

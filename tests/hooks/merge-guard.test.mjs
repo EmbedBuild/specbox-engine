@@ -7,10 +7,11 @@
  * - AC-06: en «warn» avisa y deja fusionar; una UC empezada antes de que la medida bloqueara avisa.
  * - Sin UC activa, con la medida apagada o con todo demostrado, calla.
  *
- * UC-12402 (medida independent_review):
- * - AC-01/AC-03: sin el visto bueno de otro contexto la fusión no sigue en «block»; fuera de
- *   «agresivo» hace falta la persona (en FreeForm, que no tiene panel, basta el evaluador).
- * - AC-04: en «warn» avisa de que falta el veredicto independiente y deja fusionar.
+ * UC-14903 (medida human_acceptance, que sustituye a independent_review de UC-12402):
+ * - fuera de «agresivo», en native, hace falta que una persona acepte; en «agresivo» y en FreeForm no
+ *   se pide nada más, y los veredictos de un agente (el evaluador retirado) no cuentan;
+ * - AC-02: sin veredicto la fusión sigue sin aviso, también con la medida antigua guardada en «block»;
+ * - una persona que devuelve la UC la detiene en «block».
  * Ejecutar: node --test tests/hooks/merge-guard.test.mjs
  */
 import { test } from 'node:test';
@@ -21,7 +22,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closingEvidence, freeformCriteria, startedBeforeBlock } from '../../.claude/hooks/lib/closing-evidence.mjs';
-import { independentReview } from '../../.claude/hooks/lib/independent-review.mjs';
+import { humanAcceptance } from '../../.claude/hooks/lib/human-acceptance.mjs';
+import { MEASURES as POLICY_MEASURES, modosDe } from '../../.claude/hooks/lib/enforcement-policy.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const HOOK = join(repoRoot, '.claude/hooks/merge-guard.mjs');
@@ -38,7 +40,7 @@ const ac = (n, state, evidence) => ({
   meta: { ac_id: `AC-0${n}`, ...(evidence ? { evidence, verdict: { passed: state === 'done' } } : {}) },
 });
 
-function project({ mode = 'block', review = 'off', level = '', items, marker = { uc_id: 'UC-701', started_at: '2026-11-19T09:00:00+00:00' } }) {
+function project({ mode = 'block', review = 'off', reviewKey = 'human_acceptance', level = '', items, marker = { uc_id: 'UC-701', started_at: '2026-11-19T09:00:00+00:00' } }) {
   const dir = mkdtempSync(join(tmpdir(), 'merge-guard-'));
   spawnSync('git', ['init', '-q', '-b', 'feature/UC-701-x'], { cwd: dir });
   const files = {
@@ -47,7 +49,7 @@ function project({ mode = 'block', review = 'off', level = '', items, marker = {
       schema: 1, origin: 'existing', skips: [],
       measures: {
         closing_evidence: { mode, ...(mode === 'block' ? { block_since: BLOCK_SINCE } : {}) },
-        independent_review: { mode: review, ...(review === 'block' ? { block_since: BLOCK_SINCE } : {}) },
+        [reviewKey]: { mode: review, ...(review === 'block' ? { block_since: BLOCK_SINCE } : {}) },
       },
     },
     'doc/tracking/items.json': items,
@@ -160,53 +162,70 @@ test('los criterios de FreeForm: evidencia desconocida si el criterio no la guar
   assert.equal(startedBeforeBlock(undefined, BLOCK_SINCE), false);
 });
 
-// ── UC-12402: independent_review ─────────────────────────────────────
+// ── UC-14903: human_acceptance ───────────────────────────────────────
 
-const ACCEPTED = (independent, at = '2026-11-19T10:00:00Z') => ({ verdict: 'accepted', independent, at, by_kind: 'agent' });
+const AGENT = (verdict, at = '2026-11-19T10:00:00Z') => ({ verdict, independent: true, at, by_kind: 'agent', ...(verdict === 'returned' ? { reason: 'falta el caso vacío' } : {}) });
 const ucWith = (verdicts) => ({ ...UC, meta: { ...UC.meta, review_verdicts: verdicts } });
 
-test('AC-01/AC-04: sin veredicto independiente, «block» detiene la fusión y «warn» avisa', () => {
-  for (const [review, code, re] of [['block', 2, null], ['warn', 0, /«warn»: la fusión sigue/]]) {
-    const dir = project({ mode: 'off', review, level: 'agresivo', items: [ucWith([ACCEPTED(false)]), ac(1, 'done', [PASS])] });
+test('UC-14903 AC-02: sin veredicto la fusión sigue sin aviso, también con la medida antigua en «block»', () => {
+  for (const reviewKey of ['human_acceptance', 'independent_review']) {
+    for (const level of ['', 'equilibrado', 'agresivo']) {
+      const dir = project({ mode: 'off', review: 'block', reviewKey, level, items: [UC, ac(1, 'done', [PASS])] });
+      try {
+        const r = merge(dir);
+        assert.equal(r.code, 0, `${reviewKey} ${level}`);
+        assert.equal(r.note, '', `${reviewKey} ${level}`);
+        assert.equal(r.stderr, '', `${reviewKey} ${level}`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  }
+});
+
+test('UC-14903: el «aceptada» o el «devuelta» de un evaluador ya no cuenta', () => {
+  const dir = project({ mode: 'off', review: 'block', level: 'agresivo', items: [ucWith([AGENT('accepted'), AGENT('returned', '2026-11-19T11:00:00Z')]), ac(1, 'done', [PASS])] });
+  try {
+    const r = merge(dir);
+    assert.equal(r.code, 0);
+    assert.equal(r.note, '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-14903: una persona que devuelve la UC detiene la fusión en «block» y avisa en «warn»', () => {
+  const back = { verdict: 'returned', by_kind: 'person', reason: 'el total no cuadra', at: '2026-11-19T11:00:00Z' };
+  for (const [review, code] of [['block', 2], ['warn', 0]]) {
+    const dir = project({ mode: 'off', review, level: 'agresivo', items: [ucWith([back]), ac(1, 'done', [PASS])] });
     try {
       const r = merge(dir);
       assert.equal(r.code, code, review);
       const text = review === 'block' ? r.stderr : r.note;
-      assert.match(text, /independent_review/);
-      assert.match(text, /contexto distinto del que implementó/);
-      if (re) assert.match(text, re);
+      assert.match(text, /human_acceptance/);
+      assert.match(text, /Una persona devolvió la UC: el total no cuadra/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }
 });
 
-test('AC-01: un evaluador independiente que acepta deja fusionar; una devolución posterior no', () => {
-  const ok = project({ mode: 'off', review: 'block', level: 'agresivo', items: [ucWith([ACCEPTED(true)]), ac(1, 'done', [PASS])] });
-  const back = project({
-    mode: 'off', review: 'block', level: 'agresivo',
-    items: [ucWith([ACCEPTED(true, '2026-11-19T10:00:00Z'), { verdict: 'returned', reason: 'falta el caso vacío', independent: true, at: '2026-11-19T11:00:00Z' }]), ac(1, 'done', [PASS])],
-  });
-  try {
-    assert.equal(merge(ok).code, 0);
-    const r = merge(back);
-    assert.equal(r.code, 2);
-    assert.match(r.stderr, /La UC fue devuelta: falta el caso vacío/);
-  } finally {
-    rmSync(ok, { recursive: true, force: true });
-    rmSync(back, { recursive: true, force: true });
+test('UC-14903: la regla por nivel — fuera de «agresivo», en native, hace falta la persona', () => {
+  for (const level of ['', 'conservador', 'equilibrado']) {
+    assert.equal(humanAcceptance({ verdicts: [AGENT('accepted')], level, backendType: 'native' }).reason_code, 'no_person_acceptance', level);
+    assert.equal(humanAcceptance({ humanAcceptance: { by: 'Ana' }, verdicts: [], level, backendType: 'native' }).ok, true, level);
   }
+  assert.equal(humanAcceptance({ verdicts: [], level: 'agresivo', backendType: 'native' }).ok, true);
+  assert.equal(humanAcceptance({ verdicts: [], level: 'equilibrado', backendType: 'freeform' }).ok, true);
 });
 
-test('AC-03: fuera de «agresivo» hace falta una persona (native); FreeForm, sin panel, acepta el evaluador', () => {
-  assert.equal(independentReview({ verdicts: [ACCEPTED(true)], level: 'equilibrado', backendType: 'native' }).reason_code, 'no_person_acceptance');
-  assert.equal(independentReview({ humanAcceptance: { by: 'Ana' }, verdicts: [], level: 'equilibrado', backendType: 'native' }).ok, true);
-  assert.equal(independentReview({ verdicts: [ACCEPTED(true)], level: 'agresivo', backendType: 'native' }).ok, true);
-  assert.equal(independentReview({ verdicts: [ACCEPTED(true)], level: 'equilibrado', backendType: 'freeform' }).ok, true);
-  const dir = project({ mode: 'off', review: 'block', level: 'equilibrado', items: [ucWith([ACCEPTED(true)]), ac(1, 'done', [PASS])] });
-  try {
-    assert.equal(merge(dir).code, 0);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test('UC-14903: la medida antigua guardada se lee como la nueva, y la nueva manda si tiene modo', () => {
+  assert.equal('independent_review' in POLICY_MEASURES, false);
+  assert.equal(POLICY_MEASURES.human_acceptance, 'warn');
+  const antigua = modosDe({ origin: 'existing', measures: { independent_review: { mode: 'block', block_since: BLOCK_SINCE } } }, 'native');
+  assert.equal(antigua.modos.human_acceptance, 'block');
+  assert.equal(antigua.bloqueaDesde.human_acceptance, BLOCK_SINCE);
+  assert.equal('independent_review' in antigua.modos, false);
+  const ambas = modosDe({ origin: 'existing', measures: { independent_review: { mode: 'block' }, human_acceptance: { mode: 'off' } } }, 'native');
+  assert.equal(ambas.modos.human_acceptance, 'off');
 });

@@ -7,9 +7,10 @@
  * - `closing_evidence` (UC-12401): cada criterio está hecho y tiene al menos un recibo que pasa (la
  *   regla de complete_uc, en lib/closing-evidence.mjs). /implement marca los criterios y pasa la UC a
  *   revisión antes de fusionar, así que una prueba de aceptación que falla no llega a fusionarse.
- * - `independent_review` (UC-12402): la UC tiene el visto bueno de alguien que no la implementó
- *   (lib/independent-review.mjs). Fuera del autopilot «agresivo» hace falta una persona (el panel); en
- *   «agresivo», o en FreeForm, basta un evaluador en un contexto independiente.
+ * - `human_acceptance` (UC-14903): fuera del autopilot «agresivo», una persona aceptó la UC en el panel
+ *   (lib/human-acceptance.mjs). En «agresivo», y en FreeForm (sin panel), no se pide nada; una UC que
+ *   una persona devolvió no se fusiona. Los veredictos de un agente no cuentan: el evaluador aislado
+ *   (antes `independent_review`, UC-12402) se retiró en la 6.53.0.
  *
  * En «warn» (por defecto) avisa con lo que falta y deja fusionar; en «block» detiene la fusión y dice
  * cómo seguir. Una UC anterior a la regla (en el marcador, o empezada antes de que la medida
@@ -27,7 +28,7 @@ import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
 import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } from './lib/closing-evidence.mjs';
-import { INDEPENDENT_HOW_TO, independentReview } from './lib/independent-review.mjs';
+import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './lib/heartbeat-send.mjs';
 import { llamarTool } from './lib/mcp-client.mjs';
 
@@ -56,7 +57,7 @@ const politica = await leerPolitica({
   boardId: config.boardId,
   trackingDir: config.freeformRoot,
 });
-const MEASURES = ['closing_evidence', 'independent_review'].filter((m) => modoDe(politica, m) !== 'off');
+const MEASURES = ['closing_evidence', 'human_acceptance'].filter((m) => modoDe(politica, m) !== 'off');
 if (!MEASURES.length) process.exit(0);
 const level = readJsonFile('.claude/settings.local.json')?.specbox?.autopilot?.level || '';
 
@@ -112,14 +113,14 @@ const evaluar = {
           ],
         };
   },
-  independent_review: () => {
-    const r = independentReview({
+  human_acceptance: () => {
+    const r = humanAcceptance({
       humanAcceptance: datos.humanAcceptance,
       verdicts: datos.verdicts,
       level,
       backendType: config.backendType,
     });
-    return r.ok ? null : { motivo: r.reason, como: [INDEPENDENT_HOW_TO] };
+    return r.ok ? null : { motivo: r.reason, como: [HUMAN_HOW_TO] };
   },
 };
 

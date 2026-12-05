@@ -2,6 +2,52 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [Unreleased]
+
+Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versión y su fecha.
+
+### Removed
+
+- **Las revisiones en cadena** (UC-14903).
+  - /implement ya no lanza AG-08 (Quality Audit), AG-09a (Acceptance Tests) ni AG-09b (Acceptance
+    Gate) en subagentes, ni el evaluador aislado que registraba `record_review_verdict` antes de
+    fusionar. /fix tampoco.
+  - `/design-review verify` y la medición de candidatos de /plan (6.4b) ya no lanzan un revisor
+    aislado.
+  - La medida `independent_review` (UC-12402) sale de la política de todos los tableros.
+  - **Por qué.** Lo medimos el 2026-12-05 en local, con los registros de Claude Code de la máquina
+    (`specbox ritmo`, UC-15001). Antes de la revisión independiente, en la semana 2026-S46, una UC
+    entregada costaba **110 llamadas**. Con ella, en la 2026-S49, costaba **356**: más del triple.
+    De las 82 devoluciones del evaluador, la mayoría las habría cazado el CI local o una prueba del
+    criterio. Lo determinista se comprueba en local, sin LLM.
+
+### Changed
+
+- **Lo que sustituye a cada revisión** (UC-14903).
+  - La calidad (lo que hacía AG-08) la mide el CI local: lint, pruebas y cobertura con trinquete.
+  - El contrato y las pruebas de aceptación (AG-09a) los escribe la misma sesión que implementa.
+  - El veredicto de cada criterio (AG-09b) es el resultado de su prueba, en su recibo.
+  - El veredicto de una pantalla sale de `verdict.mjs --solo-medidas`, sin revisor: «Block» si falla
+    un punto esencial medido, «Needs changes» si falla otro, «Approve» si no. Nunca «sin veredicto».
+    El juicio visual de lo que no se mide queda en la aceptación de la persona.
+  - Fuera del autopilot «agresivo», antes de fusionar una persona acepta la UC en el panel: medida
+    nueva `human_acceptance`, que merge-guard comprueba (`lib/human-acceptance.mjs`, la misma regla
+    que `server/review.py`). En «agresivo» y en FreeForm no se pide nada más. Los veredictos de un
+    agente ya no cuentan; una persona que devuelve la UC la detiene.
+  - `design-review-gate`, en «block», solo para con un «Block» medido.
+
+### Para los proyectos que ya existían
+
+- `human_acceptance` sustituye a `independent_review` y empieza en «warn». Un tablero que guardó
+  `independent_review` con un modo lo conserva: se lee como `human_acceptance`, sin reescribir ninguna
+  fila. Para que bloquee: `set_enforcement_mode(measure="human_acceptance", mode="block")`, que hace
+  quien administra el proyecto. `set_enforcement_mode(measure="independent_review", …)` responde
+  `RETIRED_MEASURE`.
+- `record_review_verdict` se sigue aceptando para los clientes anteriores: guarda el veredicto como
+  antes, ya no decide la fusión y la respuesta lo dice.
+- Un `.verify.md` antiguo con «sin veredicto» ya no para el paso a revisión.
+- Las definiciones de `agents/` siguen: `/audit` y `/acceptance-check` las usan.
+
 ## [6.52.0] - 2026-12-02 — "Lupa"
 
 US-134 y US-141 enteras (tanda 1 de EP-21): `/design-review verify` mira cada pantalla más de cerca

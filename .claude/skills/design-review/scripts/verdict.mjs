@@ -35,10 +35,18 @@
 // Total sobre 40; tarea (1, 2, 6, 7) y estética (3, 4, 5, 8) sobre 20 cada una. La estética no
 // mueve el veredicto, y las observaciones no cambian nada.
 //
+// Solo con las medidas (UC-14903, desde la 6.53.0, el modo de /design-review verify y de /implement):
+// sin revisor, cuentan solo los puntos con regla, que decide la medición de verify. «Block» si falla
+// un punto esencial (el desbordamiento), «Needs changes» si falla otro, «Approve» si no; nunca «sin
+// veredicto», porque no queda ningún punto que alguien tenga que revisar. El juicio visual de lo que
+// no se mide queda en la aceptación de la persona.
+//
 // Uso:
 //   node verdict.mjs --review <revision.md> (--checklist <lista.json> | --brief <brief.md>)
 //                    [--verify <pantalla-verify.json>] [--code <fichero>] [--platform web|flutter]
 //                    [--out <veredicto.json>]
+//   node verdict.mjs --solo-medidas --verify <pantalla-verify.json> (--checklist <lista.json> | --brief <brief.md>)
+//                    [--code <fichero>] [--platform web|flutter] [--out <veredicto.json>]
 // Escribe la línea «Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: X» y el JSON (en --out o,
 // sin él, a continuación de la línea). Sale con 0, o con 1 si falta algo para calcularlo.
 
@@ -319,6 +327,35 @@ export function computeVerdict({ lista, revision, verify = null, codigo = null, 
   };
 }
 
+/**
+ * El veredicto de una pantalla solo con lo medido (UC-14903): los puntos con regla de la lista, con la
+ * medición de verify y sin revisión. Los tres problemas prioritarios salen de los puntos que fallan,
+ * primero los esenciales.
+ * @param {{lista: {puntos: object[]}, verify: object, codigo?: string, brief?: string}} input
+ */
+export function computeMeasuredVerdict({ lista, verify, codigo = null, brief = null }) {
+  if (!verify || !Array.isArray(verify.hallazgos)) {
+    throw new Error('el veredicto solo con medidas necesita la medición de verify (--verify)');
+  }
+  const todos = lista?.puntos ?? [];
+  const medidos = { ...lista, puntos: todos.filter((p) => p.regla) };
+  const sinRevision = { puntos: {}, observaciones: [], prioridades: [], revisor: { veredicto: null, total: null } };
+  const r = computeVerdict({ lista: medidos, revision: sinRevision, verify, codigo, brief });
+  const detalle = (p) => verify.hallazgos.find((f) => f.regla === p.regla)?.detalle ?? p.texto;
+  const prioridades = r.puntos
+    .filter((p) => p.estado === 'no cumple')
+    .sort((a, b) => Number(b.esencial) - Number(a.esencial))
+    .slice(0, 3)
+    .map((p) => `**${p.id} (${p.ancho ?? '—'}, \`${p.zona?.valor ?? ''}\`):** ${detalle(p)}`);
+  return {
+    ...r,
+    modo: 'solo-medidas',
+    sin_medir: todos.length - medidos.puntos.length,
+    prioridades,
+    ignorado: null,
+  };
+}
+
 // ── CLI ──────────────────────────────────────────────────────────────────
 
 function arg(argv, name) {
@@ -331,23 +368,26 @@ function main(argv) {
   const checklistPath = arg(argv, '--checklist');
   const briefPath = arg(argv, '--brief');
   const platform = arg(argv, '--platform') ?? 'web';
-  if (!reviewPath || (!checklistPath && !briefPath)) {
-    process.stderr.write('Uso: node verdict.mjs --review <revision.md> (--checklist <lista.json> | --brief <brief.md>) [--verify <json>] [--code <fichero>] [--platform web|flutter] [--out <json>]\n');
+  const verifyPath = arg(argv, '--verify');
+  const soloMedidas = argv.includes('--solo-medidas');
+  const missing = soloMedidas ? !verifyPath || (!checklistPath && !briefPath) : !reviewPath || (!checklistPath && !briefPath);
+  if (missing) {
+    process.stderr.write(
+      'Uso: node verdict.mjs --solo-medidas --verify <json> (--checklist <lista.json> | --brief <brief.md>) [--code <fichero>] [--platform web|flutter] [--out <json>]\n' +
+        '     node verdict.mjs --review <revision.md> (--checklist <lista.json> | --brief <brief.md>) [--verify <json>] [--code <fichero>] [--platform web|flutter] [--out <json>]\n',
+    );
     return 1;
   }
   const read = (p) => readFileSync(resolve(p), 'utf8');
   try {
     const brief = briefPath ? read(briefPath) : null;
     const lista = checklistPath ? JSON.parse(read(checklistPath)) : fullChecklist(brief, platform);
-    const verifyPath = arg(argv, '--verify');
     const codePath = arg(argv, '--code');
-    const result = computeVerdict({
-      lista,
-      revision: read(reviewPath),
-      verify: verifyPath ? JSON.parse(read(verifyPath)) : null,
-      codigo: codePath ? read(codePath) : null,
-      brief,
-    });
+    const verify = verifyPath ? JSON.parse(read(verifyPath)) : null;
+    const codigo = codePath ? read(codePath) : null;
+    const result = soloMedidas
+      ? computeMeasuredVerdict({ lista, verify, codigo, brief })
+      : computeVerdict({ lista, revision: read(reviewPath), verify, codigo, brief });
     const out = arg(argv, '--out');
     const json = `${JSON.stringify(result, null, 2)}\n`;
     if (out) writeFileSync(resolve(out), json);

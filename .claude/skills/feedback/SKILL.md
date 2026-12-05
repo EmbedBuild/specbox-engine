@@ -93,7 +93,7 @@ Si no hay remote → WARNING: "No se detecto repositorio remoto. Solo se creara 
 ```
 ¿Donde esta el PRD?
 ├── .quality/evidence/${feature}/acceptance-report.json existe
-│   └── Extraer criteria de ahi (ya parseados por AG-09b)
+│   └── Extraer criteria de ahi (ya parseados por las pruebas de aceptación)
 ├── doc/prd/${feature}.md existe
 │   └── Parsear seccion "Criterios de Aceptacion > Funcionales"
 ├── Plan referencia work item (PROYECTO-XX)
@@ -416,7 +416,7 @@ Campo `invalidated_criteria`: union de ac_ids de todos los FB-NNN con invalidate
 {url del issue o "No creado (sin remote)"}
 
 ### Impacto en Acceptance
-{Si invalidates_acceptance: "⚠️ El veredicto de AG-09b ha sido INVALIDATED. AC-XX cambiados a INVALIDATED. El merge esta bloqueado hasta resolver este feedback."}
+{Si invalidates_acceptance: "⚠️ El feedback invalida criterios ya marcados. AC-XX cambiados a INVALIDATED. El merge esta bloqueado hasta resolver este feedback."}
 {Si no: "Sin impacto directo en acceptance gate."}
 
 ### Siguiente paso
@@ -459,9 +459,9 @@ Modificar `FB-{NNN}.json`:
 
 Si el feedback tenia `invalidates_acceptance: true` y AC-XX fue INVALIDATED por este feedback:
 - Cambiar status del AC-XX de "INVALIDATED" a "NEEDS_REVALIDATION"
-- Esto indica que AG-09b debe re-ejecutarse para confirmar
+- Esto indica que la prueba de cada criterio afectado debe repetirse para confirmar
 
-**IMPORTANTE**: NEEDS_REVALIDATION no es PASS. El merge sigue bloqueado hasta que AG-09b re-valide.
+**IMPORTANTE**: NEEDS_REVALIDATION no es PASS. El merge sigue bloqueado hasta que la prueba del criterio pase y se vuelva a marcar.
 
 ### Paso R.5: Actualizar feedback-summary.json
 

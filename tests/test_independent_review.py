@@ -1,13 +1,14 @@
-"""US-124 / UC-12402 — quien implementa no da el visto bueno a su propio trabajo.
+"""Los veredictos de revisión y la aceptación de una persona antes de fusionar.
 
-- **AC-01**: la fusión automática exige un veredicto de aceptación de una persona o de un evaluador en
-  un contexto distinto del que implementó (la regla; el hook merge-guard, en
-  tests/hooks/merge-guard.test.mjs, con la misma regla: aquí la paridad).
-- **AC-02**: el veredicto registra quién lo dio (agente con su identificador) y el tablero rechaza el
-  del mismo agente que implementó la UC.
-- **AC-03**: fuera de «agresivo», hace falta una persona; la aceptación de una persona vale ya en
-  revisión (migración 0036) y se anula al volver a trabajo; los veredictos caducan igual (0037).
-- **AC-04**: «warn»/«block» en merge-guard; aquí, el informe de impacto que mide la medida.
+UC-12402 (US-124) puso un evaluador aislado que daba el visto bueno en «agresivo»; UC-14903 (EP-23,
+6.53.0) lo retiró. Lo que queda:
+
+- **La regla** (``human_acceptance_result``, y el hook merge-guard con ``lib/human-acceptance.mjs``:
+  aquí la paridad): fuera de «agresivo», en native, hace falta que una persona acepte en el panel; en
+  «agresivo» y en FreeForm no se pide nada más; los veredictos de un agente no cuentan.
+- **Los veredictos** (``record_review_verdict``) se siguen guardando para los clientes anteriores:
+  quién lo dio, el rechazo del mismo contexto que implementó (``SAME_AGENT_VERDICT``) y su caducidad al
+  volver a trabajo (0037). Ya no deciden la fusión.
 
 FreeForm por contenido (el MCP remoto) aquí; native contra Postgres al final (SKIP sin base).
 """
@@ -25,7 +26,7 @@ from server.coordination import enforcement as pol
 from server.review import (
     AGGRESSIVE,
     client_identity,
-    independent_review_result,
+    human_acceptance_result,
     is_independent,
     same_context,
     void_verdicts,
@@ -43,6 +44,13 @@ AC = {"id": "ac1", "name": "[AC-01] El cobro queda registrado con su recibo", "s
 MAIN = {"client_session_id": "sess-1"}
 EVALUATOR = {"client_session_id": "sess-1", "client_agent_id": "agent-9", "client_agent_type": "general-purpose"}
 
+AGENT_OK = {"verdict": "accepted", "by_kind": "agent", "independent": True, "at": "2026-11-19T10:00:00Z"}
+AGENT_BACK = {"verdict": "returned", "by_kind": "agent", "reason": "falta el caso vacío", "independent": True,
+              "at": "2026-11-19T11:00:00Z"}
+PERSON_OK = {"verdict": "accepted", "by_kind": "person", "independent": True, "at": "2026-11-19T12:00:00Z"}
+PERSON_BACK = {"verdict": "returned", "by_kind": "person", "reason": "el total no cuadra", "independent": True,
+               "at": "2026-11-19T13:00:00Z"}
+
 
 # ── La regla ────────────────────────────────────────────────────────
 
@@ -59,91 +67,84 @@ def test_identity_and_independence():
     assert client_identity("a b", "x" * 200, "Explore") == {"agent_type": "Explore"}
 
 
-def test_ac01_ac03_what_lets_a_uc_merge():
-    accepted = {"verdict": "accepted", "independent": True, "at": "2026-11-19T10:00:00Z"}
-    returned = {"verdict": "returned", "reason": "falta el caso vacío", "at": "2026-11-19T11:00:00Z"}
-    assert independent_review_result(human_acceptance={"by": "Ana"}, verdicts=[], level="equilibrado")["ok"]
-    assert independent_review_result(human_acceptance=None, verdicts=[accepted], level=AGGRESSIVE)["ok"]
-    assert independent_review_result(human_acceptance=None, verdicts=[accepted], level="",
-                                      backend_type="freeform")["ok"]
-    assert independent_review_result(human_acceptance=None, verdicts=[accepted],
-                                     level="equilibrado")["reason_code"] == "no_person_acceptance"
-    assert independent_review_result(human_acceptance=None, verdicts=[{**accepted, "independent": False}],
-                                     level=AGGRESSIVE)["reason_code"] == "no_independent_verdict"
-    back = independent_review_result(human_acceptance={"by": "Ana"}, verdicts=[accepted, returned], level=AGGRESSIVE)
-    assert back == {"ok": False, "reason_code": "returned", "reason": "La UC fue devuelta: falta el caso vacío."}
+def test_what_lets_a_uc_merge_is_a_persons_acceptance():
+    """UC-14903: una persona basta en cualquier nivel; en «agresivo» y FreeForm no se pide nada más."""
+    rule = human_acceptance_result
+    assert rule(human_acceptance={"by": "Ana"}, verdicts=[], level="equilibrado")["ok"]
+    assert rule(human_acceptance=None, verdicts=[], level=AGGRESSIVE)["ok"]
+    assert rule(human_acceptance=None, verdicts=[], level="", backend_type="freeform")["ok"]
+    # Fuera de «agresivo», en native, el «aceptada» de un evaluador ya no basta.
+    assert rule(human_acceptance=None, verdicts=[AGENT_OK], level="equilibrado") == {
+        "ok": False,
+        "reason_code": "no_person_acceptance",
+        "reason": "Falta que una persona acepte la UC en el panel (fuera del autopilot «agresivo»).",
+    }
+    # Y su «devuelta» ya no detiene nada: los veredictos de un agente no cuentan.
+    assert rule(human_acceptance=None, verdicts=[AGENT_BACK], level=AGGRESSIVE)["ok"]
+    assert rule(human_acceptance={"by": "Ana"}, verdicts=[AGENT_OK, AGENT_BACK], level="")["ok"]
+    # Un veredicto sin by_kind (anterior a UC-12404) es de un agente: tampoco cuenta.
+    assert rule(human_acceptance=None, verdicts=[{**AGENT_BACK, "by_kind": None}], level=AGGRESSIVE)["ok"]
 
 
-def test_ac03_verdicts_expire_when_the_uc_goes_back_to_work():
+def test_a_person_who_returns_the_uc_stops_it_at_any_level():
+    for level in ("", "equilibrado", AGGRESSIVE):
+        assert human_acceptance_result(human_acceptance=None, verdicts=[PERSON_BACK], level=level) == {
+            "ok": False, "reason_code": "returned", "reason": "Una persona devolvió la UC: el total no cuadra.",
+        }
+    # Una persona que acepta después de devolver manda; sin su aceptación, vuelve a mandar la devolución.
+    later_ok = {**PERSON_OK, "at": "2026-11-19T14:00:00Z"}
+    assert human_acceptance_result(human_acceptance={"by": "Ana"}, verdicts=[PERSON_BACK, later_ok])["ok"]
+    assert human_acceptance_result(human_acceptance=None, verdicts=[PERSON_BACK, later_ok],
+                                   level=AGGRESSIVE)["reason_code"] == "returned"
+
+
+def test_verdicts_expire_when_the_uc_goes_back_to_work():
     """0037: lo revisado tiene que ser el trabajo que se fusiona; un veredicto caducado no cuenta."""
     assert voids_review("review", "in_progress") and voids_review("done", "backlog")
     assert voids_review("done", "review") and voids_review("review", "user_stories")
     assert not voids_review("review", "done") and not voids_review("in_progress", "review")
     assert not voids_review("review", "review") and not voids_review(None, "in_progress")
-    accepted = {"verdict": "accepted", "independent": True, "at": "2026-11-19T10:00:00Z"}
-    returned = {"verdict": "returned", "reason": "falta el caso vacío", "at": "2026-11-19T11:00:00Z"}
-    [voided] = void_verdicts([accepted], "2026-11-19T12:00:00Z")
-    assert voided["voided_at"] == "2026-11-19T12:00:00Z" and "voided_at" not in accepted
-    assert void_verdicts([voided], "otra")[0]["voided_at"] == "2026-11-19T12:00:00Z"  # no se reescribe
-    stale = independent_review_result(human_acceptance=None, verdicts=[voided], level=AGGRESSIVE)
-    assert stale["reason_code"] == "no_independent_verdict"
-    # Una persona que acepta tras una devolución ya caducada no queda tapada por ella.
-    old_return = {**returned, "voided_at": "2026-11-19T12:00:00Z"}
-    assert independent_review_result(human_acceptance={"by": "Ana"}, verdicts=[old_return], level="")["ok"]
-
-
-
-def test_a_persons_accepted_verdict_counts_only_with_its_acceptance():
-    """UC-12404: el panel guarda un «aceptada» de persona al aceptar; retirada la aceptación, no cuenta."""
-    returned = {"verdict": "returned", "by_kind": "agent", "reason": "falta el caso vacío", "independent": True,
-                "at": "2026-11-19T10:00:00Z"}
-    person = {"verdict": "accepted", "by_kind": "person", "independent": True, "at": "2026-11-19T11:00:00Z"}
-    # La persona acepta después de la devolución del evaluador: manda la persona.
-    assert independent_review_result(human_acceptance={"by": "Ana"}, verdicts=[returned, person], level="")["ok"]
-    # Retirada la aceptación, vuelve a mandar la devolución, también en «agresivo».
-    back = independent_review_result(human_acceptance=None, verdicts=[returned, person], level=AGGRESSIVE)
-    assert back["reason_code"] == "returned"
-    alone = independent_review_result(human_acceptance=None, verdicts=[person], level=AGGRESSIVE)
-    assert alone["reason_code"] == "no_independent_verdict"
+    [voided] = void_verdicts([PERSON_BACK], "2026-11-19T15:00:00Z")
+    assert voided["voided_at"] == "2026-11-19T15:00:00Z" and "voided_at" not in PERSON_BACK
+    assert void_verdicts([voided], "otra")[0]["voided_at"] == "2026-11-19T15:00:00Z"  # no se reescribe
+    assert human_acceptance_result(human_acceptance=None, verdicts=[voided], level=AGGRESSIVE)["ok"]
+    assert human_acceptance_result(human_acceptance={"by": "Ana"}, verdicts=[voided], level="")["ok"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
-def test_ac01_merge_guard_applies_the_same_rule():
-    acc = {"verdict": "accepted", "independent": True, "at": "2026-11-19T10:00:00Z"}
-    ret = {"verdict": "returned", "reason": "x" * 12, "at": "2026-11-19T11:00:00Z"}
+def test_merge_guard_applies_the_same_rule():
+    voided = {**PERSON_BACK, "voided_at": "2026-11-19T15:00:00Z"}
     cases = [
-        {"human_acceptance": None, "verdicts": [acc], "level": AGGRESSIVE, "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [acc], "level": "equilibrado", "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [acc], "level": "", "backend_type": "freeform"},
+        {"human_acceptance": None, "verdicts": [AGENT_OK], "level": AGGRESSIVE, "backend_type": "native"},
+        {"human_acceptance": None, "verdicts": [AGENT_OK], "level": "equilibrado", "backend_type": "native"},
+        {"human_acceptance": None, "verdicts": [AGENT_OK], "level": "", "backend_type": "freeform"},
         {"human_acceptance": {"by": "Ana"}, "verdicts": [], "level": "", "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [acc, ret], "level": AGGRESSIVE, "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [], "level": AGGRESSIVE, "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [{**acc, "voided_at": "2026-11-19T12:00:00Z"}], "level": AGGRESSIVE,
-         "backend_type": "native"},
-        {"human_acceptance": {"by": "Ana"}, "verdicts": [acc, {**ret, "voided_at": "2026-11-19T12:00:00Z"}],
+        {"human_acceptance": None, "verdicts": [AGENT_OK, AGENT_BACK], "level": AGGRESSIVE, "backend_type": "native"},
+        {"human_acceptance": None, "verdicts": [], "level": "conservador", "backend_type": "native"},
+        {"human_acceptance": None, "verdicts": [PERSON_BACK], "level": AGGRESSIVE, "backend_type": "native"},
+        {"human_acceptance": None, "verdicts": [voided], "level": AGGRESSIVE, "backend_type": "native"},
+        {"human_acceptance": {"by": "Ana"}, "verdicts": [PERSON_BACK, {**PERSON_OK, "at": "2026-11-19T14:00:00Z"}],
          "level": "", "backend_type": "native"},
-        {"human_acceptance": None, "verdicts": [ret, {**acc, "by_kind": "person", "at": "2026-11-19T12:00:00Z"}],
+        {"human_acceptance": None, "verdicts": [PERSON_BACK, {**PERSON_OK, "at": "2026-11-19T14:00:00Z"}],
          "level": AGGRESSIVE, "backend_type": "native"},
-        {"human_acceptance": {"by": "Ana"}, "verdicts": [ret, {**acc, "by_kind": "person", "at": "2026-11-19T12:00:00Z"}],
-         "level": "", "backend_type": "native"},
     ]
-    lib = ROOT / ".claude" / "hooks" / "lib" / "independent-review.mjs"
+    lib = ROOT / ".claude" / "hooks" / "lib" / "human-acceptance.mjs"
     js_cases = [{"humanAcceptance": c["human_acceptance"], "verdicts": c["verdicts"], "level": c["level"],
                  "backendType": c["backend_type"]} for c in cases]
     code = (f"import('{lib}').then(m => process.stdout.write(JSON.stringify("
-            f"{json.dumps(js_cases)}.map(c => m.independentReview(c)))))")
+            f"{json.dumps(js_cases)}.map(c => m.humanAcceptance(c)))))")
     js = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
     for case, got in zip(cases, js):
-        assert got == independent_review_result(**case)
+        assert got == human_acceptance_result(**case)
 
 
-def test_independent_review_is_active_and_measurable():
-    assert pol.MEASURES["independent_review"].since == "6.42.0"
-    assert "independent_review" not in pol.NOT_MEASURABLE
-    review = {"uc_id": "UC-1", "state": "review", "human_accepted": False, "review_verdicts": []}
-    assert "contexto distinto" in pol.IMPACT_EVALUATORS["independent_review"](review)
-    assert pol.IMPACT_EVALUATORS["independent_review"]({**review, "human_accepted": True}) is None
-    assert pol.IMPACT_EVALUATORS["independent_review"]({**review, "state": "in_progress"}) is None
+def test_human_acceptance_is_active_and_measurable():
+    assert pol.MEASURES["human_acceptance"].since == "6.53.0"
+    assert "human_acceptance" not in pol.NOT_MEASURABLE
+    review = {"uc_id": "UC-1", "state": "review", "human_accepted": False, "review_verdicts": [AGENT_OK]}
+    assert "persona" in pol.IMPACT_EVALUATORS["human_acceptance"](review)
+    assert pol.IMPACT_EVALUATORS["human_acceptance"]({**review, "human_accepted": True}) is None
+    assert pol.IMPACT_EVALUATORS["human_acceptance"]({**review, "state": "in_progress"}) is None
 
 
 # ── FreeForm por contenido ──────────────────────────────────────────
@@ -155,7 +156,7 @@ async def _in_review(identity: dict) -> str:
     return moved["items_content"]
 
 
-async def test_ac02_the_implementer_is_kept_and_the_same_context_is_rejected():
+async def test_the_implementer_is_kept_and_the_same_context_is_rejected():
     board = await _in_review(MAIN)
     detail = await get_uc("ff", "UC-701", CTX, items_content=board)
     assert detail["implementer"]["session_id"] == "sess-1" and "agent_id" not in detail["implementer"]
@@ -163,10 +164,12 @@ async def test_ac02_the_implementer_is_kept_and_the_same_context_is_rejected():
     assert same["code"] == "SAME_AGENT_VERDICT"
 
 
-async def test_ac02_an_isolated_evaluator_is_recorded_with_its_identity():
+async def test_an_older_clients_evaluator_is_still_recorded_with_its_identity():
+    """Compatibilidad (UC-14903): un cliente anterior a la 6.53.0 sigue llamando a record_review_verdict."""
     board = await _in_review(MAIN)
     out = await record_review_verdict("ff", "UC-701", "accepted", CTX, items_content=board, **EVALUATOR)
     assert out["success"] and out["independent"] is True
+    assert "no longer decides the merge" in out["note"]
     assert out["by"] == {"kind": "agent", "developer_id": None, "session_id": "sess-1", "agent_id": "agent-9",
                          "agent_type": "general-purpose"}
     detail = await get_uc("ff", "UC-701", CTX, items_content=out["items_content"])
@@ -180,7 +183,7 @@ async def test_a_verdict_without_the_hook_is_kept_but_not_independent():
     assert out["success"] and out["independent"] is False and "note" in out
 
 
-async def test_ac03_freeform_back_to_work_expires_the_verdicts():
+async def test_freeform_back_to_work_expires_the_verdicts():
     board = await _in_review(MAIN)
     out = await record_review_verdict("ff", "UC-701", "accepted", CTX, items_content=board, **EVALUATOR)
     back = await move_uc("ff", "UC-701", "in_progress", CTX, items_content=out["items_content"])
@@ -188,9 +191,6 @@ async def test_ac03_freeform_back_to_work_expires_the_verdicts():
     detail = await get_uc("ff", "UC-701", CTX, items_content=again["items_content"])
     [verdict] = detail["review_verdicts"]
     assert verdict["voided_at"]
-    result = independent_review_result(human_acceptance=None, verdicts=detail["review_verdicts"],
-                                       backend_type="freeform")
-    assert result["reason_code"] == "no_independent_verdict"
     # De revisión a hecha no caduca nada.
     fresh = await record_review_verdict("ff", "UC-701", "accepted", CTX, items_content=again["items_content"],
                                         **EVALUATOR)
@@ -218,7 +218,10 @@ async def test_returning_needs_a_reason_and_the_uc_must_be_in_review():
 
 @pg
 async def test_native_verdicts_the_implementer_and_the_acceptance_in_review(monkeypatch, tmp_path):
-    """AC-02 y AC-03 en native: tabla 0036, implementador, rechazo y aceptación humana en revisión."""
+    """Native: tabla 0036, implementador, rechazo del mismo contexto y aceptación humana en revisión.
+
+    Desde UC-14903 el «aceptada» de un evaluador no quita la UC del informe: solo una persona lo hace.
+    """
     pool, pid, dev, token, ctx = await _native_board(monkeypatch, tmp_path, criteria={"UC-01": ["El cobro queda registrado"]})
     try:
         assert (await start_uc(board_id=pid, uc_id="UC-01", ctx=ctx, **MAIN))["status"] == "in_progress"
@@ -236,14 +239,17 @@ async def test_native_verdicts_the_implementer_and_the_acceptance_in_review(monk
         assert detail["review_verdicts"][-1]["agent_id"] == "agent-9"
 
         report = await pol_report(pid, token)
-        assert all(u["uc_id"] != "UC-01" for u in report["measures"]["independent_review"]["ucs"])
+        assert any(u["uc_id"] == "UC-01" for u in report["measures"]["human_acceptance"]["ucs"])
 
-        # AC-03: una persona acepta en revisión (lo escribe el panel); vale al pasar a hecha y se
-        # anula al volver a trabajo.
+        # Una persona acepta en revisión (lo escribe el panel); vale al pasar a hecha y se anula al
+        # volver a trabajo.
         async with pool.acquire() as conn:
             await conn.execute(
                 "INSERT INTO uc_acceptances (project_id, uc_id, accepted_by_developer_id) VALUES ($1, 'UC-01', $2)",
                 pid, dev)
+        report = await pol_report(pid, token)
+        assert all(u["uc_id"] != "UC-01" for u in report["measures"]["human_acceptance"]["ucs"])
+        async with pool.acquire() as conn:
             await conn.execute("UPDATE use_cases SET state = 'done' WHERE project_id = $1 AND id = 'UC-01'", pid)
             kept = await conn.fetchval("SELECT count(*) FROM uc_acceptances WHERE project_id = $1", pid)
             live = await conn.fetchval(
@@ -255,26 +261,26 @@ async def test_native_verdicts_the_implementer_and_the_acceptance_in_review(monk
         assert kept == 1 and voided == 0
         assert live == 1 and still_live == 0  # 0037: de revisión a hecha no caduca; a trabajo, sí
 
-        # De vuelta en revisión, el veredicto caducado no cuenta: hace falta otro.
+        # De vuelta en revisión, la aceptación anulada no cuenta: hace falta otra.
         await move_uc(board_id=pid, uc_id="UC-01", target="review", ctx=ctx)
         detail = await get_uc(pid, "UC-01", ctx)
         assert detail["review_verdicts"][-1]["voided_at"]
         report = await pol_report(pid, token)
-        assert any(u["uc_id"] == "UC-01" for u in report["measures"]["independent_review"]["ucs"])
+        assert any(u["uc_id"] == "UC-01" for u in report["measures"]["human_acceptance"]["ucs"])
     finally:
         await _cleanup(pool, pid, dev)
 
 
 @pg
 async def test_native_a_withdrawn_acceptance_brings_back_the_return(monkeypatch, tmp_path):
-    """UC-12404: devuelta por un evaluador, aceptada por una persona (panel) y retirada: manda la devolución."""
+    """UC-12404: devuelta por un evaluador, aceptada por una persona (panel) y retirada: falta la persona."""
     pool, pid, dev, token, ctx = await _native_board(monkeypatch, tmp_path, criteria={"UC-01": ["El cobro queda registrado"]})
     try:
         await start_uc(board_id=pid, uc_id="UC-01", ctx=ctx, **MAIN)
         await move_uc(board_id=pid, uc_id="UC-01", target="review", ctx=ctx)
         returned = await record_review_verdict(pid, "UC-01", "returned", ctx, reason="falta el caso vacío", **EVALUATOR)
         assert returned["success"]
-        ucs = lambda r: [u["uc_id"] for u in r["measures"]["independent_review"]["ucs"]]  # noqa: E731
+        ucs = lambda r: [u["uc_id"] for u in r["measures"]["human_acceptance"]["ucs"]]  # noqa: E731
         assert "UC-01" in ucs(await pol_report(pid, token))
         async with pool.acquire() as conn:  # lo que escribe el panel al aceptar
             await conn.execute(

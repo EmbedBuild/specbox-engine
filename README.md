@@ -1021,7 +1021,7 @@ En v5.29.0 está en **modo warning**: avisa pero no bloquea. Cuando hayas valida
     ↓
 /plan US-XX     ← plan técnico por UC + diseños Stitch
     ↓
-/implement      ← fases + AG-08 calidad + AG-09 acceptance + PR auto
+/implement      ← fases + pruebas de cada criterio + CI local + PR auto
     ↓
 /feedback       ← testing manual del usuario, puede invalidar verdict
     ↓

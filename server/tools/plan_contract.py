@@ -37,7 +37,7 @@ EDGE_CASES_NOTICE = (
 )
 
 
-def edge_case_warnings(report: dict[str, Any]) -> list[str]:
+def _edge_case_warnings(report: dict[str, Any]) -> list[str]:
     """Lo que le falta a la pasada de casos límite (UC-14901), en avisos que no cambian ``ok``."""
     out: list[str] = []
     if report["missing"]:
@@ -149,7 +149,7 @@ async def check_plan_contract(
     if contract.dependencies is None:
         warnings.append(DEPS_MISSING_NOTICE)
     if not edge["ok"] and "notice" not in edge:
-        warnings += edge_case_warnings(edge)
+        warnings += _edge_case_warnings(edge)
     try:
         without_test = contract_tests_missing(plan_content or "", contract, impact)
     except ImpactConfigError as exc:

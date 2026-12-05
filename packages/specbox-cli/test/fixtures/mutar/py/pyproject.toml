@@ -1,0 +1,11 @@
+[project]
+name = "mutar-py"
+version = "0.0.0"
+requires-python = ">=3.10"
+
+[tool.mutmut]
+source_paths = ["suma.py", "resta.py"]
+pytest_add_cli_args_test_selection = ["tests/"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

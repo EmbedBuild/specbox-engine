@@ -25,6 +25,8 @@ dev = [
     "pytest-timeout>=2.3.0",
     "respx>=0.22.0",
     "ruff>=0.5.0",
+    # UC-14802: `specbox mutar` muta el Python cambiado con mutmut (sus pruebas lo usan).
+    "mutmut>=3.10,<4",
 ]
 # Optional external tools for the Quality Audit (ISO/IEC 25010) module.
 # All are auto-detected; missing tools degrade gracefully at runtime.

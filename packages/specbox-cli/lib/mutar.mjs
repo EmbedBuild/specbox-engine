@@ -1,0 +1,506 @@
+// `specbox mutar` (UC-14802): las pruebas prueban. Muta solo el código que cambia la rama y dice qué
+// mutantes sobreviven en las líneas cambiadas, con su fichero y su línea.
+//
+// - Ficheros: los que cambian desde el merge-base con la rama base (commits, cambios sin commit y
+//   ficheros nuevos). Quedan fuera las pruebas, la documentación, la configuración y lo generado.
+// - TS/JS con Stryker, resuelto desde el proyecto (su configuración si la tiene; si no, vitest o
+//   `npm test`), solo en los rangos de líneas cambiados. Python con mutmut, limitado a los ficheros
+//   cambiados (lib/mutar-mutmut.py); cuentan los mutantes que tocan una línea cambiada.
+// - Concurrencia: todos los núcleos (os.availableParallelism()), o --concurrencia N.
+// - Rojo si sobrevive alguno en lo cambiado, o si una línea cambiada desactiva la mutación sin su
+//   motivo al lado. Sin comprobar (nunca verde) si falta la herramienta, las pruebas no pasan sin
+//   mutar o el informe no llega. Sin código cambiado: «nada que mutar», sin lanzar nada.
+//
+// Salida: 0 verde o nada que mutar, 1 rojo, 2 sin comprobar. Informe en .quality/mutacion/informe.json.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { ficherosCambiados, ramaBase } from "./e2e-afectadas.mjs";
+
+export const CARPETA = ".quality/mutacion";
+export const INFORME = `${CARPETA}/informe.json`;
+const SHIM_MUTMUT = fileURLToPath(new URL("./mutar-mutmut.py", import.meta.url));
+
+const posix = (p) => p.split(sep).join("/");
+
+// ── Qué se muta ─────────────────────────────────────────────────────────────────────────────────────
+
+const GENERADO = [
+  /(^|\/)(node_modules|dist|build|out|coverage|\.next|\.nuxt|\.svelte-kit|\.turbo|mutants|\.stryker-tmp|__pycache__|\.venv|venv|vendor|\.quality|reports)\//,
+  /\.d\.[cm]?ts$/,
+  /\.min\.[cm]?js$/,
+  /\.(generated|gen)\.[^/]+$/,
+  /_pb2(_grpc)?\.py$/,
+];
+const DOCUMENTACION = [/\.(md|mdx|markdown|rst|txt|adoc)$/i, /(^|\/)(doc|docs)\//, /(^|\/)(LICENSE|CHANGELOG|README|NOTICE)(\.[^/]*)?$/i];
+const PRUEBA = [
+  /(^|\/)(tests?|__tests__|e2e|specs?|fixtures|__fixtures__|__mocks__|testdata|test-utils)\//,
+  /\.(test|spec|e2e)\.[cm]?[jt]sx?$/,
+  /(^|\/)test_[^/]*\.py$/,
+  /_test\.py$/,
+  /(^|\/)conftest\.py$/,
+];
+const CONFIGURACION = [
+  /(^|\/)\.(github|claude|vscode|husky|devcontainer)\//,
+  /(^|\/)[^/]+\.config\.[cm]?[jt]s$/,
+  /(^|\/)\.[^/]+rc\.[cm]?[jt]s$/,
+  /(^|\/)(setup|noxfile|fabfile)\.py$/,
+];
+const CODIGO_JS = /\.[cm]?[jt]sx?$/;
+const CODIGO_PY = /\.py$/;
+
+/** Si un fichero (ruta relativa a la raíz) se muta y con qué, o por qué no. */
+export function clasificar(rel) {
+  const p = posix(rel);
+  if (GENERADO.some((r) => r.test(p))) return { motivo: "generado" };
+  if (DOCUMENTACION.some((r) => r.test(p))) return { motivo: "documentación" };
+  if (PRUEBA.some((r) => r.test(p))) return { motivo: "prueba" };
+  if (CONFIGURACION.some((r) => r.test(p))) return { motivo: "configuración" };
+  if (CODIGO_JS.test(p)) return { herramienta: "stryker" };
+  if (CODIGO_PY.test(p)) return { herramienta: "mutmut" };
+  return { motivo: /\.(json|ya?ml|toml|ini|cfg|lock|env)$/i.test(p) || /(^|\/)\.[^/]+$/.test(p) ? "configuración" : "no es código" };
+}
+
+/** Las líneas añadidas o cambiadas de cada fichero, del `git diff -U0`: Map<ruta, Set<línea>>. */
+export function parsearDiff(texto) {
+  const out = new Map();
+  let actual = null;
+  for (const linea of String(texto ?? "").split("\n")) {
+    if (linea.startsWith("+++ ")) {
+      const destino = linea.slice(4).trim();
+      actual = destino === "/dev/null" ? null : destino.replace(/^b\//, "");
+      if (actual && !out.has(actual)) out.set(actual, new Set());
+      continue;
+    }
+    const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(linea);
+    if (m && actual) {
+      const desde = Number(m[1]);
+      const cuantas = m[2] === undefined ? 1 : Number(m[2]);
+      for (let i = 0; i < cuantas; i += 1) out.get(actual).add(desde + i);
+    }
+  }
+  return out;
+}
+
+/** Líneas sueltas → rangos [desde, hasta] ordenados y unidos. */
+export function rangos(lineas) {
+  const orden = [...lineas].sort((a, b) => a - b);
+  const out = [];
+  for (const l of orden) {
+    const ultimo = out[out.length - 1];
+    if (ultimo && l <= ultimo[1] + 1) ultimo[1] = Math.max(ultimo[1], l);
+    else out.push([l, l]);
+  }
+  return out;
+}
+
+const STRYKER_DESACTIVA = /\/[/*]\s*Stryker\s+disable\b(.*)$/;
+const MUTMUT_DESACTIVA = /#\s*pragma:\s*no\s+mutate\b(.*)$/;
+
+/** El motivo de un comentario que desactiva la mutación en una línea, o null si no lo es. `""` = sin motivo. */
+export function motivoDesactivada(linea, herramienta) {
+  if (herramienta === "stryker") {
+    const m = STRYKER_DESACTIVA.exec(linea);
+    if (!m) return null;
+    const resto = m[1].replace(/\*\/\s*$/, "");
+    const dos = resto.indexOf(":");
+    return dos === -1 ? "" : resto.slice(dos + 1).trim();
+  }
+  const m = MUTMUT_DESACTIVA.exec(linea);
+  if (!m) return null;
+  return m[1]
+    .replace(/^[\s:—–-]*/, "")
+    .replace(/^(block|start|end|function|class)\b/, "")
+    .replace(/^[\s:—–-]*/, "")
+    .trim();
+}
+
+/** La carpeta del proyecto de un fichero: la más cercana con uno de los marcadores, dentro de la raíz. */
+export function grupoDe(root, rel, marcadores) {
+  let dir = dirname(posix(rel));
+  for (;;) {
+    const actual = dir === "." ? "" : dir;
+    if (marcadores.some((m) => existsSync(join(root, actual, m)))) return actual;
+    if (!actual) return "";
+    dir = dirname(actual);
+  }
+}
+
+// ── Herramientas ────────────────────────────────────────────────────────────────────────────────────
+
+function git(root, args) {
+  const r = spawnSync("git", ["-C", root, "-c", "core.quotePath=false", ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout : null;
+}
+
+/** El script de Stryker que resuelve el proyecto (`@stryker-mutator/core`), o null. */
+export function resolverStryker(dir) {
+  try {
+    const paquete = createRequire(join(dir, "package.json")).resolve("@stryker-mutator/core/package.json");
+    const pkg = JSON.parse(readFileSync(paquete, "utf8"));
+    const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.stryker;
+    return bin ? join(dirname(paquete), bin) : null;
+  } catch {
+    return null;
+  }
+}
+
+function resuelve(dir, modulo) {
+  try {
+    createRequire(join(dir, "package.json")).resolve(`${modulo}/package.json`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const CONFIG_STRYKER = [
+  "stryker.config.mjs", "stryker.config.js", "stryker.config.cjs", "stryker.config.json",
+  "stryker.conf.mjs", "stryker.conf.js", "stryker.conf.cjs", "stryker.conf.json", ".stryker.conf.json",
+];
+
+/** El fichero de configuración de Stryker que se genera: el del proyecto con lo cambiado encima. */
+export function configStryker({ dirGrupo, mutate, concurrencia, informe, temporal }) {
+  const propia = CONFIG_STRYKER.map((f) => join(dirGrupo, f)).find((f) => existsSync(f)) ?? null;
+  const encima = { mutate, concurrency: concurrencia, reporters: ["json"], jsonReporter: { fileName: informe }, tempDirName: temporal, cleanTempDir: true, incremental: false };
+  let porDefecto = {};
+  if (!propia) {
+    let pkg = {};
+    try {
+      pkg = JSON.parse(readFileSync(join(dirGrupo, "package.json"), "utf8"));
+    } catch {
+      pkg = {};
+    }
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+    if (deps.vitest && resuelve(dirGrupo, "@stryker-mutator/vitest-runner")) porDefecto = { testRunner: "vitest" };
+    else if (deps.jest && resuelve(dirGrupo, "@stryker-mutator/jest-runner")) porDefecto = { testRunner: "jest" };
+    else porDefecto = { testRunner: "command", commandRunner: { command: "npm test" } };
+  }
+  const lineas = ["// Generado por `specbox mutar` (UC-14802): la configuración del proyecto con lo cambiado. No se edita."];
+  if (propia) {
+    lineas.push(`import base from ${JSON.stringify(pathToFileURL(propia).href)}${propia.endsWith(".json") ? ' with { type: "json" }' : ""};`);
+    lineas.push("const propia = typeof base === 'function' ? await base() : (base ?? {});");
+  } else {
+    lineas.push("const propia = {};");
+  }
+  lineas.push(
+    `export default { ...${JSON.stringify(porDefecto)}, ...propia, logLevel: propia.logLevel ?? "warn", thresholds: { ...(propia.thresholds ?? {}), break: null }, ...${JSON.stringify(encima)} };`,
+  );
+  return { contenido: `${lineas.join("\n")}\n`, propia };
+}
+
+const ESTADO_STRYKER = { Killed: "muere", Timeout: "muere", Survived: "sobrevive", NoCoverage: "sobrevive", Ignored: "desactivado", CompileError: "no cuenta", RuntimeError: "no cuenta" };
+const ESTADO_MUTMUT = {
+  killed: "muere", timeout: "muere", "caught by type check": "muere", segfault: "muere",
+  survived: "sobrevive", "no tests": "sobrevive", skipped: "desactivado",
+};
+
+function ejecutarPorDefecto(cmd, args, { cwd, env }) {
+  // Sin NODE_TEST_CONTEXT: dentro de un `node --test`, el `node --test` del proyecto informaría a ese
+  // proceso en vez de salir con error, y todos los mutantes parecerían sobrevivir.
+  const { NODE_TEST_CONTEXT: _contexto, ...limpio } = env ?? process.env;
+  const r = spawnSync(cmd, args, { cwd, env: limpio, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "", error: r.error ?? null };
+}
+
+const cola = (texto, n = 30) => String(texto ?? "").trim().split("\n").slice(-n).join("\n");
+
+/** Stryker en un proyecto JS/TS: mutantes con su fichero (relativo a la raíz), línea y estado. */
+function mutarConStryker({ root, grupo, ficheros, concurrencia, env, ejecutar, node }) {
+  const dirGrupo = join(root, grupo);
+  const bin = resolverStryker(dirGrupo);
+  if (!bin) return { error: "sinStryker", grupo };
+  const slug = grupo ? grupo.replace(/[^a-zA-Z0-9]+/g, "-") : "raiz";
+  const carpeta = join(root, CARPETA);
+  const informe = join(carpeta, `stryker-${slug}.json`);
+  const configFichero = join(carpeta, `stryker-${slug}.config.mjs`);
+  // Stryker trata `mutate` como globs: se escapan los metacaracteres de la ruta.
+  const escapar = (p) => p.replace(/[*?[\]{}()!]/g, "\\$&");
+  const mutate = ficheros.flatMap((f) => rangos(f.lineas).map(([a, b]) => `${escapar(posix(relative(dirGrupo, join(root, f.fichero))))}:${a}-${b}`));
+  const { contenido } = configStryker({ dirGrupo, mutate, concurrencia, informe, temporal: join(carpeta, `stryker-tmp-${slug}`) });
+  writeFileSync(configFichero, contenido);
+  rmSync(informe, { force: true });
+  const r = ejecutar(node, [bin, "run", configFichero], { cwd: dirGrupo, env });
+  if (r.code !== 0 || !existsSync(informe)) return { error: "strykerFallo", grupo, detalle: cola(`${r.stdout}\n${r.stderr}${r.error ? `\n${r.error.message}` : ""}`) };
+  let datos;
+  try {
+    datos = JSON.parse(readFileSync(informe, "utf8"));
+  } catch (e) {
+    return { error: "informeIlegible", grupo, detalle: e.message };
+  }
+  const mutantes = [];
+  const mutados = [];
+  for (const [ruta, info] of Object.entries(datos.files ?? {})) {
+    const fichero = posix(relative(root, join(dirGrupo, ruta)));
+    mutados.push(fichero);
+    for (const m of info.mutants ?? []) {
+      const desde = m.location?.start?.line ?? 0;
+      mutantes.push({
+        fichero, herramienta: "stryker", desde, hasta: m.location?.end?.line ?? desde,
+        estado: ESTADO_STRYKER[m.status] ?? "sin resultado", que: `${m.mutatorName}${m.replacement !== undefined ? ` → ${String(m.replacement).split("\n")[0]}` : ""}`,
+        motivo: m.status === "Ignored" ? (m.statusReason ?? "") : undefined,
+      });
+    }
+  }
+  return { mutantes, mutados };
+}
+
+/** El Python del proyecto con mutmut, o null. */
+export function pythonConMutmut({ root, dirGrupo, env, ejecutar }) {
+  const win = process.platform === "win32";
+  const venv = (d) => join(d, ".venv", win ? "Scripts" : "bin", win ? "python.exe" : "python");
+  const candidatos = [env.SPECBOX_MUTMUT_PYTHON, venv(dirGrupo), venv(root), "python3", "python"].filter(Boolean);
+  for (const py of [...new Set(candidatos)]) {
+    if (py.includes(sep) && !existsSync(py)) continue;
+    if (ejecutar(py, ["-c", "import mutmut.stats"], { cwd: dirGrupo, env }).code === 0) return py;
+  }
+  return null;
+}
+
+/** mutmut en un proyecto Python: mutantes con su fichero (relativo a la raíz), líneas y estado. */
+function mutarConMutmut({ root, grupo, ficheros, concurrencia, env, ejecutar }) {
+  const dirGrupo = join(root, grupo);
+  const py = pythonConMutmut({ root, dirGrupo, env, ejecutar });
+  if (!py) return { error: "sinMutmut", grupo };
+  const slug = grupo ? grupo.replace(/[^a-zA-Z0-9]+/g, "-") : "raiz";
+  const carpeta = join(root, CARPETA);
+  const informe = join(carpeta, `mutmut-${slug}.json`);
+  rmSync(informe, { force: true });
+  const opciones = {
+    only_mutate: ficheros.map((f) => posix(relative(dirGrupo, join(root, f.fichero)))),
+    mutants_dir: join(carpeta, `mutmut-${slug}`),
+    max_children: concurrencia,
+    informe,
+  };
+  const r = ejecutar(py, [SHIM_MUTMUT, JSON.stringify(opciones)], { cwd: dirGrupo, env });
+  if (r.code !== 0 || !existsSync(informe)) {
+    let motivo = null;
+    try {
+      motivo = JSON.parse(r.stderr.trim().split("\n").pop()).motivo;
+    } catch {
+      motivo = null;
+    }
+    return { error: "mutmutFallo", grupo, motivo, detalle: cola(`${r.stdout}\n${r.stderr}`) };
+  }
+  let datos;
+  try {
+    datos = JSON.parse(readFileSync(informe, "utf8"));
+  } catch (e) {
+    return { error: "informeIlegible", grupo, detalle: e.message };
+  }
+  const mutantes = (datos.mutantes ?? []).map((m) => ({
+    fichero: posix(relative(root, join(dirGrupo, m.fichero))), herramienta: "mutmut", desde: m.desde, hasta: m.hasta,
+    estado: ESTADO_MUTMUT[m.estado] ?? "sin resultado", que: m.que ?? "",
+  }));
+  const sinGenerar = new Set((datos.sin_generar ?? []).map((f) => posix(relative(root, join(dirGrupo, f)))));
+  const mutados = ficheros.map((f) => f.fichero).filter((f) => !sinGenerar.has(f));
+  return { mutantes, mutados, sinGenerar: [...sinGenerar] };
+}
+
+// ── La orden ────────────────────────────────────────────────────────────────────────────────────────
+
+/** Qué se muta: ficheros de código cambiados con sus líneas, y lo que no se muta con su motivo. */
+export function planDeMutacion({ root, desde, cambiados, soloDir = null }) {
+  const nuevos = new Set((git(root, ["ls-files", "--others", "--exclude-standard"]) ?? "").split("\n").map((s) => s.trim()).filter(Boolean));
+  const lineasPorFichero = desde ? parsearDiff(git(root, ["diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=d", desde]) ?? "") : new Map();
+  const mutar = [];
+  const noSeMutan = [];
+  for (const rel of cambiados) {
+    if (soloDir && !(rel === soloDir || rel.startsWith(`${soloDir}/`))) continue;
+    const c = clasificar(rel);
+    if (!c.herramienta) {
+      noSeMutan.push({ fichero: rel, motivo: c.motivo });
+      continue;
+    }
+    let lineas = lineasPorFichero.get(rel) ?? new Set();
+    let texto = "";
+    try {
+      texto = readFileSync(join(root, rel), "utf8");
+    } catch {
+      noSeMutan.push({ fichero: rel, motivo: "no es código" });
+      continue;
+    }
+    const todas = texto.split("\n");
+    if (nuevos.has(rel)) lineas = new Set(todas.map((_, i) => i + 1));
+    if (!lineas.size) {
+      noSeMutan.push({ fichero: rel, motivo: "solo borra líneas" });
+      continue;
+    }
+    const desactivadas = [];
+    for (const l of [...lineas].sort((a, b) => a - b)) {
+      const motivo = motivoDesactivada(todas[l - 1] ?? "", c.herramienta);
+      if (motivo !== null) desactivadas.push({ fichero: rel, linea: l, motivo });
+    }
+    mutar.push({ fichero: rel, herramienta: c.herramienta, lineas: [...lineas].sort((a, b) => a - b), desactivadas });
+  }
+  return { mutar, noSeMutan };
+}
+
+/** El veredicto sobre los mutantes: los de lo cambiado cuentan; fuera de lo cambiado, no. */
+export function veredicto({ plan, resultados }) {
+  const lineas = new Map(plan.mutar.map((f) => [f.fichero, new Set(f.lineas)]));
+  const enLoCambiado = (m) => {
+    const ls = lineas.get(m.fichero);
+    if (!ls) return false;
+    for (let l = m.desde; l <= Math.max(m.desde, m.hasta); l += 1) if (ls.has(l)) return true;
+    return false;
+  };
+  const mutantes = resultados.flatMap((r) => r.mutantes ?? []);
+  const cuentan = mutantes.filter((m) => m.estado !== "no cuenta" && enLoCambiado(m));
+  const sobreviven = cuentan.filter((m) => m.estado === "sobrevive").map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que, herramienta: m.herramienta }));
+  const fuera = mutantes.filter((m) => m.estado === "sobrevive" && !enLoCambiado(m)).map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que }));
+  const sinResultado = cuentan.filter((m) => m.estado === "sin resultado").length;
+  const desactivadas = plan.mutar.flatMap((f) => f.desactivadas);
+  const sinMotivo = desactivadas.filter((d) => !d.motivo);
+  const errores = resultados.filter((r) => r.error);
+  const porFichero = plan.mutar.map((f) => {
+    const suyos = cuentan.filter((m) => m.fichero === f.fichero);
+    return {
+      fichero: f.fichero, herramienta: f.herramienta, lineas: rangos(f.lineas),
+      mutado: resultados.some((r) => (r.mutados ?? []).includes(f.fichero)),
+      mutantes: suyos.length, mueren: suyos.filter((m) => m.estado === "muere").length, sobreviven: suyos.filter((m) => m.estado === "sobrevive").length,
+    };
+  });
+  let estado = "verde";
+  if (errores.length || sinResultado) estado = "sin comprobar";
+  if (sobreviven.length || sinMotivo.length) estado = "rojo";
+  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, errores };
+}
+
+const TEXTOS = {
+  es: {
+    nada: (n) => `Mutación: nada que mutar${n ? ` (la rama cambia ${n} fichero${n === 1 ? "" : "s"}, ninguno de código)` : " (la rama no cambia ficheros)"}.`,
+    sinBase: (b) => `Mutación sin comprobar: no se encuentra la rama base «${b}» (usa --base <rama>).`,
+    cabecera: (n, base, c) => `Mutación de lo cambiado desde ${base}: ${n} fichero${n === 1 ? "" : "s"} de código, ${c} en paralelo.`,
+    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, líneas ${f.lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutante${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} sobrevive${f.sobreviven === 1 ? "" : "n"}`}`,
+    sobreviven: (n) => `Sobreviven en las líneas cambiadas (${n}):`,
+    fuera: (n) => `Sobreviven fuera de lo cambiado, no cuentan: ${n}.`,
+    desactivadas: (n) => `Mutación desactivada en lo cambiado (${n}):`,
+    sinMotivoLinea: "sin motivo: escríbelo al lado",
+    noSeMutan: (l) => `No se mutan: ${l.map((x) => `${x.fichero} (${x.motivo})`).join(", ")}.`,
+    errores: {
+      sinStryker: (e) => `Falta Stryker en ${e.grupo || "la raíz"}: npm i -D @stryker-mutator/core (y @stryker-mutator/vitest-runner si usa vitest).`,
+      strykerFallo: (e) => `Stryker no terminó en ${e.grupo || "la raíz"} (¿pasan las pruebas sin mutar?):\n${e.detalle ?? ""}`,
+      sinMutmut: (e) => `Falta mutmut en el Python de ${e.grupo || "la raíz"}: uv add --dev "mutmut>=3.10" (o SPECBOX_MUTMUT_PYTHON=<python con mutmut>).`,
+      mutmutFallo: (e) => `mutmut no terminó en ${e.grupo || "la raíz"}${e.motivo ? ` (${e.motivo})` : ""} (¿pasan las pruebas sin mutar? ¿dice [tool.mutmut] source_paths dónde está el código?):\n${e.detalle ?? ""}`,
+      informeIlegible: (e) => `El informe de ${e.grupo || "la raíz"} no se puede leer: ${e.detalle ?? ""}`,
+    },
+    rojo: (v) => `En rojo: ${v.sobreviven.length ? `${v.sobreviven.length} mutante${v.sobreviven.length === 1 ? "" : "s"} sobrevive${v.sobreviven.length === 1 ? "" : "n"} en las líneas cambiadas` : ""}${v.sobreviven.length && v.sinMotivo.length ? " y " : ""}${v.sinMotivo.length ? `${v.sinMotivo.length} línea${v.sinMotivo.length === 1 ? "" : "s"} desactivada${v.sinMotivo.length === 1 ? "" : "s"} sin motivo` : ""}. Refuerza las pruebas o, si un mutante es equivalente, desactiva esa línea con su motivo al lado (// Stryker disable next-line all: motivo · # pragma: no mutate: motivo).`,
+    sinComprobar: (v) => `Sin comprobar: ${v.errores.length ? "una herramienta no terminó" : `${v.sinResultado} mutantes sin resultado`}; la mutación no está en verde.`,
+    verde: (n) => (n ? `En verde: los ${n} mutantes de las líneas cambiadas mueren.` : "En verde: las líneas cambiadas no dan mutantes."),
+    resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
+  },
+  en: {
+    nada: (n) => `Mutation: nothing to mutate${n ? ` (the branch changes ${n} file${n === 1 ? "" : "s"}, none of them code)` : " (the branch changes no files)"}.`,
+    sinBase: (b) => `Mutation not checked: base branch «${b}» not found (use --base <branch>).`,
+    cabecera: (n, base, c) => `Mutation of what changed since ${base}: ${n} code file${n === 1 ? "" : "s"}, ${c} in parallel.`,
+    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, lines ${f.lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutant${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} survive${f.sobreviven === 1 ? "s" : ""}`}`,
+    sobreviven: (n) => `Surviving on the changed lines (${n}):`,
+    fuera: (n) => `Surviving outside what changed, not counted: ${n}.`,
+    desactivadas: (n) => `Mutation disabled on what changed (${n}):`,
+    sinMotivoLinea: "no reason: write it next to it",
+    noSeMutan: (l) => `Not mutated: ${l.map((x) => `${x.fichero} (${x.motivo})`).join(", ")}.`,
+    errores: {
+      sinStryker: (e) => `Stryker missing in ${e.grupo || "the root"}: npm i -D @stryker-mutator/core (and @stryker-mutator/vitest-runner with vitest).`,
+      strykerFallo: (e) => `Stryker did not finish in ${e.grupo || "the root"} (do the tests pass unmutated?):\n${e.detalle ?? ""}`,
+      sinMutmut: (e) => `mutmut missing in the Python of ${e.grupo || "the root"}: uv add --dev "mutmut>=3.10" (or SPECBOX_MUTMUT_PYTHON=<python with mutmut>).`,
+      mutmutFallo: (e) => `mutmut did not finish in ${e.grupo || "the root"}${e.motivo ? ` (${e.motivo})` : ""} (do the tests pass unmutated? does [tool.mutmut] source_paths say where the code is?):\n${e.detalle ?? ""}`,
+      informeIlegible: (e) => `The report of ${e.grupo || "the root"} cannot be read: ${e.detalle ?? ""}`,
+    },
+    rojo: (v) => `Red: ${v.sobreviven.length} mutant(s) survive on the changed lines${v.sinMotivo.length ? ` and ${v.sinMotivo.length} line(s) disabled without a reason` : ""}. Strengthen the tests or, if a mutant is equivalent, disable that line with its reason next to it.`,
+    sinComprobar: (v) => `Not checked: ${v.errores.length ? "a tool did not finish" : `${v.sinResultado} mutants without a result`}; mutation is not green.`,
+    verde: (n) => (n ? `Green: the ${n} mutants of the changed lines die.` : "Green: the changed lines give no mutants."),
+    resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
+  },
+};
+
+function guardar(root, informe) {
+  const carpeta = join(root, CARPETA);
+  mkdirSync(carpeta, { recursive: true });
+  if (!existsSync(join(carpeta, ".gitignore"))) writeFileSync(join(carpeta, ".gitignore"), "*\n");
+  writeFileSync(join(root, INFORME), `${JSON.stringify(informe, null, 2)}\n`);
+}
+
+/** `specbox mutar`. Devuelve 0 (verde o nada que mutar), 1 (rojo) o 2 (sin comprobar). */
+export function runMutar(
+  { projectRoot, base = null, dir = null, concurrencia = null, soloLista = false, summaryFile = null, env = process.env, lang = "es" },
+  { print, ejecutar = ejecutarPorDefecto, node = process.execPath, ahora = () => Date.now() } = {},
+) {
+  const t = TEXTOS[lang === "en" ? "en" : "es"];
+  const t0 = ahora();
+  const resumir = (estado, linea) => {
+    if (summaryFile) writeFileSync(summaryFile, `${t.resumen[estado]}: ${linea}\n`);
+  };
+  const rama = ramaBase(projectRoot, base);
+  const desde = rama ? (git(projectRoot, ["merge-base", rama, "HEAD"]) ?? "").trim() : "";
+  if (!desde) {
+    const linea = t.sinBase(rama ?? base ?? "main");
+    print(linea);
+    resumir("sin comprobar", linea);
+    return 2;
+  }
+  const cambiados = ficherosCambiados(projectRoot, rama) ?? [];
+  const soloDir = dir ? posix(relative(projectRoot, dir)) || null : null;
+  const plan = planDeMutacion({ root: projectRoot, desde, cambiados, soloDir });
+  const n = Number(concurrencia ?? env.SPECBOX_MUTAR_CONCURRENCIA) || availableParallelism();
+
+  if (!plan.mutar.length) {
+    const linea = t.nada(plan.noSeMutan.length);
+    print(linea);
+    if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
+    resumir("nada", linea);
+    if (!soloLista) guardar(projectRoot, { version: 1, generado: new Date().toISOString(), base: rama, desde, estado: "nada", ficheros: [], noSeMutan: plan.noSeMutan, segundos: (ahora() - t0) / 1000 });
+    return 0;
+  }
+
+  print(t.cabecera(plan.mutar.length, rama, n));
+  if (soloLista) {
+    for (const f of plan.mutar) print(t.fichero({ ...f, lineas: rangos(f.lineas) }));
+    if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
+    return 0;
+  }
+
+  mkdirSync(join(projectRoot, CARPETA), { recursive: true });
+  guardar(projectRoot, { version: 1, generado: new Date().toISOString(), base: rama, desde, estado: "en curso" });
+  const grupos = new Map();
+  for (const f of plan.mutar) {
+    const marcadores = f.herramienta === "stryker" ? ["package.json"] : ["pyproject.toml", "setup.cfg"];
+    const g = grupoDe(projectRoot, f.fichero, marcadores);
+    const clave = `${f.herramienta}\u0000${g}`;
+    if (!grupos.has(clave)) grupos.set(clave, { herramienta: f.herramienta, grupo: g, ficheros: [] });
+    grupos.get(clave).ficheros.push(f);
+  }
+  const resultados = [];
+  for (const g of grupos.values()) {
+    const args = { root: projectRoot, grupo: g.grupo, ficheros: g.ficheros, concurrencia: n, env, ejecutar, node };
+    resultados.push({ herramienta: g.herramienta, grupo: g.grupo, ...(g.herramienta === "stryker" ? mutarConStryker(args) : mutarConMutmut(args)) });
+  }
+  const v = veredicto({ plan, resultados });
+  for (const f of v.ficheros) print(t.fichero(f));
+  if (v.sobreviven.length) {
+    print(t.sobreviven(v.sobreviven.length));
+    for (const s of v.sobreviven) print(`  · ${s.fichero}:${s.linea}  ${s.que}`);
+  }
+  if (v.fuera.length) print(t.fuera(v.fuera.length));
+  if (v.desactivadas.length) {
+    print(t.desactivadas(v.desactivadas.length));
+    for (const d of v.desactivadas) print(`  · ${d.fichero}:${d.linea}  ${d.motivo || t.sinMotivoLinea}`);
+  }
+  if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
+  for (const e of v.errores) print(t.errores[e.error](e));
+  const total = v.ficheros.reduce((s, f) => s + f.mutantes, 0);
+  const linea = v.estado === "rojo" ? t.rojo(v) : v.estado === "sin comprobar" ? t.sinComprobar(v) : t.verde(total);
+  print(linea);
+  resumir(v.estado, linea.split("\n")[0]);
+  guardar(projectRoot, {
+    version: 1, generado: new Date().toISOString(), base: rama, desde, estado: v.estado, concurrencia: n,
+    ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, desactivadas: v.desactivadas,
+    noSeMutan: plan.noSeMutan, errores: v.errores.map(({ error, grupo, motivo, detalle }) => ({ error, grupo, motivo, detalle })),
+    segundos: (ahora() - t0) / 1000,
+  });
+  return v.estado === "rojo" ? 1 : v.estado === "sin comprobar" ? 2 : 0;
+}

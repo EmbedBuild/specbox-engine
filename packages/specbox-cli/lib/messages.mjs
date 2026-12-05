@@ -35,6 +35,9 @@ export function messages(lang) {
           "  ritmo    el ritmo por semana con los registros de esta máquina, sin red: UC entregadas,",
           "           llamadas y subagentes por UC, contexto medio (--semanas N, --desde/--hasta <fecha>,",
           "           --proyecto <nombre>, --json)",
+          "  e2e [estado|instalar|actualizar]   los sensores de pantalla de SpecBox en la e2e del",
+          "           proyecto (<carpeta del playwright.config>/e2e/specbox, o --dir <carpeta>); no",
+          "           pisa los que cambiaste (--overwrite <fichero> para sustituirlo)",
           "",
           "Opciones:",
           "  --server <url>   servidor MCP (por defecto el de SpecBox)",
@@ -57,6 +60,9 @@ export function messages(lang) {
           "  ritmo    weekly pace from this computer's logs, offline: UCs delivered, calls and",
           "           subagents per UC, average context (--weeks N, --since/--until <date>,",
           "           --project-name <name>, --json)",
+          "  e2e [status|install|update]   SpecBox screen sensors in the project's e2e",
+          "           (<playwright.config folder>/e2e/specbox, or --dir <folder>); it does not",
+          "           overwrite the ones you changed (--overwrite <file> to replace it)",
           "",
           "Options:",
           "  --server <url>   MCP server (SpecBox's by default)",
@@ -134,6 +140,37 @@ export function messages(lang) {
             `  Claude Code:  ${helper ? "uses the helper ✓" : "not configured ✗ → run specbox login"}`,
           ]
       ).join("\n");
+    },
+    e2eNotPackaged: es
+      ? "Este specbox no trae los sensores empaquetados (¿se ejecuta desde el repositorio?). Usa npx specbox@latest e2e."
+      : "This specbox carries no packaged sensors (running from the repository?). Use npx specbox@latest e2e.",
+    e2eNoBrowser: (root) =>
+      es
+        ? `${root} no tiene e2e de navegador (ningún playwright.config en la raíz ni en una carpeta de primer nivel): no se instalan los sensores. Si la e2e está en otro sitio, dala con --dir <carpeta>.`
+        : `${root} has no browser e2e (no playwright.config at the root or in a first-level folder): the sensors are not installed. If the e2e lives elsewhere, give it with --dir <folder>.`,
+    e2eStatus: (status, where) => {
+      const label = es
+        ? { current: "al día", updatable: "se actualiza", modified: "retocado: no se toca", missing: "falta: se instala" }
+        : { current: "up to date", updatable: "will be updated", modified: "changed locally: left as is", missing: "missing: will be installed" };
+      const lines = [
+        es
+          ? `Sensores de SpecBox en ${where} frente a ${status.version} (instalados: ${status.installed_version ?? "ninguno"})`
+          : `SpecBox sensors in ${where} against ${status.version} (installed: ${status.installed_version ?? "none"})`,
+      ];
+      for (const f of status.files.filter((x) => x.state !== "current")) lines.push(`  ${f.path.padEnd(16)} ${label[f.state]}`);
+      if (!status.differs) lines.push(es ? "  Todo al día." : "  Everything is up to date.");
+      return lines.join("\n");
+    },
+    e2eUpdated: (r) => {
+      const lines = [es ? `✓ Sensores en ${r.version}: ${r.written.length} escritos.` : `✓ Sensors at ${r.version}: ${r.written.length} written.`];
+      for (const k of r.kept) {
+        lines.push(
+          es
+            ? `  ${k.path}: lo cambiaste tú; la versión nueva está en ${k.new}. Compáralas y quédate con la tuya o pasa a la nueva con --overwrite ${k.path.replace(/\.mjs$/, "")}.`
+            : `  ${k.path}: you changed it; the new version is in ${k.new}. Compare them and keep yours or switch with --overwrite ${k.path.replace(/\.mjs$/, "")}.`,
+        );
+      }
+      return lines.join("\n");
     },
     hooksNotPackaged: es
       ? "Este specbox no trae hooks empaquetados (¿se ejecuta desde el repositorio?). Usa npx specbox@latest hooks."

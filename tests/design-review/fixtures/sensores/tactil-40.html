@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control táctil</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; }
+  /* 40 px por defecto; con #44 en la dirección, 44 px. */
+  .icono { width: var(--lado, 40px); height: var(--lado, 40px); padding: 0; border: 1px solid #1a1a1a; background: #fff; }
+</style>
+<script>if (location.hash === '#44') document.documentElement.style.setProperty('--lado', '44px');</script>
+</head>
+<body>
+<main>
+  <h1>Tareas</h1>
+  <button class="icono" type="button" aria-label="Añadir tarea">+</button>
+</main>
+</body>
+</html>

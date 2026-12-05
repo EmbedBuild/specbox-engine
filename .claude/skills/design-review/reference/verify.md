@@ -91,7 +91,7 @@ Qué mide en cada ancho:
 
 | Regla | Qué detecta |
 |---|---|
-| `desbordamiento` | `scrollWidth` mayor que la ventana, con los elementos que sobresalen y su selector |
+| `desbordamiento` | La página se sale por la derecha: `scrollWidth` mayor que la ventana o un elemento visible que pasa del borde aunque el documento lo esconda (`overflow-x: hidden` en `html` o `body`), con los píxeles, el elemento más ancho y su selector |
 | `texto-degradado` | `background-clip: text` con degradado |
 | `borde-lateral` | Un solo lado con más de 1 px y color (la tarjeta o el aviso con franja) |
 | `eyebrow` | Mayúsculas pequeñas con espaciado justo encima de un título |
@@ -113,6 +113,50 @@ Cada hallazgo trae `selector`, un fragmento del texto, el ancho donde aparece y,
 contra los colores de fondo del árbol, no contra imágenes ni degradados (esos textos se saltan); lo
 que solo aparece con una interacción se mide solo si el brief la nombra (UC-13404); la línea es la
 primera que casa, así que en elementos repetidos o pintados por un script es una pista.
+
+### La misma medida en la e2e del proyecto (UC-14801)
+
+El desbordamiento, lo que sobresale o se corta y las áreas de pulsación se miden en un solo módulo,
+`scripts/lib/medidas.mjs`, que usan `verify.mjs` y los sensores de pantalla de la e2e del proyecto. No
+hay una segunda copia: el paquete de la CLI lleva ese fichero byte a byte.
+
+- **Desborde de la página entera.** Cuenta el `scrollWidth` del documento y el borde derecho de cada
+  elemento visible. Un elemento que se sale aunque `html` o `body` lo escondan con `overflow-x: hidden`
+  también desborda (el detalle dice «el documento lo esconde»). No cuenta lo que está dentro de un
+  contenedor que recorta o se desplaza (un carrusel con `overflow-x: auto`), lo transparente ni lo que
+  queda entero fuera de la ventana si el documento no se desplaza (un menú lateral escondido).
+- **Táctil por ancho.** Las áreas de pulsación se miden en los anchos de 480 px o menos, los mismos que
+  se miden como móvil.
+- **Instalar los sensores:** `npx specbox e2e instalar` deja `sensores.mjs` y `medidas.mjs` en
+  `<carpeta del playwright.config>/e2e/specbox/` (la raíz o una carpeta de primer nivel, como `web/`;
+  `--dir <carpeta>` la fija). `specbox e2e` dice si están al día y `specbox e2e actualizar` los pone al
+  día sin pisar lo retocado en local: la versión nueva queda al lado (`sensores.mjs.new`), salvo con
+  `--overwrite sensores`. Un proyecto sin `playwright.config` no recibe sensores. Lo instalado queda en
+  `.specbox-e2e.json`, en esa carpeta.
+- **Qué miden**, en 320, 360, 390, 1280 y 1440 px, en Chromium y WebKit: el desborde (con el ancho, los
+  píxeles y el elemento más ancho); los elementos marcados con `data-importante="<nombre>"` (dentro de la
+  ventana de ese ancho por 900 de alto y con el texto entero, solo en los anchos donde existen); el
+  tamaño de los controles táctiles (mínimo `specbox.sensores.tactilMinimo` de `.claude/settings.json`,
+  44 si no está); y, con `comprobarFoco`, que al cerrar un diálogo el foco vuelve al control que lo
+  abrió en lugar de quedarse en el cuerpo de la página (el fallo nombra el diálogo).
+
+```js
+import { comprobarFoco, informe, recorrer } from './specbox/sensores.mjs';
+
+test('detalle del proyecto: sensores', async ({ page }) => {
+  await page.goto('/proyectos/demo');
+  const { fallos } = await recorrer(page); // 320, 360, 390, 1280 y 1440
+  expect(fallos, informe(fallos)).toEqual([]);
+  const foco = await comprobarFoco(page, { abrir: page.getByRole('button', { name: 'Filtros' }) });
+  expect(foco.fallos, informe(foco.fallos)).toEqual([]);
+});
+```
+
+`recorrer` cambia el tamaño de la ventana sin recargar, y eso no emula un teléfono: si la pantalla
+cambia sus controles con `(pointer: coarse)`, los anchos táctiles se miden en un proyecto de Playwright
+con `hasTouch`, o con `medirPantalla(url, { playwright })`, que abre los dos navegadores en paralelo y
+un contexto táctil para los anchos de 480 px o menos. Medido con la página de prueba de los sensores:
+los cinco anchos en los dos navegadores, con el arranque, en menos de 1 s (mediana de 3).
 
 ### Después de una corrección: `dato-sin-fuente`
 

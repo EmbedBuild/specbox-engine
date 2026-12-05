@@ -22,6 +22,8 @@ for (const entry of ['bin', 'lib', 'package.json', 'README.md']) {
 }
 // UC-11201: the project hooks the extension installs with "Update project hooks",
 // with their published fingerprints (same packer as `npm pack`).
-const { packHooks } = await import(pathToFileURL(join(source, 'scripts', 'pack-hooks.mjs')).href);
+const { packE2e, packHooks } = await import(pathToFileURL(join(source, 'scripts', 'pack-hooks.mjs')).href);
 const packed = packHooks(join(target, 'hooks'));
-console.log(`copy-cli: bundled ${source} → ${target} (${packed.files} hooks)`);
+// UC-14801: the screen sensors `specbox e2e` installs in the project's e2e.
+const sensors = packE2e(join(target, 'e2e'));
+console.log(`copy-cli: bundled ${source} → ${target} (${packed.files} hooks, ${sensors.files} sensors)`);

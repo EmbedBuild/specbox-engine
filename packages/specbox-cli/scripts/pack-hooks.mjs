@@ -10,10 +10,14 @@
  *     no tiene registro (si el clon no tiene etiquetas, solo la versión actual);
  *   - settings-hooks.json: el bloque `hooks` de templates/settings.json.template.
  *
+ * UC-14801: también los sensores de pantalla para la e2e del proyecto (`packE2e`, en `<paquete>/e2e`):
+ * templates/e2e/specbox/*.mjs y el módulo de medida de /design-review verify
+ * (.claude/skills/design-review/scripts/lib/medidas.mjs), una sola fuente, con e2e-manifest.json.
+ *
  * `npm pack` / `npm publish` lo ejecutan (prepack) y la extensión, al copiar la
  * CLI (copy-cli.mjs). La salida es generada: no se edita ni se versiona.
  *
- *   node scripts/pack-hooks.mjs [destino]   (por defecto <paquete>/hooks)
+ *   node scripts/pack-hooks.mjs [destino]   (por defecto <paquete>/hooks; los sensores, en <paquete>/e2e)
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -104,8 +108,34 @@ export function packHooks(target = join(PACKAGE_DIR, "hooks"), { engineRoot = EN
   return { target, files: Object.keys(files).length, history: Object.keys(history).length };
 }
 
+/** Los ficheros de los sensores: {ruta en el proyecto: ruta en el engine}. */
+export function e2eSources(engineRoot = ENGINE_ROOT) {
+  const base = join(engineRoot, "templates", "e2e", "specbox");
+  const files = {};
+  for (const name of readdirSync(base).sort()) {
+    if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) files[name] = join(base, name);
+  }
+  files["medidas.mjs"] = join(engineRoot, ".claude", "skills", "design-review", "scripts", "lib", "medidas.mjs");
+  return files;
+}
+
+export function packE2e(target = join(PACKAGE_DIR, "e2e"), { engineRoot = ENGINE_ROOT, version } = {}) {
+  const pkgVersion = version ?? JSON.parse(readFileSync(join(PACKAGE_DIR, "package.json"), "utf8")).version;
+  const files = {};
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  for (const [rel, source] of Object.entries(e2eSources(engineRoot))) {
+    const content = readFileSync(source);
+    writeFileSync(join(target, rel), content);
+    files[rel] = sha256(content);
+  }
+  writeFileSync(join(target, "e2e-manifest.json"), `${JSON.stringify({ version: pkgVersion, files }, null, 2)}\n`);
+  return { target, files: Object.keys(files).length };
+}
+
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const result = packHooks(process.argv[2] ? resolve(process.argv[2]) : undefined);
+  const sensors = packE2e(process.argv[2] ? join(dirname(resolve(process.argv[2])), "e2e") : undefined);
   // stderr: as prepack, stdout belongs to `npm pack --json` (the publish workflow parses it).
-  process.stderr.write(`pack-hooks: ${result.files} hooks → ${result.target}\n`);
+  process.stderr.write(`pack-hooks: ${result.files} hooks → ${result.target}; ${sensors.files} sensores → ${sensors.target}\n`);
 }

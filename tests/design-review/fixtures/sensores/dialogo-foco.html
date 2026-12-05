@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foco al cerrar</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+  button { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit; }
+  [role=dialog] { position: fixed; inset: 20% 10% auto; padding: 24px; background: #fff; border: 1px solid #d0d0d0; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <button id="abrir-bien" type="button" data-abre="preferencias">Preferencias</button>
+  <button id="abrir-mal" type="button" data-abre="filtros">Filtros</button>
+</main>
+<!-- Devuelve el foco al control que lo abrió. -->
+<div id="preferencias" role="dialog" aria-modal="true" aria-labelledby="t-pref" hidden>
+  <h2 id="t-pref">Preferencias de aviso</h2>
+  <button type="button" class="cerrar">Cerrar</button>
+</div>
+<!-- Hoja que se cierra sin devolver el foco: queda en el cuerpo de la página. -->
+<div id="filtros" role="dialog" aria-modal="true" aria-label="Filtros de la lista" hidden>
+  <p>Estado, fecha y responsable.</p>
+  <button type="button" class="cerrar">Cerrar</button>
+</div>
+<script>
+  let abierto = null;
+  let opener = null;
+  const cerrar = () => {
+    if (!abierto) return;
+    const devolver = abierto.id === 'preferencias';
+    abierto.hidden = true;
+    abierto = null;
+    if (devolver && opener) opener.focus();
+  };
+  for (const b of document.querySelectorAll('[data-abre]')) {
+    b.addEventListener('click', () => {
+      opener = b;
+      abierto = document.getElementById(b.dataset.abre);
+      abierto.hidden = false;
+      abierto.querySelector('.cerrar').focus();
+    });
+  }
+  for (const c of document.querySelectorAll('.cerrar')) c.addEventListener('click', cerrar);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+</script>
+</body>
+</html>

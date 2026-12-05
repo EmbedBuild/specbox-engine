@@ -4,11 +4,15 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
-Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versión y su fecha.
+## [6.53.0] - 2026-12-05 — "Tijera"
+
+EP-23, tanda 1: cortar el gasto. Las revisiones en cadena con un LLM salen del flujo. Lo que decide
+una regla lo comprueba el ordenador en local: el CI local, las pruebas de cada criterio y los hooks.
+Fuera del autopilot «agresivo», una persona acepta la UC. `specbox ritmo` mide el efecto por semana.
 
 ### Removed
 
-- **Las revisiones en cadena** (UC-14903).
+- **Las revisiones en cadena** (UC-14903, #433).
   - /implement ya no lanza AG-08 (Quality Audit), AG-09a (Acceptance Tests) ni AG-09b (Acceptance
     Gate) en subagentes, ni el evaluador aislado que registraba `record_review_verdict` antes de
     fusionar. /fix tampoco.
@@ -23,7 +27,13 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
 
 ### Added
 
-- **Ninguna PR sale con el CI local en rojo** (UC-14803).
+- **`specbox ritmo`: el ritmo por semana, medido en local** (UC-15001, #432).
+  - Lee los registros de Claude Code de la máquina (`~/.claude/projects`, con los subagentes de cada
+    sesión). Por semana ISO da las UC entregadas, las llamadas por UC, los subagentes por UC (y cuántos
+    eran de revisión) y el contexto medio por llamada.
+  - No abre conexiones ni escribe nada. Recorre 10,9 GB de registros en unos 3 s en un M4 Pro.
+  - `lib/subagentes.mjs` define una sola vez qué es un «subagente de revisión».
+- **Ninguna PR sale con el CI local en rojo** (UC-14803, #435).
   - Hook nuevo `ci-local-pr-guard` (PreToolUse sobre `gh pr create`). Lee el estado que deja el CI
     local estándar de la copia donde se abre la PR y la detiene si la última ejecución:
     - terminó en fallo en el commit actual (dice qué bloques fallaron y dónde están sus registros);
@@ -57,7 +67,7 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
 
 ### Fixed
 
-- **Los hooks se ejecutan desde cualquier carpeta** (UC-14805).
+- **Los hooks se ejecutan desde cualquier carpeta** (UC-14805, #434).
   - Claude Code lanza cada hook con la carpeta actual de la sesión. Con `node .claude/hooks/x.mjs`, un
     `cd` a una subcarpeta dejaba cada hook en «Cannot find module» y la orden seguía sin comprobar: un
     push forzado pasaba. En una sesión del 2026-12-05 hubo 545 errores de hook, casi todos así.
@@ -68,6 +78,18 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
     registrados como hook (columna «hook perdido»).
   - `install.sh` y la extensión ya no copian los registros del engine a `~/.claude/settings.json`: allí
     se ejecutaban en todos los proyectos.
+- **Las descargas de Stitch** (UC-12904, #430). Desde diciembre de 2026, las URL de descarga de
+  `get_screen` exigen credenciales y daban 401. `stitch_fetch_screen_code` y
+  `stitch_fetch_screen_image` piden ahora el fichero a la tool `download_file` de Stitch, por su
+  nombre, y la clave no sale a otro host.
+- **Abrir una sesión ya no reescribe el nombre del proyecto** (UC-12905, #431). `set_auth_token`
+  (native) escribía en cada sesión el nombre sacado del id. Ahora un proyecto existente conserva el
+  suyo; solo se sustituye el que aún es el id en crudo.
+
+### Security
+
+- La clave de Stitch solo viaja a Stitch: las capturas y el HTML de una pantalla se piden a su tool
+  `download_file`, por el nombre del fichero, y no a una URL de descarga (UC-12904).
 
 ### Para los proyectos que ya existían
 

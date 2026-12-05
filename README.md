@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.52.0 — "Lupa" (sobre v6.51 "Casilla")<br/>
+  v 6.53.0 — "Tijera" (sobre v6.52 "Lupa")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,29 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.53
+
+**v6.53.0 — "Tijera"** corta el gasto de las revisiones. Lo que decide una regla lo comprueba el
+ordenador en local:
+
+- **Sin revisiones en cadena**: /implement y /fix ya no lanzan AG-08, AG-09a ni AG-09b en subagentes,
+  ni el evaluador aislado antes de fusionar. Con ellos, una UC entregada pasó de 110 llamadas a 356
+  (medido el 2026-12-05).
+- **Lo que las sustituye**: el CI local (lint, pruebas y cobertura) y las pruebas de cada criterio,
+  escritas por la misma sesión. Fuera del autopilot «agresivo», además, la aceptación de una persona en
+  el panel (`human_acceptance`).
+- **`specbox ritmo`**: llamadas, subagentes y contexto por UC y por semana, leídos de los registros
+  locales de Claude Code y sin red.
+- **Hooks desde cualquier carpeta**: los registros llevan `$CLAUDE_PROJECT_DIR`. `specbox hooks
+  update` reescribe las rutas antiguas, y con `--global` quita los registros de `~/.claude/settings.json`.
+- **Ninguna PR con el CI local en rojo**: `ci-local-pr-guard` detiene `gh pr create` si el CI local
+  no está en verde y completo en el commit actual.
+
+100% backwards-compatible: `human_acceptance` empieza en «warn» y `record_review_verdict` se sigue
+aceptando. Para las rutas nuevas de los hooks, `npx specbox@latest hooks update` en cada proyecto.
 
 ---
 
@@ -1184,7 +1207,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.52.0 — "Lupa" (over v6.51 "Casilla")
+> v 6.53.0 — "Tijera" (over v6.52 "Lupa")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1198,6 +1221,28 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.53
+
+**v6.53.0 — "Tijera"** cuts the cost of reviews. What a rule decides, the computer checks locally:
+
+- **No chained reviews**: /implement and /fix no longer launch AG-08, AG-09a or AG-09b in subagents, nor
+  the isolated evaluator before merging. With them, a delivered UC went from 110 calls to 356
+  (measured on 2026-12-05).
+- **What replaces them**: the local CI (lint, tests and coverage) and the tests of each criterion,
+  written by the same session. Outside the «agresivo» autopilot, also a person's acceptance in the
+  panel (`human_acceptance`).
+- **`specbox ritmo`**: calls, subagents and context per UC and per week, read from the local Claude Code
+  transcripts, without network.
+- **Hooks from any folder**: registrations use `$CLAUDE_PROJECT_DIR`. `specbox hooks update`
+  rewrites old paths, and `--global` removes the registrations from `~/.claude/settings.json`.
+- **No PR with the local CI red**: `ci-local-pr-guard` stops `gh pr create` unless the local CI is
+  green and complete on the current commit.
+
+100% backwards-compatible: `human_acceptance` starts in «warn» and `record_review_verdict` is still
+accepted. For the new hook paths, run `npx specbox@latest hooks update` in each project.
+
+---
 
 ## What's new in v6.52
 

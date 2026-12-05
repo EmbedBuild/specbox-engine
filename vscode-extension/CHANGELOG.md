@@ -8,6 +8,14 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.53.0] — "Tijera"
+
+- "SpecBox: Update Project Hooks" also moves the old relative hook paths to the project path, in place
+  and keeping your changes, so a hook is found whatever folder the session is in. It also removes the
+  /implement scripts that were registered as hooks.
+- Installing no longer writes SpecBox hooks to `~/.claude/settings.json`, where they ran in every
+  project. Each project gets them with "Update Project Hooks".
+
 ## [6.52.0] — "Lupa"
 
 - No changes in the extension itself. The version follows the engine, whose design verification now

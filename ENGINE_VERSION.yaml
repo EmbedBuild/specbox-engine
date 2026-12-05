@@ -1,8 +1,8 @@
-version: 6.52.0
-codename: "Lupa"
+version: 6.53.0
+codename: "Tijera"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-02
+release_date: 2026-12-05
 min_claude_code: "1.0.0"
 
 stacks:
@@ -689,7 +689,26 @@ features:
   - refused-defaults-versioned
   - template-marks-per-screen
 
+  # New (v6.53.0) — Tijera
+  - chained-reviews-retired
+  - human-acceptance-measure
+  - specbox-ritmo
+  - hooks-project-dir
+  - hooks-update-global
+  - ci-local-pr-guard
+
 changelog:
+  6.53.0:
+    date: 2026-12-05
+    codename: "Tijera"
+    changes:
+      - "feat: chained reviews retired: /implement and /fix no longer launch AG-08, AG-09a or AG-09b in subagents, nor the isolated evaluator before merging; /design-review verify gives its verdict from what it measures (verdict.mjs --solo-medidas). Measured on 2026-12-05: a delivered UC went from 110 calls to 356 with them (UC-14903, #433)"
+      - "feat: new measure human_acceptance replaces independent_review: outside the «agresivo» autopilot a person accepts the UC in the panel before merging (merge-guard, «warn» by default); an agent's verdict no longer counts; record_review_verdict is still accepted and no longer decides the merge (UC-14903, #433)"
+      - "feat: `specbox ritmo` shows, per ISO week, delivered UCs, calls per UC, subagents per UC (and how many were reviews) and mean context per call, read from the local Claude Code transcripts, without network (UC-15001, #432)"
+      - "fix: hooks run from any folder: commands are node \"$CLAUDE_PROJECT_DIR/.claude/hooks/<hook>.mjs\" and hooks keep their state in the project folder (lib/project-root.mjs); `specbox hooks update` rewrites old relative paths in place and drops the /implement scripts registered as hooks; `--global` removes SpecBox registrations from ~/.claude/settings.json, which install.sh and the extension no longer write; `specbox ritmo` counts lost hooks (UC-14805, #434)"
+      - "feat: no PR with the local CI red: hook ci-local-pr-guard stops `gh pr create` when the last standard local CI run failed on the current commit, is from another commit, is running, was interrupted, does not exist or ran only some blocks; green and complete passes silently in under 1 s (UC-14803, #435)"
+      - "fix: Stitch screen downloads go through Stitch's download_file tool: the download URLs of get_screen require credentials since December 2026 (UC-12904, #430)"
+      - "fix: opening a native session no longer rewrites the project name (UC-12905, #431)"
   6.52.0:
     date: 2026-12-02
     codename: "Lupa"

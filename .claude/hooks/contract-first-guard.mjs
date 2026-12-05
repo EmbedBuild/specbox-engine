@@ -11,6 +11,11 @@
  * corrección van al tablero. Ignora las UC de /fix (marcadas sin PRD: su prueba va en la carpeta
  * normal); en «block», una UC anterior a la regla solo recibe la nota. Sin tablero, sin UC activa o
  * con la medida en «off», no hace nada. e2e-gate aplica la misma medida al hacer commit.
+ *
+ * UC-14901: antes de escribir código (no pruebas, documentación ni estado), los casos límite que la
+ * persona aceptó en el plan tienen que tener su escenario escrito: el fichero y el nombre que trae
+ * `edge_cases.accepted` del plan_contract.json de la feature (Paso 0.4d de /implement). Misma medida
+ * y mismos modos. Sin casos aceptados, o con todos sus escenarios, sale sin leer la política.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -21,7 +26,9 @@ import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
-import { ACCEPTANCE_PATH, MEASURE, contractProblem, howToFollow, measuredUc } from './lib/contract-first.mjs';
+import {
+  ACCEPTANCE_PATH, MEASURE, acceptedEdgeCases, contractProblem, howToFollow, isCodePath, measuredUc, missingScenarios,
+} from './lib/contract-first.mjs';
 
 const { toolInput, cwd } = readHookInput();
 const target = String(toolInput.file_path || '');
@@ -63,7 +70,51 @@ for (const r of new Set([root, real(root)])) {
   }
 }
 const rel = rels.find((candidate) => ACCEPTANCE_PATH.test(candidate));
-if (!rel) process.exit(0);
+if (!rel) {
+  const code = rels.find((candidate) => isCodePath(candidate));
+  if (code) await edgeCasesBeforeCode(code);
+  process.exit(0);
+}
+
+/** UC-14901: el código espera a los escenarios de los casos límite aceptados. */
+async function edgeCasesBeforeCode(codeRel) {
+  process.chdir(root);
+  const marker = readJsonFile('.quality/active_uc.json');
+  if (!measuredUc(marker)) return;
+  const cases = acceptedEdgeCases(root, marker);
+  if (!cases.length) return;
+  const missing = missingScenarios(root, cases);
+  const config = getProjectConfig();
+  if (!config.isSpecDriven) return;
+  if (!missing.length) {
+    await recordCorrectionIfBlocked({ root, config, measure: MEASURE, ucId: marker.uc_id, by: 'contract-first-guard' });
+    return;
+  }
+  const politica = await leerPolitica({ root, backendType: config.backendType, boardId: config.boardId, trackingDir: config.freeformRoot });
+  const mode = modoDe(politica, MEASURE);
+  if (mode === 'off') return;
+  const reason = `Faltan los escenarios de ${missing.length} casos límite aceptados en el plan de ${marker.uc_id}`;
+  const how = [
+    'Escribe esos escenarios (que fallen antes del arreglo) y sigue con el código. Vienen de la tabla «Casos límite» del plan, en edge_cases.accepted de plan_contract.json (Paso 0.4d de /implement).',
+    'Si un caso ya no aplica, la persona lo pasa a «Rechazado» con su motivo en el plan y se vuelve a llamar a check_plan_contract.',
+  ];
+  const predates = Array.isArray(marker.predates_rule) && marker.predates_rule.includes(MEASURE);
+  if (mode === 'block' && !predates) {
+    await recordEnforcementEvent({ root, config, measure: MEASURE, ucId: marker.uc_id, outcome: 'blocked', by: 'contract-first-guard' });
+    blockWith('CASOS LÍMITE: los escenarios aceptados van antes del código', [
+      `SpecBox detuvo la escritura de ${codeRel} por la medida ${MEASURE}. ${reason}:`,
+      ...missing.map((m) => `- ${m}`),
+      ...how.map((h) => `Cómo seguir: ${h}`),
+    ]);
+  }
+  noteWith('PreToolUse', 'CASOS LÍMITE: los escenarios aceptados van antes del código (aviso)', [
+    predates
+      ? `Medida ${MEASURE} en «block», pero ${marker.uc_id} es anterior a la regla: la escritura sigue. ${reason}:`
+      : `Medida ${MEASURE} en «warn»: la escritura sigue. ${reason}:`,
+    ...missing.map((m) => `- ${m}`),
+    ...how,
+  ]);
+}
 
 process.chdir(root);
 const config = getProjectConfig();

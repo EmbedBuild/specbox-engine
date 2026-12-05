@@ -390,6 +390,15 @@ default_uc="UC-XXX")` y guarda la respuesta en `.quality/evidence/{feature}/plan
   de un bloque de código) → /implement trabaja igual, pero **el informe de la UC dice que el plan no
   relaciona fases y criterios** (copia el `notice`), y los recibos van sin fase ni ficheros.
 
+**Casos límite aceptados (UC-14901).** La respuesta trae `edge_cases`: la pasada de casos límite que
+hizo /plan (Paso 4.8). Cada caso de `edge_cases.accepted` de esta UC trae su escenario (`file` y
+`name`). **Escribe esos escenarios antes que la primera línea de código**, con los de los criterios
+(Paso 5, pruebas primero): el fichero `file` con un escenario o una prueba que se llame `name`, y que
+falle antes del arreglo. contract-first-guard, con la medida `contract_first`, lo comprueba al escribir
+código: avisa en «warn» y detiene la escritura en «block» mientras falte alguno. Los rechazados
+(`edge_cases.rejected`) no se prueban: se quedan en el plan con su motivo. Si el plan no tiene la
+tabla (`edge_cases.missing`), dilo en el resumen de la UC y sigue.
+
 ### 0.5 Validacion pre-vuelo (HARD BLOCKS)
 
 Antes de ejecutar, verificar:

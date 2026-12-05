@@ -19,6 +19,7 @@ no cuenta.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -367,3 +368,256 @@ def expected_files(contract: PlanContract) -> list[str]:
     for phase in contract.phases:
         out += [f for f in phase.files if f not in out]
     return out
+
+
+# ── Casos límite de cada UC (US-149 · UC-14901) ─────────────────────
+#
+# Antes de guardar el plan, /plan hace una pasada sobre la spec de cada UC y propone casos límite de
+# siete clases (`.claude/skills/plan/reference/casos-limite.md`). La persona decide cada uno; el plan
+# los deja en una tabla bajo un encabezado «Casos límite» (con la UC en el título o en la sección):
+#
+#     #### Casos límite · UC-14901
+#     | Caso | Clase | Decisión | Motivo | Escenario |
+#     |---|---|---|---|---|
+#     | Dos envíos a la vez | Dobles clics y peticiones simultáneas | Aceptado | … | `tests/acceptance/x.feature` · un solo envío |
+#
+# Un aceptado lleva su escenario (fichero y nombre): contract-first-guard comprueba que existe antes de
+# la primera línea de código. Un rechazado lleva su motivo. «Ninguno» en Caso dice que la pasada miró
+# esa clase y no encontró nada. Un plan sin tabla vale lo mismo que antes: esto va aparte.
+
+#: Las siete clases, en el orden en que se presentan (clave, nombre).
+EDGE_CASE_CLASSES: tuple[tuple[str, str], ...] = (
+    ("simultaneas", "Dobles clics y peticiones simultáneas"),
+    ("limites", "Vacíos y límites"),
+    ("fechas", "Fechas y periodos"),
+    ("formatos", "Formatos reales de entrada"),
+    ("acentos", "Acentos y rutas"),
+    ("roles", "Roles sin permiso o sin módulo"),
+    ("navegador", "Navegador"),
+)
+_CLASS_LABEL = dict(EDGE_CASE_CLASSES)
+#: Palabras que reconocen cada clase en la celda «Clase» (sin tildes, en minúsculas).
+_CLASS_WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("simultaneas", ("doble", "simultane")),
+    ("limites", ("vacio", "limite")),
+    ("fechas", ("fecha", "periodo")),
+    ("formatos", ("formato",)),
+    ("acentos", ("acento", "ruta")),
+    ("roles", ("rol", "permiso", "modulo")),
+    ("navegador", ("navegador",)),
+)
+_EDGE_HEADING = re.compile(r"casos?\s+l[ií]mites?|edge\s+cases?", re.IGNORECASE)
+_ANY_UC = re.compile(r"\b(UC-\d+[a-z]?)\b", re.IGNORECASE)
+_CELL_SPLIT = re.compile(r"(?<!\\)\|")
+_SEPARATOR_ROW = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+_NONE_CASE = {"ninguno", "ninguna", "none", "-", "—", "–"}
+_COLUMNS = {"caso": "case", "clase": "class", "decision": "decision", "motivo": "reason", "escenario": "scenario"}
+_SCENARIO_SEPARATORS = " \t:·—–->›»«\"'“”"
+
+
+def _fold(text: str) -> str:
+    """Sin tildes, en minúsculas y sin el formato de Markdown (negritas, cursivas)."""
+    plain = unicodedata.normalize("NFKD", text or "")
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    return plain.replace("*", "").replace("_", " ").strip().casefold()
+
+
+def edge_case_class(text: str) -> str | None:
+    """La clave de la clase que nombra una celda, o None si no es ninguna de las siete."""
+    folded = _fold(text)
+    for key, words in _CLASS_WORDS:
+        if any(word in folded for word in words):
+            return key
+    return None
+
+
+def _decision(text: str) -> str:
+    folded = _fold(text).strip("¿?¡!. ")
+    if folded.startswith("acept") or folded in {"si", "yes", "accepted"}:
+        return "accepted"
+    if folded.startswith("rechaz") or folded in {"no", "rejected"}:
+        return "rejected"
+    return "undecided"
+
+
+def _scenario(text: str) -> tuple[str | None, str | None]:
+    """``\\`ruta\\` · nombre`` o ``ruta::nombre`` → (ruta, nombre). Sin ruta, (None, None)."""
+    cell = (text or "").strip()
+    quoted = _BACKTICKED.search(cell)
+    if quoted:
+        path = quoted.group(1).strip()
+        name = (cell[: quoted.start()] + " " + cell[quoted.end():]).strip(_SCENARIO_SEPARATORS + " ")
+    elif "::" in cell:
+        path, name = (part.strip() for part in cell.split("::", 1))
+    else:
+        return None, None
+    name = name.strip(_SCENARIO_SEPARATORS)
+    return (path or None), (name or None)
+
+
+def _cells(line: str) -> list[str]:
+    raw = line.strip()
+    if raw.startswith("|"):
+        raw = raw[1:]
+    if raw.endswith("|") and not raw.endswith("\\|"):
+        raw = raw[:-1]
+    return [cell.replace("\\|", "|").strip() for cell in _CELL_SPLIT.split(raw)]
+
+
+@dataclass
+class EdgeCaseTable:
+    """Una tabla de casos límite: de qué UC es (si se sabe) y sus filas."""
+
+    uc: str | None
+    heading: str
+    rows: list[dict[str, str]] = field(default_factory=list)
+    missing_columns: list[str] = field(default_factory=list)
+
+
+def parse_edge_case_tables(plan_content: str) -> list[EdgeCaseTable]:
+    """Las tablas bajo un encabezado «Casos límite» fuera de bloques de código.
+
+    La UC de una tabla es la que nombra su encabezado o, si no, la de la sección donde está (el último
+    encabezado de nivel superior que nombra una UC; un encabezado sin UC del mismo nivel o superior la
+    cierra).
+    """
+    tables: list[EdgeCaseTable] = []
+    stack: list[tuple[int, str | None]] = []  # (nivel, UC del encabezado)
+    current: EdgeCaseTable | None = None
+    header: list[str] | None = None
+    fence: str | None = None
+    for line in (plan_content or "").splitlines():
+        opener = _FENCE.match(line)
+        if fence is not None:
+            if opener and opener[1][0] == fence[0] and len(opener[1]) >= len(fence) and not line.strip()[len(opener[1]):].strip():
+                fence = None
+            continue
+        if opener:
+            fence = opener[1]
+            header = None
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.+?)\s*$", line)
+        if heading:
+            level, title = len(heading.group(1)), heading.group(2)
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            uc_match = _ANY_UC.search(title)
+            own_uc = uc_match.group(1).upper() if uc_match else None
+            stack.append((level, own_uc))
+            header = None
+            if _EDGE_HEADING.search(title):
+                section_uc = next((uc for _lvl, uc in reversed(stack) if uc), None)
+                current = EdgeCaseTable(uc=section_uc, heading=title)
+                tables.append(current)
+            else:
+                current = None
+            continue
+        if current is None:
+            continue
+        if not line.strip().startswith("|"):
+            if header is not None:  # la tabla acabó: lo que sigue ya no es suyo
+                current = None
+                header = None
+            continue
+        if header is None:
+            names = [_fold(c) for c in _cells(line)]
+            header = [next((v for k, v in _COLUMNS.items() if name.startswith(k)), "") for name in names]
+            current.missing_columns = [c for c in ("case", "class", "decision", "reason", "scenario") if c not in header]
+            continue
+        if _SEPARATOR_ROW.match(line):
+            continue
+        values = _cells(line)
+        row = {col: (values[i] if i < len(values) else "") for i, col in enumerate(header) if col}
+        if any(v.strip() for v in row.values()):
+            current.rows.append(row)
+    return tables
+
+
+def edge_case_report(
+    plan_content: str, *, uc_ids: list[str] | None = None, default_uc: str | None = None
+) -> dict[str, Any]:
+    """Los casos límite del plan, por UC y agrupados por las siete clases (UC-14901).
+
+    Devuelve ``ucs`` (por UC: sus casos, ``by_class`` en el orden de las clases y ``classes_missing``),
+    ``missing`` (UC de ``uc_ids`` sin tabla), ``incomplete`` (filas sin decidir, aceptadas sin escenario,
+    rechazadas sin motivo o con una clase que no es de las siete), ``unattributed`` (filas de una tabla
+    sin UC en un plan de varias), ``accepted`` (con el fichero y el nombre de su escenario), ``rejected``
+    (con su motivo) y ``ok``.
+    """
+    contract = parse_plan_contract(plan_content or "", default_uc=default_uc)
+    named = list(contract.named_ucs)
+    for uc in uc_ids or []:
+        if uc.upper() not in named:
+            named.append(uc.upper())
+    default = (default_uc or "").upper() or None
+    single = named[0] if len(named) == 1 else (default if not named else None)
+
+    ucs: dict[str, dict[str, Any]] = {}
+    incomplete: list[dict[str, str]] = []
+    unattributed: list[dict[str, str]] = []
+    accepted: list[dict[str, str]] = []
+    rejected: list[dict[str, str]] = []
+    for table in parse_edge_case_tables(plan_content):
+        uc = table.uc or single
+        if uc is None:
+            unattributed += [{"heading": table.heading, "case": row.get("case", "")} for row in table.rows]
+            continue
+        entry = ucs.setdefault(uc, {"cases": [], "by_class": [], "classes_missing": []})
+        if table.missing_columns:
+            names = {"case": "Caso", "class": "Clase", "decision": "Decisión", "reason": "Motivo", "scenario": "Escenario"}
+            incomplete.append({"uc_id": uc, "case": "", "problem": "la tabla no tiene las columnas "
+                               + ", ".join(names[c] for c in table.missing_columns)})
+        for row in table.rows:
+            case = row.get("case", "").strip()
+            key = edge_case_class(row.get("class", ""))
+            reason = row.get("reason", "").strip()
+            is_none = _fold(case) in _NONE_CASE
+            decision = "none" if is_none else _decision(row.get("decision", ""))
+            path, name = _scenario(row.get("scenario", ""))
+            item: dict[str, Any] = {
+                "case": case, "class": _CLASS_LABEL.get(key or "", row.get("class", "").strip()),
+                "class_key": key, "decision": decision, "reason": reason,
+                "scenario": {"file": path, "name": name} if path or name else None,
+            }
+            entry["cases"].append(item)
+            problem = ""
+            if key is None:
+                problem = f"clase desconocida «{row.get('class', '').strip()}»: usa una de las siete de casos-limite.md"
+            elif decision == "undecided":
+                problem = "sin decidir"
+            elif decision == "accepted" and not (path and name):
+                problem = ("aceptado sin escenario: escribe el fichero entre comillas invertidas y el nombre "
+                           "del escenario («`ruta` · nombre»)")
+            elif decision == "rejected" and not reason:
+                problem = "rechazado sin motivo"
+            if problem:
+                item["problem"] = problem
+                incomplete.append({"uc_id": uc, "case": case, "problem": problem})
+                continue
+            if decision == "accepted":
+                accepted.append({"uc_id": uc, "case": case, "class": item["class"], "file": path, "name": name})
+            elif decision == "rejected":
+                rejected.append({"uc_id": uc, "case": case, "class": item["class"], "reason": reason})
+
+    for uc, entry in ucs.items():
+        groups = []
+        for key, label in EDGE_CASE_CLASSES:
+            cases = [c for c in entry["cases"] if c["class_key"] == key]
+            groups.append({"class": key, "label": label, "cases": cases})
+        entry["by_class"] = groups
+        entry["classes_missing"] = [g["label"] for g in groups if not g["cases"]]
+
+    # Las UC sin tabla: las que se piden o, si no se pide ninguna, las que nombra el plan.
+    wanted = [uc.upper() for uc in uc_ids] if uc_ids else named
+    missing = [uc for uc in wanted if uc not in ucs]
+    ok =bool(ucs) and not (missing or incomplete or unattributed
+                            or any(e["classes_missing"] for e in ucs.values()))
+    return {
+        "ucs": ucs,
+        "missing": missing,
+        "incomplete": incomplete,
+        "unattributed": unattributed,
+        "accepted": accepted,
+        "rejected": rejected,
+        "ok": ok,
+    }

@@ -151,7 +151,10 @@ def test_ac04_design_review_verify_has_no_isolated_reviewer():
 
 def _next_entry() -> str:
     text = _read("CHANGELOG.md")
-    m = re.search(r"^## \[(?:Unreleased|6\.53\.0)\].*?(?=^## \[)", text, re.S | re.M)
+    # Antes de la release, la entrada es [Unreleased]; después, [6.53.0] (y [Unreleased] queda vacía).
+    m = re.search(r"^## \[6\.53\.0\].*?(?=^## \[)", text, re.S | re.M) or re.search(
+        r"^## \[Unreleased\].*?(?=^## \[)", text, re.S | re.M
+    )
     assert m, "falta la entrada de la próxima versión en CHANGELOG.md"
     return m.group(0)
 

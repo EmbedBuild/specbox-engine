@@ -354,6 +354,9 @@ export function veredicto({ plan, resultados }) {
   const sobreviven = cuentan.filter((m) => m.estado === "sobrevive").map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que, herramienta: m.herramienta }));
   const fuera = mutantes.filter((m) => m.estado === "sobrevive" && !enLoCambiado(m)).map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que }));
   const sinResultado = cuentan.filter((m) => m.estado === "sin resultado").length;
+  // Mutantes de lo cambiado que no se pudieron probar (error al compilar o al ejecutar las pruebas).
+  // Si son todos, no se ha probado nada: «sin comprobar», nunca «no dan mutantes» (UC-14802).
+  const enError = mutantes.filter((m) => m.estado === "no cuenta" && enLoCambiado(m)).length;
   const desactivadas = plan.mutar.flatMap((f) => f.desactivadas);
   const sinMotivo = desactivadas.filter((d) => !d.motivo);
   const errores = resultados.filter((r) => r.error);
@@ -366,9 +369,9 @@ export function veredicto({ plan, resultados }) {
     };
   });
   let estado = "verde";
-  if (errores.length || sinResultado) estado = "sin comprobar";
+  if (errores.length || sinResultado || (enError && !cuentan.length)) estado = "sin comprobar";
   if (sobreviven.length || sinMotivo.length) estado = "rojo";
-  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, errores };
+  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, enError, errores };
 }
 
 const TEXTOS = {
@@ -390,7 +393,7 @@ const TEXTOS = {
       informeIlegible: (e) => `El informe de ${e.grupo || "la raíz"} no se puede leer: ${e.detalle ?? ""}`,
     },
     rojo: (v) => `En rojo: ${v.sobreviven.length ? `${v.sobreviven.length} mutante${v.sobreviven.length === 1 ? "" : "s"} sobrevive${v.sobreviven.length === 1 ? "" : "n"} en las líneas cambiadas` : ""}${v.sobreviven.length && v.sinMotivo.length ? " y " : ""}${v.sinMotivo.length ? `${v.sinMotivo.length} línea${v.sinMotivo.length === 1 ? "" : "s"} desactivada${v.sinMotivo.length === 1 ? "" : "s"} sin motivo` : ""}. Refuerza las pruebas o, si un mutante es equivalente, desactiva esa línea con su motivo al lado (// Stryker disable next-line all: motivo · # pragma: no mutate: motivo).`,
-    sinComprobar: (v) => `Sin comprobar: ${v.errores.length ? "una herramienta no terminó" : `${v.sinResultado} mutantes sin resultado`}; la mutación no está en verde.`,
+    sinComprobar: (v) => `Sin comprobar: ${v.errores.length ? "una herramienta no terminó" : v.sinResultado ? `${v.sinResultado} mutantes sin resultado` : `los ${v.enError} mutantes de las líneas cambiadas dan error al compilar o al ejecutar las pruebas, así que no se ha probado ninguno`}; la mutación no está en verde.`,
     verde: (n) => (n ? `En verde: los ${n} mutantes de las líneas cambiadas mueren.` : "En verde: las líneas cambiadas no dan mutantes."),
     resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
   },
@@ -412,7 +415,7 @@ const TEXTOS = {
       informeIlegible: (e) => `The report of ${e.grupo || "the root"} cannot be read: ${e.detalle ?? ""}`,
     },
     rojo: (v) => `Red: ${v.sobreviven.length} mutant(s) survive on the changed lines${v.sinMotivo.length ? ` and ${v.sinMotivo.length} line(s) disabled without a reason` : ""}. Strengthen the tests or, if a mutant is equivalent, disable that line with its reason next to it.`,
-    sinComprobar: (v) => `Not checked: ${v.errores.length ? "a tool did not finish" : `${v.sinResultado} mutants without a result`}; mutation is not green.`,
+    sinComprobar: (v) => `Not checked: ${v.errores.length ? "a tool did not finish" : v.sinResultado ? `${v.sinResultado} mutants without a result` : `the ${v.enError} mutants of the changed lines fail to compile or to run the tests, so none was tested`}; mutation is not green.`,
     verde: (n) => (n ? `Green: the ${n} mutants of the changed lines die.` : "Green: the changed lines give no mutants."),
     resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
   },
@@ -498,7 +501,7 @@ export function runMutar(
   resumir(v.estado, linea.split("\n")[0]);
   guardar(projectRoot, {
     version: 1, generado: new Date().toISOString(), base: rama, desde, estado: v.estado, concurrencia: n,
-    ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, desactivadas: v.desactivadas,
+    ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, desactivadas: v.desactivadas, enError: v.enError,
     noSeMutan: plan.noSeMutan, errores: v.errores.map(({ error, grupo, motivo, detalle }) => ({ error, grupo, motivo, detalle })),
     segundos: (ahora() - t0) / 1000,
   });

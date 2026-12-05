@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El main se desplaza en horizontal</title>
+<style>
+  /* Una aplicación con su barra lateral fija y el contenido en un `main` que se desplaza. El documento
+     no se mueve: quien se desplaza es el `main`. El selector de columnas mide 330 px y a 320 no cabe, así
+     que el `main` se desplaza en horizontal y «Terminado» queda cortado (UC-14501, devuelto el
+     2026-12-05). La galería sí se desplaza a propósito: es una región con su nombre, y no cuenta. */
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { height: 100%; overflow: auto; padding: 16px; box-sizing: border-box; }
+  .selector { display: inline-flex; width: 330px; flex-shrink: 0; border: 1px solid #ccc; border-radius: 8px; }
+  .selector button { flex: 1; height: 44px; border: 0; background: none; font: inherit; }
+  .galeria { overflow-x: auto; display: flex; gap: 8px; margin-top: 16px; }
+  .galeria div { flex: 0 0 200px; height: 120px; background: #eee; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Desarrollo</h1>
+  <div class="selector" role="radiogroup" aria-label="Columna">
+    <button type="button">Pendiente 3</button><button type="button">En progreso 2</button><button type="button">Terminado 4</button>
+  </div>
+  <div class="galeria" role="region" aria-label="Capturas" tabindex="0">
+    <div></div><div></div><div></div>
+  </div>
+</main>
+</body>
+</html>

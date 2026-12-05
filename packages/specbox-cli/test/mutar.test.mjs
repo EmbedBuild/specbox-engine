@@ -142,6 +142,14 @@ test("veredicto: cuentan los mutantes de lo cambiado; fuera, no; sin resultado o
   assert.equal(veredicto({ plan, resultados: [{ ...base, mutantes: [m(3, "sin resultado")] }] }).estado, "sin comprobar");
   assert.equal(veredicto({ plan, resultados: [{ herramienta: "stryker", grupo: "", error: "sinStryker" }] }).estado, "sin comprobar");
 
+  // Todos los mutantes de lo cambiado dan error (compilación o ejecución): no se ha probado nada, y
+  // eso no es «las líneas cambiadas no dan mutantes» (UC-14802; pasó en el portal con un mock roto).
+  const enError = veredicto({ plan, resultados: [{ ...base, mutantes: [m(3, "no cuenta"), m(4, "no cuenta"), m(9, "muere")] }] });
+  assert.equal(enError.estado, "sin comprobar");
+  assert.equal(enError.enError, 2);
+  // Con alguno que sí cuenta, los que dan error se descartan como siempre.
+  assert.equal(veredicto({ plan, resultados: [{ ...base, mutantes: [m(3, "no cuenta"), m(4, "muere")] }] }).estado, "verde");
+
   const sinMotivo = { mutar: [{ ...plan.mutar[0], desactivadas: [{ fichero: "src/a.ts", linea: 4, motivo: "" }] }], noSeMutan: [] };
   assert.equal(veredicto({ plan: sinMotivo, resultados: [{ ...base, mutantes: [m(3, "muere")] }] }).estado, "rojo");
 });

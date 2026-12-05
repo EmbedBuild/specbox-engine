@@ -93,6 +93,30 @@ for (const browserName of BROWSERS) {
     });
   });
 
+  test(`AC-01 (${browserName}): el main que se desplaza en horizontal es la página que se sale; una galería dentro, no`, needsPlaywright, async () => {
+    // UC-14806: el selector de columnas de UC-14501 desplazaba el `main` del portal a 320 y el sensor no
+    // lo veía, porque contaba el `main` como un contenedor que se desplaza a propósito.
+    await withPage(browserName, async (page) => {
+      await page.goto(url('desborde-main.html'));
+      const anchos = await page.evaluate(() => ({
+        doc: document.documentElement.scrollWidth,
+        cuerpo: document.body.scrollWidth,
+        main: document.querySelector('main').scrollWidth,
+        derecha: Math.round(document.querySelector('.selector').getBoundingClientRect().right),
+      }));
+      assert.deepEqual([anchos.doc, anchos.cuerpo], [320, 320]);
+      assert.ok(anchos.main > 320, `el main se desplaza (${anchos.main})`);
+      const fallos = await sensores.sensoresEnAncho(page, { ancho: 320, tactil: 44 });
+      const desborde = fallos.filter((f) => f.sensor === 'desborde');
+      assert.equal(desborde.length, 1, sensores.informe(fallos));
+      assert.match(desborde[0].elemento, /selector/);
+      assert.equal(desborde[0].px, anchos.derecha - 320);
+      // La galería se desplaza a propósito dentro del main y no cuenta; a 1280 el selector cabe: verde.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      assert.deepEqual((await sensores.sensoresEnAncho(page, { ancho: 1280, tactil: 44 })).filter((x) => x.sensor === 'desborde'), []);
+    }, { viewport: { width: 320, height: 900 } });
+  });
+
   test(`AC-02 (${browserName}): el foco que queda en el cuerpo al cerrar falla y nombra el diálogo`, needsPlaywright, async () => {
     await withPage(browserName, async (page) => {
       await page.goto(url('dialogo-foco.html'));

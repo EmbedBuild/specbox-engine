@@ -13,27 +13,16 @@
  * Nunca bloquea ni escribe al agente: si no puede, se calla.
  */
 
-import { execFileSync } from 'node:child_process';
 import { parseToolName } from './lib/freeform-fragment.mjs';
 import { acIdsFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, writeMarker } from './lib/uc-state.mjs';
 import { readHookInput } from './lib/utils.mjs';
+import { projectRoot } from './lib/project-root.mjs';
 
 const { event, toolName, toolInput, cwd, payload } = readHookInput();
 const parsed = parseToolName(toolName);
 if (event !== 'PostToolUse' || !parsed) process.exit(0);
 
-const root = (() => {
-  try {
-    return (
-      execFileSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], {
-        encoding: 'utf-8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim() || cwd
-    );
-  } catch {
-    return cwd;
-  }
-})();
+const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 
 const response = payload.tool_response;
 try {

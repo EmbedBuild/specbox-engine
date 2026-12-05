@@ -217,5 +217,9 @@
   "Update the project hooks to SpecBox {0}?": "Update the project hooks to SpecBox {0}?",
   "You changed these hooks: tick the ones to replace with the new version": "You changed these hooks: tick the ones to replace with the new version",
   "The others stay as they are; their new version is saved next to them as .new": "The others stay as they are; their new version is saved next to them as .new",
-  "Could not update the project hooks ({0}).": "Could not update the project hooks ({0})."
+  "Could not update the project hooks ({0}).": "Could not update the project hooks ({0}).",
+  ".claude/settings.json: {0} hook paths will switch to the project path (your changes stay)": ".claude/settings.json: {0} hook paths will switch to the project path (your changes stay)",
+  ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)": ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)",
+  "{0} paths updated to the project path; your changes stay.": "{0} paths updated to the project path; your changes stay.",
+  "{0} registrations of /implement scripts removed.": "{0} registrations of /implement scripts removed."
 }

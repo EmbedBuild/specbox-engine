@@ -81,6 +81,8 @@ function inWorker(files, options) {
 const round1 = (x) => Math.round(x * 10) / 10;
 
 /** Junta lo contado por los hilos y calcula los cocientes de cada semana. */
+const emptyRow = () => ({ calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0, hook_not_found: 0, hook_missing_args: 0, hook_other: 0 });
+
 function merge(parts) {
   const weeks = {};
   const ucs = {};
@@ -88,8 +90,8 @@ function merge(parts) {
   for (const p of parts) {
     bytes += p.bytes;
     for (const [w, row] of Object.entries(p.weeks)) {
-      const acc = (weeks[w] ??= { calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0 });
-      for (const k of Object.keys(acc)) acc[k] += row[k];
+      const acc = (weeks[w] ??= emptyRow());
+      for (const k of Object.keys(acc)) acc[k] += row[k] ?? 0;
     }
     for (const [w, list] of Object.entries(p.ucs)) {
       const set = (ucs[w] ??= new Set());
@@ -99,7 +101,7 @@ function merge(parts) {
   const rows = Object.keys({ ...weeks, ...ucs })
     .sort()
     .map((week) => {
-      const r = weeks[week] ?? { calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0 };
+      const r = weeks[week] ?? emptyRow();
       const n = ucs[week]?.size ?? 0;
       return {
         week,
@@ -112,6 +114,9 @@ function merge(parts) {
         review_subagents: r.review_subagents,
         subagents_per_uc: n ? round1(r.subagents / n) : null,
         avg_context_main: r.calls_main ? Math.round(r.ctx_main / r.calls_main) : null,
+        hook_not_found: r.hook_not_found,
+        hook_missing_args: r.hook_missing_args,
+        hook_other: r.hook_other,
       };
     });
   return { rows, bytes };
@@ -151,8 +156,8 @@ function fmt(v, lang) {
 export function ritmoTable(res, lang = "es") {
   const es = lang === "es";
   const head = es
-    ? ["semana", "UC", "llamadas", "llamadas/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio"]
-    : ["week", "UCs", "calls", "calls/UC", "main", "subagents", "subag./UC", "review", "avg context"];
+    ? ["semana", "UC", "llamadas", "llamadas/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio", "hook perdido"]
+    : ["week", "UCs", "calls", "calls/UC", "main", "subagents", "subag./UC", "review", "avg context", "hook lost"];
   const body = res.weeks.map((w) => [
     w.week,
     fmt(w.ucs, lang),
@@ -163,6 +168,7 @@ export function ritmoTable(res, lang = "es") {
     fmt(w.subagents_per_uc, lang),
     fmt(w.review_subagents, lang),
     w.avg_context_main === null ? "—" : `${fmt(Math.round(w.avg_context_main / 1000), lang)}k`,
+    fmt((w.hook_not_found ?? 0) + (w.hook_missing_args ?? 0), lang),
   ]);
   const widths = head.map((h, i) => Math.max(h.length, ...body.map((r) => r[i].length)));
   const line = (r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ");
@@ -171,8 +177,8 @@ export function ritmoTable(res, lang = "es") {
     ? `${fmt(res.files, lang)} registros · ${gb.replace(".", ",")} GB · ${String(res.seconds).replace(".", ",")} s · leído en esta máquina, sin conexiones`
     : `${fmt(res.files, lang)} logs · ${gb} GB · ${res.seconds} s · read on this machine, no connections`;
   const note = es
-    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal."
-    : "UCs: closed or moved to review that week. Average context: the main session's.";
+    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal.\nHook perdido: hooks que no se encontraron (ruta relativa desde otra carpeta) o scripts de /implement registrados como hook; --json los da por separado."
+    : "UCs: closed or moved to review that week. Average context: the main session's.\nHook lost: hooks not found (relative path from another folder) or /implement scripts registered as hooks; --json splits them.";
   if (body.length === 0) return [es ? `Sin registros en ${res.dir}` : `No logs in ${res.dir}`, foot].join("\n");
   return [line(head), ...body.map(line), "", note, foot].join("\n");
 }

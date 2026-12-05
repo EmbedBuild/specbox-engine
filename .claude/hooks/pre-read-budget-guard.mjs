@@ -25,6 +25,7 @@
 import { statSync, existsSync } from 'fs';
 import { readStdin, readJsonFile } from './lib/utils.mjs';
 import { noteWith } from './lib/output.mjs';
+import { resolve } from 'path';
 
 const DEFAULT_CONFIG = {
   window_tokens: 1_000_000,
@@ -49,6 +50,7 @@ function main() {
   try {
     const parsed = JSON.parse(input);
     filePath = parsed.tool_input?.file_path || parsed.file_path || '';
+    if (filePath && parsed.cwd) filePath = resolve(parsed.cwd, filePath); // UC-14805: contra la carpeta de la sesión
   } catch {
     const m = input.match(/"file_path"\s*:\s*"([^"]*)"/);
     filePath = m ? m[1] : '';

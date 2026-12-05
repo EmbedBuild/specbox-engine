@@ -10,11 +10,15 @@
  */
 
 import { readHookInput, fileExists, fileAge, mkdir, appendLine } from './lib/utils.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 import { unlinkSync, writeFileSync } from 'fs';
+import { resolve } from 'path';
 
-const { toolInput } = readHookInput();
-const filePath = String(toolInput.file_path || '');
-if (!filePath) process.exit(0);
+const { toolInput, cwd } = readHookInput();
+if (!toolInput.file_path) process.exit(0);
+// UC-14805: la ruta, contra la carpeta de la sesión; el registro, en la del proyecto.
+const filePath = resolve(cwd, String(toolInput.file_path));
+enterProjectRoot(cwd);
 
 mkdir('.quality');
 const TRACKER_FILE = '.quality/read_tracker.jsonl';

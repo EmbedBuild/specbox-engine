@@ -31,6 +31,7 @@ import { existsSync, readFileSync } from 'fs';
 import { spawnSync } from 'child_process';
 import { appendLine, readJsonFile } from './lib/utils.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 const TELEMETRY_PATH = '.quality/discovery_gate_events.jsonl';
 
@@ -169,6 +170,7 @@ if (gateMode === 'off') {
 }
 
 const input = readHookInput();
+enterProjectRoot(input?.cwd); // UC-14805: discovery y ajustes del proyecto, también desde otra carpeta
 const skill = invokedSkill(input);
 if (skill !== null && !PRD_SKILLS.has(skill)) {
   process.exit(0); // another skill: the discovery gate is only about /prd

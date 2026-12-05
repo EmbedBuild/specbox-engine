@@ -6,7 +6,7 @@ que haga lo que promete. Todo lo marcado como comprobado se probó en sesiones r
 
 ## Cómo se actualizan en un proyecto
 
-Un proyecto ejecuta su copia de los hooks (`node .claude/hooks/<hook>.mjs`). El paquete `specbox` de
+Un proyecto ejecuta su copia de los hooks (`node "$CLAUDE_PROJECT_DIR/.claude/hooks/<hook>.mjs"`). El paquete `specbox` de
 npm, y la extensión, que lo lleva dentro, traen los hooks publicados con la huella sha256 de cada
 fichero (`hooks-manifest.json`) y las huellas de todas las versiones publicadas desde la 6.20.0
 (`hooks-history.json`). El proyecto guarda en `.claude/hooks/.specbox-hooks.json` qué versión instaló
@@ -22,8 +22,20 @@ fichero (`hooks-manifest.json`) y las huellas de todas las versiones publicadas 
 | falta | no está en el proyecto | lo instala |
 | ya no se publica | lo instaló una versión anterior | lo lista y no lo borra |
 
-En `.claude/settings.json` solo añade los registros de la plantilla que no estén (en el grupo con el
-mismo `matcher`, o en uno nuevo) y deja una copia en `.claude/settings.json.bak`. Pruebas:
+En `.claude/settings.json` añade los registros de la plantilla que no estén (en el grupo con el mismo
+`matcher`, o en uno nuevo) y deja una copia en `.claude/settings.json.bak`. Desde la 6.53.0 (UC-14805)
+también **reescribe en su sitio** cada registro de un hook de SpecBox con la ruta relativa antigua
+(`node .claude/hooks/<hook>.mjs`): cambia solo la ruta, y `matcher`, `if`, `timeout` y los argumentos
+añadidos siguen como estaban. Un hook es el mismo registro con la ruta antigua o la nueva, así que no
+se duplica. Quita los registros de `implement-checkpoint.mjs` e `implement-healing.mjs`: son scripts
+que /implement llama con argumentos y, como hook, fallaban en cada orden. La extensión dice «N rutas
+actualizadas».
+
+`npx specbox hooks status --global` lista los registros de hooks de SpecBox de `~/.claude/settings.json`
+(los copiaba una instalación anterior: se ejecutaban en todos los proyectos y fallaban fuera de la
+raíz) y `npx specbox hooks update --global` los quita, con una copia fechada antes
+(`settings.json.specbox-<fecha>.bak`). Lo demás de ese fichero, también otros hooks, sigue igual.
+`install.sh` y la extensión ya no copian registros a ese fichero. Pruebas:
 `packages/specbox-cli/test/hooks.test.mjs`. El empaquetado (`packages/specbox-cli/scripts/pack-hooks.mjs`)
 lo ejecutan `npm pack` (prepack) y la extensión al copiar la CLI.
 
@@ -36,10 +48,22 @@ los proyectos. Los dos registran lo mismo; lo comprueba `tests/hooks/settings-te
 {
   "matcher": "Bash",
   "hooks": [
-    { "type": "command", "if": "Bash(*git commit*)", "command": "node .claude/hooks/commit-spec-guard.mjs", "timeout": 10 }
+    { "type": "command", "if": "Bash(*git commit*)", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/commit-spec-guard.mjs\"", "timeout": 10 }
   ]
 }
 ```
+
+**La ruta, siempre con `$CLAUDE_PROJECT_DIR`** (UC-14805). Claude Code lanza cada hook con la carpeta
+actual de la sesión, que cambia con cada `cd`: con `node .claude/hooks/…` un `cd` a una subcarpeta
+dejaba todos los hooks en «Cannot find module» y la orden seguía sin comprobar (un push forzado
+pasaba). Dentro del hook, `lib/project-root.mjs` dice dónde está el estado (`.quality/`, ajustes):
+`enterProjectRoot(cwd)` se cambia a la carpeta del proyecto, y `relativeToRoot(raíz, ruta, cwd)`
+relativiza una ruta de la entrada (relativa a la carpeta de la sesión). Un satélite anidado en el
+proyecto conserva su raíz. Lo que juzga una orden de git o un fichero sigue mirando el repositorio
+sobre el que actúa (`gitDirForCommand`, `git -C <carpeta del fichero>`).
+`tests/hooks/hooks-desde-subcarpeta.test.mjs` ejecuta cada registro como Claude Code desde una
+subcarpeta y desde otra carpeta, y `specbox ritmo` cuenta por semana los hooks que no se encontraron
+(columna «hook perdido»; `--json` separa no encontrados y sin argumentos).
 
 - `matcher` elige la herramienta (`Bash`, `Write`, `Edit`, `mcp__SpecBox-MCP__(move_uc|complete_uc)`…).
 - `if` (opcional) filtra cuándo corre ese hook dentro de esa herramienta. Es **una** regla de permisos.

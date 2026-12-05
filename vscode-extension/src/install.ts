@@ -5,9 +5,9 @@ import * as os from 'os';
 import * as cp from 'child_process';
 import {
 	CLAUDE_SKILLS_DIR, CLAUDE_HOOKS_DIR, CLAUDE_HOOKS_LIB_DIR,
-	CLAUDE_COMMANDS_DIR, CLAUDE_SETTINGS, KNOWN_SKILLS
+	CLAUDE_COMMANDS_DIR, KNOWN_SKILLS
 } from './constants';
-import { ensureDir, symlinkOrCopy, copyFile, readJson, writeJson } from './util';
+import { ensureDir, symlinkOrCopy, copyFile } from './util';
 import { HealthChecker, isReadableFile, specboxSkillsState } from './health';
 
 import { markDone } from './design';
@@ -399,9 +399,10 @@ export class InstallManager {
 			progress.report({ message: vscode.l10n.t('Installing commands...'), increment: 40 });
 			this.installCommands(enginePath);
 
-			// 4. Settings
-			progress.report({ message: vscode.l10n.t('Configuring settings...'), increment: 60 });
-			this.installSettings(enginePath);
+			// 4. Settings: nothing global since 6.53.0 (UC-14805). The engine's hook registrations use
+			// the project path ($CLAUDE_PROJECT_DIR); copied to ~/.claude/settings.json they ran in every
+			// project and failed outside SpecBox ones. Each project registers its own hooks
+			// («SpecBox: Update project hooks»); `specbox hooks update --global` removes old copies.
 
 			// 5. Health check
 			progress.report({ message: vscode.l10n.t('Verifying installation...'), increment: 80 });
@@ -605,67 +606,5 @@ export class InstallManager {
 			const dest = path.join(CLAUDE_COMMANDS_DIR, file);
 			symlinkOrCopy(src, dest, 'file');
 		}
-	}
-
-	private installSettings(enginePath: string): void {
-		if (fs.existsSync(CLAUDE_SETTINGS)) {
-			// Merge: read existing, merge hooks from engine settings
-			const existing = readJson<Record<string, unknown>>(CLAUDE_SETTINGS) ?? {};
-			const engine = readJson<Record<string, unknown>>(path.join(enginePath, '.claude', 'settings.json'));
-			if (engine) {
-				// Merge hooks arrays (engine hooks take priority)
-				const merged = this.mergeSettings(existing, engine);
-				writeJson(CLAUDE_SETTINGS, merged);
-			}
-		} else {
-			copyFile(
-				path.join(enginePath, '.claude', 'settings.json'),
-				CLAUDE_SETTINGS
-			);
-		}
-	}
-
-	private mergeSettings(
-		existing: Record<string, unknown>,
-		engine: Record<string, unknown>
-	): Record<string, unknown> {
-		const result = { ...existing };
-
-		// Merge all engine keys that don't exist in user settings (additive only)
-		for (const key of Object.keys(engine)) {
-			if (['PreToolUse', 'PostToolUse', 'Stop'].includes(key)) {
-				continue; // handled below
-			}
-			if (!(key in result)) {
-				result[key] = engine[key];
-			}
-		}
-
-		// Merge hook arrays by event type (deduplicate by matcher+command)
-		for (const event of ['PreToolUse', 'PostToolUse', 'Stop']) {
-			const rawEngineHooks = (engine as Record<string, unknown>)[event];
-			if (!Array.isArray(rawEngineHooks)) { continue; }
-
-			const rawExisting = (result as Record<string, unknown>)[event];
-			const existingHooks: Array<Record<string, unknown>> = Array.isArray(rawExisting) ? rawExisting : [];
-			const existingKeys = new Set(
-				existingHooks
-					.filter(h => typeof h.matcher === 'string' && typeof h.command === 'string')
-					.map(h => `${h.matcher}::${h.command}`)
-			);
-
-			for (const hook of rawEngineHooks) {
-				if (typeof hook !== 'object' || hook === null) { continue; }
-				const h = hook as Record<string, unknown>;
-				if (typeof h.matcher !== 'string' || typeof h.command !== 'string') { continue; }
-				const hookKey = `${h.matcher}::${h.command}`;
-				if (!existingKeys.has(hookKey)) {
-					existingHooks.push(h);
-				}
-			}
-			(result as Record<string, unknown>)[event] = existingHooks;
-		}
-
-		return result;
 	}
 }

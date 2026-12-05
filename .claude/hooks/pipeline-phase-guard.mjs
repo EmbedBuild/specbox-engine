@@ -24,9 +24,12 @@
 import { readHookInput, fileExists, readJsonFile } from './lib/utils.mjs';
 import { blockWith } from './lib/output.mjs';
 import { getActiveUC } from './lib/config.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 // Claude Code sends the path in tool_input (US-93/UC-9302: it was read from the top level).
-const filePath = String(readHookInput().toolInput.file_path || '');
+const { toolInput, cwd } = readHookInput();
+const filePath = String(toolInput.file_path || '');
+enterProjectRoot(cwd); // UC-14805: .quality/ del proyecto, también desde otra carpeta
 
 if (!filePath) {
   process.exit(0);

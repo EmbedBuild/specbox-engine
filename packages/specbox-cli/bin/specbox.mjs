@@ -7,7 +7,8 @@
  *   specbox status   con qué cuenta y dispositivo, caducidad, si sigue valiendo
  *   specbox logout   desconecta el dispositivo y borra la credencial local
  *   specbox hooks [status|update]   los hooks del proyecto frente a los publicados;
- *                    update no pisa los retocados (UC-11201)
+ *                    update no pisa los retocados (UC-11201); --global quita los registros
+ *                    de SpecBox de ~/.claude/settings.json, con copia (UC-14805)
  *   specbox drift    la puerta de desviación del CI local (UC-12602): cada fichero de la
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
@@ -23,7 +24,7 @@ import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } 
 import { CLIENT, HOW_TO_CONNECT_URL, accountFor, resolveConfig, specboxHome } from "../lib/config.mjs";
 import { deviceId, hostLabel } from "../lib/device.mjs";
 import { runDrift } from "../lib/drift.mjs";
-import { hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
+import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
 import { LoginError, deviceLogin } from "../lib/login.mjs";
@@ -46,6 +47,7 @@ export function parseArgs(argv) {
     else if (arg === "--base") opts.base = argv[(i += 1)];
     else if (arg === "--summary") opts.summary = argv[(i += 1)];
     else if (arg === "--json") opts.json = true;
+    else if (arg === "--global") opts.global = true;
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
     else if (arg === "--workers") opts.workers = Number(argv[(i += 1)]);
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
@@ -218,6 +220,15 @@ export async function run(argv, deps = {}) {
       if (!packaged) {
         printErr(t.hooksNotPackaged);
         return 1;
+      }
+      if (opts.global) {
+        // UC-14805: los hooks se registran en cada proyecto; el fichero global no debe llevarlos.
+        const settingsPath = globalSettingsPath(env);
+        const found = globalStatus({ settingsPath, packaged });
+        print(t.hooksGlobalStatus(found));
+        if (action === "status" || !found.specbox.length) return 0;
+        print(t.hooksGlobalCleaned(cleanGlobal({ settingsPath, packaged })));
+        return 0;
       }
       const projectRoot = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
       const status = hooksStatus({ projectRoot, packaged });

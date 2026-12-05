@@ -11,12 +11,25 @@
  *   semana ISO;
  * - **subagente**: una llamada a `Agent` (o `Task`); de revisión, si lo dice `isReviewSubagent`;
  * - **contexto**: input + escritura de caché + lectura de caché, de la sesión principal.
+ * - **error de hook** (UC-14805): un `hook_non_blocking_error` que Claude Code apunta cuando un hook
+ *   sale con error: «no encontrado» si node no encontró el fichero (una ruta relativa desde otra
+ *   carpeta), «sin argumentos» si es un script de /implement registrado como hook (sale sin texto).
  */
 import { closeSync, openSync, readSync } from "node:fs";
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { SUBAGENT_TOOLS, isReviewSubagent } from "./subagentes.mjs";
 
 const NEEDLE = Buffer.from('"type":"assistant"');
+const HOOK_NEEDLE = Buffer.from('"hook_non_blocking_error"');
+const NOT_HOOKS = /(^|[\/"\s])implement-(checkpoint|healing)\.mjs/;
+
+/** La clase de un error de hook apuntado en el registro: «not_found», «missing_args» u «other». */
+export function hookErrorKind(attachment) {
+  const stderr = String(attachment?.stderr ?? "");
+  if (/Cannot find module|MODULE_NOT_FOUND/.test(stderr)) return "not_found";
+  if (NOT_HOOKS.test(String(attachment?.command ?? ""))) return "missing_args";
+  return "other";
+}
 /** Líneas más largas se saltan, como en la medida de referencia (son volcados, no respuestas). */
 const MAX_LINE = 3_000_000;
 const CHUNK = 8 * 1024 * 1024;
@@ -36,10 +49,10 @@ export function weekOf(ts) {
 }
 
 function emptyWeek() {
-  return { calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0 };
+  return { calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0, hook_not_found: 0, hook_missing_args: 0, hook_other: 0 };
 }
 
-/** Recorre un fichero por trozos y llama a `onLine` solo con las líneas de respuesta del asistente. */
+/** Recorre un fichero por trozos y llama a `onLine` solo con las respuestas del asistente y los errores de hook. */
 function forEachAssistantLine(path, onLine) {
   let fd;
   try {
@@ -52,7 +65,7 @@ function forEachAssistantLine(path, onLine) {
   let carryLen = 0;
   let bytes = 0;
   const handle = (line) => {
-    if (line.length === 0 || line.indexOf(NEEDLE) === -1) return;
+    if (line.length === 0 || (line.indexOf(NEEDLE) === -1 && line.indexOf(HOOK_NEEDLE) === -1)) return;
     if (line.length > MAX_LINE * 4) return;
     const text = line.toString("utf8");
     if (text.length > MAX_LINE) return;
@@ -115,11 +128,16 @@ export function scanFiles(files, { since = null, until = null } = {}) {
       } catch {
         return;
       }
-      if (d?.type !== "assistant") return;
+      const hookError = d?.type === "attachment" && d.attachment?.type === "hook_non_blocking_error";
+      if (d?.type !== "assistant" && !hookError) return;
       const ts = d.timestamp;
       if (typeof ts !== "string" || !inRange(ts)) return;
       const w = weekOf(ts);
       if (!w) return;
+      if (hookError) {
+        (weeks[w] ??= emptyWeek())[`hook_${hookErrorKind(d.attachment)}`] += 1;
+        return;
+      }
       const m = d.message ?? {};
       const row = (weeks[w] ??= emptyWeek());
       const u = m.usage;

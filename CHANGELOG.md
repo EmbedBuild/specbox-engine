@@ -36,6 +36,20 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
     agente ya no cuentan; una persona que devuelve la UC la detiene.
   - `design-review-gate`, en «block», solo para con un «Block» medido.
 
+### Fixed
+
+- **Los hooks se ejecutan desde cualquier carpeta** (UC-14805).
+  - Claude Code lanza cada hook con la carpeta actual de la sesión. Con `node .claude/hooks/x.mjs`, un
+    `cd` a una subcarpeta dejaba cada hook en «Cannot find module» y la orden seguía sin comprobar: un
+    push forzado pasaba. En una sesión del 2026-12-05 hubo 545 errores de hook, casi todos así.
+  - Los registros llevan ahora la ruta del proyecto: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/x.mjs"`.
+  - El estado (`.quality/`, ajustes) se lee y se escribe en la carpeta del proyecto aunque la sesión
+    esté en otra (`lib/project-root.mjs`). Un satélite anidado conserva su raíz.
+  - `specbox ritmo` cuenta por semana los hooks que no se encontraron y los scripts de /implement
+    registrados como hook (columna «hook perdido»).
+  - `install.sh` y la extensión ya no copian los registros del engine a `~/.claude/settings.json`: allí
+    se ejecutaban en todos los proyectos.
+
 ### Para los proyectos que ya existían
 
 - `human_acceptance` sustituye a `independent_review` y empieza en «warn». Un tablero que guardó
@@ -47,6 +61,15 @@ Borrador de la 6.53.0 «Tijera» (EP-23, tanda 1). La release le pone su versió
   antes, ya no decide la fusión y la respuesta lo dice.
 - Un `.verify.md` antiguo con «sin veredicto» ya no para el paso a revisión.
 - Las definiciones de `agents/` siguen: `/audit` y `/acceptance-check` las usan.
+- **Hooks: rutas nuevas sin perder tus retoques.** `npx specbox@latest hooks update` (o «SpecBox:
+  Update Project Hooks») reescribe en su sitio cada registro de SpecBox con la ruta relativa: cambia
+  solo la ruta y deja igual matcher, condición, tope y argumentos, sin duplicar nada. También quita
+  los registros de `implement-checkpoint.mjs` e `implement-healing.mjs`, que fallaban en cada orden
+  por falta de argumentos. Deja copia en `.claude/settings.json.bak`.
+- **El fichero global.** Si una instalación anterior copió los hooks a `~/.claude/settings.json`,
+  `npx specbox@latest hooks status --global` los lista y `hooks update --global` los quita con una
+  copia fechada antes. Lo demás de ese fichero, también otros hooks, sigue igual. Después, `hooks
+  update` en cada proyecto.
 
 ## [6.52.0] - 2026-12-02 — "Lupa"
 

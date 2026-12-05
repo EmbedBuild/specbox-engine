@@ -16,12 +16,16 @@
 
 import { readHookInput, fileExists, appendLine, mkdir } from './lib/utils.mjs';
 import { blockWith } from './lib/output.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 import { readFileSync, realpathSync } from 'fs';
 import { resolve } from 'path';
 
-const { toolInput } = readHookInput();
-const filePath = String(toolInput.file_path || '');
-if (!filePath) process.exit(0);
+const { toolInput, cwd } = readHookInput();
+if (!toolInput.file_path) process.exit(0);
+// UC-14805: la ruta, contra la carpeta de la sesión; el registro de lecturas, en la del proyecto
+// (read-tracker escribe en el mismo sitio desde cualquier carpeta).
+const filePath = resolve(cwd, String(toolInput.file_path));
+enterProjectRoot(cwd);
 
 const TRACKER_FILE = '.quality/read_tracker.jsonl';
 
@@ -65,10 +69,10 @@ try {
   block(filePath, false);
 }
 
-// The same file, whatever the spelling: resolved against the cwd and through symlinks (on macOS
-// /tmp is /private/tmp). No more matching by basename: any README.md read anywhere counted.
+// The same file, whatever the spelling: resolved against the session's folder and through symlinks
+// (on macOS /tmp is /private/tmp). No more matching by basename: any README.md read anywhere counted.
 const canonical = (p) => {
-  const abs = resolve(process.cwd(), p);
+  const abs = resolve(cwd, p);
   try { return realpathSync(abs); } catch { return abs; }
 };
 const target = canonical(filePath);

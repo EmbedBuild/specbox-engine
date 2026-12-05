@@ -29,8 +29,9 @@
 
 import { readStdin, fileExists, findFiles } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
+import { projectRoot, relativeToRoot } from './lib/project-root.mjs';
 import { readFileSync } from 'fs';
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'path';
+import { basename, extname, join, relative, resolve, sep } from 'path';
 
 let payload = {};
 try {
@@ -43,9 +44,10 @@ const toolInput = payload.tool_input ?? payload.toolInput ?? {};
 const filePath = toolInput.file_path || payload.file_path || '';
 if (!filePath) process.exit(0);
 
-const root = resolve(payload.cwd || process.cwd());
-const rel = (isAbsolute(filePath) ? relative(root, filePath) : filePath).split(sep).join('/');
-if (!rel || rel.startsWith('../')) process.exit(0);
+const root = projectRoot({ cwd: payload.cwd || process.cwd() }); // UC-14805: la del proyecto, no la de la sesión
+const sessionDir = resolve(payload.cwd || process.cwd());
+const rel = relativeToRoot(root, filePath, sessionDir);
+if (!rel) process.exit(0);
 
 /** The feature a UI page belongs to, or '' when the file is not a page. */
 function pageFeature(path) {

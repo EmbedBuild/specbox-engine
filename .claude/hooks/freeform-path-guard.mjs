@@ -33,6 +33,7 @@
 import { isAbsolute } from 'path';
 import { resolveFreeformPath, isRemoteMcp } from './lib/freeform-path.mjs';
 import { readStdin, appendLine, now } from './lib/utils.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 const WATCHED_TOOLS = new Set([
   'mcp__SpecBox-MCP__set_auth_token',
@@ -87,6 +88,7 @@ const rawRoot = (toolInput?.[argName] || '').toString().trim();
 // UC-11101: remote is read from how Claude Code reaches SpecBox-MCP (http entry or
 // mcp-remote bridge), not only from the env var that the VSCode extension writes.
 const remote = isRemoteMcp({ cwd: payload?.cwd || process.cwd() });
+enterProjectRoot(payload?.cwd); // UC-14805: el registro de reescrituras, en el proyecto
 if (toolName === 'mcp__SpecBox-MCP__set_auth_token' && remote) {
   const { [argName]: droppedRoot, ...updatedInput } = toolInput;
   try {

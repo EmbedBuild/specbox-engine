@@ -17,32 +17,32 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/quality-first-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/quality-first-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/healing-budget-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/healing-budget-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/pipeline-phase-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pipeline-phase-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/file-ownership-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/file-ownership-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/stripe-safety-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stripe-safety-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/contract-first-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/contract-first-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -52,32 +52,32 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/quality-first-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/quality-first-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/healing-budget-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/healing-budget-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/pipeline-phase-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pipeline-phase-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/file-ownership-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/file-ownership-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/stripe-safety-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stripe-safety-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/contract-first-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/contract-first-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/context-budget-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-budget-guard.mjs\"",
             "timeout": 3
           }
         ]
@@ -98,91 +98,91 @@
           {
             "type": "command",
             "if": "Bash(*--no-verify*)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*push*--force*)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*push*-f *)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*reset --hard*)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*push* -f)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*push* +*)",
-            "command": "node .claude/hooks/no-bypass-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/commit-spec-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/commit-spec-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/impact-radius-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/impact-radius-guard.mjs\"",
             "timeout": 15
           },
           {
             "type": "command",
             "if": "Bash(*gh pr merge*)",
-            "command": "node .claude/hooks/prd-sync-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/prd-sync-guard.mjs\"",
             "timeout": 20
           },
           {
             "type": "command",
             "if": "Bash(*gh pr merge*)",
-            "command": "node .claude/hooks/merge-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge-guard.mjs\"",
             "timeout": 20
           },
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/pre-commit-lint.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-commit-lint.mjs\"",
             "timeout": 60
           },
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/e2e-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/e2e-gate.mjs\"",
             "timeout": 15
           },
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/app-docs-sync-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/app-docs-sync-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
             "if": "Bash(*gh pr create*)",
-            "command": "node .claude/hooks/design-system-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-system-gate.mjs\"",
             "timeout": 20
           },
           {
             "type": "command",
             "if": "Bash(*gh pr create*)",
-            "command": "node .claude/hooks/design-review-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-review-gate.mjs\"",
             "timeout": 20
           }
         ]
@@ -192,7 +192,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/agent-identity.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-identity.mjs\"",
             "timeout": 5
           }
         ]
@@ -202,7 +202,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/uc-usage.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-usage.mjs\"",
             "timeout": 5
           }
         ]
@@ -212,12 +212,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/design-system-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-system-gate.mjs\"",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/design-review-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-review-gate.mjs\"",
             "timeout": 20
           }
         ]
@@ -227,7 +227,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/pre-read-budget-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-read-budget-guard.mjs\"",
             "timeout": 3
           }
         ]
@@ -237,7 +237,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/freeform-path-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/freeform-path-guard.mjs\"",
             "timeout": 3
           }
         ]
@@ -247,12 +247,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/freeform-fragment.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/freeform-fragment.mjs\"",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/app-docs-fragment.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/app-docs-fragment.mjs\"",
             "timeout": 5
           }
         ]
@@ -262,7 +262,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/pre-prd-discovery-check.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-prd-discovery-check.mjs\"",
             "timeout": 8
           }
         ]
@@ -274,17 +274,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/freeform-fragment.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/freeform-fragment.mjs\"",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/uc-state-marker.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-state-marker.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/app-docs-fragment.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/app-docs-fragment.mjs\"",
             "timeout": 5
           }
         ]
@@ -294,7 +294,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/read-tracker.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/read-tracker.mjs\"",
             "timeout": 3
           }
         ]
@@ -305,13 +305,13 @@
           {
             "type": "command",
             "if": "Bash(*git commit*)",
-            "command": "node .claude/hooks/checkpoint-freshness-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/checkpoint-freshness-guard.mjs\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(*git push*)",
-            "command": "node .claude/hooks/uc-lifecycle-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-lifecycle-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -322,18 +322,18 @@
           {
             "type": "command",
             "if": "Write(src/**)",
-            "command": "node .claude/hooks/spec-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
             "if": "Write(lib/**)",
-            "command": "node .claude/hooks/spec-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/design-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-gate.mjs\"",
             "timeout": 10
           }
         ]
@@ -344,18 +344,18 @@
           {
             "type": "command",
             "if": "Edit(src/**)",
-            "command": "node .claude/hooks/spec-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
             "if": "Edit(lib/**)",
-            "command": "node .claude/hooks/spec-guard.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-guard.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/design-gate.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-gate.mjs\"",
             "timeout": 10
           }
         ]
@@ -365,7 +365,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-heartbeat.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-heartbeat.mjs\"",
             "timeout": 3
           }
         ]
@@ -376,12 +376,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/on-session-end.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-session-end.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node .claude/hooks/uc-usage.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-usage.mjs\"",
             "timeout": 5
           }
         ]
@@ -392,7 +392,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/uc-usage.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-usage.mjs\"",
             "timeout": 5
           }
         ]
@@ -403,7 +403,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-start.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.mjs\"",
             "timeout": 5
           }
         ]
@@ -412,7 +412,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-heartbeat.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-heartbeat.mjs\"",
             "timeout": 3
           }
         ]
@@ -423,7 +423,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-heartbeat.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-heartbeat.mjs\"",
             "timeout": 3
           }
         ]
@@ -434,7 +434,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-heartbeat.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-heartbeat.mjs\"",
             "timeout": 3
           }
         ]
@@ -445,7 +445,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/session-heartbeat.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-heartbeat.mjs\"",
             "timeout": 3
           }
         ]

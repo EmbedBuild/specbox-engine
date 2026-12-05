@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { getProjectConfig } from './lib/config.mjs';
 import { latido, tocaEnviar } from './lib/heartbeat.mjs';
 import { fileAge, git, mkdir, readHookInput, readJsonFile } from './lib/utils.mjs';
+import { enterProjectRoot } from './lib/project-root.mjs';
 
 const ESTADO = '.quality/heartbeat_state.json';
 /** Lo que el latido deja en el repo y nunca va a git (como read-tracker). */
@@ -72,7 +73,8 @@ function ramaActual() {
 
 try {
   if (process.env.SPECBOX_HEARTBEAT === 'off') process.exit(0);
-  const { event, payload } = readHookInput();
+  const { event, payload, cwd } = readHookInput();
+  enterProjectRoot(cwd); // UC-14805: el estado y la raíz que se envía, los del proyecto
   const { boardId, backendType } = getProjectConfig();
   if (backendType !== 'native' || !boardId) process.exit(0);
 

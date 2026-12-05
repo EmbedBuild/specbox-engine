@@ -55,6 +55,7 @@ import {
   writeAtomic,
 } from './lib/freeform-fragment.mjs';
 import { readHookInput } from './lib/utils.mjs';
+import { projectRoot } from './lib/project-root.mjs';
 import { IDENTITY_TOOLS, identityFields } from './lib/agent-identity.mjs';
 
 /**
@@ -75,16 +76,7 @@ const parsed = parseToolName(toolName);
 const isPolicyTool = !!parsed && POLICY_TOOLS.has(parsed.tool);
 if (!parsed || !(CONTENT_TOOLS.has(parsed.tool) || isPolicyTool) || !payload.tool_use_id) process.exit(0);
 
-const root = (() => {
-  try {
-    return execFileSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], {
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim() || cwd;
-  } catch {
-    return cwd;
-  }
-})();
+const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 const settings = readJson(join(root, '.claude', 'settings.local.json'))?.specbox ?? {};
 if (settings.backend_type !== 'freeform' || !isRemoteMcp({ cwd: root })) process.exit(0);
 

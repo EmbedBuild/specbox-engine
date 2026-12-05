@@ -33,6 +33,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseToolName, pendingPath, withoutFields } from './lib/freeform-fragment.mjs';
 import { readHookInput } from './lib/utils.mjs';
+import { projectRoot } from './lib/project-root.mjs';
 import { render, replaceZone, rowsFromItems } from './lib/roadmap.mjs';
 import {
   completeStoriesFromItems,
@@ -78,7 +79,7 @@ const readJson = (path) => {
   }
 };
 
-const root = git(cwd, ['rev-parse', '--show-toplevel']) || cwd;
+const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 const settings = readJson(join(root, '.claude', 'settings.local.json')) || {};
 const projectConfig = readJson(join(root, '.claude', 'project-config.json')) || {};
 const backendType = projectConfig.backend_type || settings.backend_type || settings.specbox?.backend_type || '';

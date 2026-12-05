@@ -217,5 +217,9 @@
   "Update the project hooks to SpecBox {0}?": "¿Actualizar los hooks del proyecto a SpecBox {0}?",
   "You changed these hooks: tick the ones to replace with the new version": "Estos hooks los cambiaste tú: marca los que quieras sustituir por la versión nueva",
   "The others stay as they are; their new version is saved next to them as .new": "Los demás se quedan como están; su versión nueva se guarda al lado como .new",
-  "Could not update the project hooks ({0}).": "No se pudieron actualizar los hooks del proyecto ({0})."
+  "Could not update the project hooks ({0}).": "No se pudieron actualizar los hooks del proyecto ({0}).",
+  ".claude/settings.json: {0} hook paths will switch to the project path (your changes stay)": ".claude/settings.json: {0} rutas de hooks pasan a la del proyecto (tus retoques siguen)",
+  ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)": ".claude/settings.json: se quitan {0} registros de scripts de /implement (no son hooks)",
+  "{0} paths updated to the project path; your changes stay.": "{0} rutas actualizadas a la del proyecto; tus retoques siguen.",
+  "{0} registrations of /implement scripts removed.": "{0} registros de scripts de /implement quitados."
 }

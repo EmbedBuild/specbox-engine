@@ -14,7 +14,9 @@
  *   elemento que corta el borde de la ventana cuenta aunque el documento no se desplace (un `html`
  *   con `overflow-x: hidden`, una barra fija más ancha que la ventana). No cuenta lo que vive dentro
  *   de un contenedor que lo recorta o lo desplaza (un carrusel), ni lo transparente, ni lo que está
- *   entero fuera de la ventana sin hacer que se desplace (un menú lateral escondido).
+ *   entero fuera de la ventana sin hacer que se desplace (un menú lateral escondido). El contenedor
+ *   que hace de página (el `main`, o el que lo contiene) no es un carrusel: lo que se sale de él es
+ *   la página que se sale, aunque el documento no se mueva (UC-14806).
  * - `masAncho`: el elemento que más se sale (a igual borde, el más interior), con su ancho.
  * - `sobresalen`: los 15 primeros, en orden del documento, que pasan de la ventana (como antes).
  * - `cortados`: texto propio escondido por overflow oculto, puntos suspensivos o line-clamp (UC-13401).
@@ -56,10 +58,12 @@ export function measure(vw) {
     return e.clientWidth > 0 && (cutX || cutY);
   }).slice(0, 15).map((e) => ({ selector: sel(e), texto: own(e).slice(0, 40) }));
 
-  // Desborde de la página entera (UC-14801).
+  // Desborde de la página entera (UC-14801). Una aplicación con barra lateral suele desplazar su
+  // contenido en el `main` y no en el documento: ese contenedor es la página, no un carrusel (UC-14806).
+  const pagina = (n) => n.matches('main, [role=main]') || n.querySelector('main, [role=main]') !== null;
   const contained = (e) => {
     for (let n = e.parentElement; n && n !== body && n !== de; n = n.parentElement) {
-      if (getComputedStyle(n).overflowX !== 'visible' && n.getBoundingClientRect().right <= vw + 1) return true;
+      if (getComputedStyle(n).overflowX !== 'visible' && n.getBoundingClientRect().right <= vw + 1 && !pagina(n)) return true;
     }
     return false;
   };

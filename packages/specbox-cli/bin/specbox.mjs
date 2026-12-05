@@ -10,6 +10,8 @@
  *                    update no pisa los retocados (UC-11201)
  *   specbox drift    la puerta de desviación del CI local (UC-12602): cada fichero de la
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
+ *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
+ *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red
  *
  * Todo se puede inyectar (`run`) para las pruebas.
  */
@@ -26,12 +28,14 @@ import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
 import { LoginError, deviceLogin } from "../lib/login.mjs";
 import { messages, pickLang } from "../lib/messages.mjs";
+import { runRitmo } from "../lib/ritmo.mjs";
 import { createStore } from "../lib/store.mjs";
 
 export function parseArgs(argv) {
   const opts = {
     command: null, server: null, cloud: null, browser: true, args: [], project: null, overwrite: [],
     base: null, json: false, summary: null,
+    dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -42,6 +46,12 @@ export function parseArgs(argv) {
     else if (arg === "--base") opts.base = argv[(i += 1)];
     else if (arg === "--summary") opts.summary = argv[(i += 1)];
     else if (arg === "--json") opts.json = true;
+    else if (arg === "--dir") opts.dir = argv[(i += 1)];
+    else if (arg === "--workers") opts.workers = Number(argv[(i += 1)]);
+    else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
+    else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
+    else if (arg === "--hasta" || arg === "--until") opts.until = argv[(i += 1)];
+    else if (arg === "--proyecto" || arg === "--project-name") opts.projectName = argv[(i += 1)];
     else if (arg === "--overwrite") opts.overwrite.push(...String(argv[(i += 1)] ?? "").split(",").filter(Boolean));
     else if (arg === "--version" || arg === "-v") opts.command = "version";
     else if (arg === "--help" || arg === "-h") opts.command = "help";
@@ -224,6 +234,16 @@ export async function run(argv, deps = {}) {
       return runDrift(
         { root, base: opts.base, json: opts.json, summaryFile: opts.summary, mcpUrl: config.mcpUrl },
         { print, env, fetchImpl, headersFor },
+      );
+    }
+    case "ritmo": {
+      // UC-15001: solo lee los registros de esta máquina; no abre conexiones.
+      return runRitmo(
+        {
+          dir: opts.dir, workers: opts.workers ?? undefined, weeks: opts.weeks, since: opts.since,
+          until: opts.until, project: opts.projectName, json: opts.json, env, lang: pickLang(env),
+        },
+        { print, printErr },
       );
     }
     case "help":

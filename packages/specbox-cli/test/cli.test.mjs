@@ -65,8 +65,17 @@ test("parseArgs entiende la orden y las opciones", () => {
     base: null,
     json: false,
     summary: null,
+    dir: null,
+    workers: null,
+    weeks: null,
+    since: null,
+    until: null,
+    projectName: null,
   });
   assert.equal(parseArgs(["--version"]).command, "version");
+  // UC-15001: ritmo con sus filtros.
+  const ritmo = parseArgs(["ritmo", "--semanas", "4", "--hasta", "2026-12-05", "--proyecto", "manager", "--workers", "0"]);
+  assert.deepEqual([ritmo.command, ritmo.weeks, ritmo.until, ritmo.projectName, ritmo.workers], ["ritmo", 4, "2026-12-05", "manager", 0]);
   // UC-12602: drift con su base, su resumen y --json.
   const drift = parseArgs(["drift", "--base", "origin/dev", "--summary", "/tmp/r", "--json"]);
   assert.deepEqual([drift.command, drift.base, drift.summary, drift.json], ["drift", "origin/dev", "/tmp/r", true]);

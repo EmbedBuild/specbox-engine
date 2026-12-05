@@ -1,4 +1,4 @@
 # UC-11201: generado por scripts/pack-hooks.mjs (prepack y copy-cli de la extensión)
 hooks/
 # UC-14801: los sensores de la e2e, también generados por scripts/pack-hooks.mjs
-e2e/
+/e2e/

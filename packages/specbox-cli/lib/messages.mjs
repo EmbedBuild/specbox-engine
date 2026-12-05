@@ -38,6 +38,8 @@ export function messages(lang) {
           "  e2e [estado|instalar|actualizar]   los sensores de pantalla de SpecBox en la e2e del",
           "           proyecto (<carpeta del playwright.config>/e2e/specbox, o --dir <carpeta>); no",
           "           pisa los que cambiaste (--overwrite <fichero> para sustituirlo)",
+          "  e2e afectadas --uc UC-XXXXX   solo las pruebas e2e etiquetadas con la UC y las que",
+          "           recorren lo cambiado (--base <rama>, --listar); sin mapa, la batería entera",
           "",
           "Opciones:",
           "  --server <url>   servidor MCP (por defecto el de SpecBox)",
@@ -63,6 +65,8 @@ export function messages(lang) {
           "  e2e [status|install|update]   SpecBox screen sensors in the project's e2e",
           "           (<playwright.config folder>/e2e/specbox, or --dir <folder>); it does not",
           "           overwrite the ones you changed (--overwrite <file> to replace it)",
+          "  e2e affected --uc UC-XXXXX   only the e2e tests tagged with the UC and the ones that",
+          "           cover what changed (--base <branch>, --list); without a map, the full run",
           "",
           "Options:",
           "  --server <url>   MCP server (SpecBox's by default)",
@@ -171,6 +175,63 @@ export function messages(lang) {
         );
       }
       return lines.join("\n");
+    },
+    e2eSinPlaywright: (app) =>
+      es
+        ? `No encuentro @playwright/test desde ${app}: instala las dependencias de la e2e (npm install) y vuelve a lanzarlo.`
+        : `@playwright/test cannot be found from ${app}: install the e2e dependencies (npm install) and run it again.`,
+    e2eListaFallida: (salida) =>
+      (es ? "Playwright no pudo listar las pruebas:\n" : "Playwright could not list the tests:\n") + String(salida).trim().split("\n").slice(-12).join("\n"),
+    e2eAfectadas: (sel, { uc, mapa }) => {
+      const lines = [];
+      const motivo = sel.motivo;
+      if (sel.modo === "entera") {
+        const porque = !motivo
+          ? ""
+          : motivo.clave === "sinMapa"
+            ? es
+              ? `no hay mapa de la última batería entera (${mapa}); se guarda al terminar`
+              : `there is no map of the last full run (${mapa}); it is saved at the end`
+            : motivo.clave === "mapaDeOtraApp"
+              ? es
+                ? `el mapa (${mapa}) es de otra carpeta (${motivo.app || "la raíz"}); se rehace al terminar`
+                : `the map (${mapa}) belongs to another folder (${motivo.app || "the root"}); it is rebuilt at the end`
+              : motivo.clave === "sinBase"
+                ? es
+                  ? `no encuentro la rama base (${motivo.base}) para saber qué cambió (--base <rama>)`
+                  : `the base branch (${motivo.base}) cannot be found to know what changed (--base <branch>)`
+                : es
+                  ? `el mapa no conoce ${motivo.ficheros.slice(0, 5).join(", ")}${motivo.ficheros.length > 5 ? ` y ${motivo.ficheros.length - 5} más` : ""}; se rehace al terminar`
+                  : `the map does not know ${motivo.ficheros.slice(0, 5).join(", ")}${motivo.ficheros.length > 5 ? ` and ${motivo.ficheros.length - 5} more` : ""}; it is rebuilt at the end`;
+        lines.push(es ? `Batería entera (${sel.total} pruebas): ${porque}.` : `Full run (${sel.total} tests): ${porque}.`);
+        return lines.join("\n");
+      }
+      const quien = uc ? (es ? ` por ${uc}` : ` by ${uc}`) : "";
+      if (!sel.elegidas.length) {
+        lines.push(es ? `Ninguna prueba afectada${quien} (de ${sel.total}): no se lanza nada.` : `No tests affected${quien} (of ${sel.total}): nothing runs.`);
+      } else {
+        lines.push(es ? `Pruebas afectadas${quien}: ${sel.elegidas.length} de ${sel.total}.` : `Tests affected${quien}: ${sel.elegidas.length} of ${sel.total}.`);
+        for (const p of sel.elegidas) lines.push(`  · ${p.fichero}:${p.linea}  ${p.titulo}  ← ${p.porque.join("; ")}`);
+      }
+      if (sel.sinEfecto.length) {
+        lines.push(
+          es
+            ? `Cambios que no eligen pruebas: ${sel.sinEfecto.slice(0, 8).join(", ")}${sel.sinEfecto.length > 8 ? "…" : ""}`
+            : `Changes that select no tests: ${sel.sinEfecto.slice(0, 8).join(", ")}${sel.sinEfecto.length > 8 ? "…" : ""}`,
+        );
+      }
+      return lines.join("\n");
+    },
+    e2eMapaGuardado: (mapa, ruta) => {
+      const archivos = new Set(mapa.pruebas.flatMap((p) => p.archivos)).size;
+      if (!mapa.pruebas.length) {
+        return es
+          ? `Mapa guardado en ${ruta} sin pruebas: ninguna abrió una página en Chromium, así que la próxima vez también irá la batería entera.`
+          : `Map saved in ${ruta} with no tests: none opened a page in Chromium, so next time the full run goes too.`;
+      }
+      return es
+        ? `Mapa guardado en ${ruta}: ${mapa.pruebas.length} pruebas, ${archivos} ficheros recorridos.`
+        : `Map saved in ${ruta}: ${mapa.pruebas.length} tests, ${archivos} files covered.`;
     },
     hooksNotPackaged: es
       ? "Este specbox no trae hooks empaquetados (¿se ejecuta desde el repositorio?). Usa npx specbox@latest hooks."

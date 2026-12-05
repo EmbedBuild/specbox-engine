@@ -38,8 +38,11 @@ test("el paquete lleva los sensores y el mismo módulo de medida que verify, byt
     const result = packE2e(out, { version: "9.9.9" });
     const manifest = JSON.parse(readFileSync(join(out, E2E_MANIFEST), "utf8"));
     assert.equal(manifest.version, "9.9.9");
-    assert.deepEqual(Object.keys(manifest.files).sort(), ["medidas.mjs", "sensores.mjs"]);
-    assert.equal(result.files, 2);
+    // UC-14804: con los sensores van la configuración en paralelo, los datos propios con el mapa de
+    // cobertura, el contrato y el informe de inestables.
+    const esperados = ["cobertura.mjs", "contrato.mjs", "datos-propios.mjs", "informe-inestables.mjs", "medidas.mjs", "paralelo.mjs", "sensores.mjs"];
+    assert.deepEqual(Object.keys(manifest.files).sort(), esperados);
+    assert.equal(result.files, esperados.length);
     const fuente = readFileSync(join(ENGINE_ROOT, ".claude/skills/design-review/scripts/lib/medidas.mjs"));
     assert.deepEqual(readFileSync(join(out, "medidas.mjs")), fuente);
     for (const [name, hash] of Object.entries(manifest.files)) assert.equal(sha(readFileSync(join(out, name))), hash, name);

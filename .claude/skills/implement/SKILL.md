@@ -1894,6 +1894,24 @@ pytest tests/acceptance/ --cucumberjson=reports/cucumber-report.json
 npx jest tests/acceptance/ --json --outputFile=reports/cucumber-report.json
 ```
 
+**E2e de navegador rápidas y fiables (UC-14804).** Con los módulos de `npx specbox e2e instalar` en
+`<carpeta del playwright.config>/e2e/specbox/`:
+
+- **Durante la UC**, `npx specbox e2e afectadas --uc UC-XXX` lanza solo las pruebas etiquetadas
+  `@UC-XXX` y las que recorren los ficheros cambiados desde la rama base, y enseña la lista antes de
+  empezar. Sin mapa (`.quality/e2e/mapa.json`), o con un fichero cambiado que el mapa no conoce, lanza
+  la batería entera, dice por qué y guarda el mapa nuevo (cobertura JS de cada prueba en Chromium).
+  `--listar` solo enseña la lista.
+- **Antes de la PR**, la batería entera (`npx playwright test`): con `configBase()` de `paralelo.mjs`
+  va en paralelo con un proceso por núcleo libre y un reintento. Cada prueba crea sus datos con el
+  fixture `datos` de `datos-propios.mjs` (un prefijo único), así que dos ejecuciones seguidas sobre la
+  misma base local dan lo mismo sin limpiarla.
+- **Inestables:** una prueba que falla y pasa al repetirla queda en `.quality/e2e/inestables.json` y
+  en el resumen, con su nombre, y no bloquea; dilo en el informe de la UC. Una que falla también al
+  repetirla es un fallo.
+- **Contrato:** una UC que añade o cambia una llamada a una API lleva su prueba de contrato contra la
+  API y la base locales (`comprobarContrato` de `contrato.mjs`); el plan la declara en **Ficheros:**.
+
 ### 7.5.6 Recopilar evidencia
 
 Guardar en `.quality/evidence/{feature}/acceptance/`:

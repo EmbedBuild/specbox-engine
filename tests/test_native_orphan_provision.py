@@ -307,6 +307,42 @@ class TestSetupBoardProvisionsMembership:
             await _cleanup(pool, pid, dev_id)
             await close_pool()
 
+    async def test_reopening_a_session_keeps_a_renamed_project(self):
+        """Opening a session (set_auth_token → setup_board(project_id)) keeps the
+        name a person gave the project, instead of writing back the one derived
+        from the id. A project still titled with its raw id gets the derived name."""
+        from server.backends.native_backend import NativeBackend
+        from server.coordination.project_id import humanize_project_name
+        from server.db.pool import close_pool
+
+        pool = await _pool()
+        pid = f"Acme/tempo_zenon-{uuid.uuid4().hex[:8]}"
+        raw_pid = f"Acme/raw-title-{uuid.uuid4().hex[:8]}"
+        dev_id, token = await _register_dev(pool)
+        try:
+            be = NativeBackend(project_id=pid, dev_token=token)
+            await be.setup_board(pid)  # first session: derived name
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE projects SET name = 'Tempo Mental Training' WHERE project_id = $1",
+                    pid,
+                )
+            await be.setup_board(pid)  # next session
+            assert await be.get_board_name(pid) == "Tempo Mental Training"
+
+            raw = NativeBackend(project_id=raw_pid, dev_token=token)
+            await raw.setup_board(raw_pid)
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE projects SET name = project_id WHERE project_id = $1", raw_pid
+                )
+            await raw.setup_board(raw_pid)
+            assert await raw.get_board_name(raw_pid) == humanize_project_name(raw_pid)
+        finally:
+            await _cleanup(pool, pid, dev_id)
+            await _cleanup(pool, raw_pid)
+            await close_pool()
+
     async def test_setup_board_adopts_preexisting_orphan(self):
         """AC-03: setup_board over an orphan row completes it (no orphan left).
 

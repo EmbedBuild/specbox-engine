@@ -7,7 +7,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { contractReport } from './acceptance-contract.mjs';
 
 export const MEASURE = 'contract_first';
@@ -106,4 +106,75 @@ export function howToFollow(marker, contractPath) {
     `Escribe ${contractPath || expectedContractPath(marker)} con pre, post y undefined para cada criterio (doc/specs/results-json-spec.md, «Contrato de cada criterio»).`,
     `Compruébalo con check_acceptance_contract(contract_content, uc_criteria, uc_id="${marker.uc_id}") hasta ok: true y genera las pruebas desde él, citando @pre:AC-NN.preN @post:AC-NN.postN (Paso 7.5.0 de /implement).`,
   ];
+}
+
+// ── Casos límite aceptados en el plan (US-149 · UC-14901) ─────────────────────────────────────
+//
+// /plan deja en el plan los casos límite que la persona aceptó, cada uno con su escenario (fichero y
+// nombre); check_plan_contract los devuelve en `edge_cases.accepted` y /implement guarda esa respuesta
+// en `.quality/evidence/<feature>/plan_contract.json` (Paso 0.4d). Antes de la primera línea de
+// código, contract-first-guard comprueba que cada uno tiene su escenario escrito.
+
+/** Lo que es código: un fichero de un lenguaje que no es una prueba, documentación ni estado. */
+const CODE_EXT = /\.(py|ts|tsx|js|jsx|mjs|cjs|dart|go|rs|rb|java|kt|swift|php|cs|sql|gs|vue|svelte|astro|html|css|scss)$/i;
+const TEST_PATH = /\.(test|spec)\.[^/]+$|(^|\/)(tests?|e2e|__tests__|spec|integration_test)\/|(^|\/)test_[^/]+$|_test\.[^/]+$|\.feature$/i;
+const NOT_CODE = /(^|\/)(\.quality|doc|docs|node_modules)\//;
+
+export function isCodePath(rel) {
+  return CODE_EXT.test(rel) && !TEST_PATH.test(rel) && !NOT_CODE.test(rel) && !ACCEPTANCE_PATH.test(rel);
+}
+
+/** Los casos límite aceptados de la UC activa, con su escenario, del plan_contract.json de la feature. */
+export function acceptedEdgeCases(root, marker) {
+  const uc = String(marker?.uc_id || '').toUpperCase();
+  const pick = (data) => (Array.isArray(data?.edge_cases?.accepted) ? data.edge_cases.accepted : [])
+    .filter((c) => String(c?.uc_id || '').toUpperCase() === uc && c.file && c.name);
+  const read = (rel) => {
+    try {
+      return JSON.parse(readFileSync(join(root, rel), 'utf-8'));
+    } catch {
+      return null;
+    }
+  };
+  const own = join('.quality', 'evidence', String(marker.feature || marker.uc_id), 'plan_contract.json');
+  if (existsSync(join(root, own))) return pick(read(own));
+  let dirs = [];
+  try {
+    dirs = readdirSync(join(root, '.quality', 'evidence'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  for (const dir of dirs) {
+    const found = pick(read(join('.quality', 'evidence', dir, 'plan_contract.json')));
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/** Para comparar un nombre de escenario: sin comillas, en minúsculas y con los espacios juntos. */
+const foldText = (text) => String(text || '').normalize('NFC').toLowerCase().replace(/[«»"'“”]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Los casos aceptados cuyo escenario no está escrito, con el motivo. */
+export function missingScenarios(root, cases) {
+  const texts = new Map();
+  const out = [];
+  for (const c of cases) {
+    const file = String(c.file).replace(/^\.\//, '');
+    const label = `«${c.case}» (${c.class || 'sin clase'})`;
+    if (isAbsolute(file) || file.split('/').includes('..')) {
+      out.push(`${label}: ${file} está fuera del repositorio`);
+      continue;
+    }
+    if (!texts.has(file)) {
+      let text = null;
+      try {
+        text = foldText(readFileSync(join(root, file), 'utf-8'));
+      } catch { /* no existe o no se lee */ }
+      texts.set(file, text);
+    }
+    const text = texts.get(file);
+    if (text === null) out.push(`${label}: no existe ${file} (escenario «${c.name}»)`);
+    else if (!text.includes(foldText(c.name))) out.push(`${label}: ${file} no tiene el escenario «${c.name}»`);
+  }
+  return out;
 }

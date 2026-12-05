@@ -75,6 +75,7 @@ Antes de cada pregunta o gate de confirmación, llama a `evaluateDecision(decisi
 | Stitch API key faltante | `stitch_api_key_missing` | siempre `ask` |
 | Origen del plan ambigüo (Paso 0.1) | `origin_detection` | `equilibrado`+ con coincidencia única → auto |
 | Aesthetic direction (heredable) | `feature_aesthetic_direction` | hereda de `app_spec.md` cuando `hasAppSpec=true` |
+| Aceptar o rechazar cada caso límite (Paso 4.8) | `edge_case_review` | siempre `ask`: decide la persona, en todos los niveles |
 
 **Reglas inviolables**:
 - Si el VEG preview score < 0.7 nunca auto-confirmar.
@@ -543,6 +544,20 @@ y `warnings` (exposicion). Las dos avisan; el servidor no detiene nada.
 
 ---
 
+## Casos límite
+
+> La pasada del Paso 4.8 (UC-14901): una tabla por UC con las siete clases. Decide la persona.
+
+#### Casos límite · UC-XXX
+
+| Caso | Clase | Decisión | Motivo | Escenario |
+|---|---|---|---|---|
+| [caso concreto] | Dobles clics y peticiones simultáneas | Aceptado | [por qué] | `e2e/acceptance/UC-XXX.spec.ts` · [nombre del escenario] |
+| [caso concreto] | Vacíos y límites | Rechazado | [por qué no] | |
+| Ninguno | Navegador | — | [por qué no aplica] | |
+
+---
+
 ## Comandos Finales
 
 ```bash
@@ -611,6 +626,47 @@ lib/
 
 ---
 
+## Paso 4.8: Pasada de casos límite (UC-14901)
+
+Antes de guardar el plan, y en esta misma sesión (**sin subagentes**: ni `Agent` ni `Task`), haz una
+pasada sobre la spec de cada UC. El objetivo es encontrar lo que la spec no decide, antes de la primera
+línea de código, en vez de que lo devuelva una revisión al final. Se mide con `specbox ritmo`, que
+debe dar 0 subagentes en la sesión del plan.
+
+1. Lee `reference/casos-limite.md` (en esta skill). Tiene las siete clases, con qué buscar en cada una y
+   las devoluciones reales de las que sale:
+   1. Dobles clics y peticiones simultáneas
+   2. Vacíos y límites
+   3. Fechas y periodos
+   4. Formatos reales de entrada
+   5. Acentos y rutas
+   6. Roles sin permiso o sin módulo
+   7. Navegador
+2. Para cada UC, lee su nombre, su descripción y sus criterios (`get_uc`). Recorre las siete clases y
+   propone de 0 a 3 casos concretos por clase que los criterios no deciden. Si una clase no aplica,
+   escribe «Ninguno» con el motivo.
+3. Enséñale a la persona los casos de cada UC agrupados por clase, y pregúntale cuáles acepta
+   (`decision_key` `edge_case_review`: siempre `ask`, en todos los niveles de autopilot). Usa
+   `AskUserQuestion` con varias opciones por UC, o una lista numerada si son muchos. **El agente
+   propone y la persona decide**: nunca rellenes la columna Decisión por tu cuenta.
+4. Escribe la tabla de cada UC en el plan, bajo `#### Casos límite · UC-XXXX`:
+
+   | Caso | Clase | Decisión | Motivo | Escenario |
+   |---|---|---|---|---|
+
+   - Aceptado: el escenario de prueba que lo cubrirá, con el fichero entre comillas invertidas y el
+     nombre (`` `e2e/acceptance/UC-XXXX.spec.ts` · dos envíos a la vez hacen uno ``). /implement lo
+     escribe antes que el código, y contract-first-guard lo comprueba.
+   - Rechazado: el motivo, obligatorio. Se queda en la tabla.
+5. Si un caso aceptado cambia lo que la UC promete, propón a la persona un criterio nuevo (`add_ac`).
+   El caso no se mete en el código sin criterio.
+
+`check_plan_contract` (Paso 5.0) devuelve la tabla en `edge_cases`, y avisa de una UC sin tabla, de
+una clase sin mirar, de una fila sin decidir, de un aceptado sin escenario y de un rechazado sin
+motivo. No cambia `ok`: un plan anterior, sin tabla, sigue valiendo.
+
+---
+
 ## Paso 5: Guardar Plan
 
 ### 5.0 Comprobar el contrato del plan (UC-12604)
@@ -629,6 +685,10 @@ Antes de guardar, llama a `check_plan_contract(plan_content=<el plan>, uc_criter
   línea **Ficheros:** no lleva la prueba de contrato. Añádela: una prueba de la e2e con «contrato» en
   su nombre (`e2e/contrato-pedidos.spec.ts`) que pide la respuesta a la API y la base locales y la
   compara con la simulación del cliente con `e2e/specbox/contrato.mjs`. Es un aviso: no cambia `ok`.
+- `edge_cases` (UC-14901) → la pasada del Paso 4.8. Con `edge_cases.ok: false`, completa lo que dicen
+  sus avisos antes de entregar: `missing` (UC sin tabla), `classes_missing` (una clase sin mirar: sus
+  casos o «Ninguno»), `incomplete` (sin decidir, aceptado sin escenario, rechazado sin motivo o clase
+  desconocida) y `unattributed` (una tabla sin su UC en un plan de varias). Es un aviso: no cambia `ok`.
 
 Una fase con pruebas e2e de navegador cuenta con los módulos que instala `npx specbox e2e instalar`
 en `<carpeta del playwright.config>/e2e/specbox/`: sensores de pantalla, datos propios por prueba,

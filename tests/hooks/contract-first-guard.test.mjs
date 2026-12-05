@@ -193,6 +193,124 @@ test('sin los criterios en el marcador, un contrato vacío no vale; uno que no s
   }
 });
 
+// ── UC-14901 AC-02: los casos límite aceptados, antes de la primera línea de código ───────────
+
+const SCENARIOS = 'tests/acceptance/features/UC-701.feature';
+const PLAN_CONTRACT = {
+  success: true,
+  contract_version: 1,
+  ok: true,
+  edge_cases: {
+    ok: true,
+    accepted: [
+      { uc_id: 'UC-701', case: 'Dos totales pedidos a la vez', class: 'Dobles clics y peticiones simultáneas',
+        file: SCENARIOS, name: 'dos totales a la vez dan el mismo' },
+      { uc_id: 'UC-701', case: 'Una factura sin líneas', class: 'Vacíos y límites',
+        file: SCENARIOS, name: 'una factura sin líneas da 0,00 €' },
+      { uc_id: 'UC-999', case: 'Un caso de otra UC', class: 'Navegador', file: 'tests/otra.feature', name: 'otra' },
+    ],
+    rejected: [{ uc_id: 'UC-701', case: 'Una línea negativa', class: 'Vacíos y límites', reason: 'No se admiten' }],
+  },
+};
+const withPlan = (dir, data = PLAN_CONTRACT) => write(dir, '.quality/evidence/facturas/plan_contract.json', data);
+const writeCode = (dir, rel = 'src/total.ts') =>
+  hook(GUARD, dir, 'Write', { file_path: join(dir, rel), content: 'export const total = 0;\n' });
+
+test('UC-14901 AC-02: en «block», el código no se escribe mientras un caso aceptado no tiene su escenario', () => {
+  const dir = project();
+  try {
+    withPlan(dir);
+    const r = writeCode(dir);
+    assert.equal(r.code, 2, r.stderr);
+    assert.match(r.stderr, /CASOS LÍMITE: los escenarios aceptados van antes del código/);
+    assert.match(r.stderr, /«Dos totales pedidos a la vez» \(Dobles clics y peticiones simultáneas\): no existe tests\/acceptance\/features\/UC-701\.feature/);
+    assert.match(r.stderr, /«Una factura sin líneas» \(Vacíos y límites\)/);
+    assert.doesNotMatch(r.stderr, /otra UC|Una línea negativa/);
+    assert.deepEqual(events(dir).map((e) => [e.measure, e.uc_id, e.outcome]), [['contract_first', 'UC-701', 'blocked']]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-14901 AC-02: el fichero sin el escenario sigue detenido; con los dos escenarios, pasa y cuenta como corregido', () => {
+  const dir = project();
+  try {
+    withPlan(dir);
+    write(dir, SCENARIOS, '# language: es\nCaracterística: Total\n  Escenario: Dos   totales a la vez dan el mismo\n');
+    const r = writeCode(dir, 'server/total.py');
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /«Una factura sin líneas» \(Vacíos y límites\): tests\/acceptance\/features\/UC-701\.feature no tiene el escenario «una factura sin líneas da 0,00 €»/);
+    assert.doesNotMatch(r.stderr, /Dos totales pedidos a la vez/);
+    write(dir, SCENARIOS, '# language: es\nCaracterística: Total\n  Escenario: Dos totales a la vez dan el mismo\n  Escenario: Una factura sin líneas da 0,00 €\n');
+    const ok = writeCode(dir, 'server/total.py');
+    assert.equal(ok.code, 0, ok.stderr);
+    assert.equal(`${ok.stdout}${ok.stderr}`.trim(), '');
+    assert.deepEqual(events(dir).map((e) => e.outcome), ['blocked', 'passed']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-14901: en «warn» avisa y deja escribir; en «off» y en una UC de /fix calla', () => {
+  let dir = project({ mode: 'warn' });
+  try {
+    withPlan(dir);
+    const r = writeCode(dir);
+    assert.equal(r.code, 0);
+    assert.match(r.note, /Medida contract_first en «warn»: la escritura sigue\. Faltan los escenarios de 2 casos límite aceptados/);
+    assert.deepEqual(events(dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  for (const opts of [{ mode: 'off' }, { marker: { no_prd_reason: 'Arreglo con /fix' } }]) {
+    dir = project(opts);
+    try {
+      withPlan(dir);
+      const r = writeCode(dir);
+      assert.equal(r.code, 0, JSON.stringify(opts));
+      assert.equal(`${r.stdout}${r.stderr}`.trim(), '', JSON.stringify(opts));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('UC-14901: pruebas, documentación y estado se escriben siempre; sin casos aceptados, el código pasa callado', () => {
+  const dir = project();
+  try {
+    withPlan(dir);
+    for (const rel of ['src/total.test.ts', 'tests/test_total.py', 'doc/plans/x_plan.md', 'README.md', '.quality/evidence/facturas/x.json']) {
+      const r = writeCode(dir, rel);
+      assert.equal(r.code, 0, rel);
+      assert.equal(`${r.stdout}${r.stderr}`.trim(), '', rel);
+    }
+    withPlan(dir, { ...PLAN_CONTRACT, edge_cases: { ...PLAN_CONTRACT.edge_cases, accepted: [] } });
+    const r = writeCode(dir);
+    assert.equal(r.code, 0);
+    assert.equal(`${r.stdout}${r.stderr}`.trim(), '');
+    rmSync(join(dir, '.quality/evidence/facturas/plan_contract.json'));
+    const none = writeCode(dir);
+    assert.equal(none.code, 0);
+    assert.equal(`${none.stdout}${none.stderr}`.trim(), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-14901: un escenario fuera del repositorio no cuenta', () => {
+  const dir = project();
+  try {
+    withPlan(dir, { ...PLAN_CONTRACT, edge_cases: { ok: true, rejected: [], accepted: [
+      { uc_id: 'UC-701', case: 'Ruta fuera', class: 'Acentos y rutas', file: '../fuera.feature', name: 'x' },
+    ] } });
+    const r = writeCode(dir);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /«Ruta fuera» \(Acentos y rutas\): \.\.\/fuera\.feature está fuera del repositorio/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ── e2e-gate: la misma medida al hacer commit ─────────────────────────────────────────────────
 
 const result = (id, contract) => ({

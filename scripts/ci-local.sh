@@ -11,6 +11,7 @@
 #   inventario    el inventario que publica el site, contra el tools/list real              ← site-inventory.yml
 #   extension     extensión de VS Code: dependencias, compilar, textos y pruebas            ← oauth-e2e.yml
 #   cli           CLI specbox: espera de npm, pruebas y contenido del paquete               ← specbox-cli.yml
+#                 (sus pruebas de `specbox mutar` usan el Stryker de su npm ci y el mutmut de dependencias, UC-14802)
 #   hooks         hooks, documentos, design-review, conjunto dorado, visual-setup y el MCP  ← hooks.yml, mcp-hosts.yml
 #   contenedor    la imagen del servidor arranca sana y su proceso no es root (Docker)     ← container-nonroot.yml
 #   desviacion    puerta de desviación (specbox drift): cada fichero de la rama con su UC o «sin UC»  ← UC-12602
@@ -29,6 +30,7 @@ CI_NECESITA_python="dependencias"
 CI_NECESITA_native="dependencias"
 CI_NECESITA_migraciones="dependencias"
 CI_NECESITA_inventario="dependencias"
+CI_NECESITA_cli="dependencias" # UC-14802: mutmut, del grupo dev
 CI_LIMITE_python=1800
 CI_LIMITE_native=1800
 CI_LIMITE_contenedor=1500
@@ -155,6 +157,7 @@ cli() {
   cd "$ROOT" || return 1
   ci_paso "Publicar y esperar a npm" bash scripts/tests/test-npm-publish-and-wait.sh &&
     cd "$ROOT/packages/specbox-cli" &&
+    ci_paso "npm ci (Stryker para las pruebas de mutar)" npm ci --no-audit --no-fund &&
     ci_paso "Pruebas" node --test test/*.test.mjs &&
     ci_paso "Contenido del paquete" paquete_cli
 }
@@ -222,7 +225,6 @@ fi
 
 ci_correr secretos & P_SECRETOS=$!
 ci_correr extension & P_EXTENSION=$!
-ci_correr cli & P_CLI=$!
 ci_correr hooks & P_HOOKS=$!
 ci_correr contenedor & P_CONTENEDOR=$!
 ci_correr desviacion & P_DESVIACION=$!
@@ -231,9 +233,10 @@ if ci_correr dependencias; then
   ci_correr native & P_NATIVE=$!
   ci_correr migraciones & P_MIGRACIONES=$!
   ci_correr inventario & P_INVENTARIO=$!
-  wait "$P_PYTHON" "$P_NATIVE" "$P_MIGRACIONES" "$P_INVENTARIO"
+  ci_correr cli & P_CLI=$!
+  wait "$P_PYTHON" "$P_NATIVE" "$P_MIGRACIONES" "$P_INVENTARIO" "$P_CLI"
 else
-  for b in python native migraciones inventario; do ci_saltar "$b" "falló dependencias"; done
+  for b in python native migraciones inventario cli; do ci_saltar "$b" "falló dependencias"; done
 fi
-wait "$P_SECRETOS" "$P_EXTENSION" "$P_CLI" "$P_HOOKS" "$P_CONTENEDOR" "$P_DESVIACION"
+wait "$P_SECRETOS" "$P_EXTENSION" "$P_HOOKS" "$P_CONTENEDOR" "$P_DESVIACION"
 ci_cerrar

@@ -16,6 +16,8 @@
  *   specbox e2e [estado|instalar|actualizar]   los sensores de pantalla en la e2e del proyecto
  *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
+ *   specbox mutar [--base <rama>]   muta solo el código que cambia la rama y dice qué mutantes
+ *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python
  *
  * Todo se puede inyectar (`run`) para las pruebas.
  */
@@ -29,6 +31,7 @@ import { deviceId, hostLabel } from "../lib/device.mjs";
 import { runDrift } from "../lib/drift.mjs";
 import { loadPackagedE2e, runE2e } from "../lib/e2e.mjs";
 import { runAfectadas } from "../lib/e2e-afectadas.mjs";
+import { runMutar } from "../lib/mutar.mjs";
 import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
@@ -57,7 +60,7 @@ export function parseArgs(argv) {
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
     else if (arg === "--uc") opts.uc = String(argv[(i += 1)] ?? "").toUpperCase() || null;
     else if (arg === "--listar" || arg === "--list") opts.listOnly = true;
-    else if (arg === "--workers") opts.workers = Number(argv[(i += 1)]);
+    else if (arg === "--workers" || arg === "--concurrencia" || arg === "--concurrency") opts.workers = Number(argv[(i += 1)]);
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
     else if (arg === "--hasta" || arg === "--until") opts.until = argv[(i += 1)];
@@ -281,6 +284,24 @@ export async function run(argv, deps = {}) {
       return runDrift(
         { root, base: opts.base, json: opts.json, summaryFile: opts.summary, mcpUrl: config.mcpUrl },
         { print, env, fetchImpl, headersFor },
+      );
+    }
+    case "mutar":
+    case "mutate": {
+      // UC-14802: muta solo lo cambiado; sin código cambiado no lanza nada.
+      const projectRoot = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
+      return runMutar(
+        {
+          projectRoot,
+          base: opts.base,
+          dir: opts.dir ? resolve(deps.cwd ?? process.cwd(), opts.dir) : null,
+          concurrencia: opts.workers,
+          soloLista: opts.listOnly,
+          summaryFile: opts.summary,
+          env,
+          lang: pickLang(env),
+        },
+        { print, ...(deps.ejecutarMutacion ? { ejecutar: deps.ejecutarMutacion } : {}) },
       );
     }
     case "ritmo": {

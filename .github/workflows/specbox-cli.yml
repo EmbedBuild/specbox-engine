@@ -33,6 +33,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      # UC-14802: Stryker para las pruebas de `specbox mutar` (pide Node ≥ 22 y quitar tipos de TS).
+      # Sin él, y sin mutmut, esas pruebas se saltan; la comprobación de verdad es el CI local.
+      - name: Stryker
+        if: matrix.node == '22' && runner.os != 'Windows'
+        working-directory: packages/specbox-cli
+        run: npm ci --no-audit --no-fund
       - name: Tests
         working-directory: packages/specbox-cli
         shell: bash

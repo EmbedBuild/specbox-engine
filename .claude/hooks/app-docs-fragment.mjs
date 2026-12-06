@@ -31,6 +31,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { getProjectConfig } from './lib/config.mjs';
 import { parseToolName, pendingPath, withoutFields } from './lib/freeform-fragment.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
@@ -82,8 +83,9 @@ const readJson = (path) => {
 const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 const settings = readJson(join(root, '.claude', 'settings.local.json')) || {};
 const projectConfig = readJson(join(root, '.claude', 'project-config.json')) || {};
-const backendType = projectConfig.backend_type || settings.backend_type || settings.specbox?.backend_type || '';
-const freeform = backendType === 'freeform';
+// UC-12906: en un satélite manda el tablero del orquestador, no el que el satélite tenía antes.
+const board = getProjectConfig(root);
+const freeform = board.backendType === 'freeform';
 const mr = settings.multirepo || projectConfig.multirepo;
 const canonRoot =
   mr?.enabled && mr?.role === 'satellite' && mr?.orchestrator
@@ -205,7 +207,7 @@ let freeformItems;
 const itemsOf = () => {
   if (freeformItems !== undefined) return freeformItems;
   waitForMerge();
-  const tracking = settings.specbox?.freeform_root_absolute;
+  const tracking = board.freeformRoot;
   freeformItems = readJson(join(typeof tracking === 'string' && isAbsolute(tracking) ? tracking : join(root, 'doc', 'tracking'), 'items.json'));
   return freeformItems;
 };

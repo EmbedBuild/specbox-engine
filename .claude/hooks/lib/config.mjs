@@ -3,33 +3,19 @@
  * Zero external dependencies.
  */
 
+import { isAbsolute, join, resolve } from 'node:path';
 import { readJsonFile, fileAge } from './utils.mjs';
 
-/**
- * Read project configuration from .claude/project-config.json and .claude/settings.local.json.
- * Returns { boardId, backendType, orchestratorRoot, isSpecDriven, recognizedBy, freeformRoot }.
- *
- * Multi-repo support (v5.20):
- *   If the project declares multirepo.role = "satellite" with an orchestrator path,
- *   orchestratorRoot resolves to that path. Otherwise defaults to '.' (current repo).
- *   Hooks that need cross-repo paths (design-gate, e2e-gate) use orchestratorRoot.
- *
- * UC-12215: `onboard_project` and the VS Code extension write the backend inside the `specbox`
- * block of settings.local.json (`specbox.backend_type`), which the hooks did not read: those
- * projects were not spec-driven for spec-guard, commit-spec-guard and uc-lifecycle-guard.
- * `recognizedBy` says how the project was recognized: 'legacy' (first-level keys, as always) or
- * 'specbox' (only the `specbox` block). A hook that blocks uses it so that a project recognized for
- * the first time starts in «warn» (the EP-20 coexistence rule, UC-12212), not blocked.
- */
-export function getProjectConfig() {
+/** The board a folder's own configuration declares, and its orchestrator if it is a satellite. */
+function boardOf(dir) {
   let boardId = '';
   let backendType = '';
-  let orchestratorRoot = '.';
+  let orchestrator = '';
   let recognizedBy = '';
   let freeformRoot = '';
 
   for (const configFile of ['.claude/project-config.json', '.claude/settings.local.json']) {
-    const config = readJsonFile(configFile);
+    const config = readJsonFile(join(dir, configFile));
     if (!config) continue;
 
     if (!boardId) {
@@ -42,13 +28,13 @@ export function getProjectConfig() {
     // Multi-repo: resolve orchestrator path for satellite repos
     const mr = config.multirepo;
     if (mr?.enabled && mr?.role === 'satellite' && mr?.orchestrator) {
-      orchestratorRoot = mr.orchestrator;
+      orchestrator = mr.orchestrator;
     }
   }
   if (boardId || backendType) recognizedBy = 'legacy';
 
   // UC-12215: the `specbox` block of settings.local.json (what onboard_project writes).
-  const specbox = readJsonFile('.claude/settings.local.json')?.specbox;
+  const specbox = readJsonFile(join(dir, '.claude/settings.local.json'))?.specbox;
   if (specbox && typeof specbox === 'object') {
     if (!backendType && typeof specbox.backend_type === 'string') backendType = specbox.backend_type;
     if (!boardId) {
@@ -57,14 +43,52 @@ export function getProjectConfig() {
     if (typeof specbox.freeform_root_absolute === 'string') freeformRoot = specbox.freeform_root_absolute;
     if (!recognizedBy && (boardId || backendType)) recognizedBy = 'specbox';
   }
+  return { boardId, backendType, orchestrator, recognizedBy, freeformRoot };
+}
+
+/**
+ * Read project configuration from .claude/project-config.json and .claude/settings.local.json of
+ * `root` (default: the current folder).
+ * Returns { boardId, backendType, orchestratorRoot, isSpecDriven, recognizedBy, freeformRoot }.
+ *
+ * Multi-repo support (v5.20):
+ *   If the project declares multirepo.role = "satellite" with an orchestrator path,
+ *   orchestratorRoot resolves to that path. Otherwise defaults to '.' (current repo).
+ *   Hooks that need cross-repo paths (design-gate, e2e-gate) use orchestratorRoot.
+ *
+ * UC-12906: a satellite works on the orchestrator's board. When the orchestrator declares a board,
+ * its board, backend, `recognizedBy` and FreeForm folder (its `doc/tracking` if it names none) win
+ * over the satellite's own: the engine kept the FreeForm board it had before becoming a satellite,
+ * and the hooks asked that board from its folder. A satellite whose orchestrator declares no board
+ * keeps its own.
+ *
+ * UC-12215: `onboard_project` and the VS Code extension write the backend inside the `specbox`
+ * block of settings.local.json (`specbox.backend_type`), which the hooks did not read: those
+ * projects were not spec-driven for spec-guard, commit-spec-guard and uc-lifecycle-guard.
+ * `recognizedBy` says how the project was recognized: 'legacy' (first-level keys, as always) or
+ * 'specbox' (only the `specbox` block). A hook that blocks uses it so that a project recognized for
+ * the first time starts in «warn» (the EP-20 coexistence rule, UC-12212), not blocked.
+ */
+export function getProjectConfig(root = '.') {
+  const own = boardOf(root);
+  let board = own;
+  if (own.orchestrator) {
+    const orchestratorDir = isAbsolute(own.orchestrator) ? own.orchestrator : join(root, own.orchestrator);
+    const orchestrator = boardOf(orchestratorDir);
+    if (orchestrator.boardId || orchestrator.backendType) {
+      const tracking = orchestrator.freeformRoot
+        || (orchestrator.backendType === 'freeform' ? resolve(orchestratorDir, 'doc', 'tracking') : '');
+      board = { ...orchestrator, freeformRoot: tracking };
+    }
+  }
 
   return {
-    boardId,
-    backendType,
-    orchestratorRoot,
-    isSpecDriven: !!(boardId || backendType),
-    recognizedBy,
-    freeformRoot,
+    boardId: board.boardId,
+    backendType: board.backendType,
+    orchestratorRoot: own.orchestrator || '.',
+    isSpecDriven: !!(board.boardId || board.backendType),
+    recognizedBy: board.recognizedBy,
+    freeformRoot: board.freeformRoot,
   };
 }
 

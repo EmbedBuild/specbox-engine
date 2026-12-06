@@ -44,9 +44,11 @@ class TestPaso60b:
             assert motivo in PASO, motivo
         assert "se sigue con Stitch (6.0a), sin fallar" in PASO
 
-    def test_designsync_ya_no_es_el_camino_del_lienzo(self):
-        assert "**No** se usa `DesignSync`" in PASO
-        assert "claude_design_sync_design_system" not in PASO
+    def test_el_lienzo_solo_instala_el_sistema_publicado(self):
+        """US-142 · UC-14203: el lienzo usa el sistema que publica /visual-setup 2.9.3, nada más."""
+        assert "**El lienzo solo instala un sistema\n> publicado como Artifact del tipo Design System**" in PASO
+        assert "/visual-setup` 2.9.3" in PASO
+        assert "DesignSync" not in PASO and "claude_design_sync_design_system" not in PASO
 
     def test_la_critica_alcanza_al_lienzo_sin_abrirlo(self):
         assert "todo artboard de un lienzo de Claude Design" in CRITICA

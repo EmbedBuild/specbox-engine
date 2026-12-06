@@ -823,8 +823,8 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
 
 > Con Claude Design, cada feature tiene **un lienzo**: un Artifact del tipo **Design**, con dos
 > artboards por pantalla (1440 y 390) y el sistema de diseño del proyecto instalado. El lienzo se
-> hace con la herramienta `Artifact`, igual que `/design`. **No** se usa `DesignSync`: un proyecto de
-> claude.ai/design no se puede instalar en un lienzo
+> hace con la herramienta `Artifact`, igual que `/design`. **El lienzo solo instala un sistema
+> publicado como Artifact del tipo Design System**, el que deja `/visual-setup` 2.9.3
 > (`doc/research/claude-design-import/sistema-instalable.md`). Lo que se dibuja es un **candidato**
 > (D18).
 

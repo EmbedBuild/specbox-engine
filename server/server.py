@@ -39,6 +39,7 @@ from .tools.enforcement import register_enforcement_tools  # US-122 UC-12212
 from .tools.prd_format import register_prd_format_tools  # US-123 UC-12304
 from .tools.review import register_review_tools  # US-124 UC-12402
 from .tools.approval import register_approval_tools  # US-125 UC-12502
+from .tools.riesgo_historia import register_riesgo_historia_tools  # US-149 UC-14902
 from .tools.plan_contract import register_plan_contract_tools  # US-126 UC-12604
 from .tools.drift import register_spec_drift_tools  # US-126 UC-12603
 from .tools.acceptance_contract import register_acceptance_contract_tools  # US-128 UC-12801
@@ -238,6 +239,7 @@ register_review_tools(mcp)
 
 # UC-12502 — approve_criteria: una persona aprueba los criterios antes de implementar.
 register_approval_tools(mcp)
+register_riesgo_historia_tools(mcp)
 
 # UC-12604 — check_plan_contract: cada criterio con su fase del plan y sus ficheros.
 register_plan_contract_tools(mcp)

@@ -18,6 +18,11 @@
  *
  * Los datos salen de doc/tracking/items.json en FreeForm y de `get_uc` con la identidad del dispositivo
  * en native. El nivel de autopilot, de `specbox.autopilot.level` en .claude/settings.local.json.
+ *
+ * Además (UC-14902), cuando la fusión cierra la historia de la UC (las demás están hechas o en
+ * revisión), mira con la regla de lib/riesgo-historia.mjs si el cambio entero de la historia toca
+ * riesgo y deja una nota si falta la revisión única por riesgo, o si falta registrar «sin riesgo».
+ * Solo avisa, con las medidas encendidas o apagadas.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -31,6 +36,7 @@ import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } 
 import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './lib/heartbeat-send.mjs';
 import { llamarTool } from './lib/mcp-client.mjs';
+import { describirRiesgo, evaluarHistoria } from './lib/riesgo-historia.mjs';
 
 const { toolInput, cwd } = readHookInput();
 if (!/\bgh\s+pr\s+merge\b/m.test(String(toolInput.command || ''))) process.exit(0);
@@ -51,6 +57,34 @@ if (!config.isSpecDriven) process.exit(0);
 const marker = readJsonFile('.quality/active_uc.json');
 if (!marker?.uc_id) process.exit(0);
 
+const boardId = marker.board_id || config.boardId;
+const backendType = marker.reservation?.backend || config.backendType;
+
+/** La nota de la pasada por riesgo de la historia (UC-14902), o [] si no toca nada. Nunca detiene. */
+async function notaDeRiesgo() {
+  try {
+    const r = await evaluarHistoria({ root, backendType, boardId, freeformRoot: config.freeformRoot, ucId: marker.uc_id });
+    if (!r || !r.closes_story) return [];
+    const historia = r.us_id || `La historia de ${marker.uc_id}`;
+    if (r.verdict === 'riesgo') {
+      if (r.review) return [];
+      return [
+        `${historia} se cierra con esta fusión y toca riesgo (regla ${r.rule_version}):`,
+        ...describirRiesgo(r).map((l) => `- ${l}`),
+        'Falta la revisión única por riesgo: reserva con record_story_risk(verdict="riesgo") y lánzala con el encargo .claude/skills/implement/reference/encargo-riesgo.md (Paso 8.5.1d de /implement).',
+      ];
+    }
+    if (r.verdict === 'sin_comprobar') {
+      return [`${historia} se cierra con esta fusión, pero no se pudo comprobar su riesgo: ${r.unchecked.join(', ')} sin cambio legible (ni commits en la rama principal ni ficheros de cierre). Revísalo con node .claude/hooks/lib/riesgo-historia.mjs --uc ${marker.uc_id}.`];
+    }
+    if (r.review || r.latest) return [];
+    return [`${historia} se cierra con esta fusión y no toca riesgo (regla ${r.rule_version}, ${r.files.length} ficheros): regístralo con record_story_risk(verdict="sin_riesgo") antes de fusionar.`];
+  } catch {
+    return []; // sin git o sin tablero: no se dice nada
+  }
+}
+const riesgo = await notaDeRiesgo();
+
 const politica = await leerPolitica({
   root,
   backendType: config.backendType,
@@ -58,7 +92,6 @@ const politica = await leerPolitica({
   trackingDir: config.freeformRoot,
 });
 const MEASURES = ['closing_evidence', 'human_acceptance'].filter((m) => modoDe(politica, m) !== 'off');
-if (!MEASURES.length) process.exit(0);
 const level = readJsonFile('.claude/settings.local.json')?.specbox?.autopilot?.level || '';
 
 /** `{ acs, humanAcceptance, verdicts }` de la UC activa, o null si no se puede leer. */
@@ -74,6 +107,7 @@ async function datosDeLaUc() {
     const verdicts = Array.isArray(uc?.meta?.review_verdicts) ? uc.meta.review_verdicts : [];
     return { acs, humanAcceptance: null, verdicts };
   }
+  if (!MEASURES.length) return null;
   if (config.backendType !== 'native' || !config.boardId || process.env.SPECBOX_ENFORCEMENT_POLICY === 'off') return null;
   try {
     const url = process.env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
@@ -97,8 +131,7 @@ async function datosDeLaUc() {
   }
 }
 
-const datos = await datosDeLaUc();
-if (datos === null) process.exit(0);
+const datos = MEASURES.length ? await datosDeLaUc() : null;
 
 const evaluar = {
   closing_evidence: () => {
@@ -126,7 +159,7 @@ const evaluar = {
 
 const bloqueos = [];
 const avisos = [];
-for (const measure of MEASURES) {
+for (const measure of datos === null ? [] : MEASURES) {
   const fallo = evaluar[measure]();
   if (!fallo) {
     await recordCorrectionIfBlocked({ root, config, measure, ucId: marker.uc_id, by: 'merge-guard' });
@@ -149,5 +182,6 @@ for (const measure of MEASURES) {
   }
 }
 
-if (bloqueos.length) blockWith('SPEC GUARD: la UC no está lista para fusionarse', [...bloqueos, ...avisos]);
-if (avisos.length) noteWith('PreToolUse', 'SPEC GUARD: la UC no está lista para fusionarse (aviso)', avisos);
+if (bloqueos.length) blockWith('SPEC GUARD: la UC no está lista para fusionarse', [...bloqueos, ...avisos, ...riesgo]);
+if (avisos.length) noteWith('PreToolUse', 'SPEC GUARD: la UC no está lista para fusionarse (aviso)', [...avisos, ...riesgo]);
+if (riesgo.length) noteWith('PreToolUse', 'SPEC GUARD: pasada por riesgo de la historia (aviso)', riesgo);

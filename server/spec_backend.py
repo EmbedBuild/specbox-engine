@@ -498,6 +498,48 @@ class SpecBackend(ABC):
             return None
         return await self.record_criteria_approval(board_id, uc_item, record)
 
+    # ── Pasada por riesgo de la historia (UC-14902) ─────────────
+    # Por defecto en el ``meta`` de la historia: ``story_risk_latest`` (el último «sin riesgo», con la
+    # versión de la regla y los ficheros) y ``story_risk_review`` (la revisión única, con sus
+    # hallazgos). FreeForm lo guarda en items.json; Trello y Plane no tienen dónde (STORES_SPEC_META).
+    # Native lo sobrescribe con su tabla (migración 0041).
+
+    async def get_story_risk(self, board_id: str, us_item: Any) -> dict[str, Any]:
+        """``{latest, review}`` de la historia: el último «sin riesgo» y la revisión única (o None)."""
+        meta = us_item.meta if isinstance(us_item.meta, dict) else {}
+        latest = meta.get("story_risk_latest")
+        review = meta.get("story_risk_review")
+        return {"latest": latest if isinstance(latest, dict) else None,
+                "review": review if isinstance(review, dict) else None}
+
+    async def record_story_risk_check(
+        self, board_id: str, us_item: Any, record: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Guarda un «sin riesgo» ``{verdict, rule_version, files, triggers, by, session_id, at}``."""
+        await self.update_item(board_id, us_item.id, meta={"story_risk_latest": record})
+        return record
+
+    async def reserve_story_review(
+        self, board_id: str, us_item: Any, record: dict[str, Any],
+    ) -> tuple[bool, dict[str, Any]]:
+        """Reserva la revisión única: ``(True, record)`` o ``(False, la que ya había)``."""
+        current = (await self.get_story_risk(board_id, us_item))["review"]
+        if current:
+            return False, current
+        await self.update_item(board_id, us_item.id, meta={"story_risk_review": record})
+        return True, record
+
+    async def close_story_review(
+        self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """Guarda los hallazgos de la revisión una vez: ``(True, revisión)``, o ``(False, la que había)``."""
+        current = (await self.get_story_risk(board_id, us_item))["review"]
+        if current is None or current.get("reviewed_at"):
+            return False, current
+        closed = {**current, "findings": findings, "reviewed_at": at}
+        await self.update_item(board_id, us_item.id, meta={"story_risk_review": closed})
+        return True, closed
+
     @abstractmethod
     async def mark_acceptance_criterion(
         self,

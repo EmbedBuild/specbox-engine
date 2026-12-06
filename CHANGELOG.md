@@ -66,6 +66,15 @@ revisa solo cuando una regla dice que la historia toca riesgo, y una sola vez po
   fija, quien se desplaza es el `main`, y el sensor lo tomaba por un carrusel.
 - **Mutación sin comprobar** (#441). Si todos los mutantes de las líneas cambiadas daban error, el
   veredicto era verde con 0 de 0. Ahora es «sin comprobar» y dice por qué.
+- **merge-guard no leía el tablero native** (UC-14902, #444).
+  - `get_uc` y `story_risk_status` leen el tablero de la sesión MCP, y el cliente de los hooks abría
+    una sesión nueva sin abrirlo. El servidor respondía «Backend credentials not configured» y el hook
+    seguía sin datos.
+  - Desde UC-12401, en native, `closing_evidence` y `human_acceptance` no detenían ni avisaban en una
+    fusión. `complete_uc` sí aplicaba `closing_evidence` en el servidor.
+  - Ahora el cliente abre el tablero en la misma sesión (`set_auth_token` con el token de la conexión)
+    antes de esas tools. Una prueba con un MCP que exige la sesión comprueba que merge-guard detiene en
+    «block» una UC native sin recibos.
 
 ### Changed
 
@@ -79,12 +88,18 @@ revisa solo cuando una regla dice que la historia toca riesgo, y una sola vez po
   pagos o un borrado de datos se señala antes de fusionar la historia: /implement lanza su revisión
   única y, si falta, merge-guard lo avisa (UC-14902).
 - La tabla nueva `story_risk_checks` queda cerrada a `anon` y `authenticated`, con RLS (UC-14902).
+- En un tablero native con `closing_evidence` o `human_acceptance` en «block», la fusión de una UC sin
+  sus recibos o sin la aceptación de una persona se detiene en merge-guard (UC-14902, #444).
 
 ### Para los proyectos que ya existían
 
 - **Hooks.** `npx specbox@latest hooks update` (o «SpecBox: Update Project Hooks») trae el aviso de
   riesgo de `merge-guard`, la identidad de `record_story_risk` en `agent-identity` y los casos límite
-  de `contract-first-guard`. `contract_first` sigue en el modo que tenga el tablero; para que
+  de `contract-first-guard`.
+- **merge-guard en native empieza a decidir.** Tras `hooks update`, un tablero native con
+  `closing_evidence` o `human_acceptance` en «block» detiene de verdad la fusión de una UC sin recibos
+  o sin la aceptación de una persona. Hasta ahora el hook no tenía los datos y la dejaba pasar. Con
+  `get_enforcement_policy` se ve el modo de cada medida antes de actualizar. `contract_first` sigue en el modo que tenga el tablero; para que
   bloquee: `set_enforcement_mode(measure="contract_first", mode="block")`, que hace quien administra
   el proyecto.
 - **Sensores y e2e.** `npx specbox@latest e2e instalar` en un proyecto con Playwright. Un proyecto sin

@@ -14,7 +14,8 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
   estado|instalar|actualizar`, `specbox e2e afectadas`) and `specbox mutar` (which uses the project's
   own Stryker or mutmut).
 - "SpecBox: Update Project Hooks" brings the new risk note of `merge-guard` and the edge-case check of
-  `contract-first-guard`.
+  `contract-first-guard`. On native boards `merge-guard` now reads the board, so `closing_evidence`
+  and `human_acceptance` in «block» really stop a merge.
 
 ## [6.53.0] — "Tijera"
 

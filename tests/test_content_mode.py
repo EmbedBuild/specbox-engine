@@ -32,7 +32,6 @@ from server.app_docs.queue import register_queue_tools
 from server.app_docs.sync import register_sync_tools as register_app_sync_tools
 from server.app_docs.workspace import MemoryWorkspace, WorkspacePathError
 from server.coordination.client_paths import ClientPathGuardMiddleware
-from server.tools.claude_design import register_claude_design_tools
 from server.tools.stitch_v2 import register_stitch_v2_tools
 from server.tools.sync import register_sync_tools
 from tests.test_app_docs_sync import _seed_app_prd, _seed_app_spec
@@ -119,7 +118,6 @@ def _server(state: Path) -> FastMCP:
         register_sync_tools,
     ):
         register(mcp, ENGINE)
-    register_claude_design_tools(mcp, state)
     register_stitch_v2_tools(mcp, state)
     return mcp
 
@@ -188,12 +186,12 @@ CASES = [
     ("run_v529_migration", {"apply": True}),
     ("get_implementation_status", {"item_id": "UC-001"}),
     ("write_implementation_status", {"uc_id": "UC-001", "branch": "feature/demo", "phase_deltas": ["### Fase 1\n- hecho"]}),
-    ("claude_design_status", {"project": "demo"}),
 ]
 
 
 def _path_param(tool: str) -> str:
-    return "project_root" if tool.startswith("claude_design") else "project_path"
+    # validate_stitch_prompt, la que lee project_root, tiene su propia prueba más abajo.
+    return "project_path"
 
 
 @pytest.mark.parametrize(("tool", "args"), CASES, ids=[c[0] for c in CASES])

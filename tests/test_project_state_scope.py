@@ -28,7 +28,6 @@ from server.coordination.project_state_scope import (
 from server.coordination.scope import CallerScope
 from server.stitch_client import StitchClient
 from server.tools.audit import register_audit_tools
-from server.tools.claude_design import register_claude_design_tools
 from server.tools.state import register_state_tools
 from server.tools.stitch import register_stitch_tools
 
@@ -61,7 +60,6 @@ def server(state_path: Path, tmp_path: Path) -> FastMCP:
     register_state_tools(mcp, tmp_path, state_path)
     register_audit_tools(mcp, tmp_path, state_path)
     register_stitch_tools(mcp, state_path)
-    register_claude_design_tools(mcp, state_path)
     return mcp
 
 
@@ -224,7 +222,6 @@ async def test_remote_design_usage_logs_write_nothing(server, state_path, remote
     async with Client(server) as client:
         await client.call_tool("stitch_set_api_key", {"project": "theirs", "api_key": "k" * 20})
         out = await client.call_tool("stitch_list_projects", {"project": "theirs"}, raise_on_error=False)
-        await client.call_tool("claude_design_list_projects", {"project": "theirs"}, raise_on_error=False)
     assert out.structured_content["status"] == "ok"
     assert _snapshot(state_path) == before
 

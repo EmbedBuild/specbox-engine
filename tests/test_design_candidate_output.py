@@ -1,13 +1,12 @@
 """US-49 · UC-4901 AC-02 — visual providers get the system and return candidates.
 
-Stitch and Claude Design responses mark what they produce as a candidate
-(never a production source), the saved HTML carries that mark, and the plan
-``/plan`` writes says so explicitly.
+Stitch responses mark what they produce as a candidate (never a production
+source), the saved HTML carries that mark (also the one imported from the
+Claude Design canvas), and the plan ``/plan`` writes says so explicitly.
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -23,7 +22,6 @@ from server.design_system import (
     mark_html_as_candidate,
 )
 from server.design_system.provenance import CANDIDATE_BANNER_MARK
-from server.tools.claude_design import register_claude_design_tools
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -129,35 +127,6 @@ class TestStitchOutputIsCandidate:
         res = await _call(stitch_mcp, tool, project="p", stitch_project_id="sp", **kwargs)
         assert res["status"] == "ok", res
         _assert_candidate(res, "Stitch")
-
-
-# ── Claude Design ───────────────────────────────────────────────────────
-
-
-async def test_claude_design_receives_the_system_and_returns_candidates(tmp_path: Path):
-    repo = tmp_path / "repo"
-    (repo / ".claude").mkdir(parents=True)
-    (repo / ".claude" / "settings.local.json").write_text(
-        json.dumps({"veg": {"providers": ["claude_design"], "claude_design": {"projectId": "cd-1"}}}),
-        encoding="utf-8",
-    )
-    (repo / "package.json").write_text("{}", encoding="utf-8")
-    (repo / "dist").mkdir()
-
-    mcp = FastMCP("test-cd")
-    register_claude_design_tools(mcp, tmp_path / "state")
-    res = await _call(
-        mcp,
-        "claude_design_sync_design_system",
-        project="p",
-        project_root=str(repo),
-        session_projects=[{"projectId": "cd-1"}],
-    )
-    assert res["status"] == "ok", res
-    assert res["system_input"]["kind"] == "design_system"
-    assert "tokens/**" in res["system_input"]["includes"]
-    assert "components/**" in res["system_input"]["includes"]
-    _assert_candidate(res, "Claude Design")
 
 
 # ── the skills say it explicitly ────────────────────────────────────────

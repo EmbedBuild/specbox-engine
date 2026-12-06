@@ -148,7 +148,6 @@ READ_ONLY_EXTRA = {
     "verify_app_docs", "migrate_preview", "migrate_status", "build_execution_context", "aggregate_phase_outputs",
     "stitch_get_project", "stitch_get_screen", "stitch_list_projects", "stitch_list_screens",
     "stitch_list_design_systems", "stitch_fetch_screen_code", "stitch_fetch_screen_image",
-    "claude_design_get_project", "claude_design_list_projects", "claude_design_status",
     "enforcement_readiness",  # UC-12213: solo lee recuentos de bloqueos (y solo para el operador)
     "check_prd_format",  # UC-12304: pura, solo lee el texto del PRD que recibe
     "check_acceptance_contract",  # UC-12801: pura, solo lee el contrato y los resultados que recibe
@@ -158,9 +157,9 @@ READ_ONLY_EXTRA = {
 WRITES_DESPITE_NAME = {"detect_app_docs_drift", "app_docs_drift_for_heartbeat", "evaluate_autopilot_decision"}
 
 #: Una tool que crea, cambia, borra, reserva, marca o informa: el verbo es el principio del nombre, tras
-#: `stitch_` o `claude_design_` (en `get_delivery_report`, «report» es el nombre de lo que se lee).
+#: `stitch_` (en `get_delivery_report`, «report» es el nombre de lo que se lee).
 WRITE_VERB = re.compile(
-    r"^(stitch_|claude_design_)?(add|create|update|delete|set|mark|move|start|complete|claim|reserve|release|report|record|register"
+    r"^(stitch_)?(add|create|update|delete|set|mark|move|start|complete|claim|reserve|release|report|record|register"
     r"|import|upload|attach|apply|sync|upgrade|onboard|run|submit|enqueue|resolve|publish|revoke|take|write"
     r"|archive|reset|switch|declare|link|regenerate|generate|append|commit|enable|disable|setup|bulk|edit"
     r"|evaluate|migrate_(project|backend|to))(_|$)"

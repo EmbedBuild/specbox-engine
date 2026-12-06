@@ -8,12 +8,7 @@
   cuál falta y sigue con Stitch.
 """
 
-import json
 from pathlib import Path
-
-from fastmcp import Client, FastMCP
-
-from server.tools.claude_design import register_claude_design_tools
 
 ENGINE_ROOT = Path(__file__).parent.parent
 PLAN = (ENGINE_ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
@@ -63,26 +58,3 @@ def test_la_referencia_explica_el_esqueleto():
     seccion = CANVAS_REF[CANVAS_REF.index("## El lienzo de una feature (UC-9201)") : CANVAS_REF.index("## `/design-review import")]
     for pieza in ("Main.dc.html", "designSystems", "sin_brief", "pantallas", "<dc-import>"):
         assert pieza in seccion, pieza
-
-
-async def _status(tmp_path: Path, settings: dict) -> dict:
-    (tmp_path / ".claude").mkdir(parents=True, exist_ok=True)
-    (tmp_path / ".claude" / "settings.local.json").write_text(json.dumps(settings), encoding="utf-8")
-    mcp = FastMCP("test")
-    register_claude_design_tools(mcp, tmp_path)
-    async with Client(mcp) as client:
-        result = await client.call_tool("claude_design_status", {"project": "p", "project_root": str(tmp_path)})
-    return result.data if isinstance(result.data, dict) else json.loads(result.content[0].text)
-
-
-async def test_status_da_el_sistema_publicado_para_el_lienzo(tmp_path: Path):
-    url = "https://claude.ai/artifact/RdNh3zEkgd71XiR2TMR23M"
-    st = await _status(tmp_path, {"veg": {"providers": ["claude_design"], "claude_design": {"designSystem": url}}})
-    assert st["design_system_artifact"] == url
-    assert "6.0b" in st["canvas_next"]
-
-
-async def test_status_sin_sistema_publicado_dice_como_publicarlo(tmp_path: Path):
-    st = await _status(tmp_path, {"veg": {"providers": ["claude_design"]}})
-    assert st["design_system_artifact"] is None
-    assert "/visual-setup 2.9.3" in st["canvas_next"]

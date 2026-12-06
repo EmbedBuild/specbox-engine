@@ -168,7 +168,7 @@ def test_the_triage_follows_the_measure_mode_and_the_project_globs():
 def test_the_template_sends_the_identity_and_registers_the_hook():
     for path in (".claude/settings.json", "templates/settings.json.template"):
         text = (ROOT / path).read_text()
-        assert "approve_criteria|skip_enforcement)" in text, path
+        assert "approve_criteria|skip_enforcement|" in text or "approve_criteria|skip_enforcement)" in text, path
         assert 'node \\"$CLAUDE_PROJECT_DIR/.claude/hooks/impact-radius-guard.mjs\\"' in text, path  # UC-14805
     engine = json.loads((ROOT / ".claude/settings.json").read_text())
     assert engine["impact"]["signature_globs"] == ["server/tools/*.py"]

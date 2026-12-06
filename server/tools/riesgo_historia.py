@@ -108,6 +108,29 @@ async def story_risk_status(
         await backend.close()
 
 
+async def _closed_files_of_story(backend: Any, board_id: str, us_id: str) -> set[str]:
+    """Los ficheros que cerraron las UC de la historia (todas sus listas, de cualquier repositorio)."""
+    out: set[str] = set()
+    for item in await backend.list_story_items(board_id, us_id=us_id):
+        if not _is_uc(item):
+            continue
+        meta = item.meta or {}
+        lists = [meta.get("closed_files")]
+        if isinstance(meta.get("closed_files_by_repo"), dict):
+            lists.extend(meta["closed_files_by_repo"].values())
+        for files in lists:
+            if isinstance(files, list):
+                out.update(f for f in files if isinstance(f, str) and f)
+    return out
+
+
+def _not_read_by(review: dict[str, Any] | None, triggers: list[Any]) -> list[str]:
+    """Los ficheros con riesgo de ahora que la revisión única no leyó."""
+    read = set((review or {}).get("files") or [])
+    risky = {t.get("path") for t in triggers if isinstance(t, dict) and isinstance(t.get("path"), str)}
+    return sorted(risky - read)
+
+
 def _clean_list(raw: Any, max_items: int, kind: str) -> list[Any]:
     if raw is None:
         return []
@@ -154,8 +177,14 @@ async def record_story_risk(
       review, once (each one {summary, ac_id, uc_id, file, test, fix}).
     Native and FreeForm keep it; Trello and Plane cannot (STORY_RISK_NOT_STORED).
 
+    A reservation without findings from another session answers «review_pending» (do not launch
+    another; the same session that reserved it resumes it). After the review, a new attempt answers
+    «already_reviewed» and, in `uncovered`, the risky files of its `triggers` the review did not read.
+    «sin_riesgo» also checks the files the story's closed UCs kept.
+
     Returns:
-        {success, us_id, status: recorded|reserved|already_reviewed|findings_recorded|already_recorded, record}
+        {success, us_id, status: recorded|reserved|review_pending|already_reviewed|findings_recorded|
+         already_recorded, record, uncovered?, resumed?}
     """
     if verdict not in VERDICTS:
         return _error("INVALID_VERDICT", f"verdict must be one of {', '.join(VERDICTS)}")
@@ -199,11 +228,16 @@ async def record_story_risk(
             return _error("US_NOT_FOUND", f"User Story {us_id} not found", us_id=us_id)
         stored = await backend.get_story_risk(board_id, us_item)
 
+        resumed = False
         if verdict == "sin_riesgo":
             if stored["review"]:
-                return {"success": True, "us_id": us_id, "status": "already_reviewed", "record": stored["review"],
-                        "note": "The story already had its single risk review: «sin riesgo» is not recorded over it."}
-            risky = path_triggers(record["files"])
+                pending = not stored["review"].get("reviewed_at")
+                return {"success": True, "us_id": us_id, "status": "review_pending" if pending else "already_reviewed",
+                        "record": stored["review"],
+                        "note": "The story already has its single risk review: «sin riesgo» is not recorded over it."}
+            # El servidor no ve el contenido, pero sí lo que la historia ya cerró: sus ficheros cuentan
+            # aunque el cliente no los mande.
+            risky = path_triggers(sorted(set(record["files"]) | await _closed_files_of_story(backend, board_id, us_id)))
             if risky:
                 return _error("STORY_HAS_RISK",
                               "The rule marks some of these files as a risk by their path alone: run the single "
@@ -213,7 +247,14 @@ async def record_story_risk(
             status = "recorded"
         elif clean_findings is None:
             created, saved = await backend.record_story_review(board_id, us_item, record)
-            status = "reserved" if created else "already_reviewed"
+            if created:
+                status = "reserved"
+            elif saved.get("reviewed_at"):
+                status = "already_reviewed"
+            elif identity.get("session_id") and saved.get("session_id") == identity["session_id"]:
+                status, resumed = "reserved", True  # la sesión que la reservó y se cortó la retoma
+            else:
+                status = "review_pending"
         else:
             if stored["review"] is None:
                 await backend.record_story_review(board_id, us_item, record)
@@ -221,8 +262,19 @@ async def record_story_risk(
             status = "findings_recorded" if closed else "already_recorded"
 
         out: dict[str, Any] = {"success": True, "us_id": us_id, "status": status, "record": saved}
+        if resumed:
+            out["resumed"] = True
         if status == "already_reviewed":
-            out["note"] = "The story's single risk review was already reserved: do not launch another one."
+            out["note"] = "The story's single risk review is already done: do not launch another one."
+            uncovered = _not_read_by(saved, trig)
+            if uncovered:
+                out["uncovered"] = uncovered
+                out["note"] += (" It did not read these risky files, which came later: " + ", ".join(uncovered[:20])
+                                + ". There is one review per story: the person decides.")
+        elif status == "review_pending":
+            out["note"] = (f"The story's single risk review was reserved at {saved.get('at')} by {saved.get('by')} "
+                           "and has no findings yet: do not launch another one. Finish it from that session "
+                           "(record_story_risk with findings) or tell the person.")
         if items_content is not None:
             out["items_content"] = backend.get_items_content()
         logger.info("story_risk_recorded", board=board_id, us=us_id, status=status)

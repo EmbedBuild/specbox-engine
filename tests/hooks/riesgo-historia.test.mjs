@@ -132,8 +132,8 @@ test('leerDiff saca las líneas añadidas con la ruta nueva, y la vieja de un fi
     '-DROP TABLE x;',
   ].join('\n');
   assert.deepEqual(leerDiff(diff), [
-    { path: 'server/x.py', added: ['def require_role():', '    pass'] },
-    { path: 'old.sql', added: [] },
+    { path: 'server/x.py', added: ['def require_role():', '    pass'], removed: [] },
+    { path: 'old.sql', added: [], removed: ['DROP TABLE x;'] },
   ]);
 });
 
@@ -314,6 +314,7 @@ test('hallazgo 2 (AC-01): mover un .sql a la carpeta de migraciones con git mv e
     git(dir, 'add', '.');
     git(dir, 'commit', '-qm', 'borrador');
     git(dir, 'checkout', '-qb', 'feature/UC-702-mover');
+    mkdirSync(join(dir, 'db', 'migrations'), { recursive: true });
     git(dir, 'mv', 'drafts/0042_x.sql', 'db/migrations/0042_x.sql');
     git(dir, 'commit', '-qm', 'feat(UC-702): mover');
     const { cambios, sinComprobar } = cambiosDeLaHistoria({ root: dir, base: 'main' });

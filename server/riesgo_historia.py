@@ -107,7 +107,7 @@ def evaluate_changes(
     unchecked: list[str] | None = None,
     patterns: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Lo mismo que ``evaluarCambios`` del hook: ``changes`` = [{path, added}] (added None = solo la ruta).
+    """Lo mismo que ``evaluarCambios`` del hook: ``changes`` = [{path, added, removed}] (sin listas = solo la ruta).
 
     Devuelve {verdict, rule_version, files, excluded, triggers: [{path, rule, label, why}], unchecked}.
     """
@@ -117,10 +117,11 @@ def evaluate_changes(
         path = _clean((c or {}).get("path", ""))
         if not path:
             continue
-        entry = by_path.setdefault(path, {"added": [], "path_only": True})
-        if isinstance(c.get("added"), list):
-            entry["added"].extend(str(x) for x in c["added"])
-            entry["path_only"] = False
+        entry = by_path.setdefault(path, {"added": [], "removed": [], "path_only": True})
+        for key in ("added", "removed"):
+            if isinstance(c.get(key), list):
+                entry[key].extend(str(x) for x in c[key])
+                entry["path_only"] = False
     files: list[str] = []
     excluded: list[str] = []
     triggers: list[dict[str, str]] = []
@@ -141,9 +142,14 @@ def evaluate_changes(
                 continue
             if entry["path_only"] or (screen and not r["en_pantallas"]):
                 continue
-            line = next((ln for ln in entry["added"] if any(rx.search(ln) for rx in r["contenido"])), None)
+            hits = lambda ln: any(rx.search(ln) for rx in r["contenido"])  # noqa: E731
+            line = next((ln for ln in entry["added"] if hits(ln)), None)
+            removed = next((ln for ln in entry["removed"] if hits(ln)), None) if line is None else None
             if line is not None:
                 triggers.append({"path": path, "rule": r["id"], "label": r["etiqueta"], "why": f"línea «{_short(line)}»"})
+            elif removed is not None:
+                triggers.append({"path": path, "rule": r["id"], "label": r["etiqueta"],
+                                 "why": f"línea quitada «{_short(removed)}»"})
     left = sorted(set(unchecked or []))
     verdict = "riesgo" if triggers else ("sin_comprobar" if left else "sin_riesgo")
     return {"verdict": verdict, "rule_version": str(p["version"]), "files": files, "excluded": excluded,

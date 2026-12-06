@@ -70,8 +70,9 @@ const recorte = (linea) => {
 };
 
 /**
- * Lo que activa cada fichero. `cambios`: [{path, added}] con `added` las líneas añadidas, o null si
- * solo se conoce la ruta (una UC cerrada que no aparece en git). Devuelve
+ * Lo que activa cada fichero. `cambios`: [{path, added, removed}] con las líneas añadidas y las
+ * quitadas (quitar una comprobación también es riesgo), o `added` null si solo se conoce la ruta
+ * (una UC cerrada que no aparece en git). Devuelve
  * {verdict, rule_version, files, excluded, triggers: [{path, rule, label, why}], unchecked}.
  */
 export function evaluarCambios(cambios, { patrones = PATRONES, sinComprobar = [] } = {}) {
@@ -80,9 +81,10 @@ export function evaluarCambios(cambios, { patrones = PATRONES, sinComprobar = []
   for (const c of cambios || []) {
     const path = limpiar(c?.path);
     if (!path) continue;
-    const previo = porRuta.get(path) ?? { path, added: [], soloRuta: true };
-    if (Array.isArray(c.added)) {
-      previo.added.push(...c.added);
+    const previo = porRuta.get(path) ?? { path, added: [], removed: [], soloRuta: true };
+    for (const campo of ['added', 'removed']) {
+      if (!Array.isArray(c[campo])) continue;
+      previo[campo].push(...c[campo]);
       previo.soloRuta = false;
     }
     porRuta.set(path, previo);
@@ -90,7 +92,7 @@ export function evaluarCambios(cambios, { patrones = PATRONES, sinComprobar = []
   const files = [];
   const excluded = [];
   const triggers = [];
-  for (const { path, added, soloRuta } of [...porRuta.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
+  for (const { path, added, removed, soloRuta } of [...porRuta.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
     if (noCuenta(path, patrones)) {
       excluded.push(path);
       continue;
@@ -108,8 +110,11 @@ export function evaluarCambios(cambios, { patrones = PATRONES, sinComprobar = []
         continue;
       }
       if (soloRuta || (pantalla && !r.enPantallas)) continue;
-      const linea = added.find((l) => r.contenido.some((re) => re.test(l)));
+      const casa = (l) => r.contenido.some((re) => re.test(l));
+      const linea = added.find(casa);
+      const quitada = linea === undefined ? removed.find(casa) : undefined;
       if (linea !== undefined) triggers.push({ path, rule: r.id, label: r.etiqueta, why: `línea «${recorte(linea)}»` });
+      else if (quitada !== undefined) triggers.push({ path, rule: r.id, label: r.etiqueta, why: `línea quitada «${recorte(quitada)}»` });
     }
   }
   const unchecked = [...new Set(sinComprobar)].sort();
@@ -117,37 +122,51 @@ export function evaluarCambios(cambios, { patrones = PATRONES, sinComprobar = []
   return { verdict, rule_version: patrones.version, files, excluded, triggers, unchecked };
 }
 
-/** Un diff unificado de git → [{path, added}] (la ruta nueva; la vieja si el fichero se borró). */
+/**
+ * Un diff unificado de git → [{path, added, removed}] (la ruta nueva; la vieja si el fichero se
+ * borró). Las cabeceras `--- `/`+++ ` solo cuentan antes del primer `@@` de cada fichero: dentro de
+ * un hunk son líneas quitadas o añadidas que empiezan por «--» o «++».
+ */
 export function leerDiff(texto) {
   const out = [];
   let actual = null;
   let viejo = null;
+  let enHunk = false;
   for (const linea of String(texto || '').split('\n')) {
     if (linea.startsWith('diff --git ')) {
       actual = null;
+      enHunk = false;
       viejo = /^diff --git a\/(.+?) b\/(.+)$/.exec(linea)?.[1] ?? null;
       continue;
     }
-    if (linea.startsWith('--- ')) {
+    if (!enHunk && linea.startsWith('--- ')) {
       if (linea !== '--- /dev/null') viejo = linea.slice(4).replace(/^a\//, '');
       continue;
     }
-    if (linea.startsWith('+++ ')) {
+    if (!enHunk && linea.startsWith('+++ ')) {
       const nuevo = linea === '+++ /dev/null' ? viejo : linea.slice(4).replace(/^b\//, '');
-      actual = nuevo ? { path: nuevo, added: [] } : null;
+      actual = nuevo ? { path: nuevo, added: [], removed: [] } : null;
       if (actual) out.push(actual);
       continue;
     }
-    if (actual && linea.startsWith('+')) actual.added.push(linea.slice(1));
+    if (linea.startsWith('@@')) {
+      enHunk = true;
+      continue;
+    }
+    if (!actual || !enHunk) continue;
+    if (linea.startsWith('+')) actual.added.push(linea.slice(1));
+    else if (linea.startsWith('-')) actual.removed.push(linea.slice(1));
   }
   return out;
 }
 
-function git(root, args) {
+function git(root, args, plazo = Infinity) {
+  const queda = plazo - Date.now();
+  if (queda <= 0) throw new Error('sin tiempo');
   return execFileSync('git', ['-C', root, ...args], {
     encoding: 'utf-8',
     stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: 15000,
+    timeout: Math.max(1, Math.min(15000, queda)),
     maxBuffer: 256 * 1024 * 1024,
   });
 }
@@ -156,14 +175,16 @@ const escaparRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * El cambio entero de la historia en este repositorio. `otras`: [{uc_id, closed_files}] (las demás
- * UC de la historia). Devuelve {cambios, sinComprobar, fuentes: [{uc_id, commits | rutas}]}.
+ * UC de la historia). `plazo`: la hora (ms) a partir de la cual no se llama más a git; lo que queda
+ * sin leer sale en `sinComprobar`. Devuelve {cambios, sinComprobar, fuentes: [{uc_id, commits | rutas}]}.
+ * Sin detectar renombrados: un fichero movido llega con todo su contenido.
  */
-export function cambiosDeLaHistoria({ root, base = 'origin/main', otras = [] }) {
+export function cambiosDeLaHistoria({ root, base = 'origin/main', otras = [], plazo = Infinity }) {
   const cambios = [];
   const sinComprobar = [];
   const fuentes = [];
   try {
-    cambios.push(...leerDiff(git(root, ['diff', '--no-color', '--no-ext-diff', '--unified=0', `${base}...HEAD`])));
+    cambios.push(...leerDiff(git(root, ['diff', '--no-color', '--no-ext-diff', '--no-renames', '--unified=0', `${base}...HEAD`], plazo)));
     fuentes.push({ uc_id: 'rama', base });
   } catch {
     sinComprobar.push('rama');
@@ -175,20 +196,21 @@ export function cambiosDeLaHistoria({ root, base = 'origin/main', otras = [] }) 
     let shas = [];
     try {
       const asunto = new RegExp(`${escaparRe(id)}([^0-9]|$)`);
-      shas = git(root, ['log', base, '-E', `--grep=${escaparRe(id)}([^0-9]|$)`, '--format=%H%x09%s'])
+      shas = git(root, ['log', base, '-E', `--grep=${escaparRe(id)}([^0-9]|$)`, '--format=%H%x09%s'], plazo)
         .split('\n')
         .map((l) => l.split('\t'))
         .filter(([sha, subject]) => sha && asunto.test(subject || ''))
         .map(([sha]) => sha);
     } catch {
-      shas = [];
+      if (!otra.propia) sinComprobar.push(id);
+      continue;
     }
     const nuevos = shas.filter((s) => !vistos.has(s));
     nuevos.forEach((s) => vistos.add(s));
     if (shas.length) {
       for (const sha of nuevos) {
         try {
-          cambios.push(...leerDiff(git(root, ['show', '--no-color', '--no-ext-diff', '--unified=0', '--format=', sha])));
+          cambios.push(...leerDiff(git(root, ['show', '--no-color', '--no-ext-diff', '--no-renames', '--unified=0', '--format=', sha], plazo)));
         } catch {
           sinComprobar.push(id);
         }
@@ -262,14 +284,20 @@ export async function datosDeLaHistoria({ root, backendType, boardId, freeformRo
 }
 
 /** Todo junto: los datos de la historia, su cambio y la regla. null si no hay historia que mirar. */
-export async function evaluarHistoria({ root, backendType, boardId, freeformRoot, ucId, base = 'origin/main', otras = null, env }) {
+export async function evaluarHistoria({ root, backendType, boardId, freeformRoot, ucId, base = 'origin/main', otras = null, env, plazo = Infinity }) {
   const datos = otras
     ? cerrarHistoria({ us_id: '', uc_id: ucId, ucs: [{ uc_id: ucId, status: 'in_progress' }, ...otras.map((o) => ({ status: 'done', ...o }))], review: null, latest: null })
     : await datosDeLaHistoria({ root, backendType, boardId, freeformRoot, ucId, env });
   if (!datos) return null;
-  const { cambios, sinComprobar, fuentes } = cambiosDeLaHistoria({ root, base, otras: [...datos.others, { uc_id: ucId, propia: true }] });
+  const { cambios, sinComprobar, fuentes } = cambiosDeLaHistoria({ root, base, plazo, otras: [...datos.others, { uc_id: ucId, propia: true }] });
   const r = evaluarCambios(cambios, { sinComprobar });
   return { us_id: datos.us_id, uc_id: ucId, closes_story: datos.closes_story, ...r, sources: fuentes, review: datos.review, latest: datos.latest };
+}
+
+/** Los ficheros que activan la regla y que la revisión única de la historia no leyó. */
+export function sinLeerPorLaRevision(r) {
+  const leidos = new Set(Array.isArray(r?.review?.files) ? r.review.files : []);
+  return [...new Set((r?.triggers || []).map((t) => t.path))].filter((p) => !leidos.has(p)).sort();
 }
 
 /** Una línea por fichero que activa la regla (para la nota del hook y la salida de la orden). */

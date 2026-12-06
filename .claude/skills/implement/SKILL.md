@@ -2423,17 +2423,25 @@ Antes del merge, escribir el Implementation Status en el PRD:
    documentación no cuentan. Devuelve `verdict`, `rule_version`, `files`, `triggers` (cada fichero
    que activa la regla y por qué) y `sources` (de dónde salió el cambio de cada UC). La regla son los
    patrones versionados de `.claude/hooks/lib/riesgo-patrones.mjs`, más el contrato de API y la
-   migración del radio de impacto.
+   migración del radio de impacto. Mira las líneas añadidas y las quitadas, y un fichero movido
+   cuenta con todo su contenido.
 3. Según `verdict`:
    - **`sin_riesgo`**: `record_story_risk(board_id, us_id, "sin_riesgo", rule_version, files=files)`.
-     No se lanza ninguna revisión por LLM. Si responde `STORY_HAS_RISK` (un fichero es riesgo por su
-     ruta), sigue como `riesgo`.
+     No se lanza ninguna revisión por LLM. El servidor suma los ficheros de cierre de las UC de la
+     historia; si responde `STORY_HAS_RISK` (un fichero es riesgo por su ruta), sigue como `riesgo`.
    - **`riesgo`**: reserva la revisión única con
      `record_story_risk(board_id, us_id, "riesgo", rule_version, files=files, triggers=triggers)`.
      - `status: "already_reviewed"`: la historia ya tuvo su revisión. **No lances otra**: sigue a 8.5.2.
+       Si la respuesta trae `uncovered` (ficheros con riesgo que entraron después y la revisión no
+       leyó), díselo a la persona con esa lista: solo hay una revisión por historia y decide ella.
+     - `status: "review_pending"`: otra sesión la reservó y no registró sus hallazgos. **No lances
+       otra**: avisa a la persona con quién y cuándo. Si la reservó esta misma sesión y se cortó, la
+       respuesta es `reserved` con `resumed: true`: termina la revisión.
      - `status: "reserved"`: escribe en `.quality/evidence/{feature}/riesgo/` el cambio entero de la
-       historia en `historia.diff` (`git diff origin/main...HEAD` más `git show` de cada commit de
-       `sources`) y sus criterios en `criterios.md` (`get_uc` de cada UC). Después lanza **un**
+       historia en `historia.diff` (`git diff origin/main...HEAD -- <files>` más `git show <commit> --
+       <files>` de cada commit de `sources`, con los `files` de la regla: sin pruebas ni
+       documentación, que no cuentan y multiplican el tamaño) y sus criterios en `criterios.md`
+       (`get_uc` de cada UC). Después lanza **un**
        subagente (Agent, contexto limpio) que lee solo esos tres ficheros y el encargo
        `.claude/skills/implement/reference/encargo-riesgo.md`, limitado a seguridad y datos.
      - Cada hallazgo se convierte en una prueba nueva **en la sesión principal**. Escríbela,

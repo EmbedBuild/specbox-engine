@@ -12,11 +12,13 @@
  *                dentro de una carpeta de migraciones sí cuenta siempre).
  *   pantallas    ficheros de interfaz: las reglas con «en_pantallas: false» no miran su contenido.
  *   reglas       cada una con sus rutas (globs, como en .gitignore) y su contenido (expresiones que
- *                se buscan en las líneas añadidas; «i» = sin distinguir mayúsculas). Solo se usan
- *                construcciones que entienden igual JavaScript y Python.
+ *                se buscan en las líneas añadidas y en las quitadas; «i» = sin distinguir
+ *                mayúsculas). Solo se usan construcciones que entienden igual JavaScript y Python.
+ *                La clave de servicio cuenta también en una pantalla: allí se salta RLS en el
+ *                navegador de cualquiera.
  */
 export default {
-  "version": "2026-12-06.1",
+  "version": "2026-12-06.2",
   "no_cuentan": [
     "**/tests/**", "**/test/**", "**/__tests__/**", "**/e2e/**", "**/fixtures/**", "**/seeds/**",
     "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.py", "**/*_test.go", "**/*_test.dart",
@@ -39,8 +41,16 @@ export default {
         {"re": "\\bgrant\\s+(all|select|insert|update|delete|truncate|references|trigger|usage|execute|connect|create)\\b", "flags": "i"},
         {"re": "\\brevoke\\s+(all|select|insert|update|delete|truncate|references|trigger|usage|execute|connect|create)\\b", "flags": "i"},
         {"re": "\\bsecurity\\s+definer\\b", "flags": "i"},
-        {"re": "\\bservice_role\\b|SERVICE_ROLE_KEY", "flags": ""},
         {"re": "\\bauth\\.(uid|role|jwt)\\(\\)", "flags": "i"}
+      ]
+    },
+    {
+      "id": "clave_de_servicio",
+      "etiqueta": "clave de servicio",
+      "en_pantallas": true,
+      "rutas": [],
+      "contenido": [
+        {"re": "\\bservice_role\\b|SERVICE_ROLE_KEY", "flags": ""}
       ]
     },
     {

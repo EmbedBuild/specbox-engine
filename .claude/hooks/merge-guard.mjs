@@ -36,7 +36,7 @@ import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } 
 import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './lib/heartbeat-send.mjs';
 import { llamarTool } from './lib/mcp-client.mjs';
-import { describirRiesgo, evaluarHistoria } from './lib/riesgo-historia.mjs';
+import { describirRiesgo, evaluarHistoria, sinLeerPorLaRevision } from './lib/riesgo-historia.mjs';
 
 const { toolInput, cwd } = readHookInput();
 if (!/\bgh\s+pr\s+merge\b/m.test(String(toolInput.command || ''))) process.exit(0);
@@ -60,14 +60,31 @@ if (!marker?.uc_id) process.exit(0);
 const boardId = marker.board_id || config.boardId;
 const backendType = marker.reservation?.backend || config.backendType;
 
-/** La nota de la pasada por riesgo de la historia (UC-14902), o [] si no toca nada. Nunca detiene. */
+/**
+ * La nota de la pasada por riesgo de la historia (UC-14902), o [] si no toca nada. Nunca detiene. Va
+ * después de las medidas que pueden detener la fusión, con su propio plazo: si el hook se cortara por
+ * tiempo, que no sea antes de decidir un «block».
+ */
+const PLAZO_RIESGO_MS = 8000;
 async function notaDeRiesgo() {
   try {
-    const r = await evaluarHistoria({ root, backendType, boardId, freeformRoot: config.freeformRoot, ucId: marker.uc_id });
+    const plazo = Date.now() + PLAZO_RIESGO_MS;
+    const r = await evaluarHistoria({ root, backendType, boardId, freeformRoot: config.freeformRoot, ucId: marker.uc_id, plazo });
     if (!r || !r.closes_story) return [];
     const historia = r.us_id || `La historia de ${marker.uc_id}`;
+    if (r.review && !r.review.reviewed_at) {
+      return [`La revisión única de ${historia} está reservada desde ${r.review.at} por ${r.review.by || 'alguien'} y no tiene sus hallazgos registrados: termínala (record_story_risk con findings) o díselo a la persona antes de fusionar.`];
+    }
     if (r.verdict === 'riesgo') {
-      if (r.review) return [];
+      if (r.review) {
+        const sinLeer = sinLeerPorLaRevision(r);
+        if (!sinLeer.length) return [];
+        return [
+          `${historia}: la revisión única de ${historia} no leyó estos ficheros con riesgo, que entraron después:`,
+          ...describirRiesgo({ triggers: r.triggers.filter((t) => sinLeer.includes(t.path)) }).map((l) => `- ${l}`),
+          'Solo hay una revisión por historia: decide la persona.',
+        ];
+      }
       return [
         `${historia} se cierra con esta fusión y toca riesgo (regla ${r.rule_version}):`,
         ...describirRiesgo(r).map((l) => `- ${l}`),
@@ -75,7 +92,7 @@ async function notaDeRiesgo() {
       ];
     }
     if (r.verdict === 'sin_comprobar') {
-      return [`${historia} se cierra con esta fusión, pero no se pudo comprobar su riesgo: ${r.unchecked.join(', ')} sin cambio legible (ni commits en la rama principal ni ficheros de cierre). Revísalo con node .claude/hooks/lib/riesgo-historia.mjs --uc ${marker.uc_id}.`];
+      return [`${historia} se cierra con esta fusión, pero no se pudo comprobar su riesgo: ${r.unchecked.join(', ')} sin cambio legible (ni commits en la rama principal ni ficheros de cierre, o sin tiempo). Revísalo con node .claude/hooks/lib/riesgo-historia.mjs --uc ${marker.uc_id}.`];
     }
     if (r.review || r.latest) return [];
     return [`${historia} se cierra con esta fusión y no toca riesgo (regla ${r.rule_version}, ${r.files.length} ficheros): regístralo con record_story_risk(verdict="sin_riesgo") antes de fusionar.`];
@@ -83,7 +100,6 @@ async function notaDeRiesgo() {
     return []; // sin git o sin tablero: no se dice nada
   }
 }
-const riesgo = await notaDeRiesgo();
 
 const politica = await leerPolitica({
   root,
@@ -182,6 +198,8 @@ for (const measure of datos === null ? [] : MEASURES) {
   }
 }
 
-if (bloqueos.length) blockWith('SPEC GUARD: la UC no está lista para fusionarse', [...bloqueos, ...avisos, ...riesgo]);
+// Primero lo que puede detener la fusión; la nota de riesgo, después y con su plazo.
+if (bloqueos.length) blockWith('SPEC GUARD: la UC no está lista para fusionarse', [...bloqueos, ...avisos]);
+const riesgo = await notaDeRiesgo();
 if (avisos.length) noteWith('PreToolUse', 'SPEC GUARD: la UC no está lista para fusionarse (aviso)', [...avisos, ...riesgo]);
 if (riesgo.length) noteWith('PreToolUse', 'SPEC GUARD: pasada por riesgo de la historia (aviso)', riesgo);

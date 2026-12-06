@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.54.0 — "Sensor" (sobre v6.53 "Tijera")<br/>
+  v 6.55.0 — "Relevo" (sobre v6.54 "Sensor")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,24 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.55
+
+**v6.55.0 — "Relevo"** deja claude.ai/design antes de que cierre, el 14 de diciembre de 2026, y sigue
+con Claude Design dentro de Claude, como lienzo:
+
+- **`/visual-setup` lee tu proyecto**: con `design-system.tokens.json` recomienda Claude Design; sin
+  él, Stitch. Si tu configuración aún apunta a claude.ai/design, te avisa y solo borra esas claves si
+  dices que sí.
+- **El MCP retira las cinco tools que hablaban con claude.ai/design.** Las sustituyen `/visual-setup`
+  2.9.3 (publica tu sistema como Artifact), `/plan` 6.0b (un lienzo por feature) y
+  `/design-review import`.
+- **La guía de Claude Design** explica el paso desde claude.ai/design en 4 pasos.
+
+Un proyecto sin `veg.providers` no cambia: sigue con Stitch. Para mover un proyecto de claude.ai/design,
+la [guía de Anthropic](https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude).
 
 ---
 
@@ -1228,7 +1246,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.54.0 — "Sensor" (over v6.53 "Tijera")
+> v 6.55.0 — "Relevo" (over v6.54 "Sensor")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1242,6 +1260,24 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.55
+
+**v6.55.0 — "Relevo"** leaves claude.ai/design before it closes on December 14, 2026, and carries on
+with Claude Design inside Claude, as a canvas:
+
+- **`/visual-setup` reads your project**: with `design-system.tokens.json` it recommends Claude
+  Design; without it, Stitch. If your settings still point to claude.ai/design, it warns you and only
+  deletes those keys if you say yes.
+- **The MCP retires the five tools that talked to claude.ai/design.** `/visual-setup` 2.9.3 (publishes
+  your system as an Artifact), `/plan` 6.0b (one canvas per feature) and `/design-review import`
+  replace them.
+- **The Claude Design guide** explains the move from claude.ai/design in 4 steps.
+
+A project without `veg.providers` does not change: it stays with Stitch. To move a claude.ai/design
+project, see [Anthropic's guide](https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude).
+
+---
 
 ## What's new in v6.54
 

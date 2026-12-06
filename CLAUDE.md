@@ -1,4 +1,4 @@
-# SpecBox Engine v6.54.0
+# SpecBox Engine v6.55.0
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -591,6 +591,23 @@ Lo que antes cazaba una revisión con un LLM lo cazan sensores y pruebas en loca
 - **Mutación de lo cambiado** (UC-14802): `specbox mutar` (Stryker en TS/JS, mutmut en Python) y el
   bloque `templates/ci-local/bloque-mutacion.sh`; rojo con un mutante vivo en una línea cambiada, aviso
   («sin comprobar») sin herramienta o si todos los mutantes dan error, nunca verde sin comprobar.
+
+## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
+
+claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro de Claude como lienzo
+(US-142). `veg.providers` admite `stitch` (por defecto) y `claude_design`:
+
+- **`/visual-setup` 2.9** lee el proyecto: busca `design-system.tokens.json` (en un satélite, en el
+  orquestador) y recomienda Claude Design con tokens y Stitch sin ellos; 2.9.3 publica el sistema como
+  Artifact del tipo Design System y guarda su dirección en `veg.claude_design.designSystem`. Si
+  `settings.local.json` aún tiene `veg.claude_design.projectId` o `syncRepo`, avisa con la guía de
+  Anthropic y solo las borra con un sí.
+- **`/plan` 6.0b** crea un lienzo por feature con ese sistema instalado y **`/design-review import`**
+  trae los artboards aprobados; los dos proveedores dan candidatos (D18).
+- **Retirado en 6.55.0**: las cinco tools del MCP que hablaban con claude.ai/design y sus cuatro
+  módulos. `tests/test_claude_design_retired.py` falla si vuelven al servidor, a la plantilla de
+  permisos, al inventario remoto o a la documentación vigente (con fichero y línea).
+- ADR: `doc/decisions/veg_visual_provider.md` · guía: `doc/runbooks/claude-design-veg.md`.
 
 ## Cross-project state (v6.1.0 Cloud Cutover)
 
@@ -3066,7 +3083,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.54.0 "Sensor"
+Current: v6.55.0 "Relevo"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

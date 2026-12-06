@@ -1,5 +1,5 @@
-version: 6.54.0
-codename: "Sensor"
+version: 6.55.0
+codename: "Relevo"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-06
@@ -706,7 +706,19 @@ features:
   - edge-case-pass-in-plan
   - story-risk-pass
 
+  # New (v6.55.0) — Relevo
+  - visual-setup-provider-from-tokens
+  - claude-design-mcp-tools-retired
+
 changelog:
+  6.55.0:
+    date: 2026-12-06
+    codename: "Relevo"
+    changes:
+      - "feat: /visual-setup chooses the visual provider by reading the project: it looks for design-system.tokens.json (in a satellite, in the orchestrator) and recommends Claude Design with tokens and Stitch without them; it no longer asks any MCP tool (UC-14201, #446)"
+      - "feat: /visual-setup warns when settings.local.json still has veg.claude_design.projectId or syncRepo: claude.ai/design closes on 2026-12-14, with Anthropic's guide to move the project; the keys are deleted only if the person says yes. The template keeps only veg.claude_design.designSystem (UC-14201, #446)"
+      - "refactor: the MCP no longer offers the five tools that talked to claude.ai/design (claude_design_list_projects, claude_design_get_project, claude_design_create_project, claude_design_sync_design_system, claude_design_status) nor the four modules only they used; their permissions leave the project template. Their replacements: /visual-setup 2.9.3, /plan 6.0b and /design-review import (UC-14202, #447)"
+      - "docs: Claude Design is the canvas inside Claude: the visual provider decision and the Claude Design guide are rewritten, with a «coming from claude.ai/design» section in 4 steps; /plan 6.0b says the canvas only installs a system published as a Design System Artifact; a test keeps DesignSync and the five tools out of the current docs (UC-14203, #448)"
   6.54.0:
     date: 2026-12-06
     codename: "Sensor"

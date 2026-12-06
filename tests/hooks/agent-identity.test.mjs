@@ -73,3 +73,21 @@ test('solo identificadores cortos: un valor raro no pasa', () => {
   assert.deepEqual(identityFields({ session_id: 'a b', agent_id: 'x'.repeat(200), agent_type: 'Explore' }), { client_agent_type: 'Explore' });
   assert.deepEqual(withIdentity({ uc_id: 'UC-1', client_session_id: 'del modelo' }, {}), { uc_id: 'UC-1' });
 });
+
+test('UC-14902: record_story_risk lleva la sesión (la misma sesión retoma la revisión que reservó) y el registro la escucha', async () => {
+  const dir = project();
+  try {
+    const r = call(dir, 'record_story_risk', { board_id: 'b', us_id: 'US-1', verdict: 'riesgo', rule_version: '1', client_session_id: 'inventada' },
+      { session_id: 'sess-1' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.out.hookSpecificOutput.updatedInput.client_session_id, 'sess-1');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['.claude/settings.json', 'templates/settings.json.template']) {
+    const pre = JSON.parse(readFileSync(join(repoRoot, file), 'utf8')).hooks.PreToolUse;
+    const entry = pre.find((e) => e.hooks.some((h) => h.command.includes('agent-identity.mjs')));
+    assert.match('mcp__SpecBox-MCP__record_story_risk', new RegExp(`^(?:${entry.matcher})$`), file);
+  }
+});

@@ -8,6 +8,14 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.54.0] — "Sensor"
+
+- The bundled `specbox` CLI now carries the screen sensors and e2e modules (`specbox e2e
+  estado|instalar|actualizar`, `specbox e2e afectadas`) and `specbox mutar` (which uses the project's
+  own Stryker or mutmut).
+- "SpecBox: Update Project Hooks" brings the new risk note of `merge-guard` and the edge-case check of
+  `contract-first-guard`.
+
 ## [6.53.0] — "Tijera"
 
 - "SpecBox: Update Project Hooks" also moves the old relative hook paths to the project path, in place

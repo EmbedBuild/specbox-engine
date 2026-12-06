@@ -4,6 +4,96 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.54.0] - 2026-12-06 — "Sensor"
+
+EP-23, tanda 2: lo que antes cazaba una revisión con un LLM lo cazan ahora sensores y pruebas en
+local. La e2e del proyecto mide cada pantalla, corre en paralelo y elige las pruebas de lo que cambia.
+La mutación comprueba que las pruebas prueban. /plan busca casos límite antes del código. Un LLM
+revisa solo cuando una regla dice que la historia toca riesgo, y una sola vez por historia.
+
+### Added
+
+- **Sensores de pantalla para la e2e del proyecto** (UC-14801, #438).
+  - Miden el desborde de la página, el foco al cerrar un diálogo, los elementos marcados con
+    `data-importante` y el tamaño táctil (mínimo `specbox.sensores.tactilMinimo`, 44 por defecto).
+  - Recorren 320, 360, 390, 1280 y 1440 px, en Chromium y en WebKit.
+  - Usan el mismo módulo de medidas que `/design-review verify`, que ahora también cuenta lo que se
+    sale de la página aunque `html` o `body` lo escondan con `overflow-x: hidden`.
+  - `specbox e2e estado|instalar|actualizar` los instala junto al `playwright.config` del proyecto.
+    Lo retocado en local no se pisa: la versión nueva queda en `.new`, salvo con `--overwrite`.
+- **E2e locales rápidas y fiables** (UC-14804, #439).
+  - `specbox e2e afectadas --uc UC-XXXXX` lanza las pruebas etiquetadas con la UC y las que recorren
+    los ficheros cambiados, según el mapa de cobertura de la última batería entera. Sin mapa, o con un
+    fichero que el mapa no conoce, lanza la batería entera y dice por qué.
+  - Módulos que instala `specbox e2e instalar`: configuración en paralelo con un reintento
+    (`paralelo.mjs`), datos propios por prueba (`datos-propios.mjs`), cobertura del navegador,
+    contrato entre la API local y la simulación del cliente (`contrato.mjs`) e informe de pruebas
+    inestables por nombre, que no bloquea.
+  - `check_plan_contract` avisa de una fase que toca un contrato de API sin su prueba de contrato
+    (`contract_tests_missing`). Es un aviso: `ok` no cambia.
+- **Las pruebas prueban: mutación de lo cambiado** (UC-14802, #440).
+  - `specbox mutar` y el bloque de mutación del CI local estándar (`templates/ci-local/bloque-mutacion.sh`)
+    mutan solo el código que cambia la rama: Stryker del proyecto en TS/JS y mutmut en Python.
+  - En rojo si sobrevive un mutante en una línea cambiada (con fichero y línea) o si una línea cambiada
+    desactiva la mutación sin su motivo al lado.
+  - Nunca en verde sin comprobar: sin herramienta, con las pruebas en rojo antes de mutar o sin
+    informe, sale con 2 y el bloque queda en aviso.
+- **Una pasada de casos límite sobre la spec, antes del código** (UC-14901, #442).
+  - /plan, Paso 4.8: la misma sesión recorre siete clases de casos límite por UC
+    (`.claude/skills/plan/reference/casos-limite.md`) y la persona acepta o rechaza cada caso. El plan
+    deja una tabla por UC.
+  - `check_plan_contract` devuelve `edge_cases`, y `contract-first-guard` pide el escenario de cada
+    caso aceptado antes de escribir código (medida `contract_first`, «warn» por defecto).
+- **Una pasada por riesgo al fusionar la historia** (UC-14902, #443).
+  - Una regla determinista y versionada (`lib/riesgo-patrones.mjs`) decide si el cambio entero de la
+    historia toca riesgo: política de acceso, clave de servicio, permisos, pagos, borrado de datos,
+    contrato de API o migración. Mira las líneas añadidas y las quitadas. El servidor lee el mismo
+    fichero y decide lo mismo.
+  - Con riesgo, una sola revisión por historia, con un encargo limitado a seguridad y datos
+    (`.claude/skills/implement/reference/encargo-riesgo.md`). Cada hallazgo se convierte en una prueba
+    que falla antes del arreglo y pasa después, en el recibo del criterio que protege.
+  - Sin riesgo no hay revisión: el tablero registra «sin riesgo» con la versión de la regla.
+  - Tools nuevas `story_risk_status` y `record_story_risk`. Native lo guarda en `story_risk_checks`
+    (migración 0041); FreeForm, en el `meta` de la historia.
+  - merge-guard avisa cuando la fusión cierra una historia con riesgo y sin su revisión, con una
+    revisión reservada sin terminar o con un riesgo que entró después de revisarla.
+  - **Medido.** En la propia US-149, la revisión única encontró 6 defectos. Los 6 quedaron como 13
+    pruebas que fallaban antes del arreglo.
+
+### Fixed
+
+- **El sensor de desborde con un `main` que se desplaza** (#441). En una aplicación con barra lateral
+  fija, quien se desplaza es el `main`, y el sensor lo tomaba por un carrusel.
+- **Mutación sin comprobar** (#441). Si todos los mutantes de las líneas cambiadas daban error, el
+  veredicto era verde con 0 de 0. Ahora es «sin comprobar» y dice por qué.
+
+### Changed
+
+- **El piloto en el portal** (UC-14806). La batería e2e entera pasó de 197 s en serie a 66 s de mediana
+  en un M4 Pro. De los 7 defectos de pantalla que había devuelto el evaluador, la batería local detecta
+  los 7. La UC se cerró con 0 subagentes de revisión.
+
+### Security
+
+- Un cambio que toca una política de acceso, la clave de servicio (también en una pantalla), permisos,
+  pagos o un borrado de datos se señala antes de fusionar la historia: /implement lanza su revisión
+  única y, si falta, merge-guard lo avisa (UC-14902).
+- La tabla nueva `story_risk_checks` queda cerrada a `anon` y `authenticated`, con RLS (UC-14902).
+
+### Para los proyectos que ya existían
+
+- **Hooks.** `npx specbox@latest hooks update` (o «SpecBox: Update Project Hooks») trae el aviso de
+  riesgo de `merge-guard`, la identidad de `record_story_risk` en `agent-identity` y los casos límite
+  de `contract-first-guard`. `contract_first` sigue en el modo que tenga el tablero; para que
+  bloquee: `set_enforcement_mode(measure="contract_first", mode="block")`, que hace quien administra
+  el proyecto.
+- **Sensores y e2e.** `npx specbox@latest e2e instalar` en un proyecto con Playwright. Un proyecto sin
+  e2e de navegador no recibe nada.
+- **Mutación.** El bloque de mutación se añade a mano al `scripts/ci-local.sh` del proyecto desde
+  `templates/ci-local/bloque-mutacion.sh`, con Stryker o mutmut como dependencia de desarrollo.
+- **La pasada por riesgo** no pide nada: con un servidor 6.54.0, /implement la hace al fusionar la UC
+  que cierra la historia.
+
 ## [6.53.0] - 2026-12-05 — "Tijera"
 
 EP-23, tanda 1: cortar el gasto. Las revisiones en cadena con un LLM salen del flujo. Lo que decide

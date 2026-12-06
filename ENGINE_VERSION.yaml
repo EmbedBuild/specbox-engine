@@ -1,8 +1,8 @@
-version: 6.53.0
-codename: "Tijera"
+version: 6.54.0
+codename: "Sensor"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-05
+release_date: 2026-12-06
 min_claude_code: "1.0.0"
 
 stacks:
@@ -697,7 +697,27 @@ features:
   - hooks-update-global
   - ci-local-pr-guard
 
+  # New (v6.54.0) — Sensor
+  - screen-sensors-e2e
+  - e2e-affected-tests
+  - e2e-parallel-own-data
+  - e2e-contract-and-flaky-report
+  - mutation-of-changed-code
+  - edge-case-pass-in-plan
+  - story-risk-pass
+
 changelog:
+  6.54.0:
+    date: 2026-12-06
+    codename: "Sensor"
+    changes:
+      - "feat: screen sensors for the project's own e2e: page overflow, focus after closing a dialog, important elements and touch size, at 320, 360, 390, 1280 and 1440 px in Chromium and WebKit; one measuring module shared with /design-review verify; `specbox e2e estado|instalar|actualizar` installs them next to playwright.config without overwriting local changes (UC-14801, #438)"
+      - "feat: `specbox e2e afectadas --uc` runs only the tests tagged with the UC and those that cover the changed files (coverage map of the last full run); without a map, or with a file it does not know, it runs everything and says why (UC-14804, #439)"
+      - "feat: installable e2e modules: parallel base config with one retry, per-test own data, browser coverage, a contract check between the real local API and the client's mock, and a named flaky-test report that does not block; check_plan_contract warns of an API-contract phase without its contract test (UC-14804, #439)"
+      - "feat: `specbox mutar` and the local CI mutation block mutate only the code the branch changes (Stryker for TS/JS, mutmut for Python) and go red when a mutant survives in a changed line or a changed line disables mutation without a reason; never green unchecked (UC-14802, #440, #441)"
+      - "fix: the overflow sensor counts a page whose main element scrolls sideways, and a mutation run where every mutant errors is «unchecked», not green (#441)"
+      - "feat: /plan Paso 4.8: an edge-case pass over the spec, per UC and in the same session, across seven classes; the person accepts or rejects each case; check_plan_contract returns edge_cases and contract-first-guard asks for each accepted case's scenario before code (UC-14901, #442)"
+      - "feat: a risk pass when a merge closes the story: a deterministic, versioned rule (access policy, service key, permissions, payments, data deletion, API contract, data migration) decides; with risk, one single review per story with a brief limited to security and data, whose findings become failing-first tests; without risk the board records «sin riesgo» with the rule version. New tools story_risk_status and record_story_risk, table story_risk_checks (migration 0041), merge-guard note (UC-14902, #443)"
   6.53.0:
     date: 2026-12-05
     codename: "Tijera"

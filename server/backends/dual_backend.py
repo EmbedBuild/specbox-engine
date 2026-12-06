@@ -421,6 +421,19 @@ class DualBackendWrapper(SpecBackend):
     async def get_criteria_approval(self, board_id: str, uc_item: Any) -> dict[str, Any] | None:
         return await self.primary.get_criteria_approval(board_id, uc_item)
 
+    # UC-14902: la pasada por riesgo de la historia vive en el primario (el espejo no la lleva).
+    async def get_story_risk(self, board_id: str, us_item: Any) -> dict[str, Any]:
+        return await self.primary.get_story_risk(board_id, us_item)
+
+    async def record_story_risk_check(self, board_id: str, us_item: Any, record: dict[str, Any]) -> dict[str, Any]:
+        return await self.primary.record_story_risk_check(board_id, us_item, record)
+
+    async def record_story_review(self, board_id: str, us_item: Any, record: dict[str, Any]):
+        return await self.primary.record_story_review(board_id, us_item, record)
+
+    async def record_story_review_findings(self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str):
+        return await self.primary.record_story_review_findings(board_id, us_item, findings, at)
+
     async def get_retired_criteria(self, board_id: str, uc_item_id: str) -> list[dict[str, Any]]:
         """Los retirados del primario y los del espejo, unidos por id.
 

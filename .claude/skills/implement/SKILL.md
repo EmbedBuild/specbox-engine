@@ -2273,6 +2273,8 @@ Auto-merge SOLO si se cumplen TODAS estas condiciones:
   `merge-guard`, medida `closing_evidence`, UC-12401)
 - **Fuera de «agresivo», una persona aceptó la UC en el panel** (8.5.1c; medida `human_acceptance`,
   UC-14903). En «agresivo» no hace falta: no se lanza ningún evaluador
+- **Si la fusión cierra la historia, su pasada por riesgo está hecha** (8.5.1d, UC-14902): «sin
+  riesgo» registrado, o la revisión única hecha con sus hallazgos convertidos en pruebas
 - El usuario ha confirmado modo autopilot
 - **No hay feedback abierto con severity critical o major** (verificar feedback-summary.json)
 - **No hay VEG images pendientes** (`veg_images_pending == false`) — NUEVO v4.0.1
@@ -2391,11 +2393,72 @@ Antes del merge, escribir el Implementation Status en el PRD:
 > local y las pruebas de cada criterio. El hook `merge-guard` (medida `human_acceptance`) solo mira
 > si una persona aceptó la UC.
 
-- **Autopilot «agresivo»**: no se pide nada más. No lances ningún subagente de revisión.
+- **Autopilot «agresivo»**: no se pide nada más. No lances ningún subagente de revisión (la única
+  excepción es la pasada por riesgo de la historia, 8.5.1d).
 - **Otros niveles**: una **persona** acepta la UC en revisión desde el panel («Aceptar UC», UC-12404).
   Avisa con el enlace a la UC y espera: no fusiones antes. Si la devuelve, corrige, vuelve a marcar
   los criterios y espera otra vez su aceptación.
 - En «warn» la fusión sigue y `merge-guard` avisa de lo que falta; en «block» la detiene hasta tenerlo.
+
+### 8.5.1d Pasada por riesgo al fusionar la historia (UC-14902)
+
+> Solo cuando esta fusión **cierra la historia**: las demás UC de la historia están hechas o en
+> revisión. Una regla determinista decide si el cambio entero de la historia toca riesgo, y el LLM
+> revisa solo donde la regla dice que lo hay, una vez por historia.
+
+1. `story_risk_status(board_id, uc_id, repo="{owner/repo}")` devuelve `closes_story`, las UC de la
+   historia con sus ficheros de cierre y lo que ya está registrado (`latest`, `review`). Con
+   `closes_story: false`, sigue a 8.5.2: la pasada toca al fusionar la última UC.
+2. La regla, en local (necesita git):
+
+   ```bash
+   mkdir -p .quality/evidence/{feature}/riesgo
+   node .claude/hooks/lib/riesgo-historia.mjs --uc {uc_id} --board {board_id} --json \
+     > .quality/evidence/{feature}/riesgo/regla.json
+   ```
+
+   Sin la identidad del dispositivo, añade `--otras UC-A,UC-B` con las demás UC de la historia. Mira
+   la rama (`origin/main...HEAD`) y los commits de las demás UC en `origin/main` (los que nombran la
+   UC en su asunto); una UC sin commits cuenta por sus ficheros de cierre. Las pruebas y la
+   documentación no cuentan. Devuelve `verdict`, `rule_version`, `files`, `triggers` (cada fichero
+   que activa la regla y por qué) y `sources` (de dónde salió el cambio de cada UC). La regla son los
+   patrones versionados de `.claude/hooks/lib/riesgo-patrones.mjs`, más el contrato de API y la
+   migración del radio de impacto. Mira las líneas añadidas y las quitadas, y un fichero movido
+   cuenta con todo su contenido.
+3. Según `verdict`:
+   - **`sin_riesgo`**: `record_story_risk(board_id, us_id, "sin_riesgo", rule_version, files=files)`.
+     No se lanza ninguna revisión por LLM. El servidor suma los ficheros de cierre de las UC de la
+     historia; si responde `STORY_HAS_RISK` (un fichero es riesgo por su ruta), sigue como `riesgo`.
+   - **`riesgo`**: reserva la revisión única con
+     `record_story_risk(board_id, us_id, "riesgo", rule_version, files=files, triggers=triggers)`.
+     - `status: "already_reviewed"`: la historia ya tuvo su revisión. **No lances otra**: sigue a 8.5.2.
+       Si la respuesta trae `uncovered` (ficheros con riesgo que entraron después y la revisión no
+       leyó), díselo a la persona con esa lista: solo hay una revisión por historia y decide ella.
+     - `status: "review_pending"`: otra sesión la reservó y no registró sus hallazgos. **No lances
+       otra**: avisa a la persona con quién y cuándo. Si la reservó esta misma sesión y se cortó, la
+       respuesta es `reserved` con `resumed: true`: termina la revisión.
+     - `status: "reserved"`: escribe en `.quality/evidence/{feature}/riesgo/` el cambio entero de la
+       historia en `historia.diff` (`git diff origin/main...HEAD -- <files>` más `git show <commit> --
+       <files>` de cada commit de `sources`, con los `files` de la regla: sin pruebas ni
+       documentación, que no cuentan y multiplican el tamaño) y sus criterios en `criterios.md`
+       (`get_uc` de cada UC). Después lanza **un**
+       subagente (Agent, contexto limpio) que lee solo esos tres ficheros y el encargo
+       `.claude/skills/implement/reference/encargo-riesgo.md`, limitado a seguridad y datos.
+     - Cada hallazgo se convierte en una prueba nueva **en la sesión principal**. Escríbela,
+       comprueba que falla, arregla el código y comprueba que pasa. Su recibo va al criterio que
+       protege, con `mark_ac`: `type: "test"`, `label` que empiece por «Hallazgo de la revisión por
+       riesgo», `test` y, en `detail`, «falla antes del arreglo (commit X), pasa después (commit Y)».
+       Un hallazgo de una UC ya cerrada va al criterio de esa UC.
+     - Al terminar, `record_story_risk(board_id, us_id, "riesgo", rule_version, findings=[{summary,
+       uc_id, ac_id, file, test, fix}])`, con la lista vacía si no hubo hallazgos. No hay otra revisión.
+   - **`sin_comprobar`**: no se pudo leer el cambio de alguna UC (`unchecked`). Trátalo como `riesgo`
+     (el lado seguro) y dilo en el resumen.
+4. Una sospecha que no se puede demostrar con una prueba («Para la persona:» en la respuesta del
+   revisor) va al resumen para la persona y no detiene la fusión.
+
+El hook `merge-guard` deja una nota en `gh pr merge` si la fusión cierra una historia con riesgo sin
+la revisión reservada, o una historia sin riesgo que no está registrada. Trello y Plane no guardan la
+pasada (`STORY_RISK_NOT_STORED`): se hace igual y se dice en el resumen.
 
 ### 8.5.2 Merge
 

@@ -1577,6 +1577,128 @@ class NativeBackend(SpecBackend):
             out["session_id"] = row["session_id"]
         return out
 
+    # ── Pasada por riesgo de la historia (UC-14902, migración 0041) ──
+
+    @staticmethod
+    def _story_risk_row(row: Any) -> dict[str, Any]:
+        out = {
+            "verdict": row["verdict"],
+            "rule_version": row["rule_version"],
+            "files": _from_jsonb(row["files"]) or [],
+            "triggers": _from_jsonb(row["triggers"]) or [],
+            "by": row["checked_by"],
+            "at": row["checked_at"].isoformat(),
+        }
+        if row["session_id"]:
+            out["session_id"] = row["session_id"]
+        if row["verdict"] == "riesgo":
+            out["findings"] = _from_jsonb(row["findings"]) if row["findings"] is not None else None
+            out["reviewed_at"] = row["reviewed_at"].isoformat() if row["reviewed_at"] else None
+        return out
+
+    async def get_story_risk(self, board_id: str, us_item: Any) -> dict[str, Any]:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT DISTINCT ON (verdict) verdict, rule_version, files, triggers, findings,
+                       checked_by, session_id, checked_at, reviewed_at
+                FROM story_risk_checks WHERE project_id = $1 AND us_id = $2
+                ORDER BY verdict, checked_at DESC, id DESC
+                """,
+                board_id,
+                us_item.id,
+            )
+        by_verdict = {r["verdict"]: self._story_risk_row(r) for r in rows}
+        return {"latest": by_verdict.get("sin_riesgo"), "review": by_verdict.get("riesgo")}
+
+    async def record_story_risk_check(
+        self, board_id: str, us_item: Any, record: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Un «sin riesgo»: una fila nueva (cuenta la última); quién sale de la sesión."""
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO story_risk_checks
+                    (project_id, us_id, verdict, rule_version, files, triggers, checked_by, session_id)
+                VALUES ($1, $2, 'sin_riesgo', $3, $4::jsonb, $5::jsonb, $6, $7)
+                RETURNING verdict, rule_version, files, triggers, findings, checked_by, session_id,
+                          checked_at, reviewed_at
+                """,
+                board_id,
+                us_item.id,
+                record["rule_version"],
+                _jsonb(record.get("files") or []),
+                _jsonb(record.get("triggers") or []),
+                dev.developer_id,
+                record.get("session_id"),
+            )
+        return self._story_risk_row(row)
+
+    async def record_story_review(
+        self, board_id: str, us_item: Any, record: dict[str, Any],
+    ) -> tuple[bool, dict[str, Any]]:
+        """La revisión única: el índice único parcial decide entre dos intentos a la vez."""
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        cols = "verdict, rule_version, files, triggers, findings, checked_by, session_id, checked_at, reviewed_at"
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                f"""
+                INSERT INTO story_risk_checks
+                    (project_id, us_id, verdict, rule_version, files, triggers, checked_by, session_id)
+                VALUES ($1, $2, 'riesgo', $3, $4::jsonb, $5::jsonb, $6, $7)
+                ON CONFLICT (project_id, us_id) WHERE verdict = 'riesgo' DO NOTHING
+                RETURNING {cols}
+                """,
+                board_id,
+                us_item.id,
+                record["rule_version"],
+                _jsonb(record.get("files") or []),
+                _jsonb(record.get("triggers") or []),
+                dev.developer_id,
+                record.get("session_id"),
+            )
+            if row is not None:
+                return True, self._story_risk_row(row)
+            row = await conn.fetchrow(
+                f"SELECT {cols} FROM story_risk_checks "
+                "WHERE project_id = $1 AND us_id = $2 AND verdict = 'riesgo'",
+                board_id,
+                us_item.id,
+            )
+        return False, self._story_risk_row(row)
+
+    async def record_story_review_findings(
+        self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        cols = "verdict, rule_version, files, triggers, findings, checked_by, session_id, checked_at, reviewed_at"
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                f"""
+                UPDATE story_risk_checks SET findings = $3::jsonb, reviewed_at = now()
+                WHERE project_id = $1 AND us_id = $2 AND verdict = 'riesgo' AND reviewed_at IS NULL
+                RETURNING {cols}
+                """,
+                board_id,
+                us_item.id,
+                _jsonb(findings),
+            )
+            if row is not None:
+                return True, self._story_risk_row(row)
+            row = await conn.fetchrow(
+                f"SELECT {cols} FROM story_risk_checks "
+                "WHERE project_id = $1 AND us_id = $2 AND verdict = 'riesgo'",
+                board_id,
+                us_item.id,
+            )
+        return False, (self._story_risk_row(row) if row is not None else None)
+
     async def get_acceptance_criteria(self, board_id: str, uc_item_id: str) -> list[ChecklistItemDTO]:
         await self._require_read_access(board_id)
         pool = await self._pool()

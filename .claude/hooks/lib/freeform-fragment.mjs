@@ -22,9 +22,9 @@ export const CONTENT_TOOLS = new Set([
   'add_ac', 'add_epic', 'add_uc', 'approve_criteria', 'attach_evidence', 'bulk_update_hours_from_description', 'complete_uc',
   'delete_ac', 'delete_epic', 'delete_uc', 'estimate_from_ac', 'find_next_uc', 'get_ac_status',
   'get_board_status', 'get_closed_uc_files', 'get_cross_repo_dependencies', 'get_delivery_report', 'get_drift_report', 'get_epic', 'get_evidence',
-  'get_satellite_queue', 'get_sprint_status', 'get_uc', 'get_us', 'get_us_progress', 'import_spec',
+  'get_satellite_queue', 'get_sprint_status', 'story_risk_status', 'get_uc', 'get_us', 'get_us_progress', 'import_spec',
   'link_uc_parent', 'list_epics', 'list_uc', 'list_us', 'mark_ac', 'mark_ac_batch', 'move_uc', 'move_us',
-  'record_review_verdict',
+  'record_review_verdict', 'record_story_risk',
   'set_ac_internal', 'set_ac_metadata', 'set_auth_token_placeholder', 'set_uc_satellite', 'set_us_epic',
   'setup_board', 'start_uc', 'sync_multirepo_state', 'update_ac', 'update_ac_batch', 'update_epic',
   'update_uc', 'update_uc_batch', 'update_us', 'validate_ac_quality',
@@ -58,6 +58,7 @@ export const FRAGMENT_TOOLS = {
   get_us: 'story',
   move_us: 'story',
   update_us: 'story',
+  record_story_risk: 'story', // UC-14902: la historia y sus UC; story_risk_status lleva el tablero entero (closed_files)
   import_spec: 'spec',
   add_epic: 'epics',
 };

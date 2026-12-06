@@ -65,10 +65,11 @@ import { IDENTITY_TOOLS, identityFields } from './lib/agent-identity.mjs';
 const GATE_TOOLS = new Set(['start_uc', 'complete_uc', 'find_next_uc']);
 /**
  * The tools whose author FreeForm keeps, and the argument it goes in: who marked a criterion
- * (UC-12401), who retired one (UC-12501) and who approved a UC's criteria (UC-12502).
+ * (UC-12401), who retired one (UC-12501), who approved a UC's criteria (UC-12502) and who recorded
+ * a story's risk pass (UC-14902).
  */
 const AUTHOR_ARGS = {
-  mark_ac: 'marked_by', mark_ac_batch: 'marked_by', delete_ac: 'retired_by', approve_criteria: 'approved_by',
+  mark_ac: 'marked_by', mark_ac_batch: 'marked_by', delete_ac: 'retired_by', approve_criteria: 'approved_by', record_story_risk: 'recorded_by',
 };
 
 const { event, toolName, toolInput, cwd, payload } = readHookInput();

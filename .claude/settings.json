@@ -194,7 +194,7 @@
         ]
       },
       {
-        "matcher": "mcp__SpecBox-MCP__(start_uc|record_review_verdict|approve_criteria|skip_enforcement)",
+        "matcher": "mcp__SpecBox-MCP__(start_uc|record_review_verdict|approve_criteria|skip_enforcement|record_story_risk)",
         "hooks": [
           {
             "type": "command",

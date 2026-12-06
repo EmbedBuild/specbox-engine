@@ -261,12 +261,105 @@ test('merge-guard: la última UC de una historia con riesgo y sin revisión deja
   }
 });
 
-test('merge-guard: con la revisión única ya reservada, calla', () => {
-  const dir = proyectoMerge({ usMeta: { story_risk_review: { verdict: 'riesgo', by: 'ana', at: '2026-12-06T00:00:00+00:00' } } });
+test('merge-guard: con la revisión única terminada y que leyó esos ficheros, calla', () => {
+  const dir = proyectoMerge({ usMeta: { story_risk_review: {
+    verdict: 'riesgo', by: 'ana', at: '2026-12-06T00:00:00+00:00', reviewed_at: '2026-12-06T01:00:00+00:00', findings: [],
+    files: ['db/migrations/0001_cobros.sql', 'web/src/pages/Cobros.tsx'],
+  } } });
   try {
     const r = fusionar(dir);
     assert.equal(r.code, 0);
     assert.equal(r.note, '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── Hallazgos de la revisión única por riesgo de US-149 (UC-14902 AC-03) ─────
+// Cada uno es una prueba que falla antes de su arreglo y pasa después.
+
+test('hallazgo 1 (AC-01): quitar una comprobación de pertenencia es riesgo, no solo añadirla', () => {
+  const diff = [
+    'diff --git a/server/backends/native_backend.py b/server/backends/native_backend.py',
+    '--- a/server/backends/native_backend.py',
+    '+++ b/server/backends/native_backend.py',
+    '@@ -1458 +1457,0 @@',
+    '-        await self._require_membership_cached(board_id)',
+  ].join('\n');
+  const r = evaluarCambios(leerDiff(diff));
+  assert.equal(r.verdict, 'riesgo');
+  assert.deepEqual(reglas(r), ['server/backends/native_backend.py permisos']);
+  assert.match(r.triggers[0].why, /línea quitada «await self\._require_membership_cached\(board_id\)»/);
+});
+
+test('hallazgo 1: dentro de un hunk, «--- » y «+++ » son líneas del fichero, no cabeceras', () => {
+  const diff = [
+    'diff --git a/db/x.sql b/db/x.sql',
+    '--- a/db/x.sql',
+    '+++ b/db/x.sql',
+    '@@ -1,2 +1,2 @@',
+    '--- comentario quitado',
+    '+++ suma añadida',
+  ].join('\n');
+  assert.deepEqual(leerDiff(diff), [{ path: 'db/x.sql', added: ['++ suma añadida'], removed: ['-- comentario quitado'] }]);
+});
+
+test('hallazgo 2 (AC-01): mover un .sql a la carpeta de migraciones con git mv es riesgo', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'riesgo-mv-'));
+  try {
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 't@t');
+    git(dir, 'config', 'user.name', 't');
+    escribir(dir, { 'drafts/0042_x.sql': 'DROP TABLE cobros;\n' });
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'borrador');
+    git(dir, 'checkout', '-qb', 'feature/UC-702-mover');
+    git(dir, 'mv', 'drafts/0042_x.sql', 'db/migrations/0042_x.sql');
+    git(dir, 'commit', '-qm', 'feat(UC-702): mover');
+    const { cambios, sinComprobar } = cambiosDeLaHistoria({ root: dir, base: 'main' });
+    const r = evaluarCambios(cambios, { sinComprobar });
+    assert.equal(r.verdict, 'riesgo');
+    assert.ok(reglas(r).includes('db/migrations/0042_x.sql migracion'), JSON.stringify(r.triggers));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hallazgo 3 (AC-01): la clave de servicio en una pantalla es riesgo; la pantalla de miembros sigue sin riesgo', () => {
+  const r = evaluarCambios([{ path: 'web/src/lib/admin.tsx', added: ['const db = createClient(url, import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY)'] }]);
+  assert.equal(r.verdict, 'riesgo');
+  assert.deepEqual(reglas(r), ['web/src/lib/admin.tsx clave_de_servicio']);
+  const pantalla = evaluarCambios([{ path: 'web/src/pages/project/TabMembers.tsx', added: ['const isAdmin = project_members.length > 0;', 'await supabase.from("x").delete();'] }]);
+  assert.equal(pantalla.verdict, 'sin_riesgo');
+});
+
+test('hallazgo 4 (AC-02): una revisión reservada que no terminó no calla a merge-guard', () => {
+  const dir = proyectoMerge({ usMeta: { story_risk_review: {
+    verdict: 'riesgo', by: 'ana', at: '2026-12-06T00:00:00+00:00', files: ['db/migrations/0001_cobros.sql', 'web/src/pages/Cobros.tsx'],
+  } } });
+  try {
+    const r = fusionar(dir);
+    assert.equal(r.code, 0);
+    assert.match(r.note, /revisión única de US-07 está reservada desde 2026-12-06T00:00:00\+00:00 por ana y no tiene sus hallazgos/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hallazgo 5 (AC-02): un riesgo que la revisión única no leyó se nombra al fusionar', () => {
+  const dir = proyectoMerge({ usMeta: { story_risk_review: {
+    verdict: 'riesgo', by: 'ana', at: '2026-12-06T00:00:00+00:00', reviewed_at: '2026-12-06T01:00:00+00:00', findings: [],
+    files: ['db/migrations/0001_cobros.sql', 'web/src/pages/Cobros.tsx'],
+  } } });
+  try {
+    escribir(dir, { 'db/migrations/0002_permisos.sql': 'GRANT SELECT ON cobros TO anon;\n' });
+    git(dir, 'add', 'db');
+    git(dir, 'commit', '-qm', 'feat(UC-702): permisos');
+    const r = fusionar(dir);
+    assert.equal(r.code, 0);
+    assert.match(r.note, /la revisión única de US-07 no leyó/);
+    assert.match(r.note, /db\/migrations\/0002_permisos\.sql/);
+    assert.doesNotMatch(r.note, /0001_cobros\.sql: /);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

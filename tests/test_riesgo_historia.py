@@ -59,13 +59,17 @@ CASES = [
     {"path": "openapi.yaml", "added": ["paths: {}"]},
     {"path": "server/rbac/rules.py", "added": None},
     {"path": "web/src/checkout/Pay.tsx", "added": ["<button>Pagar</button>"]},
+    # Hallazgos 1 y 3 de la revisión única de US-149: una línea quitada y la clave de servicio en una pantalla.
+    {"path": "server/backends/native_backend.py", "added": [], "removed": ["        await self._require_membership_cached(board_id)"]},
+    {"path": "web/src/lib/admin.tsx", "added": ["const db = createClient(url, import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY)"]},
 ]
 
 
 def test_the_server_reads_the_same_patterns_file_and_rejects_a_broken_one():
     text = (ROOT / ".claude/hooks/lib/riesgo-patrones.mjs").read_text(encoding="utf-8")
     assert parse_patterns(text)["version"] == VERSION
-    assert {r["id"] for r in load_patterns()["reglas"]} == {"politica_de_acceso", "permisos", "pagos", "borrado"}
+    assert {r["id"] for r in load_patterns()["reglas"]} == {
+        "politica_de_acceso", "clave_de_servicio", "permisos", "pagos", "borrado"}
     with pytest.raises(ValueError):
         parse_patterns("export default {\"reglas\": []};")
 
@@ -91,12 +95,14 @@ def test_the_server_rule_decides_the_same_as_the_hook():
         "apps/test/migrations/0001.sql migracion",
         "openapi.yaml contrato_de_api",
         "server/auth.py permisos",
+        "server/backends/native_backend.py permisos",
         "server/db/migrations/0041_story_risk.sql migracion",
         "server/db/setup.py politica_de_acceso",
         "server/purge.py borrado",
         "server/rbac/rules.py permisos",
         "src/lib/pay.ts pagos",
         "web/src/checkout/Pay.tsx pagos",
+        "web/src/lib/admin.tsx clave_de_servicio",
         "web/src/pages/Plan.tsx pagos",
     ]
     assert server["excluded"] == ["doc/acceso.md", "tests/test_borrado.py"]
@@ -159,7 +165,7 @@ async def test_ac02_one_review_per_story_and_its_findings_once():
     assert first["status"] == "reserved", first
     second = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, recorded_by="eva",
                                      items_content=first["items_content"])
-    assert second["status"] == "already_reviewed"
+    assert second["status"] == "review_pending"  # hallazgo 4: reservada y sin terminar no es «hecha»
     assert second["record"]["by"] == "ana" and "do not launch another" in second["note"]
     finding = {"summary": "El borrado no comprueba el proyecto", "ac_id": "AC-02", "uc_id": "UC-701",
                "test": "tests/test_borrado.py::test_solo_su_proyecto"}
@@ -170,9 +176,48 @@ async def test_ac02_one_review_per_story_and_its_findings_once():
     again = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, findings=[],
                                     items_content=done["items_content"])
     assert again["status"] == "already_recorded" and again["record"]["findings"] == [finding]
+    third = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, items_content=again["items_content"])
+    assert third["status"] == "already_reviewed" and "do not launch another" in third["note"]
     no_risk = await record_story_risk("ff", "US-07", "sin_riesgo", VERSION, CTX, files=["a.tsx"],
                                       items_content=again["items_content"])
     assert no_risk["status"] == "already_reviewed"
+
+
+async def test_finding4_the_same_session_resumes_its_unfinished_review():
+    """Hallazgo 4 de la revisión única de US-149: la sesión que reservó y se cortó la retoma."""
+    board = _board(_uc(1, "done"), _uc(2, "review"))
+    first = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, client_session_id="sess-1", items_content=board)
+    again = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, client_session_id="sess-1",
+                                    items_content=first["items_content"])
+    assert again["status"] == "reserved" and again["resumed"] is True
+    other = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, client_session_id="sess-2",
+                                    items_content=first["items_content"])
+    assert other["status"] == "review_pending"
+
+
+async def test_finding5_a_risk_the_single_review_did_not_read_is_named():
+    """Hallazgo 5: la revisión única no tapa un riesgo que entra después en la historia."""
+    board = _board(_uc(1, "done"), _uc(2, "review"))
+    first = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, files=["db/migrations/0001_cobros.sql"],
+                                    items_content=board)
+    done = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX, findings=[],
+                                   items_content=first["items_content"])
+    later = await record_story_risk("ff", "US-07", "riesgo", VERSION, CTX,
+                                    files=["db/migrations/0001_cobros.sql", "db/migrations/0002_permisos.sql"],
+                                    triggers=[{"path": "db/migrations/0001_cobros.sql", "rule": "migracion"},
+                                              {"path": "db/migrations/0002_permisos.sql", "rule": "migracion"}],
+                                    items_content=done["items_content"])
+    assert later["status"] == "already_reviewed"
+    assert later["uncovered"] == ["db/migrations/0002_permisos.sql"]
+    assert "did not read" in later["note"]
+
+
+async def test_finding6_no_risk_also_checks_the_files_the_story_already_closed():
+    """Hallazgo 6: «sin riesgo» con files=[] no tapa una migración de una UC cerrada de la historia."""
+    board = _board(_uc(1, "done", closed_files=["db/migrations/0001_cobros.sql"]), _uc(2, "review"))
+    out = await record_story_risk("ff", "US-07", "sin_riesgo", VERSION, CTX, files=[], items_content=board)
+    assert out["code"] == "STORY_HAS_RISK"
+    assert [t["path"] for t in out["triggers"]] == ["db/migrations/0001_cobros.sql"]
 
 
 async def test_bad_input_is_rejected_with_a_code():
@@ -217,7 +262,7 @@ async def test_native_keeps_one_review_even_with_two_attempts_at_once(monkeypatc
             record_story_risk(pid, "US-01", "riesgo", VERSION, ctx, files=["db/migrations/1.sql"]),
             record_story_risk(pid, "US-01", "riesgo", VERSION, ctx, files=["db/migrations/1.sql"]),
         )
-        assert sorted([a["status"], b["status"]]) == ["already_reviewed", "reserved"]
+        assert sorted([a["status"], b["status"]]) == ["reserved", "review_pending"]
         done = await record_story_risk(pid, "US-01", "riesgo", VERSION, ctx, findings=[{"summary": "Nada grave"}])
         assert done["status"] == "findings_recorded"
         again = await record_story_risk(pid, "US-01", "riesgo", VERSION, ctx, findings=[])

@@ -685,38 +685,42 @@ Brand Kit generado en doc/brand/brand_kit/:
 > El resultado se escribe en `veg.providers` de `.claude/settings.local.json`.
 > `decision_key`: `visual_provider_selection` (siempre `ask` — elección del usuario).
 
-### 2.9.1 Detectar si hay design-system compilado
+### 2.9.1 Leer el proyecto
 
-Resolver el sitio por topología y comprobar la precondición (gate de UC-2903):
+El proveedor se decide con lo que hay en el repositorio (US-142): no se pregunta a ninguna tool del MCP.
 
-```
-mcp__SpecBox-MCP__claude_design_status(
-  project="{project-slug}",
-  project_root="{ruta absoluta del repo}"
-)
-```
+- **Tokens del sistema.** Buscar `design-system.tokens.json` en las mismas rutas que el Paso 5.5.1 de
+  `/plan`: `doc/design/`, `src/styles/tokens/`, `apps/web/src/styles/tokens/`,
+  `web/src/styles/tokens/`, `packages/tokens/dist/` y la raíz. En un satélite (multirepo), en el
+  orquestador (`../..`), que es quien guarda el sistema. Basta con encontrar uno.
+- **Componentes compilados.** No se detectan aquí: el punto 2 de 2.9.3 pregunta a la persona si
+  compila su librería. El lienzo funciona solo con los tokens.
 
-Con el MCP alojado (UC-8604) el servidor no lee tu repositorio: añade `files_content` con
-`.claude/settings.local.json`, el `package.json` del design-system y un fichero de su `dist/` (o su
-configuración de Storybook). En un satélite, los del orquestador.
+**Aviso de claude.ai/design.** Si `.claude/settings.local.json` tiene `veg.claude_design.projectId` o
+`veg.claude_design.syncRepo`, enseñar antes de seguir:
 
-El status devuelve `gate_ready` (hay `package.json` + `dist/`/Storybook en el sitio
-resuelto — orquestador en multirepo, repo en monorepo), `role`, `site` y `login_active`.
+> claude.ai/design cierra el 14 de diciembre de 2026 y SpecBox ya no usa `veg.claude_design.projectId`
+> ni `veg.claude_design.syncRepo`. Para mover o exportar ese proyecto, sigue la guía de Anthropic:
+> https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude
+> Claude Design sigue dentro de Claude como lienzo (Paso 2.9.3). ¿Borro esas dos claves de tu
+> configuración?
+
+Solo se borran si la persona dice que sí, con **MERGE** (el resto del JSON no cambia). Si dice que no,
+quedan como están: ningún paso las lee.
 
 ### 2.9.2 Preguntar proveedor(es)
 
 ```
 ¿Qué proveedor visual quieres para este proyecto?
-├── [1] Claude Design — lienzo con el sistema de diseño del proyecto (sus tokens y,
-│        si los hay, sus componentes compilados). RECOMENDADO si hay tokens del sistema.
+├── [1] Claude Design — lienzo dentro de Claude con el sistema de diseño del proyecto publicado
+│        como Artifact (sus tokens y, si se compilan, sus componentes). RECOMENDADO con tokens.
 ├── [2] Stitch — text-to-mockup. Útil en fase temprana sin código.
 └── [3] Ambos — Claude Design preferido cuando hay sistema; Stitch fallback.
 ```
 
-- Si el proyecto tiene tokens del sistema (`design-system.tokens.json`), **recomendar Claude
-  Design** (JR-CD.6). Con componentes compilados (`gate_ready=true`), el lienzo además los monta.
-  Sin tokens, recomendar Stitch y explicar que Claude Design queda `pending` hasta que existan
-  (no bloquea).
+- **Con tokens del sistema** (2.9.1): recomendar **Claude Design** (JR-CD.6).
+- **Sin tokens del sistema**: recomendar **Stitch** y explicar que Claude Design queda `pending`
+  hasta que existan (no bloquea).
 - Escribir el resultado en `veg.providers` con **MERGE** (no sobrescribir el resto del
   JSON), p. ej. `["claude_design"]`, `["stitch"]` o `["stitch","claude_design"]`.
 
@@ -782,10 +786,8 @@ Si `veg.providers` incluye `"claude_design"`:
    (MERGE). `/plan` la usa para instalar el sistema en cada lienzo.
 6. Si solo se eligió Claude Design, se puede **saltar el Paso 3** (Stitch).
 
-> **`DesignSync` no lleva el sistema al lienzo.** Un proyecto de claude.ai/design sincronizado con
-> `claude_design_sync_design_system` no es un Artifact y el lienzo no puede instalarlo. Lo dice la prueba
-> real de `doc/research/claude-design-import/sistema-instalable.md`. Ese sync queda solo para quien
-> diseñe directamente en claude.ai/design: este paso no lo necesita.
+> **El lienzo solo instala un sistema publicado como Artifact del tipo Design System**, que es lo
+> que deja este paso. Lo dice la prueba real de `doc/research/claude-design-import/sistema-instalable.md`.
 >
 > **Borrado**: no hay borrado programático. Un sistema o un lienzo se borra a mano en claude.ai.
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.53.0 — "Tijera" (sobre v6.52 "Lupa")<br/>
+  v 6.54.0 — "Sensor" (sobre v6.53 "Tijera")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,27 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.54
+
+**v6.54.0 — "Sensor"** caza en local lo que antes cazaba una revisión con un LLM:
+
+- **Sensores de pantalla en tu e2e**: desborde, foco, elementos importantes y tamaño táctil a cinco
+  anchos, en Chromium y WebKit. `specbox e2e instalar` los deja junto a tu `playwright.config`.
+- **E2e rápidas**: en paralelo, con datos propios por prueba, y `specbox e2e afectadas --uc` lanza solo
+  las pruebas de lo que cambia. En el portal, la batería pasó de 197 s a 66 s.
+- **Las pruebas prueban**: `specbox mutar` y el bloque de mutación del CI local mutan solo lo cambiado
+  y se ponen en rojo si un mutante sobrevive.
+- **Casos límite antes del código**: /plan recorre siete clases de casos límite por UC y la persona
+  decide cada uno.
+- **Un LLM solo donde hay riesgo**: una regla decide si la historia toca acceso, permisos, pagos,
+  borrados o migraciones. Si los toca, una sola revisión por historia, y sus hallazgos quedan como
+  pruebas.
+
+100% backwards-compatible. `npx specbox@latest hooks update` trae los avisos nuevos;
+`npx specbox@latest e2e instalar`, los sensores.
 
 ---
 
@@ -1207,7 +1228,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.53.0 — "Tijera" (over v6.52 "Lupa")
+> v 6.54.0 — "Sensor" (over v6.53 "Tijera")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1221,6 +1242,27 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.54
+
+**v6.54.0 — "Sensor"** catches locally what a review with an LLM used to catch:
+
+- **Screen sensors in your e2e**: overflow, focus, important elements and touch size at five widths,
+  in Chromium and WebKit. `specbox e2e instalar` puts them next to your `playwright.config`.
+- **Fast e2e**: in parallel, with own data per test, and `specbox e2e afectadas --uc` runs only the
+  tests of what changed. In the portal, the suite went from 197 s to 66 s.
+- **Tests that test**: `specbox mutar` and the local CI mutation block mutate only the changed code and
+  go red when a mutant survives.
+- **Edge cases before code**: /plan goes through seven classes of edge cases per UC and the person
+  decides each one.
+- **An LLM only where there is risk**: a rule decides whether the story touches access, permissions,
+  payments, deletions or migrations. If it does, one single review per story, and its findings stay as
+  tests.
+
+100% backwards-compatible. `npx specbox@latest hooks update` brings the new notes;
+`npx specbox@latest e2e instalar`, the sensors.
+
+---
 
 ## What's new in v6.53
 

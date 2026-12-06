@@ -2560,14 +2560,14 @@ Las tools que convierten `project` en `STATE_PATH/projects/<project>` (telemetr�
 - `server/coordination/project_state_scope.py::project_state_dir(state_path, project)` es la única
   forma de construir la carpeta de un proyecto: acepta un nombre (con espacios) o un `owner/repo` y
   rechaza vacío, absoluto, `\`, segmentos `.`/`..` o más de una `/` (`InvalidProjectNameError`,
-  `INVALID_PROJECT_NAME`). La usan `state.py`, `onboarding.py`, la persistencia de auditoría y los
-  registros de uso de Stitch y Claude Design.
+  `INVALID_PROJECT_NAME`). La usan `state.py`, `onboarding.py`, la persistencia de auditoría y el
+  registro de uso de Stitch.
 - `ProjectStateScopeMiddleware` (registrado en `server.py`): para `PROJECT_NAME_TOOLS` responde
   `INVALID_PROJECT_NAME` sin llamar a la tool; en transporte remoto, para `STATE_PROJECT_TOOLS`,
   resuelve a quien llama y solo deja pasar si el proyecto está registrado y lo ve (`can_see`). Si
   no, `UNAUTHENTICATED` o `PROJECT_NOT_VISIBLE` con `available` = solo lo propio, y en remoto ya no
   se registra un proyecto solo por mandarle telemetría. En `stdio`, igual que antes.
-- `stitch_usage.jsonl` y `claude_design_usage.jsonl` solo se escriben con servidor local.
+- `stitch_usage.jsonl` solo se escribe con servidor local.
 - Tests: `tests/test_project_state_scope.py`.
 
 ## En remoto ninguna tool toca una ruta del cliente (US-86 · UC-8604)
@@ -2581,8 +2581,8 @@ o cualquier carpeta escribible.
   remoto, las tools de `CLIENT_PATH_TOOLS` responden antes de resolver la ruta.
   `APP_DOCS_CONTENT_REQUIRED` para documentos canónicos, cola, decisiones canónicas, autopilot,
   deriva, descubrimiento del backend, migración v5.29 y estado de implementación;
-  `CLIENT_CONTENT_REQUIRED` para Claude Design
-  (`project_root`), la paleta de `validate_stitch_prompt` y `sync_multirepo_state`;
+  `CLIENT_CONTENT_REQUIRED` para la paleta de `validate_stitch_prompt` (`project_root`) y
+  `sync_multirepo_state`;
   `REMOTE_PATH_REJECTED` para el registro de DESIGN.md (`upload_design_md_to_stitch`) y
   `migrate_to_freeform_tool`. Si la llamada trae su parámetro de contenido (`content_params` de la
   regla), pasa. Una regla `optional` solo rechaza si la ruta llega. En `stdio`, igual que antes.
@@ -2601,9 +2601,8 @@ o cualquier carpeta escribible.
   en los puntos de entrada). La respuesta añade `files_changed` (contenido completo),
   `files_deleted`, `files_appended` (líneas de los `.jsonl`, para añadirlas sin pisar el historial)
   y `files_requested` (lo que la tool buscó y no llegó). `VirtualPath` no tiene `__fspath__`: lo que
-  intentara llegar al disco falla. Claude Design (`claude_design_status`/`sync_design_system`) usa
-  el mismo `files_content`; `validate_stitch_prompt` acepta `design_md_content` y
-  `sync_multirepo_state` `settings_content`. `claude_design_create_project` no usa su `project_root`.
+  intentara llegar al disco falla. `validate_stitch_prompt` acepta `design_md_content` y
+  `sync_multirepo_state` `settings_content`.
 - **`get_board_diff`** (UC-8905) no recibía ninguna ruta y aun así abría
   `.quality/board_snapshots/{board_id}/{snapshot}.json` relativo al directorio del servidor. Ahora
   compara las dos instantáneas que manda el cliente (`from_content`, `to_content`); sin ellas, en
@@ -2690,9 +2689,9 @@ Guía pública: [doc/guides/design-system-tokens.md](doc/guides/design-system-to
   conforme) y `warnings` (p. ej. una fuente que Stitch no ofrece); sin tokens, `notice`; tokens
   rotos → `SYSTEM_TOKENS_INVALID`, nunca un DESIGN.md del Brand Kit en silencio.
 - **Salida candidata**: `stitch_generate_screen[_v2]`, `stitch_edit_screen`,
-  `stitch_generate_variants`, `stitch_fetch_screen_code`, `stitch_build_site_batched_v2` y el `ok`
-  de `claude_design_sync_design_system` (que además nombra su `system_input`) llevan
-  `candidate_marker`.
+  `stitch_generate_variants`, `stitch_fetch_screen_code` y `stitch_build_site_batched_v2` llevan
+  `candidate_marker`. El de Claude Design llega con `/design-review import`: la vista congelada de
+  cada artboard dice en su primera línea que es un candidato.
 - **Skills**: `/plan` busca los tokens, genera el DESIGN.md en modo contenido, se lo da a Stitch
   (`stitch_upload_design_md` + `stitch_create_design_system_from_design_md`), guarda cada HTML
   con `html_banner` y escribe la sección **«Fuente de diseño»** en cada plan; sus prompts ya no

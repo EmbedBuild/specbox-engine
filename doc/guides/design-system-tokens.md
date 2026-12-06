@@ -12,11 +12,12 @@ con el enlace a esta guía.
 | `generate_design_md_tool` (DESIGN.md) | Brand Kit + VEG; lo que falte, del arquetipo | Colores, tipografía, tamaños, pesos, radios, espaciado, estados y sombras de los tokens, y nada más |
 | Comprobación | — | `values_outside_system`: cada valor del documento que ningún token define (vacío = conforme) |
 | Stitch | Recibe un DESIGN.md con valores de arquetipo | Recibe el DESIGN.md hecho de tokens (vista Material 3 incluida) |
-| Claude Design | Sincroniza el design system compilado | Igual; la respuesta nombra lo que recibe (`system_input`) |
+| Claude Design (lienzo) | Queda `pending`: el lienzo necesita los tokens | `/visual-setup` 2.9.3 publica el sistema como Artifact del tipo Design System y cada lienzo lo instala |
 | Pantallas de Stitch o Claude Design | Candidatas | Candidatas |
 
-Las pantallas que generan Stitch y Claude Design son siempre **candidatas** (`design_role:
-"candidate"` en la respuesta y un comentario al principio del HTML guardado): sirven para decidir
+Las pantallas que generan Stitch y Claude Design son siempre **candidatas** (en Stitch, `design_role:
+"candidate"` en la respuesta y un comentario al principio del HTML guardado; en el lienzo, la primera
+línea de la vista que guarda `/design-review import`): sirven para decidir
 disposición, jerarquía y flujo. Nunca son fuente de producción; el código toma los valores de los
 tokens, no del diseño. `/plan` lo escribe en la sección «Fuente de diseño» de cada plan.
 

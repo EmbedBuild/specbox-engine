@@ -4,6 +4,72 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.55.0] - 2026-12-06 — "Relevo"
+
+claude.ai/design cierra el 14 de diciembre de 2026. Esta versión deja de hablar con él y sigue con
+Claude Design dentro de Claude, como lienzo: `/visual-setup` elige el proveedor leyendo el proyecto,
+el MCP retira las cinco tools que delegaban en el sitio y la documentación cuenta el lienzo. Un
+proyecto sin `veg.providers` no cambia: sigue con Stitch.
+
+### Removed
+
+- **Las cinco tools del MCP que hablaban con claude.ai/design**, con los cuatro módulos que solo
+  existían para ellas y sus permisos en la plantilla del proyecto (UC-14202, #447). Las tools son
+  `claude_design_list_projects`, `claude_design_get_project`, `claude_design_create_project`,
+  `claude_design_sync_design_system` y `claude_design_status`; los módulos,
+  `server/tools/claude_design.py`, `server/veg/claude_design_sync.py`,
+  `server/veg/design_system_gate.py` y `server/veg/visual_provider.py`.
+  - Las sustituyen `/visual-setup` 2.9.3 (publica el sistema como Artifact), `/plan` 6.0b (un lienzo
+    por feature) y `/design-review import` (trae los artboards aprobados).
+  - Para mover un proyecto de claude.ai/design antes del cierre, el 14-12-2026, está la
+    [guía de Anthropic](https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude).
+  - Un proyecto sin `veg.providers` no cambia: sigue con Stitch. Un cliente antiguo que llame a una de
+    las tools retiradas recibe el error de tool desconocida del MCP.
+
+### Changed
+
+- **`/visual-setup` elige el proveedor leyendo el proyecto** (UC-14201, #446).
+  - 2.9.1 busca `design-system.tokens.json` en las rutas del Paso 5.5.1 de `/plan` (en un satélite,
+    en el orquestador) y 2.9.2 recomienda Claude Design con tokens y Stitch sin ellos. Ya no pregunta
+    a ninguna tool del MCP.
+  - Si `settings.local.json` tiene `veg.claude_design.projectId` o `syncRepo`, avisa del cierre con
+    la guía de Anthropic y solo borra esas claves si la persona dice que sí.
+  - La plantilla deja en `veg.claude_design` solo `designSystem`, la dirección del sistema publicado.
+- **La documentación cuenta Claude Design como el lienzo dentro de Claude** (UC-14203, #448).
+  - El documento de decisión del proveedor visual y la guía de Claude Design, reescritos; la guía
+    explica el paso desde claude.ai/design en 4 pasos.
+  - `/plan` 6.0b: el lienzo solo instala un sistema publicado como Artifact del tipo Design System.
+  - CLAUDE.md, el modelo de amenazas y la guía de tokens dejan de citar las tools retiradas.
+
+### Security
+
+- El MCP ya no recibe el contenido del sistema de diseño de un proyecto para llevarlo a claude.ai/design:
+  las tools que lo aceptaban (`files_content`) ya no existen, y en remoto quedan menos tools que
+  reciben ficheros del cliente.
+- La plantilla de permisos deja de permitir sin preguntar tres nombres de tools retiradas: si una tool
+  volviera con uno de esos nombres, no heredaría el permiso.
+
+### Tests
+
+- `tests/test_visual_setup_provider.py` (7): el Paso 2.9 sin las tools retiradas, las rutas de los
+  tokens, la regla de recomendación, el aviso de claude.ai/design y la plantilla.
+- `tests/test_claude_design_retired.py` (10): el MCP no lista ninguna de las cinco y sus módulos no
+  existen; ni la plantilla de permisos ni el inventario remoto las nombran; la documentación vigente
+  no nombra DesignSync ni las cinco (fuera el historial), con el fichero y la línea de cada
+  coincidencia; y el documento de decisión y la guía dicen lo que deben.
+- Se borran las cuatro pruebas de los módulos retirados. Las del lienzo y del sistema publicado
+  siguen en verde.
+
+### Para los proyectos que ya existían
+
+- **Sin `veg.providers`, nada cambia**: el proyecto sigue con Stitch.
+- **Con `claude_design` en `veg.providers`**: si `veg.claude_design.designSystem` está vacío,
+  `/visual-setup` (Paso 2.9.3) publica el sistema desde tus tokens. Si tenías `projectId` o
+  `syncRepo`, `/visual-setup` te avisa y pregunta si se borran.
+- **Permisos y hooks**: la plantilla de `upgrade_project` ya no trae los permisos de las tools
+  retiradas, y `npx specbox@latest hooks update` trae el `autopilot.mjs` sin la clave que ya no se
+  usa. Las dos cosas son opcionales: un permiso de una tool que no existe no hace nada.
+
 ## [6.54.0] - 2026-12-06 — "Sensor"
 
 EP-23, tanda 2: lo que antes cazaba una revisión con un LLM lo cazan ahora sensores y pruebas en

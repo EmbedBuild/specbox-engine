@@ -134,7 +134,8 @@ async function datosDeLaUc() {
       cabeceras,
       nombre: 'get_uc',
       args: { board_id: config.boardId, uc_id: marker.uc_id },
-      topeMs: 4000,
+      tablero: config.boardId, // get_uc lee el tablero de la sesión (UC-14902)
+      topeMs: 6000,
     });
     if (!Array.isArray(uc?.acceptance_criteria)) return null;
     return {

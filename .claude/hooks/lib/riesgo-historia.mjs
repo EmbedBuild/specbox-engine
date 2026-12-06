@@ -275,7 +275,7 @@ export async function datosDeLaHistoria({ root, backendType, boardId, freeformRo
     const url = env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
     const cabeceras = await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url });
     if (!cabeceras.Authorization) return null;
-    const r = await llamarTool({ url, cabeceras, nombre: 'story_risk_status', args: { board_id: boardId, uc_id: ucId }, topeMs: 5000 });
+    const r = await llamarTool({ url, cabeceras, nombre: 'story_risk_status', args: { board_id: boardId, uc_id: ucId }, tablero: boardId, topeMs: 5000 });
     if (!r?.success || !Array.isArray(r.ucs)) return null;
     return cerrarHistoria({ us_id: r.us_id, uc_id: ucId, ucs: r.ucs, review: r.review || null, latest: r.latest || null });
   } catch {

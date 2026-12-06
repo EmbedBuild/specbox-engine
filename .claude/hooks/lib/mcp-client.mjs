@@ -4,6 +4,11 @@
  * Los hooks no tenían cómo hablar con el servidor MCP. Este cliente hace lo justo por HTTP
  * («Streamable HTTP»): `initialize`, `notifications/initialized` y un `tools/call`, con un tope de
  * tiempo para todo. Acepta respuestas JSON o en `text/event-stream`. Sin dependencias.
+ *
+ * Las tools que leen el tablero de la sesión (`get_uc`, `story_risk_status`) piden antes
+ * `set_auth_token` en esa misma sesión: con `tablero` (el proyecto native) el cliente lo abre con el
+ * token de la conexión antes de la tool (UC-14902). Sin él, responden «Backend credentials not
+ * configured» y el hook se quedaba sin datos.
  */
 
 const PROTOCOLO = '2025-06-18';
@@ -41,11 +46,26 @@ async function enviar(fetchImpl, url, cabeceras, cuerpo, sesion, signal) {
   };
 }
 
+/** El resultado de una tool en un mensaje JSON-RPC: su JSON, o `{ text }` si no lo es. */
+function resultadoDe(mensaje) {
+  const resultado = mensaje.result || {};
+  if (resultado.structuredContent) return resultado.structuredContent;
+  const texto = resultado.content?.find?.((c) => c.type === 'text')?.text;
+  try {
+    return texto ? JSON.parse(texto) : {};
+  } catch {
+    return { text: texto };
+  }
+}
+
 /**
  * Llama a la tool `nombre` con `args` y devuelve su resultado (el JSON que devuelve la tool).
+ * Con `tablero` (un proyecto native, «Org/repo»), antes abre ese tablero en la misma sesión con
+ * `set_auth_token` y el token de la conexión; si no se abre, lanza sin llamar a la tool.
  * Lanza un Error corto (sin cabeceras ni token) si algo falla o pasa de `topeMs`.
  */
-export async function llamarTool({ url, cabeceras = {}, nombre, args = {}, topeMs = 3000, fetchImpl = fetch }) {
+export async function llamarTool({ url, cabeceras = {}, nombre, args = {}, topeMs = 3000, fetchImpl = fetch, tablero }) {
+  if (tablero !== undefined && !String(tablero).trim()) throw new Error('sin tablero que abrir');
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), topeMs);
   try {
@@ -64,24 +84,26 @@ export async function llamarTool({ url, cabeceras = {}, nombre, args = {}, topeM
     );
     if (ini.estado >= 400 || !ini.mensaje?.result) throw new Error(`initialize ${ini.estado}`);
     await enviar(fetchImpl, url, cabeceras, { jsonrpc: '2.0', method: 'notifications/initialized' }, ini.sesion, control.signal);
-    const r = await enviar(
-      fetchImpl,
-      url,
-      cabeceras,
-      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: nombre, arguments: args } },
-      ini.sesion,
-      control.signal,
-    );
-    if (r.estado >= 400 || !r.mensaje) throw new Error(`tools/call ${r.estado}`);
-    if (r.mensaje.error) throw new Error(`tools/call ${r.mensaje.error.code ?? 'error'}`);
-    const resultado = r.mensaje.result || {};
-    if (resultado.structuredContent) return resultado.structuredContent;
-    const texto = resultado.content?.find?.((c) => c.type === 'text')?.text;
-    try {
-      return texto ? JSON.parse(texto) : {};
-    } catch {
-      return { text: texto };
+    let id = 2;
+    const llamar = async (name, argumentos) => {
+      const r = await enviar(
+        fetchImpl,
+        url,
+        cabeceras,
+        { jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: argumentos } },
+        ini.sesion,
+        control.signal,
+      );
+      id += 1;
+      if (r.estado >= 400 || !r.mensaje) throw new Error(`tools/call ${r.estado}`);
+      if (r.mensaje.error) throw new Error(`tools/call ${r.mensaje.error.code ?? 'error'}`);
+      return resultadoDe(r.mensaje);
+    };
+    if (tablero !== undefined) {
+      const abierto = await llamar('set_auth_token', { api_key: '', token: '', backend_type: 'native', project_id: String(tablero).trim() });
+      if (abierto?.success !== true) throw new Error('no se pudo abrir el tablero');
     }
+    return await llamar(nombre, args);
   } catch (err) {
     if (err?.name === 'AbortError') throw new Error(`tope de ${topeMs} ms`);
     throw err instanceof Error ? new Error(err.message.slice(0, 120)) : new Error('fallo');

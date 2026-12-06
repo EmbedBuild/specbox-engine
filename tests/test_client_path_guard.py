@@ -36,7 +36,6 @@ from server.coordination.client_paths import (
 )
 from server.migration.transactional_switch import apply_mirror_transactional, apply_switch_transactional
 from server.tools.board_operations import register_board_operations_tools
-from server.tools.claude_design import register_claude_design_tools
 from server.tools.milestone_management import register_milestone_management_tools
 from server.tools.stitch_v2 import register_stitch_v2_tools
 from server.tools.sync import register_sync_tools
@@ -79,7 +78,6 @@ def server(tmp_path: Path) -> FastMCP:
         register_sync_tools,
     ):
         register(mcp, ENGINE)
-    register_claude_design_tools(mcp, tmp_path / "state")
     register_stitch_v2_tools(mcp, tmp_path / "state")
     register_milestone_management_tools(mcp)
     register_board_operations_tools(mcp)
@@ -99,9 +97,6 @@ def _args(tool: str, where: str) -> dict:
         "migrate_to_freeform_tool": {"project": "p"},
         "get_implementation_status": {"item_id": "UC-1"},
         "write_implementation_status": {"uc_id": "UC-1", "branch": "b", "phase_deltas": ["d"]},
-        "claude_design_status": {"project": "p"},
-        "claude_design_create_project": {"project": "p", "name": "n"},
-        "claude_design_sync_design_system": {"project": "p"},
         "upload_design_md_to_stitch": {"project": "p", "stitch_project_id": "1"},
         "validate_stitch_prompt": {"project": "p", "prompt": "a screen"},
         "sync_multirepo_state": {},

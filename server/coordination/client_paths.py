@@ -109,23 +109,7 @@ CLIENT_PATH_TOOLS: Mapping[str, ClientPathRule] = {
     # Implementation status in the PRD (server/tools/sync.py)
     "get_implementation_status": _app_docs(),
     "write_implementation_status": _app_docs(),
-    # Claude Design, Stitch prompt palette, multirepo sync: content mode
-    "claude_design_status": _content(
-        "project_root",
-        content="files_content",
-        how_to=(
-            "Send files_content with .claude/settings.local.json, the design-system's package.json "
-            "and one file of its dist/ (or its Storybook config); a satellite sends the orchestrator's."
-        ),
-    ),
-    "claude_design_sync_design_system": _content(
-        "project_root",
-        content="files_content",
-        how_to=(
-            "Send files_content with .claude/settings.local.json, the design-system's package.json "
-            "and one file of its dist/ (or its Storybook config); a satellite sends the orchestrator's."
-        ),
-    ),
+    # Stitch prompt palette, multirepo sync: content mode
     "validate_stitch_prompt": _content(
         "project_root",
         content="design_md_content",

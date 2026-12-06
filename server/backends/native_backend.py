@@ -1638,7 +1638,7 @@ class NativeBackend(SpecBackend):
             )
         return self._story_risk_row(row)
 
-    async def reserve_story_review(
+    async def record_story_review(
         self, board_id: str, us_item: Any, record: dict[str, Any],
     ) -> tuple[bool, dict[str, Any]]:
         """La revisión única: el índice único parcial decide entre dos intentos a la vez."""
@@ -1672,7 +1672,7 @@ class NativeBackend(SpecBackend):
             )
         return False, self._story_risk_row(row)
 
-    async def close_story_review(
+    async def record_story_review_findings(
         self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str,
     ) -> tuple[bool, dict[str, Any] | None]:
         await self._require_membership_cached(board_id)

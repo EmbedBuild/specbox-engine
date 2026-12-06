@@ -212,12 +212,12 @@ async def record_story_risk(
             saved = await backend.record_story_risk_check(board_id, us_item, record)
             status = "recorded"
         elif clean_findings is None:
-            created, saved = await backend.reserve_story_review(board_id, us_item, record)
+            created, saved = await backend.record_story_review(board_id, us_item, record)
             status = "reserved" if created else "already_reviewed"
         else:
             if stored["review"] is None:
-                await backend.reserve_story_review(board_id, us_item, record)
-            closed, saved = await backend.close_story_review(board_id, us_item, clean_findings, now)
+                await backend.record_story_review(board_id, us_item, record)
+            closed, saved = await backend.record_story_review_findings(board_id, us_item, clean_findings, now)
             status = "findings_recorded" if closed else "already_recorded"
 
         out: dict[str, Any] = {"success": True, "us_id": us_id, "status": status, "record": saved}

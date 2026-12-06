@@ -206,6 +206,13 @@ MUTATORS = [
         p, SimpleNamespace(id="UC-001", meta={}), {"fingerprint": "0" * 32, "criteria": []})),
     ("import_criteria_approval", lambda b, p: b.import_criteria_approval(
         p, SimpleNamespace(id="UC-001", meta={}), {"fingerprint": "0" * 32, "criteria": [], "by": "x"})),
+    # US-149 / UC-14902: la pasada por riesgo de una historia.
+    ("record_story_risk_check", lambda b, p: b.record_story_risk_check(
+        p, SimpleNamespace(id="US-01", meta={}), {"rule_version": "1", "files": []})),
+    ("record_story_review", lambda b, p: b.record_story_review(
+        p, SimpleNamespace(id="US-01", meta={}), {"rule_version": "1", "files": []})),
+    ("record_story_review_findings", lambda b, p: b.record_story_review_findings(
+        p, SimpleNamespace(id="US-01", meta={}), [], "2026-12-06T00:00:00+00:00")),
 ]
 
 #: Métodos que reciben `board_id` y llevan verbo de escritura en el nombre pero
@@ -421,6 +428,8 @@ READERS = [
     ("get_retired_criteria", lambda b, p: b.get_retired_criteria(p, "UC-001")),
     # US-125 / UC-12502: la última aprobación de los criterios de una UC.
     ("get_criteria_approval", lambda b, p: b.get_criteria_approval(p, SimpleNamespace(id="UC-001", meta={}))),
+    # US-149 / UC-14902: lo registrado de la pasada por riesgo de una historia.
+    ("get_story_risk", lambda b, p: b.get_story_risk(p, SimpleNamespace(id="US-01", meta={}))),
 ]
 
 #: Devuelven constantes del flujo sin consultar la base: nada que aislar.

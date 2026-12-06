@@ -428,11 +428,11 @@ class DualBackendWrapper(SpecBackend):
     async def record_story_risk_check(self, board_id: str, us_item: Any, record: dict[str, Any]) -> dict[str, Any]:
         return await self.primary.record_story_risk_check(board_id, us_item, record)
 
-    async def reserve_story_review(self, board_id: str, us_item: Any, record: dict[str, Any]):
-        return await self.primary.reserve_story_review(board_id, us_item, record)
+    async def record_story_review(self, board_id: str, us_item: Any, record: dict[str, Any]):
+        return await self.primary.record_story_review(board_id, us_item, record)
 
-    async def close_story_review(self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str):
-        return await self.primary.close_story_review(board_id, us_item, findings, at)
+    async def record_story_review_findings(self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str):
+        return await self.primary.record_story_review_findings(board_id, us_item, findings, at)
 
     async def get_retired_criteria(self, board_id: str, uc_item_id: str) -> list[dict[str, Any]]:
         """Los retirados del primario y los del espejo, unidos por id.

@@ -519,7 +519,7 @@ class SpecBackend(ABC):
         await self.update_item(board_id, us_item.id, meta={"story_risk_latest": record})
         return record
 
-    async def reserve_story_review(
+    async def record_story_review(
         self, board_id: str, us_item: Any, record: dict[str, Any],
     ) -> tuple[bool, dict[str, Any]]:
         """Reserva la revisión única: ``(True, record)`` o ``(False, la que ya había)``."""
@@ -529,7 +529,7 @@ class SpecBackend(ABC):
         await self.update_item(board_id, us_item.id, meta={"story_risk_review": record})
         return True, record
 
-    async def close_story_review(
+    async def record_story_review_findings(
         self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str,
     ) -> tuple[bool, dict[str, Any] | None]:
         """Guarda los hallazgos de la revisión una vez: ``(True, revisión)``, o ``(False, la que había)``."""

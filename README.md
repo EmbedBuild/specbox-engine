@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.56.2 — "Compás" (sobre v6.56 "Artesano")<br/>
+  v 6.56.3 — "Herencia" (sobre v6.56 "Artesano")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -52,6 +52,10 @@ grupo de la UC; sin cobertura, la batería entera, y un cambio solo de documenta
 
 **v6.56.2 — "Compás"** alinea el movimiento del VEG con «Lo que se rehúsa»: ningún arquetipo pide ya
 animaciones de más de 300 ms (R-29), y la plantilla del VEG y `/visual-setup` dicen el tope.
+
+**v6.56.3 — "Herencia"** hace que un satélite sin nivel de autopilot propio trabaje con el de su orquestador:
+merge-guard deja de pedir la aceptación de una persona con el orquestador en «agresivo». Además, la CLI vuelve
+a publicarse en npm (las pruebas de PHP ya no se pisan la caché de `vendor/`).
 
 ---
 
@@ -1276,7 +1280,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.56.2 — "Compás" (over v6.56 "Artesano")
+> v 6.56.3 — "Herencia" (over v6.56 "Artesano")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1317,6 +1321,10 @@ the whole suite, and a change that only touches documentation runs nothing.
 
 **v6.56.2 — "Compás"** brings the VEG's motion in line with «Lo que se rehúsa»: no archetype asks for
 animations over 300 ms any more (R-29), and the VEG template and `/visual-setup` state the cap.
+
+**v6.56.3 — "Herencia"** makes a satellite without an autopilot level of its own work with its orchestrator's:
+merge-guard no longer asks for a person's acceptance when the orchestrator is in «agresivo». The CLI is also
+published to npm again (the PHP tests no longer step on each other's `vendor/` cache).
 
 ---
 

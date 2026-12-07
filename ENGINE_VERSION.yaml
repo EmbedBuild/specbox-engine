@@ -1,5 +1,5 @@
-version: 6.56.2
-codename: "Compás"
+version: 6.56.3
+codename: "Herencia"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-07
@@ -725,7 +725,16 @@ features:
   # New (v6.56.2) — Compás
   - veg-motion-r29-cap
 
+  # New (v6.56.3) — Herencia
+  - satellite-autopilot-inheritance
+
 changelog:
+  6.56.3:
+    date: 2026-12-07
+    codename: "Herencia"
+    changes:
+      - "fix: in a satellite without an autopilot level of its own, the hooks work with the orchestrator's (getAutopilotSettings in .claude/hooks/lib/config.mjs): merge-guard no longer asks for a person's acceptance when the orchestrator is in «agresivo», design-system-gate blocks as it does in autopilot, and loadAutopilotConfig gives the orchestrator's level; a satellite that declares its own level keeps it, and a single-repo project is unchanged (UC-12912, #461)"
+      - "fix: the CLI's PHP tests (mutar-php and phpunit-afectadas-real) share the vendor/ cache through test/helpers/php-vendor.mjs: each installs in its own work folder and publishes it with an atomic rename, keeping a cache another run already published; on a clean runner they no longer delete each other's cache, which stopped 6.56.2 from reaching npm (UC-12911, #460)"
   6.56.2:
     date: 2026-12-07
     codename: "Compás"

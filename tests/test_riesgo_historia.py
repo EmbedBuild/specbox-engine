@@ -62,6 +62,20 @@ CASES = [
     # Hallazgos 1 y 3 de la revisión única de US-149: una línea quitada y la clave de servicio en una pantalla.
     {"path": "server/backends/native_backend.py", "added": [], "removed": ["        await self._require_membership_cached(board_id)"]},
     {"path": "web/src/lib/admin.tsx", "added": ["const db = createClient(url, import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY)"]},
+    # UC-15303: Laravel. Borrados y permisos, lo que solo lee, sembradores, factorías y una migración.
+    {"path": "routes/api.php", "added": ["Route::delete('/facturas/{factura}', [FacturaController::class, 'destroy']);"]},
+    {"path": "app/Models/Factura.php", "added": [], "removed": ["        $this->forceDeleteQuietly();"]},
+    {"path": "app/Services/Limpieza.php", "added": ["        DB::table('facturas')->where('anulada', true)->delete();", "        Factura::destroy($ids);"]},
+    {"path": "app/Jobs/LimpiarAdjuntos.php", "added": ["        Storage::disk('s3')->delete($adjunto->ruta);"]},
+    {"path": "app/Policies/FacturaPolicy.php", "added": ["    public function view(User $user, Factura $factura): bool"]},
+    {"path": "app/Providers/AuthServiceProvider.php", "added": ["        Gate::define('emitir-factura', fn (User $user) => $user->esAdministrador());"]},
+    {"path": "app/Http/Controllers/FacturaController.php", "added": ["        $this->authorize('update', $factura);", "        $facturas = Factura::where('cliente_id', $id)->get();"]},
+    {"path": "routes/web.php", "added": ["Route::get('/facturas', [FacturaController::class, 'index']);"]},
+    {"path": "src/cache.ts", "added": ["  cache.delete(clave);"]},
+    {"path": "database/seeders/FacturaSeeder.php", "added": ["        DB::table('facturas')->truncate();"]},
+    {"path": "database/factories/FacturaFactory.php", "added": ["            $factura->delete();"]},
+    {"path": "modules/Facturas/FacturaTest.php", "added": ["        $factura->forceDelete();"]},
+    {"path": "database/migrations/2026_12_07_000000_create_facturas_table.php", "added": ["        Schema::dropIfExists('facturas');"]},
 ]
 
 
@@ -82,8 +96,8 @@ def test_the_server_rule_decides_the_same_as_the_hook():
         f"const cases = {json.dumps(CASES)};"
         "process.stdout.write(JSON.stringify(evaluarCambios(cases, { sinComprobar: ['UC-9'] })));"
     )
-    out = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, capture_output=True, text=True,
-                         timeout=60)
+    out = subprocess.run(["node", "--input-type=module", "-e", script], check=False, cwd=ROOT, capture_output=True,
+                         text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     hook = json.loads(out.stdout)
     server = evaluate_changes(CASES, unchecked=["UC-9"])
@@ -91,9 +105,18 @@ def test_the_server_rule_decides_the_same_as_the_hook():
     rules = sorted(f"{t['path']} {t['rule']}" for t in server["triggers"])
     assert rules == [
         "api/routes.py borrado",
+        "app/Http/Controllers/FacturaController.php permisos",
+        "app/Jobs/LimpiarAdjuntos.php borrado",
+        "app/Models/Factura.php borrado",
+        "app/Policies/FacturaPolicy.php permisos",
+        "app/Providers/AuthServiceProvider.php permisos",
+        "app/Services/Limpieza.php borrado",
         "apps/test/migrations/0001.sql borrado",
         "apps/test/migrations/0001.sql migracion",
+        "database/migrations/2026_12_07_000000_create_facturas_table.php borrado",
+        "database/migrations/2026_12_07_000000_create_facturas_table.php migracion",
         "openapi.yaml contrato_de_api",
+        "routes/api.php borrado",
         "server/auth.py permisos",
         "server/backends/native_backend.py permisos",
         "server/db/migrations/0041_story_risk.sql migracion",
@@ -105,7 +128,13 @@ def test_the_server_rule_decides_the_same_as_the_hook():
         "web/src/lib/admin.tsx clave_de_servicio",
         "web/src/pages/Plan.tsx pagos",
     ]
-    assert server["excluded"] == ["doc/acceso.md", "tests/test_borrado.py"]
+    assert sorted(server["excluded"]) == [
+        "database/factories/FacturaFactory.php", "database/seeders/FacturaSeeder.php", "doc/acceso.md",
+        "modules/Facturas/FacturaTest.php", "tests/test_borrado.py",
+    ]
+    # UC-15303 AC-04: la regla sube de versión y el veredicto la lleva.
+    assert VERSION == "2026-12-07.1"
+    assert server["rule_version"] == hook["rule_version"] == "2026-12-07.1"
 
 
 def test_screens_only_are_no_risk_and_path_triggers_only_see_paths():
@@ -236,7 +265,7 @@ async def test_bad_input_is_rejected_with_a_code():
 
 @pg
 async def test_native_keeps_one_review_even_with_two_attempts_at_once(monkeypatch, tmp_path):
-    pool, pid, dev, token, ctx = await _native_board(
+    pool, pid, dev, _token, ctx = await _native_board(
         monkeypatch, tmp_path, criteria={"UC-01": ["El cobro queda registrado"], "UC-02": ["La pantalla muestra el cobro"]})
     try:
         status = await story_risk_status(pid, "UC-02", ctx)

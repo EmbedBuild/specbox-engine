@@ -8,9 +8,13 @@
 //   «nada que mutar».
 // (AC-04, 2 ficheros de unas 300 líneas en menos de 5 minutos, se mide en el portal, UC-14806.)
 //
-// UC-15301 — La mutación no da verde con código de un lenguaje sin mutador: Go, Dart y PHP (hasta que
-// llegue Infection) se listan con su lenguaje y dejan la orden en 2 y el bloque en aviso; sus pruebas y
+// UC-15301 — La mutación no da verde con código de un lenguaje sin mutador: Go, Dart y los demás sin
+// mutador se listan con su lenguaje y dejan la orden en 2 y el bloque en aviso; sus pruebas y
 // sus generados no avisan; plantillas, estilos, shell y SQL siguen en «nada que mutar».
+//
+// UC-15302 — Infection muta el PHP que cambia la rama. Aquí, con un PHP falso (SPECBOX_PHP) que apunta
+// la orden y deja el informe de Infection que se le da, con la forma real de Infection 0.35
+// (fixtures/mutar/infection/). AC-01 y AC-05 con un Infection de verdad en Docker: mutar-php.test.mjs.
 //
 // Las pruebas de AC pasan por el bloque (templates/ci-local/bloque-mutacion.sh) sobre un repositorio
 // temporal copiado de fixtures/mutar. Necesitan Stryker (npm ci en packages/specbox-cli) y mutmut
@@ -18,12 +22,13 @@
 // recibo vale solo sin saltos.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { clasificar, configStryker, motivoDesactivada, parsearDiff, rangos, veredicto } from "../lib/mutar.mjs";
+import { clasificar, configStryker, motivoDesactivada, parsearDiff, rangos, runMutar, veredicto } from "../lib/mutar.mjs";
+import { configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, lineasDelMutante } from "../lib/mutar-infection.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINE = resolve(HERE, "..", "..", "..");
@@ -164,7 +169,7 @@ test("UC-15301 AC-03: las pruebas y los generados de Go, Dart y PHP son «prueba
   const casos = {
     "cmd/api/main.go": "Go",
     "lib/src/factura.dart": "Dart",
-    "app/Models/Factura.php": "PHP",
+    "app/Models/Factura.php": "infection",
     "internal/factura_test.go": "prueba",
     "integration_test/app_test.dart": "prueba",
     "modules/facturas/FacturaTest.php": "prueba",
@@ -191,7 +196,7 @@ test("UC-15301 AC-03: las pruebas y los generados de Go, Dart y PHP son «prueba
 
 test("un .blade.php es plantilla", () => {
   assert.deepEqual(clasificar("resources/views/facturas/index.blade.php"), { motivo: "plantilla" });
-  assert.equal(clasificar("app/View/Components/Factura.php").sinMutador, "PHP");
+  assert.equal(clasificar("app/View/Components/Factura.php").herramienta, "infection");
 });
 
 test("UC-15301: con código sin mutador el veredicto nunca es verde; un superviviente sigue en rojo", () => {
@@ -302,8 +307,8 @@ function mutar(dir, args = [], env = {}) {
 }
 
 /** Un repositorio con `base` en main y una rama que escribe (o borra, con null) los ficheros de `rama`. */
-function repoCon(base, rama, { sinCommit = [] } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "specbox-mutar-lenguajes-"));
+function repoCon(base, rama, { sinCommit = [], padre = tmpdir() } = {}) {
+  const dir = mkdtempSync(join(padre, "specbox-mutar-lenguajes-"));
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "pruebas@specbox.invalid");
   git(dir, "config", "user.name", "Pruebas");
@@ -507,10 +512,13 @@ test("UC-15301 AC-02: con PHP cambiado, `specbox mutar --list` enseña cada fich
       "app/Http/Controllers/FacturaController.php": "<?php\n\nnamespace App\\Http\\Controllers;\n\nclass FacturaController\n{\n}\n",
     },
   );
+  // Desde UC-15302 el PHP tiene mutador (Infection): lo que falta es Infection en el proyecto.
+  writeFileSync(join(dir, "composer.json"), '{"require": {"php": "^8.4"}}\n');
   const r = mutar(dir, ["--list"]);
   assert.equal(r.code, 2, r.salida);
-  assert.match(r.salida, /app\/Models\/Factura\.php \(PHP: sin mutador/);
-  assert.match(r.salida, /app\/Http\/Controllers\/FacturaController\.php \(PHP: sin mutador/);
+  assert.match(r.salida, /app\/Models\/Factura\.php \(infection, líneas [^)]+\): falta Infection/);
+  assert.match(r.salida, /app\/Http\/Controllers\/FacturaController\.php \(infection, líneas [^)]+\): falta Infection/);
+  assert.match(r.salida, /composer require --dev infection\/infection/);
   assert.doesNotMatch(r.salida, /nada que mutar/);
 });
 
@@ -607,4 +615,373 @@ test("TS en verde con un .go queda sin comprobar", conStryker, () => {
   assert.ok(suma.mutantes > 0 && suma.mueren === suma.mutantes, JSON.stringify(r.informe.ficheros));
   assert.deepEqual(r.informe.sinMutador.map((s) => [s.fichero, s.lenguaje]), [["herramientas/suma.go", "Go"]]);
   assert.match(r.resumen, /sin mutador para Go/);
+});
+
+// ── UC-15302: Infection ─────────────────────────────────────────────────────────────────────────────
+
+// PHP falso: apunta su orden (argumentos, carpeta y LARAVEL_PARALLEL_TESTING), deja en --logger-json el
+// informe que se le da y sale con la salida y el código pedidos. Vive en una carpeta con espacios y
+// acentos, y se lanza como lo hace `specbox mutar`: `sh -c '<SPECBOX_PHP> "$@"'`.
+const PHP_FALSO_DIR = mkdtempSync(join(tmpdir(), "specbox php falso ñandú-"));
+const PHP_FALSO = join(PHP_FALSO_DIR, "php");
+writeFileSync(
+  PHP_FALSO,
+  `#!${process.execPath}
+const { appendFileSync, copyFileSync, mkdirSync } = require("node:fs");
+const { dirname, resolve } = require("node:path");
+const args = process.argv.slice(2);
+if (process.env.FALSO_REGISTRO) appendFileSync(process.env.FALSO_REGISTRO, JSON.stringify({ args, cwd: process.cwd(), laravel: process.env.LARAVEL_PARALLEL_TESTING ?? null }) + "\\n");
+const logger = args.find((a) => a.startsWith("--logger-json="));
+if (logger && process.env.FALSO_INFORME) {
+  const destino = resolve(logger.slice("--logger-json=".length));
+  mkdirSync(dirname(destino), { recursive: true });
+  copyFileSync(process.env.FALSO_INFORME, destino);
+}
+if (process.env.FALSO_SALIDA) process.stdout.write(process.env.FALSO_SALIDA);
+process.exit(Number(process.env.FALSO_CODIGO || 0));
+`,
+);
+chmodSync(PHP_FALSO, 0o755);
+
+const CONFIG_INFECTION = `{
+    // Muta app/ con el perfil por defecto.
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    source: {
+        directories: ['app',],
+        excludes: ["Legacy", "{Providers/.*Provider\\\\.php}",],
+    },
+    /* El MSI mínimo del proyecto */
+    "minMsi": 90,
+}
+`;
+
+/** Un proyecto PHP con Infection (vendor/bin/infection) y su configuración en main; la rama escribe `rama`. */
+function proyectoPhp(rama, { base = { "app/Models/Factura.php": FACTURA_PHP }, sub = "", config = { "infection.json5": CONFIG_INFECTION }, composer = '{"require": {"php": "^8.4"}}', sinCommit = [], padre } = {}) {
+  const pre = sub ? `${sub}/` : "";
+  const prefijar = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`${pre}${k}`, v]));
+  const dir = repoCon(
+    { ".gitignore": "vendor/\n", ...prefijar({ "composer.json": composer, ...config }), ...prefijar(base) },
+    prefijar(rama),
+    { sinCommit: sinCommit.map((f) => `${pre}${f}`), padre },
+  );
+  mkdirSync(join(dir, sub, "vendor", "bin"), { recursive: true });
+  writeFileSync(join(dir, sub, "vendor", "bin", "infection"), "#!/usr/bin/env php\n");
+  return dir;
+}
+
+/** Un mutante de Infection: en la línea `linea` (1 = primera) de `texto`, `de` pasa a `a`. */
+function mutanteInfection(fichero, texto, linea, de, a, { mutador = "LessThan", ruta = `/app/${fichero}` } = {}) {
+  const lineas = texto.split("\n");
+  assert.ok(lineas[linea - 1].includes(de), `${fichero}:${linea} no tiene «${de}»`);
+  const nueva = lineas[linea - 1].replace(de, a);
+  const mutado = [...lineas.slice(0, linea - 1), nueva, ...lineas.slice(linea)].join("\n");
+  return {
+    id: `${fichero}-${linea}-${mutador}`,
+    mutator: { mutatorName: mutador, originalSourceCode: texto, mutatedSourceCode: mutado, originalFilePath: ruta, originalStartLine: linea },
+    diff: `@@ @@\n-${lineas[linea - 1]}\n+${nueva}`,
+    processOutput: "",
+  };
+}
+
+/** El informe JSON de Infection 0.35 con esas listas de mutantes. */
+function informeInfection({ escaped = [], killed = [], uncovered = [], errored = [], ignored = [], skipped = 0 } = {}) {
+  const total = escaped.length + killed.length + uncovered.length + errored.length + ignored.length;
+  return {
+    stats: {
+      totalMutantsCount: total, killedCount: killed.length, killedByStaticAnalysisCount: 0, notCoveredCount: uncovered.length,
+      escapedCount: escaped.length, errorCount: errored.length, syntaxErrorCount: 0, skippedCount: skipped, ignoredCount: ignored.length,
+      timeOutCount: 0, msi: 0, mutationCodeCoverage: 100, coveredCodeMsi: 0,
+    },
+    escaped, timeouted: [], killed, killedByStaticAnalysis: [], errored, syntaxErrors: [], uncovered, ignored,
+  };
+}
+
+/** El entorno que lanza el PHP falso con ese informe; `registro()` da sus órdenes. */
+function infectionFalso(informe, { salida = "", codigo = 0 } = {}) {
+  const d = mkdtempSync(join(tmpdir(), "specbox-infection-falso-"));
+  const env = { SPECBOX_PHP: `"${PHP_FALSO}"`, FALSO_REGISTRO: join(d, "registro.jsonl"), FALSO_SALIDA: salida, FALSO_CODIGO: String(codigo), LARAVEL_PARALLEL_TESTING: "" };
+  if (informe) {
+    env.FALSO_INFORME = join(d, "informe.json");
+    writeFileSync(env.FALSO_INFORME, JSON.stringify(informe));
+  }
+  const registro = () => (existsSync(env.FALSO_REGISTRO) ? readFileSync(env.FALSO_REGISTRO, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
+  return { env, registro };
+}
+
+const FACTURA = "app/Models/Factura.php";
+// FACTURA_PHP_CON_IVA: la rama cambia las líneas 9 a 13 (la comprobación y el IVA); la 7 no cambia.
+const muereMenor = () => mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 9, "$base < 0", "$base <= 0");
+const muereIva = () => mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 13, "$base * 1.21", "$base / 1.21", { mutador: "Multiplication" });
+const visibilidad = () => mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 7, "public function", "protected function", { mutador: "PublicVisibility" });
+
+test("UC-15302 AC-02: Infection se lanza solo sobre lo cambiado desde el merge-base; un superviviente fuera de lo cambiado no cuenta", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()], escaped: [visibilidad()] }));
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(r.informe.estado, "verde");
+  assert.deepEqual(r.informe.sobreviven, []);
+  assert.deepEqual(r.informe.fuera.map((f) => [f.fichero, f.linea]), [[FACTURA, 7]]);
+  assert.match(r.informe.fuera[0].que, /^PublicVisibility → protected function/);
+  assert.match(r.salida, /Sobreviven fuera de lo cambiado, no cuentan: 1\.\n {2}· app\/Models\/Factura\.php:7 {2}PublicVisibility/);
+  assert.match(r.salida, /En verde: los 2 mutantes de las líneas cambiadas mueren/);
+
+  const [orden] = registro();
+  const mergeBase = git(dir, "merge-base", "main", "HEAD");
+  assert.equal(realpathSync(orden.cwd), realpathSync(dir));
+  assert.deepEqual(orden.args.slice(0, 3), ["vendor/bin/infection", "--git-diff-lines", `--git-diff-base=${mergeBase}`]);
+  assert.ok(orden.args.includes("--min-msi=0") && orden.args.includes("--min-covered-msi=0"), orden.args.join(" "));
+  assert.ok(orden.args.includes("--threads=2"), orden.args.join(" "));
+});
+
+test("UC-15302 AC-03: @infection-ignore-all sin motivo en una línea cambiada deja rojo; con su motivo, queda registrada", () => {
+  const conMarca = (marca) => FACTURA_PHP_CON_IVA.replace("        if ($base < 0) {", `        ${marca}\n        if ($base < 0) {`);
+  const sin = proyectoPhp({ [FACTURA]: conMarca("// @infection-ignore-all") });
+  const rSin = mutar(sin, [], infectionFalso(informeInfection()).env);
+  assert.equal(rSin.code, 1, rSin.salida);
+  assert.equal(rSin.informe.estado, "rojo");
+  assert.match(rSin.salida, /app\/Models\/Factura\.php:9 {2}sin motivo: escríbelo al lado/);
+  assert.match(rSin.salida, /@infection-ignore-all motivo/);
+
+  const con = proyectoPhp({ [FACTURA]: conMarca("/** @infection-ignore-all el negativo lo rechaza la base de datos */") });
+  const rCon = mutar(con, [], infectionFalso(informeInfection()).env);
+  assert.equal(rCon.code, 0, rCon.salida);
+  assert.deepEqual(rCon.informe.desactivadas, [{ fichero: FACTURA, linea: 9, motivo: "el negativo lo rechaza la base de datos" }]);
+});
+
+test("UC-15302 AC-04: sin Infection, sin PHP, sin su configuración o con un PHP nuevo sin añadir a git, «sin comprobar» con cómo arreglarlo", () => {
+  const casos = [];
+  // Sin Infection en el proyecto.
+  const sinInfection = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  rmSync(join(sinInfection, "vendor"), { recursive: true });
+  casos.push(["sinInfection", sinInfection, {}, /composer require --dev infection\/infection/]);
+  // Sin PHP: ni SPECBOX_PHP ni un `php` que responda (uno roto delante en el PATH).
+  const roto = mkdtempSync(join(tmpdir(), "specbox-sin-php-"));
+  writeFileSync(join(roto, "php"), "#!/bin/sh\nexit 127\n");
+  chmodSync(join(roto, "php"), 0o755);
+  casos.push(["sinPhp", proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }), { SPECBOX_PHP: "", PATH: `${roto}:${process.env.PATH}` }, /SPECBOX_PHP='docker run/]);
+  // Sin la configuración de Infection.
+  casos.push(["sinConfigInfection", proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { config: {} }), {}, /vendor\/bin\/infection --init/]);
+  // Un PHP nuevo sin añadir a git: el git diff de Infection no lo ve.
+  const nuevo = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA, "app/Models/Linea.php": "<?php\n\nnamespace App\\Models;\n\nclass Linea\n{\n}\n" }, { sinCommit: ["app/Models/Linea.php"] });
+  casos.push(["infectionNoLoVe", nuevo, {}, /Infection no ve app\/Models\/Linea\.php: .*git add app\/Models\/Linea\.php/]);
+
+  for (const [error, dir, extra, como] of casos) {
+    const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+    const r = mutar(dir, [], { ...env, ...extra });
+    assert.equal(r.code, 2, `${error}: ${r.salida}`);
+    assert.equal(r.informe.estado, "sin comprobar", error);
+    assert.deepEqual(r.informe.errores.map((e) => e.error), [error]);
+    assert.match(r.salida, como, error);
+    assert.match(r.salida, /Sin comprobar: .*la mutación no está en verde/, error);
+    assert.deepEqual(registro(), [], `${error}: Infection no se lanza`);
+    // --list dice lo mismo sin lanzar nada.
+    const l = mutar(dir, ["--list"], { ...env, ...extra });
+    assert.equal(l.code, 2, `${error} --list: ${l.salida}`);
+    assert.match(l.salida, como, `${error} --list`);
+  }
+
+  // Con todo en su sitio, --list sale con 0 y no lanza Infection.
+  const listo = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(null);
+  const l = mutar(listo, ["--list"], env);
+  assert.equal(l.code, 0, l.salida);
+  assert.match(l.salida, /app\/Models\/Factura\.php \(infection, líneas 9-13\)\n/);
+  assert.deepEqual(registro(), []);
+});
+
+test("UC-15302 AC-05: con PHP en un contenedor, cada mutante lleva su fichero y su línea del proyecto", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const vive = mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 13, "$base * 1.21", "$base * 1", { mutador: "Multiplication", ruta: "/app/app/Models/Factura.php" });
+  const r = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()], escaped: [vive] })).env);
+  assert.equal(r.code, 1, r.salida);
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea, s.herramienta]), [[FACTURA, 13, "infection"]]);
+  assert.match(r.salida, /· app\/Models\/Factura\.php:13 {2}Multiplication → +return \(int\) round\(\$base \* 1\);/);
+  assert.doesNotMatch(JSON.stringify(r.informe.sobreviven), /\/app\/app\//);
+
+  // Una ruta que no es del proyecto: nunca verde.
+  const ajena = mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 9, "$base < 0", "$base <= 0", { ruta: "/app/otro/Cosa.php" });
+  const r2 = mutar(dir, [], infectionFalso(informeInfection({ killed: [ajena] })).env);
+  assert.equal(r2.code, 2, r2.salida);
+  assert.match(r2.salida, /trae rutas que no son del proyecto: \/app\/otro\/Cosa\.php/);
+});
+
+test("UC-15302 AC-06: en Laravel, 1 hilo sin LARAVEL_PARALLEL_TESTING=1 y lo dice; con ella, todos y la variable llega a Infection", () => {
+  const laravel = '{"require": {"php": "^8.4", "laravel/framework": "^12.0"}}';
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { composer: laravel });
+
+  const uno = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  const r1 = mutar(dir, ["--concurrencia", "4"], uno.env);
+  assert.equal(r1.code, 0, r1.salida);
+  assert.ok(uno.registro()[0].args.includes("--threads=1"), uno.registro()[0].args.join(" "));
+  assert.deepEqual(r1.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo" }]);
+  assert.match(r1.salida, /es Laravel sin LARAVEL_PARALLEL_TESTING=1: Infection corre con 1 hilo/);
+
+  const todos = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  const r2 = mutar(dir, ["--concurrencia", "4"], { ...todos.env, LARAVEL_PARALLEL_TESTING: "1" });
+  assert.equal(r2.code, 0, r2.salida);
+  const [orden] = todos.registro();
+  assert.ok(orden.args.includes("--threads=4"), orden.args.join(" "));
+  assert.equal(orden.laravel, "1");
+  assert.deepEqual(r2.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo" }]);
+  assert.match(r2.salida, /Infection corre con 4 hilos y cada uno prueba contra su propia base/);
+
+  // Un contenedor que no recibe la variable: 1 hilo. Fuera de Laravel, todos y sin nota.
+  const docker = 'docker run --rm -v "$PWD":/app -w /app imagen php';
+  assert.deepEqual(hilosInfection({ laravel: true, env: { LARAVEL_PARALLEL_TESTING: "1", SPECBOX_PHP: docker }, concurrencia: 8 }), { hilos: 1, nota: "laravelSinPasar" });
+  assert.deepEqual(hilosInfection({ laravel: true, env: { LARAVEL_PARALLEL_TESTING: "1", SPECBOX_PHP: docker.replace("--rm", "--rm -e LARAVEL_PARALLEL_TESTING") }, concurrencia: 8 }), { hilos: 8, nota: "laravelParalelo" });
+  assert.deepEqual(hilosInfection({ laravel: false, env: {}, concurrencia: 8 }), { hilos: 8, nota: null });
+  assert.equal(esLaravel(dir), true);
+});
+
+test("UC-15302 AC-07: Infection en rojo por el MSI mínimo no es un fallo de la herramienta; los mutantes saltados dejan «sin comprobar»", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const vive = mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 9, "$base < 0", "$base <= 0");
+  const msi = infectionFalso(informeInfection({ killed: [muereIva()], escaped: [vive] }), {
+    salida: "The minimum required MSI percentage should be 90%, but actual is 50%. Improve the tests!\n", codigo: 1,
+  });
+  const r = mutar(dir, [], msi.env);
+  assert.equal(r.code, 1, r.salida);
+  assert.equal(r.informe.estado, "rojo");
+  assert.deepEqual(r.informe.errores, []);
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [[FACTURA, 9]]);
+  assert.doesNotMatch(r.salida, /no terminó/);
+
+  const saltados = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()], skipped: 2 }));
+  const r2 = mutar(dir, [], saltados.env);
+  assert.equal(r2.code, 2, r2.salida);
+  assert.equal(r2.informe.saltados, 2);
+  assert.match(r2.salida, /Sin comprobar: Infection saltó 2 mutantes sin ejecutarlos/);
+});
+
+test("UC-15302: sin informe, o con «Could not find any modified files», la mutación queda sin comprobar", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const cae = infectionFalso(null, { salida: "PHP Fatal error: Uncaught Error: Class \"Tests\\TestCase\" not found\n", codigo: 255 });
+  const r = mutar(dir, [], cae.env);
+  assert.equal(r.code, 2, r.salida);
+  assert.match(r.salida, /Infection no terminó en la raíz .*\n.*Class "Tests\\TestCase" not found/);
+  assert.match(r.salida, /Sin comprobar: una herramienta no terminó/);
+
+  const salida = readFileSync(join(FIXTURE, "infection", "sin-ficheros.out"), "utf8");
+  const nada = infectionFalso(informeInfection(), { salida });
+  const r2 = mutar(dir, [], nada.env);
+  assert.equal(r2.code, 2, r2.salida);
+  assert.match(r2.salida, /Infection no encontró ficheros cambiados en la raíz \(app\/Models\/Factura\.php\): con PHP en un contenedor, monta la raíz del repositorio/);
+});
+
+// ── UC-15302: casos límite aceptados en el plan ─────────────────────────────────────────────────────
+
+test("Infection sin líneas que mutar da verde", () => {
+  const soloComentario = FACTURA_PHP.replace("    public function total", "    // El total sin impuestos.\n    public function total");
+  const dir = proyectoPhp({ [FACTURA]: soloComentario });
+  const { env, registro } = infectionFalso(informeInfection());
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(r.informe.estado, "verde");
+  assert.match(r.salida, /En verde: las líneas cambiadas no dan mutantes/);
+  assert.equal(registro().length, 1);
+});
+
+test("composer.json en una subcarpeta", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { sub: "api" });
+  const ruta = "/app/app/Models/Factura.php";
+  const vive = mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 13, "$base * 1.21", "$base * 1", { mutador: "Multiplication", ruta });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [mutanteInfection(FACTURA, FACTURA_PHP_CON_IVA, 9, "$base < 0", "$base <= 0", { ruta })], escaped: [vive] }));
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 1, r.salida);
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [["api/app/Models/Factura.php", 13]]);
+  assert.deepEqual(r.informe.grupos.map((g) => g.grupo), ["api"]);
+  const [orden] = registro();
+  assert.equal(realpathSync(orden.cwd), realpathSync(join(dir, "api")));
+  assert.ok(orden.args.includes("--logger-json=../.quality/mutacion/infection-api.json"), orden.args.join(" "));
+});
+
+test("mutante de varias líneas toma sus líneas del diff", () => {
+  // Grabado con Infection 0.35: Plus junta `return $a` y `+ $b;` (líneas 11 y 12) en una.
+  const datos = JSON.parse(readFileSync(join(FIXTURE, "infection", "varias-lineas.json"), "utf8"));
+  const plus = datos.killed.find((m) => m.mutator.mutatorName === "Plus");
+  assert.deepEqual(lineasDelMutante(plus.mutator.originalSourceCode, plus.mutator.mutatedSourceCode), [11, 12]);
+  const leido = leerInforme(datos, { root: "/r", dirGrupo: "/r", planificados: ["src/Suma.php"], conocidos: ["src/Suma.php"] });
+  assert.deepEqual(leido.mutantes.map((m) => [m.que.split(" ")[0], m.desde, m.hasta, m.estado]), [["PublicVisibility", 9, 9, "muere"], ["Plus", 11, 12, "muere"]]);
+
+  // Si la rama solo cambia la línea 12, el mutante cuenta; sin líneas que sacar, cuenta siempre.
+  const plan = { mutar: [{ fichero: "src/Suma.php", herramienta: "infection", lineas: [12], desactivadas: [] }], sinMutador: [], noSeMutan: [] };
+  const vivo = (m) => ({ ...m, estado: "sobrevive" });
+  const [, mPlus] = leido.mutantes;
+  assert.equal(veredicto({ plan, resultados: [{ mutados: ["src/Suma.php"], mutantes: [vivo(mPlus)] }] }).estado, "rojo");
+  assert.equal(veredicto({ plan, resultados: [{ mutados: ["src/Suma.php"], mutantes: [vivo({ ...mPlus, desde: 3, hasta: 3 })] }] }).estado, "verde");
+  assert.equal(veredicto({ plan, resultados: [{ mutados: ["src/Suma.php"], mutantes: [vivo({ ...mPlus, desde: 3, hasta: 3, siempre: true })] }] }).estado, "rojo");
+  assert.equal(lineasDelMutante("a\nb", "a\nb"), null);
+  assert.deepEqual(lineasDelMutante("a\nb\nc", "a\nx\nb\nc"), [1, 2]);
+});
+
+test("infection.json5 con comentarios y comas finales", () => {
+  const fixture = leerJson5(readFileSync(join(FIXTURE, "php", "infection.json5"), "utf8"));
+  assert.deepEqual(fixture.source.directories, ["src"]);
+  assert.equal(fixture.minMsi, 90);
+  const propia = leerJson5(CONFIG_INFECTION);
+  assert.deepEqual(propia.source, { directories: ["app"], excludes: ["Legacy", "{Providers/.*Provider\\.php}"] });
+  assert.equal(leerJson5("{'a': 'it\\'s \"x\"', b: [1, 2,], /* c */}").a, "it's \"x\"");
+  assert.throws(() => leerJson5("{ a: 'sin cerrar }"));
+
+  assert.equal(fueraDeFuente("app/Models/Factura.php", propia), null);
+  assert.equal(fueraDeFuente("routes/web.php", propia), "fuera de source.directories de Infection");
+  assert.equal(fueraDeFuente("app/Legacy/Vieja.php", propia), "excluido en source.excludes de Infection");
+  assert.equal(fueraDeFuente("app/Providers/AppServiceProvider.php", propia), "excluido en source.excludes de Infection");
+
+  // Un .dist con comentarios: lo que queda fuera de su configuración va a «No se mutan».
+  const dir = proyectoPhp(
+    { [FACTURA]: FACTURA_PHP_CON_IVA, "app/Legacy/Vieja.php": "<?php\n\nfunction vieja(): int\n{\n    return 1;\n}\n", "routes/web.php": "<?php\n\nreturn [];\n" },
+    { config: { "infection.json5.dist": CONFIG_INFECTION } },
+  );
+  assert.equal(configInfection(dir).fichero, "infection.json5.dist");
+  const r = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()] })).env);
+  assert.equal(r.code, 0, r.salida);
+  assert.deepEqual(r.informe.ficheros.map((f) => f.fichero), [FACTURA]);
+  assert.deepEqual(
+    r.informe.noSeMutan.filter((x) => x.fichero.endsWith(".php")).map((x) => [x.fichero, x.motivo]).sort(),
+    [["app/Legacy/Vieja.php", "excluido en source.excludes de Infection"], ["routes/web.php", "fuera de source.directories de Infection"]],
+  );
+
+  const ilegible = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { config: { "infection.json": "{ source: " } });
+  const r2 = mutar(ilegible, [], infectionFalso(informeInfection()).env);
+  assert.equal(r2.code, 2, r2.salida);
+  assert.match(r2.salida, /La configuración de Infection de la raíz no se puede leer: infection\.json/);
+});
+
+test("@infection-ignore-all en // y en /** */", () => {
+  const casos = [
+    ["        // @infection-ignore-all el negativo lo valida la base", "el negativo lo valida la base"],
+    ["        /** @infection-ignore-all: equivalente, round() ya redondea */", "equivalente, round() ya redondea"],
+    ["     * @infection-ignore-all motivo en un docblock", "motivo en un docblock"],
+    ["        # @infection-ignore-all — con guion", "con guion"],
+    ["        // @infection-ignore-all", ""],
+    ["        /** @infection-ignore-all */", ""],
+    ["        $total = $base; // sin anotación", null],
+    ["        // @infection-ignore-allways no es la anotación", null],
+  ];
+  for (const [linea, motivo] of casos) assert.equal(motivoDesactivada(linea, "infection"), motivo, linea);
+  // @infection-ignore <Mutadores>: el motivo va en una línea de al lado del mismo comentario.
+  assert.equal(motivoDesactivada("     * @infection-ignore LessThan, GreaterThan", "infection", { anterior: "    /**", siguiente: "     * el límite es inclusivo por contrato" }), "el límite es inclusivo por contrato");
+  assert.equal(motivoDesactivada("     * @infection-ignore LessThan", "infection", { anterior: "    /**", siguiente: "     */" }), "");
+  assert.equal(motivoDesactivada("        // @infection-ignore Plus porque suma importes", "infection"), "porque suma importes");
+  // Las marcas de las otras herramientas no valen en PHP.
+  assert.equal(motivoDesactivada("        // Stryker disable next-line all: motivo", "infection"), null);
+});
+
+test("SPECBOX_PHP con espacios y acentos", () => {
+  const padre = mkdtempSync(join(tmpdir(), "Proyecto ñandú con espacios "));
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { padre });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] }));
+  const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_OPCIONES: "--skip-initial-tests --coverage=coverage/infection" });
+  assert.equal(r.code, 0, r.salida);
+  const [orden] = registro();
+  assert.equal(realpathSync(orden.cwd), realpathSync(dir));
+  const mergeBase = git(dir, "merge-base", "main", "HEAD");
+  assert.deepEqual(orden.args, [
+    "vendor/bin/infection", "--git-diff-lines", `--git-diff-base=${mergeBase}`, "--logger-json=.quality/mutacion/infection-raiz.json",
+    "--log-verbosity=all", "--threads=2", "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction",
+    "--skip-initial-tests", "--coverage=coverage/infection",
+  ]);
+  assert.equal(ficheroDeRuta(`${dir}/app/Models/Factura.php`, { root: dir, dirGrupo: dir, ficheros: [FACTURA] }), FACTURA);
 });

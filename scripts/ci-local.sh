@@ -11,7 +11,8 @@
 #   inventario    el inventario que publica el site, contra el tools/list real              ← site-inventory.yml
 #   extension     extensión de VS Code: dependencias, compilar, textos y pruebas            ← oauth-e2e.yml
 #   cli           CLI specbox: espera de npm, pruebas y contenido del paquete               ← specbox-cli.yml
-#                 (sus pruebas de `specbox mutar` usan el Stryker de su npm ci y el mutmut de dependencias, UC-14802)
+#                 (sus pruebas de `specbox mutar` usan el Stryker de su npm ci y el mutmut de dependencias, UC-14802,
+#                 y un Infection de verdad con PHP 8.4 en Docker, UC-15302)
 #   hooks         hooks, documentos, design-review, conjunto dorado, visual-setup y el MCP  ← hooks.yml, mcp-hosts.yml
 #   contenedor    la imagen del servidor arranca sana y su proceso no es root (Docker)     ← container-nonroot.yml
 #   desviacion    puerta de desviación (specbox drift): cada fichero de la rama con su UC o «sin UC»  ← UC-12602
@@ -25,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CI_NOMBRE="SpecBox Engine"
 CI_BLOQUES="secretos dependencias python native migraciones inventario extension cli hooks contenedor desviacion"
-CI_DOCKER="native migraciones contenedor"
+CI_DOCKER="native migraciones contenedor cli"
 CI_NECESITA_python="dependencias"
 CI_NECESITA_native="dependencias"
 CI_NECESITA_migraciones="dependencias"
@@ -219,7 +220,7 @@ contenedor() {
 ci_abrir "$@"
 command -v uv >/dev/null 2>&1 || ci_abortar "falta uv (https://docs.astral.sh/uv/)"
 command -v node >/dev/null 2>&1 || ci_abortar "falta node ≥ 22"
-if ci_elegido native || ci_elegido migraciones || ci_elegido contenedor; then
+if ci_elegido native || ci_elegido migraciones || ci_elegido contenedor || ci_elegido cli; then
   docker info >/dev/null 2>&1 || ci_abortar "Docker no responde: arranca Docker Desktop o elige bloques sin Docker"
 fi
 

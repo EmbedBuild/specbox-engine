@@ -1,0 +1,50 @@
+{
+    "stats": {
+        "totalMutantsCount": 2,
+        "killedCount": 2,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 0,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 100,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 100
+    },
+    "escaped": [],
+    "timeouted": [],
+    "killed": [
+        {
+            "id": "cb81de60d935a20263499c1cd0bbdc4f",
+            "mutator": {
+                "mutatorName": "PublicVisibility",
+                "originalSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        return $a\n            + $b;\n    }\n\n    public static function doble(int $a): int\n    {\n        // @infection-ignore-all multiplicar por 2 o sumar a consigo mismo da lo mismo\n        return $a * 2;\n    }\n}\n",
+                "mutatedSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    protected static function de(int $a, int $b): int\n    {\n        return $a\n            + $b;\n    }\n\n    public static function doble(int $a): int\n    {\n        // @infection-ignore-all multiplicar por 2 o sumar a consigo mismo da lo mismo\n        return $a * 2;\n    }\n}\n",
+                "originalFilePath": "/app/src/Suma.php",
+                "originalStartLine": 9
+            },
+            "diff": "@@ @@\n\n final class Suma\n {\n-    public static function de(int $a, int $b): int\n+    protected static function de(int $a, int $b): int\n     {\n         return $a\n             + $b;",
+            "processOutput": "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.4.28\nConfiguration: /tmp/infection/phpunitConfiguration.cb81de60d935a20263499c1cd0bbdc4f.infection.xml\n\nE                                                                   1 / 1 (100%)\n\nTime: 00:00.015, Memory: 10.00 MB\n\nThere was 1 error:\n\n1) Tests\\SumaTest::testSumaDosImportes\nError: Call to protected method App\\Suma::de() from scope Tests\\SumaTest\n\n/app/tests/SumaTest.php:14\n\nERRORS!\nTests: 1, Assertions: 0, Errors: 1."
+        },
+        {
+            "id": "e676429c9c56e2e762e592acdc967339",
+            "mutator": {
+                "mutatorName": "Plus",
+                "originalSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        return $a\n            + $b;\n    }\n\n    public static function doble(int $a): int\n    {\n        // @infection-ignore-all multiplicar por 2 o sumar a consigo mismo da lo mismo\n        return $a * 2;\n    }\n}\n",
+                "mutatedSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        return $a - $b;\n    }\n\n    public static function doble(int $a): int\n    {\n        // @infection-ignore-all multiplicar por 2 o sumar a consigo mismo da lo mismo\n        return $a * 2;\n    }\n}\n",
+                "originalFilePath": "/app/src/Suma.php",
+                "originalStartLine": 11
+            },
+            "diff": "@@ @@\n {\n     public static function de(int $a, int $b): int\n     {\n-        return $a\n-            + $b;\n+        return $a - $b;\n     }\n\n     public static function doble(int $a): int",
+            "processOutput": "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.4.28\nConfiguration: /tmp/infection/phpunitConfiguration.e676429c9c56e2e762e592acdc967339.infection.xml\n\nF                                                                   1 / 1 (100%)\n\nTime: 00:00.021, Memory: 10.00 MB\n\nThere was 1 failure:\n\n1) Tests\\SumaTest::testSumaDosImportes\nFailed asserting that -1 is identical to 5.\n\n/app/tests/SumaTest.php:14\n\nFAILURES!\nTests: 1, Assertions: 1, Failures: 1."
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

@@ -1,0 +1,14 @@
+{
+    // Configuración de Infection del proyecto de prueba (UC-15302): muta src/ con el perfil por defecto.
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": [
+            "src",
+        ],
+    },
+    "mutators": {
+        "@default": true,
+    },
+    // El MSI mínimo del proyecto: `specbox mutar` lo pisa con --min-msi=0 y decide por las líneas cambiadas.
+    "minMsi": 90,
+}

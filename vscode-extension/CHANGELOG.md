@@ -8,6 +8,26 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.56.1] — "Criba"
+
+- The bundled `specbox` CLI adds `specbox phpunit afectadas --uc UC-XXXXX`: in a PHP project it runs only
+  the PHPUnit tests that cover what the branch changes, from the last run's per-test coverage, plus the
+  UC's group tests. Without coverage it runs the whole suite and says why; a documentation-only change
+  runs nothing.
+
+## [6.56.0] — "Artesano"
+
+- The bundled `specbox` CLI mutates PHP with the project's Infection (`specbox mutar`), only the lines the
+  branch changes, with PHP on the machine or in Docker (`SPECBOX_PHP`). Code in a language without a
+  mutator now leaves the mutation «unchecked», never green.
+- "SpecBox: Update Project Hooks" brings Pint in `pre-commit-lint` and the risk rule that sees Laravel.
+
+## [6.55.0] — "Relevo"
+
+- No changes in the extension itself. The version follows the engine, which stops talking to
+  claude.ai/design before it closes on December 14, 2026 and works with Claude Design as a canvas
+  inside Claude.
+
 ## [6.54.0] — "Sensor"
 
 - The bundled `specbox` CLI now carries the screen sensors and e2e modules (`specbox e2e

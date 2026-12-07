@@ -1,4 +1,4 @@
-# SpecBox Engine v6.56.0
+# SpecBox Engine v6.56.1
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -595,7 +595,7 @@ Lo que antes cazaba una revisión con un LLM lo cazan sensores y pruebas en loca
   cambiada, aviso («sin comprobar») sin herramienta, si todos los mutantes dan error o con código de un lenguaje sin
   mutador (lo nombra, UC-15301), nunca verde sin comprobar.
 
-## Laravel como stack (v6.56.0)
+## Laravel como stack (v6.56.0, v6.56.1)
 
 EP-24, US-153: `laravel` es un stack oficial. Guía en `architecture/laravel/` (controladores finos, Form Requests,
 Resources, Eloquent, migraciones reversibles, Policies y Gates, Sanctum, colas, Scramble y pruebas de Feature contra
@@ -3116,7 +3116,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.56.0 "Artesano"
+Current: v6.56.1 "Criba"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

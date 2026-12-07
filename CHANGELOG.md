@@ -4,6 +4,57 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.56.1] - 2026-12-07 — "Criba"
+
+Durante una UC en un proyecto PHP, pasar la batería entera de PHPUnit tras cada cambio cuesta minutos que
+no hacen falta. Esta versión añade `specbox phpunit afectadas` (EP-24, US-154): lanza solo las pruebas que
+recorren lo cambiado, con la cobertura por prueba que ya deja la última batería, y ante la duda lanza de
+más, nunca de menos.
+
+### Added
+
+- **`specbox phpunit afectadas --uc UC-XXXXX`** (UC-15401, #456).
+  - Lee la cobertura XML por prueba de la última batería con pcov (`<covered by>`): por defecto
+    `coverage/infection/coverage-xml`, la que deja el bloque `pruebas` de la plantilla de CI local de
+    Laravel; `--cobertura` la cambia.
+  - Elige las pruebas que recorren los ficheros PHP cambiados en la rama (desde el merge-base, más los
+    nuevos sin añadir) y las del grupo de la UC (`#[Group]` en la clase o el método, o `@group` en el
+    docblock, leídas con `phpunit --list-tests-xml`), aunque no recorran nada cambiado. Un fichero de
+    prueba cambiado elige sus pruebas.
+  - Muestra la lista antes de lanzarla, con el fichero de cada prueba y por qué entra; `--list` solo la
+    muestra. Lanza PHPUnit con un `--filter` que cubre todos los conjuntos de datos de cada método.
+  - PHP en la máquina o en Docker (`SPECBOX_PHP`), como `specbox mutar`.
+
+### Changed
+
+- **Ante la duda, la batería entera, y dice por qué** (UC-15401, #456): sin cobertura, con una cobertura a
+  medias (se está escribiendo o se cortó) o con un fichero cambiado que la cobertura no conoce (lo nombra).
+- **Un cambio solo de documentación, imágenes o carpetas de configuración no lanza nada**, y la salida lo
+  dice; también sin cobertura (UC-15401, #456).
+- **Rutas con espacios y tildes**: las rutas del contenedor se llevan a las del repositorio por sufijo y lo
+  cambiado se lee con `git -z`, sin comillas ni escapes (UC-15401, #456).
+
+### Decisions
+
+- Mismas reglas que `specbox e2e afectadas`: ante la duda, de más. La cobertura no se genera aquí: se
+  reutiliza la de la última batería entera (la del bloque `pruebas` o la de `specbox mutar`).
+- Casos límite que Jesús rechazó en el plan (no se cubren): batería en paralelo, PHP sin pruebas, PHP
+  borrado, cobertura vieja, formas de la etiqueta, proveedores de datos y proyectos con Pest.
+
+### Compatibility
+
+- Orden nueva; nada cambia para quien no la usa. Necesita la CLI 6.56.1 (`npm i -g specbox`) y PHPUnit 11
+  en `vendor/bin/phpunit`.
+
+### Tests
+
+- 17 pruebas nuevas, todas verdes:
+  - `packages/specbox-cli/test/phpunit-afectadas.test.mjs`: 16, con la lista y la cobertura de una
+    ejecución real de PHPUnit 11.5 como datos.
+  - `packages/specbox-cli/test/phpunit-afectadas-real.test.mjs`: 1, con PHPUnit y pcov en Docker sobre una
+    ruta con espacios y tildes.
+- CI local del engine en verde (11 bloques).
+
 ## [6.56.0] - 2026-12-07 — "Artesano"
 
 PHP, Laravel y Eloquent pasan a ser un stack oficial (EP-24, US-153). Hasta ahora, un proyecto Laravel

@@ -20,6 +20,8 @@
  *   _disconnect  /devices/logout y borra la credencial local
  *   _hooks_status  {project_root} → el estado de cada hook frente a los publicados (UC-11201)
  *   _hooks_update  {project_root, overwrite} → actualiza sin pisar los retocados
+ *   _capacidades  {ok, mutar}: el contrato de mutación de esta CLI (CONTRATO_MUTAR, lib/mutar.mjs), para el
+ *                bloque de mutación del CI local; sin entrada (UC-15304)
  */
 import { createHash } from "node:crypto";
 import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } from "./claude.mjs";
@@ -27,6 +29,7 @@ import { CLIENT } from "./config.mjs";
 import { deviceId, hostLabel } from "./device.mjs";
 import { hooksStatus, loadPackaged, updateHooks } from "./hooks.mjs";
 import { installHelper, installedHelperVersion, packageVersion } from "./install.mjs";
+import { CONTRATO_MUTAR } from "./mutar.mjs";
 import { credentialFromResponse, renewCredential, renewDue } from "./renew.mjs";
 
 export async function readStdinJson(stream = process.stdin) {
@@ -206,6 +209,10 @@ export async function runInternal(command, ctx) {
       out({ ok: true, ...updateHooks({ projectRoot, packaged, overwrite }) });
       return 0;
     }
+
+    case "_capacidades":
+      out({ ok: true, mutar: CONTRATO_MUTAR });
+      return 0;
 
     default:
       out({ ok: false, reason: "unknown_command" });

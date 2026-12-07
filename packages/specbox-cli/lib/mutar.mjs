@@ -28,6 +28,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ficherosCambiados, ramaBase } from "./e2e-afectadas.mjs";
 import { MARCADORES as MARCADORES_INFECTION, mutarConInfection, prepararInfection } from "./mutar-infection.mjs";
 
+/**
+ * El contrato de mutación de esta CLI, que el bloque del CI local pregunta con `specbox _capacidades` antes de
+ * fiarse de su verde (UC-15304). 2: un fichero de un lenguaje sin mutador deja la mutación «sin comprobar»
+ * (UC-15301) y el PHP se muta con Infection (UC-15302). La 6.55 y anteriores no tienen la orden: el bloque queda
+ * en aviso. Súbelo cuando una CLI anterior pueda dar verde donde esta no.
+ */
+export const CONTRATO_MUTAR = 2;
+
 export const CARPETA = ".quality/mutacion";
 export const INFORME = `${CARPETA}/informe.json`;
 const SHIM_MUTMUT = fileURLToPath(new URL("./mutar-mutmut.py", import.meta.url));

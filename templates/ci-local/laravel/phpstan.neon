@@ -1,0 +1,13 @@
+# PHPStan con Larastan (plantilla de SpecBox, UC-15304): composer require --dev larastan/larastan
+# Sube el nivel cuando el proyecto lo aguante; sin errores y sin lista de excepciones. tests/ no entra de inicio: el
+# ExampleTest que trae Laravel no pasa el nivel 6 (assertTrue(true)); añádelo cuando tus pruebas lo aguanten.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app/
+        - config/
+        - database/
+        - routes/

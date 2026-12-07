@@ -12,7 +12,7 @@ AC-62: File generated at docs/benchmarks/snapshot_{date}.md
 
 import json
 import string
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .coordination.project_state_scope import InvalidProjectNameError, project_state_dir
@@ -77,6 +77,8 @@ def _categorize_stack(stack: str) -> str:
         "python": "Backend (Python)",
         "fastapi": "Backend (Python)",
         "google-apps-script": "Automation (Apps Script)",
+        "laravel": "Backend (Laravel)",
+        "php": "Backend (Laravel)",
         "gas": "Automation (Apps Script)",
     }
     return categories.get(stack_lower, "Other")
@@ -102,7 +104,7 @@ def generate_benchmark(state_path: Path, engine_version: str) -> dict:
             "acceptance_rate": 0.0,
             "avg_time_per_uc_hours": 0.0,
             "delta_count_avg": 0.0,
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "engine_version": engine_version,
         }
 
@@ -161,16 +163,17 @@ def generate_benchmark(state_path: Path, engine_version: str) -> dict:
             ts = cp.get("timestamp", "")
             phase = cp.get("phase", "")
             if uc_id and ts:
-                if phase in ("start", "1", "Phase 1") or uc_id not in uc_starts:
-                    if uc_id not in uc_starts or ts < uc_starts[uc_id]:
-                        uc_starts[uc_id] = ts
+                if (phase in ("start", "1", "Phase 1") or uc_id not in uc_starts) and (
+                    uc_id not in uc_starts or ts < uc_starts[uc_id]
+                ):
+                    uc_starts[uc_id] = ts
                 if uc_id not in uc_ends or ts > uc_ends[uc_id]:
                     uc_ends[uc_id] = ts
 
-        for uid in uc_starts:
-            if uid in uc_ends and uc_starts[uid] != uc_ends[uid]:
+        for uid, start_ts in uc_starts.items():
+            if uid in uc_ends and start_ts != uc_ends[uid]:
                 try:
-                    start = datetime.fromisoformat(uc_starts[uid])
+                    start = datetime.fromisoformat(start_ts)
                     end = datetime.fromisoformat(uc_ends[uid])
                     hours = (end - start).total_seconds() / 3600
                     if 0 < hours < 720:  # Cap at 30 days to filter outliers
@@ -214,7 +217,7 @@ def generate_benchmark(state_path: Path, engine_version: str) -> dict:
         "acceptance_rate": acceptance_rate,
         "avg_time_per_uc_hours": avg_time,
         "delta_count_avg": delta_avg,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "engine_version": engine_version,
     }
 

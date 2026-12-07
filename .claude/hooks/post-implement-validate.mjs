@@ -5,7 +5,8 @@
  */
 
 import { fileExists, readJsonFile, findFiles, commandExists } from './lib/utils.mjs';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
+import { phpCommand, launchFailed } from './lib/php.mjs';
 import { basename, join } from 'path';
 
 const BASELINE_DIR = '.quality/baselines';
@@ -36,6 +37,25 @@ if (fileExists('pubspec.yaml')) {
     const output = (e.stdout || '') + (e.stderr || '');
     const matches = output.match(/ error /gi);
     errors = matches ? matches.length : 0;
+  }
+} else if (fileExists('composer.json') && fileExists('phpstan.neon') && fileExists('vendor/bin/phpstan')) {
+  // UC-15304: Laravel (it usually has a package.json too, so it goes first). PHPStan with Larastan, with `php`
+  // or SPECBOX_PHP; its JSON report gives the errors per file plus the ones outside any file.
+  const launch = phpCommand(['vendor/bin/phpstan', 'analyse', '--error-format=json', '--no-progress', '--memory-limit=1G']);
+  if (!launch) {
+    console.log('[POST-IMPLEMENT] PHPStan: sin `php` ni SPECBOX_PHP, no se cuenta');
+  } else {
+    const res = spawnSync(launch.cmd, launch.args, { encoding: 'utf-8', timeout: 300_000 });
+    if (launchFailed(res)) {
+      console.log(`[POST-IMPLEMENT] PHPStan: no se pudo lanzar PHP con ${launch.via}`);
+    } else {
+      try {
+        const totals = JSON.parse(res.stdout.slice(res.stdout.indexOf('{'))).totals || {};
+        errors = (totals.file_errors || 0) + (totals.errors || 0);
+      } catch {
+        console.log('[POST-IMPLEMENT] PHPStan: su salida no es el informe JSON, no se cuenta');
+      }
+    }
   }
 } else if (fileExists('package.json')) {
   try {

@@ -8,11 +8,9 @@ from typing import Any
 
 from fastmcp import FastMCP
 
-from ..audit.orchestrator import run_audit
 from ..audit.persistence import audit_dir, build_summary, update_project_meta
 from ..audit.reporters import load_brand, write_json_report, write_pdf_report
 from ..audit.schema import QualityReport, new_audit_id
-from ..audit.signals import fetch_specbox_signals
 from ..audit.tool_check import check_audit_tools
 from ..coordination.project_state_scope import project_state_dir
 from .onboarding import _detect_infra, _detect_stack
@@ -39,7 +37,7 @@ def register_audit_tools(mcp: FastMCP, engine_path: Path, state_path: Path) -> N
 
         Args:
             stack: Optional stack identifier (``"flutter"``, ``"react"``,
-                ``"python"``, ``"go"``, ``"google-apps-script"``). When
+                ``"python"``, ``"go"``, ``"google-apps-script"``, ``"laravel"``). When
                 supplied, the tool skips stack-irrelevant entries (e.g.
                 ``npm audit`` for non-JS projects). The caller detects the
                 stack locally and passes it here.

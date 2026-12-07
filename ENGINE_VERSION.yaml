@@ -11,6 +11,7 @@ stacks:
   go: "1.23+"
   python: "3.12+"
   google-apps-script: "V8"
+  laravel: "12.x (PHP 8.4)"
 
 services:
   - supabase

@@ -20,66 +20,70 @@ from pathlib import Path
 import structlog
 from fastmcp import FastMCP
 
-from .tools.plans import register_plan_tools
-from .tools.quality import register_quality_tools
-from .tools.skills import register_skill_tools
-from .tools.features import register_feature_tools
-from .tools.engine import register_engine_tools
-from .tools.telemetry import register_telemetry_tools
-from .tools.hooks import register_hook_tools
-from .tools.onboarding import register_onboarding_tools
-from .tools.state import register_state_tools
-from .tools.spec_driven import register_spec_driven_tools
-from .tools.coordination import register_coordination_tools
-from .tools.access_log import register_access_log_tools  # UC-3803
-from .tools.session_heartbeat import register_session_heartbeat_tools  # US-99 UC-9901
-from .tools.uc_usage import register_uc_usage_tools  # US-124 UC-12403
-from .tools.autopilot_decisions import register_autopilot_decision_tools  # US-99 UC-9902
-from .tools.enforcement import register_enforcement_tools  # US-122 UC-12212
-from .tools.prd_format import register_prd_format_tools  # US-123 UC-12304
-from .tools.review import register_review_tools  # US-124 UC-12402
-from .tools.approval import register_approval_tools  # US-125 UC-12502
-from .tools.riesgo_historia import register_riesgo_historia_tools  # US-149 UC-14902
-from .tools.plan_contract import register_plan_contract_tools  # US-126 UC-12604
-from .tools.drift import register_spec_drift_tools  # US-126 UC-12603
-from .tools.acceptance_contract import register_acceptance_contract_tools  # US-128 UC-12801
-from .coordination.access_log import ToolAccessLogMiddleware, build_default_store, configure_store
-from .coordination.rate_limit import RateLimitMiddleware  # UC-11401
-from .coordination.transport_auth import TransportAuthMiddleware, TransportNoticeMiddleware  # UC-3901
-from .coordination.transport_auth import MODE_ENV as TRANSPORT_AUTH_ENV, undeclared_remote_policy  # UC-10806
-from .coordination.abuse_guard import AbuseGuardMiddleware  # UC-3903
-from .coordination.project_state_scope import ProjectStateScopeMiddleware  # UC-8603
-from .coordination.client_paths import ClientPathGuardMiddleware  # UC-8604
-from .tools.spec_mutations import register_spec_mutations_tools
-from .tools.milestone_management import register_milestone_management_tools
-from .tools.epics import register_epic_tools  # US-78 UC-7802
-from .tools.board_operations import register_board_operations_tools
-from .tools.acceptance_automation import register_acceptance_automation_tools
-from .tools.migration import register_migration_tools
-from .tools.sync import register_sync_tools
-from .tools.acceptance import register_acceptance_tools
-from .tools.evidence_regen import register_evidence_regen_tools
-from .tools.preflight import register_preflight_tools
-from .tools.implement_context_tools import register_implement_context_tools
-from .tools.benchmark import register_benchmark_tools
-from .tools.hints import register_hint_tools
-from .tools.marketplace import register_marketplace_tools  # v6.2.0 UC-643
-from .tools.skill_registry import register_skill_registry_tools
-from .tools.stitch import register_stitch_tools
-from .tools.stitch_v2 import register_stitch_v2_tools
-from .tools.stitch_migration import register_stitch_migration_tools
-from .tools.audit import register_audit_tools
-from .tools.app_docs import register_app_docs_tools
-from .tools.discovery import register_product_discovery_tools  # v6.0 (UC-D001/D002)
 from .app_docs.autopilot import register_autopilot_tools
-from .app_docs.queue import register_queue_tools
 from .app_docs.canonical import register_canonical_tools
 from .app_docs.discovery import register_discovery_tools
+from .app_docs.drift_detector import register_drift_tools
 from .app_docs.migrate_freeform import register_freeform_migration_tools
 from .app_docs.migration_v529 import register_v529_migration_tools
+from .app_docs.queue import register_queue_tools
 from .app_docs.sync import register_sync_tools as register_app_sync_tools
-from .app_docs.drift_detector import register_drift_tools
+from .coordination.abuse_guard import AbuseGuardMiddleware  # UC-3903
+from .coordination.access_log import ToolAccessLogMiddleware, build_default_store, configure_store
+from .coordination.client_paths import ClientPathGuardMiddleware  # UC-8604
+from .coordination.project_state_scope import ProjectStateScopeMiddleware  # UC-8603
+from .coordination.rate_limit import RateLimitMiddleware  # UC-11401
+from .coordination.transport_auth import MODE_ENV as TRANSPORT_AUTH_ENV  # UC-10806
+from .coordination.transport_auth import (  # UC-3901
+    TransportAuthMiddleware,
+    TransportNoticeMiddleware,
+    undeclared_remote_policy,
+)
 from .resources.engine_resources import register_resources
+from .tools.acceptance import register_acceptance_tools
+from .tools.acceptance_automation import register_acceptance_automation_tools
+from .tools.acceptance_contract import register_acceptance_contract_tools  # US-128 UC-12801
+from .tools.access_log import register_access_log_tools  # UC-3803
+from .tools.app_docs import register_app_docs_tools
+from .tools.approval import register_approval_tools  # US-125 UC-12502
+from .tools.audit import register_audit_tools
+from .tools.autopilot_decisions import register_autopilot_decision_tools  # US-99 UC-9902
+from .tools.benchmark import register_benchmark_tools
+from .tools.board_operations import register_board_operations_tools
+from .tools.coordination import register_coordination_tools
+from .tools.discovery import register_product_discovery_tools  # v6.0 (UC-D001/D002)
+from .tools.drift import register_spec_drift_tools  # US-126 UC-12603
+from .tools.enforcement import register_enforcement_tools  # US-122 UC-12212
+from .tools.engine import register_engine_tools
+from .tools.epics import register_epic_tools  # US-78 UC-7802
+from .tools.evidence_regen import register_evidence_regen_tools
+from .tools.features import register_feature_tools
+from .tools.hints import register_hint_tools
+from .tools.hooks import register_hook_tools
+from .tools.implement_context_tools import register_implement_context_tools
+from .tools.marketplace import register_marketplace_tools  # v6.2.0 UC-643
+from .tools.migration import register_migration_tools
+from .tools.milestone_management import register_milestone_management_tools
+from .tools.onboarding import register_onboarding_tools
+from .tools.plan_contract import register_plan_contract_tools  # US-126 UC-12604
+from .tools.plans import register_plan_tools
+from .tools.prd_format import register_prd_format_tools  # US-123 UC-12304
+from .tools.preflight import register_preflight_tools
+from .tools.quality import register_quality_tools
+from .tools.review import register_review_tools  # US-124 UC-12402
+from .tools.riesgo_historia import register_riesgo_historia_tools  # US-149 UC-14902
+from .tools.session_heartbeat import register_session_heartbeat_tools  # US-99 UC-9901
+from .tools.skill_registry import register_skill_registry_tools
+from .tools.skills import register_skill_tools
+from .tools.spec_driven import register_spec_driven_tools
+from .tools.spec_mutations import register_spec_mutations_tools
+from .tools.state import register_state_tools
+from .tools.stitch import register_stitch_tools
+from .tools.stitch_migration import register_stitch_migration_tools
+from .tools.stitch_v2 import register_stitch_v2_tools
+from .tools.sync import register_sync_tools
+from .tools.telemetry import register_telemetry_tools
+from .tools.uc_usage import register_uc_usage_tools  # US-124 UC-12403
 
 # Configure structlog
 structlog.configure(
@@ -118,16 +122,16 @@ def _load_engine_version() -> str:
     the FastMCP ``instructions`` string and drifted across releases, so
     clients saw a stale version even after deploys.
     """
-    version_file = ENGINE_PATH / "ENGINE_VERSION.yaml"
-    if version_file.exists():
-        try:
-            import yaml
+    import yaml
 
-            with open(version_file) as f:
-                return (yaml.safe_load(f) or {}).get("version", "unknown")
-        except Exception:
-            pass
-    return "unknown"
+    version_file = ENGINE_PATH / "ENGINE_VERSION.yaml"
+    if not version_file.exists():
+        return "unknown"
+    try:
+        data = yaml.safe_load(version_file.read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return "unknown"
+    return data.get("version", "unknown") if isinstance(data, dict) else "unknown"
 
 
 _ENGINE_VERSION = _load_engine_version()
@@ -175,7 +179,7 @@ mcp = FastMCP(
     - Get conversational project summaries optimized for mobile queries
     - Proxy Google Stitch design tools (generate, edit, variants, design DNA, build site)
 
-    The engine manages Flutter, React, Go, Python, and Google Apps Script projects
+    The engine manages Flutter, React, Go, Python, Laravel (PHP), and Google Apps Script projects
     with automated PRD → Plan → Implement → PR pipelines, self-healing protocol,
     acceptance validation (AG-09a/AG-09b), feedback loop, E2E testing telemetry,
     and quality gates with ratchet enforcement.

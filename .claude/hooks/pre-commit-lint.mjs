@@ -10,6 +10,7 @@
  *   .py                          ruff check (.venv/bin/ruff or ruff on PATH)
  *   .ts .tsx .js .jsx .mjs .cjs  eslint --max-warnings=0 (node_modules/.bin/eslint of the project)
  *   .dart                        dart analyze (dart or fvm dart; infos no bloquean, avisos sí)
+ *   .php (no .blade.php)         vendor/bin/pint --test, with `php` or SPECBOX_PHP (PHP in Docker, UC-15304)
  * Nothing to lint, or no linter for those files → silent.
  *
  * v5.7.0 · US-93/UC-9302: runs before the commit (it ran after it, on an empty staging area) and
@@ -18,10 +19,11 @@
  */
 
 import { spawnSync } from 'child_process';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { readHookInput, gitDirForCommand, git, commandExists, commitFiles } from './lib/utils.mjs';
 import { blockWith } from './lib/output.mjs';
+import { phpCommand, launchFailed, pintFiles } from './lib/php.mjs';
 
 const { toolInput, cwd } = readHookInput();
 const command = String(toolInput.command || '');
@@ -56,13 +58,34 @@ if (dart.length) {
   if (commandExists('dart')) runs.push({ name: 'dart analyze', cmd: 'dart', args: ['analyze', ...dart] });
   else if (commandExists('fvm')) runs.push({ name: 'dart analyze', cmd: 'fvm', args: ['dart', 'analyze', ...dart] });
 }
+// UC-15304: Pint on the PHP files of the commit that Pint itself would look at: given a path, Pint ignores the
+// exclusions of pint.json, so they are applied here (Blade only with its rule on). Without vendor/bin/pint, or
+// without `php` and SPECBOX_PHP → silent.
+const pintJson = existsSync('pint.json') ? readFileSync('pint.json', 'utf-8') : null;
+const php = pintFiles(byExt(/\.php$/), pintJson);
+if (php.length && existsSync(join('vendor', 'bin', 'pint'))) {
+  const launch = phpCommand(['vendor/bin/pint', '--test', ...php]);
+  if (launch) runs.push({ name: 'pint', cmd: launch.cmd, args: launch.args, via: launch.via });
+}
 
 const failures = [];
 for (const r of runs) {
   const res = spawnSync(r.cmd, r.args, { encoding: 'utf-8', timeout: 50_000 });
   if (res.error || res.status !== 0) {
     const out = `${res.stdout || ''}\n${res.stderr || ''}`.trim().split('\n').filter(Boolean);
-    failures.push(`${r.name}:`, ...out.slice(-25).map((l) => `  ${l}`));
+    if (r.via && launchFailed(res)) {
+      // PHP did not start (Docker stopped, a wrong SPECBOX_PHP): say so, not «Pint fails».
+      const why = res.error ? res.error.message : `salida ${res.status}`;
+      failures.push(
+        `${r.name}: no se pudo lanzar PHP con ${r.via} (${why}); Pint no ha llegado a mirar los ficheros.`,
+        ...out.slice(-10).map((l) => `  ${l}`),
+        r.via === 'SPECBOX_PHP'
+          ? '  Arranca Docker o corrige SPECBOX_PHP («env» de .claude/settings.local.json).'
+          : '  Comprueba que `php` funciona en esta máquina.',
+      );
+    } else {
+      failures.push(`${r.name}:`, ...out.slice(-25).map((l) => `  ${l}`));
+    }
   }
 }
 

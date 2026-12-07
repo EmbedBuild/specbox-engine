@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.56.0 — "Artesano" (sobre v6.55 "Relevo")<br/>
+  v 6.56.1 — "Criba" (sobre v6.56 "Artesano")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -45,6 +45,10 @@ con código que no sabe mutar:
 
 Un proyecto ya registrado como `unknown` pasa a `laravel` con `update_project_meta(stack="laravel")` y
 `upgrade_project`. La mutación necesita la CLI 6.56.0 (`npm i -g specbox`).
+
+**v6.56.1 — "Criba"** añade `specbox phpunit afectadas --uc UC-XXXXX`: durante una UC lanza solo las
+pruebas de PHPUnit que recorren lo cambiado, según la cobertura por prueba de la última batería, y las del
+grupo de la UC; sin cobertura, la batería entera, y un cambio solo de documentación no lanza nada.
 
 ---
 
@@ -1269,7 +1273,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.56.0 — "Artesano" (over v6.55 "Relevo")
+> v 6.56.1 — "Criba" (over v6.56 "Artesano")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1303,6 +1307,10 @@ for code it cannot mutate:
 
 A project already registered as `unknown` moves to `laravel` with `update_project_meta(stack="laravel")` and
 `upgrade_project`. Mutation needs CLI 6.56.0 (`npm i -g specbox`).
+
+**v6.56.1 — "Criba"** adds `specbox phpunit afectadas --uc UC-XXXXX`: during a UC it runs only the PHPUnit
+tests that cover what changed, from the last run's per-test coverage, plus the UC's group; without coverage,
+the whole suite, and a change that only touches documentation runs nothing.
 
 ---
 

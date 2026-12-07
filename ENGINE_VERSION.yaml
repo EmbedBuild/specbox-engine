@@ -1,5 +1,5 @@
-version: 6.56.0
-codename: "Artesano"
+version: 6.56.1
+codename: "Criba"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-07
@@ -719,7 +719,17 @@ features:
   - ci-local-template-laravel
   - mutation-cli-contract-probe
 
+  # New (v6.56.1) — Criba
+  - phpunit-affected-tests
+
 changelog:
+  6.56.1:
+    date: 2026-12-07
+    codename: "Criba"
+    changes:
+      - "feat: specbox phpunit afectadas --uc UC-XXXXX runs only the PHPUnit tests that cover what the branch changes, read from the last run's per-test pcov coverage XML (coverage/infection/coverage-xml by default, --cobertura to change it), plus the UC's group tests (phpunit --list-tests-xml); it shows the list before running it and --list only shows it (US-154, UC-15401, #456)"
+      - "feat: without coverage, with coverage cut halfway or with a changed file the coverage does not know, it runs the whole suite and says why; a change that only touches documentation, images or configuration folders runs nothing, also without coverage (UC-15401, #456)"
+      - "fix: container paths are mapped to the repository's by suffix and changed files are read with git -z, so paths with spaces and accents keep working with PHP in Docker (SPECBOX_PHP) (UC-15401, #456)"
   6.56.0:
     date: 2026-12-07
     codename: "Artesano"

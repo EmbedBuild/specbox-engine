@@ -4,6 +4,114 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.56.0] - 2026-12-07 — "Artesano"
+
+PHP, Laravel y Eloquent pasan a ser un stack oficial (EP-24, US-153). Hasta ahora, un proyecto Laravel
+corría como stack «unknown» y su mutación en el CI local daba verde sin comprobar nada. Esta versión le da
+guía, detección, hooks, plantilla de CI local y mutación con Infection, y cierra el falso verde: la
+mutación no da verde con código que no sabe mutar, y el bloque del CI local no se fía de una CLI anterior.
+
+### Added
+
+- **Stack `laravel`** (UC-15304, #454).
+  - Guía en `architecture/laravel/`: controladores finos, Form Requests, Resources, Eloquent y relaciones,
+    migraciones reversibles, Policies y Gates, Sanctum, colas y tareas programadas, el contrato OpenAPI con
+    Scramble (con sus dos trampas de la 0.13) y pruebas de Feature contra PostgreSQL. `get_supported_stacks`
+    la devuelve.
+  - Detección con disco y con contenido: `composer.json` con `laravel/framework` (en `require` o
+    `require-dev`) y `artisan` dan `laravel`, aunque haya `package.json`. Un `composer.json` roto no lanza.
+  - El onboarding y el upgrade nombran en el CLAUDE.md los hooks de cada stack (para todos, no solo
+    Laravel) y escriben la línea base con sus órdenes (Pint y PHPStan con Larastan, `php artisan test`).
+  - `laravel` está en `ENGINE_VERSION.yaml`, en el asistente de onboarding, en el texto del MCP y en el
+    benchmark.
+- **Pint y PHPStan en los hooks** (UC-15304, #454). `pre-commit-lint` pasa Pint a los PHP del commit, con
+  `php` o con `SPECBOX_PHP`, sin lo que excluye `pint.json` (Pint no aplica su `exclude` a una ruta que se le
+  da). Un `SPECBOX_PHP` que no arranca se dice distinto de un fallo de Pint. `post-implement-validate`
+  cuenta los errores de PHPStan.
+- **Infection en `specbox mutar`** (UC-15302, #452).
+  - Muta solo las líneas que cambia la rama desde el merge-base. Queda en rojo con un superviviente en una
+    línea cambiada, con su fichero y su línea, y con un `@infection-ignore-all` sin motivo.
+  - PHP en la máquina o en Docker (`SPECBOX_PHP`), con las rutas del contenedor llevadas a las del proyecto.
+  - En Laravel, un hilo salvo con `LARAVEL_PARALLEL_TESTING=1`: entonces un hilo por núcleo, cada uno con
+    su base de pruebas.
+  - Sin Infection, sin PHP, sin configuración, con un PHP sin `git add` o con mutantes saltados queda «sin
+    comprobar», nunca en verde. El MSI mínimo del proyecto no decide.
+- **Plantilla de CI local para Laravel** en `templates/ci-local/laravel/` (UC-15304, #454).
+  - Cinco bloques: secretos, calidad, pruebas, mutación e imagen de producción con FrankenPHP.
+  - Todo en Docker, con un PostgreSQL de usar y tirar y nombres por copia de trabajo. En un worktree se
+    monta la carpeta común de git, y si falta `.env` se copia `.env.example`.
+  - Sin `Dockerfile.produccion`, el bloque imagen queda «saltado».
+  - Probada sobre un Laravel 12 recién creado, sin PHP en la máquina. Con una prueba débil, la mutación
+    quedó en rojo; corregida, los cinco bloques en verde. Dos copias pasaron a la vez.
+- **`specbox _capacidades`** (UC-15304, #454): orden interna que da el contrato de mutación de la CLI
+  (`{"ok":true,"mutar":2}`).
+
+### Changed
+
+- **La mutación no da verde con código de un lenguaje sin mutador** (UC-15301, #451). Go, Dart, Ruby,
+  Java… se listan con su lenguaje y dejan `specbox mutar` en «sin comprobar» (salida 2) y el bloque en
+  aviso, cuya línea de resumen nombra el lenguaje. Sus pruebas y generados (`_test.go`, `_test.dart`,
+  `*Test.php`, `.g.dart`, `.freezed.dart`, `.pb.go`) no avisan. Plantillas, estilos, shell y SQL siguen en
+  «nada que mutar».
+- **El bloque de mutación pregunta a la CLI su contrato antes de mutar** (UC-15304, #454). Con la CLI 6.55,
+  la plantilla de Laravel daba «nada que mutar» en verde con PHP cambiado. Ahora una CLI sin
+  `_capacidades`, con un contrato anterior o con una respuesta rota deja el bloque en aviso. La tabla del
+  CI de Laravel dice el motivo.
+- **La regla de riesgo de la historia ve Laravel** (UC-15303, #453; versión 2026-12-07.2 en #454).
+  - Cuentan como borrado los de Eloquent, del constructor de consultas, de Storage y de esquema
+    (`->delete(`, `->forceDelete(`, `::destroy(`, `->truncate(`, `::truncate(`, `Storage::delete(`,
+    `DB::delete(`, `Route::delete(`, `Schema::drop…(`, `$table->drop…(`).
+  - Cuentan como permisos `Policies/`, `Gate::…(`, `->can(`, `->cannot(`, `->authorize(` y los `@can`,
+    `@cannot` y `@canany` de Blade. Blade no es pantalla: se pinta en el servidor.
+  - Los `*Test.php` y los sembradores y factorías de `database/` no cuentan. La paridad entre el hook y el
+    servidor tiene los casos nuevos.
+- La ayuda de `specbox mutar` nombra Infection y el «sin comprobar».
+
+### Fixed
+
+- Desde un satélite, los hooks usan el tablero del orquestador y no el tablero antiguo congelado del
+  satélite (UC-12906, #450).
+
+### Security
+
+- La pasada por riesgo de la historia ya no deja sin revisión una clave de servicio, un cobro o un borrado
+  en una carpeta `factories/` o `seeders/` fuera de `database/`.
+- La pasada por riesgo de la historia revisa los borrados estáticos de Laravel y la retirada de una
+  comprobación de permisos en una plantilla Blade.
+- La imagen de producción de la plantilla de Laravel no lleva `.env`, `auth.json`, `.npmrc` ni la base
+  SQLite local. Los excluye su `.dockerignore`, y la etapa de dependencias los borra por si el constructor
+  no lo lee.
+
+### Decisions
+
+- La mutación sigue la misma regla en todos los lenguajes: verde solo si se comprobó, aviso si no se pudo
+  y rojo con un superviviente en lo cambiado. El contrato de la CLI (`CONTRATO_MUTAR`) sube cuando una CLI
+  anterior pueda dar verde donde la nueva no.
+- La plantilla de Laravel corre todo en Docker y pide BuildKit: con `DOCKER_BUILDKIT=0` no se lee el
+  `.dockerignore` de la imagen y la construcción falla.
+- El proyecto de referencia que motivó la historia es privado: el engine solo lleva patrones, ni código
+  ni datos suyos.
+
+### Compatibility
+
+- Un proyecto registrado como `unknown` pasa a `laravel` con `update_project_meta(stack="laravel")` y
+  `upgrade_project`, que reescribe la zona de hooks del CLAUDE.md y la línea base.
+- Con la CLI 6.55 o anterior, el bloque de mutación de esta versión queda en aviso. Para que mute, la CLI
+  6.56.0 (`npm i -g specbox`).
+- Una historia ya registrada con la regla de riesgo anterior conserva su versión en el registro.
+
+### Tests
+
+- `tests/test_stack_laravel.py` (20 casos): detección, guía, onboarding, línea base, listas y upgrade.
+- `tests/test_ci_local_laravel.py` (7): copias que no comparten contenedores, imagen saltada, shellcheck y
+  ruta con espacios, usuario de la máquina, README e imagen sin credenciales.
+- `tests/hooks/pre-commit-lint-php.test.mjs` (8): Pint con `php` y con `SPECBOX_PHP`, sin PHP, Blade,
+  exclusiones de `pint.json` y PHPStan.
+- `packages/specbox-cli/test/mutar.test.mjs` (27 nuevos) y `mutar-php.test.mjs` (4, Infection real en
+  Docker): lenguajes sin mutador, Infection, Laravel y la CLI antigua.
+- `tests/hooks/riesgo-historia.test.mjs` (10 nuevos) y la paridad de `tests/test_riesgo_historia.py`.
+- `tests/hooks/satelite-tablero.test.mjs` (UC-12906) y `_capacidades` en `packages/specbox-cli/test/cli.test.mjs`.
+
 ## [6.55.0] - 2026-12-06 — "Relevo"
 
 claude.ai/design cierra el 14 de diciembre de 2026. Esta versión deja de hablar con él y sigue con

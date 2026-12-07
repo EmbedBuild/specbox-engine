@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.55.0 — "Relevo" (sobre v6.54 "Sensor")<br/>
+  v 6.56.0 — "Artesano" (sobre v6.55 "Relevo")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,28 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.56
+
+**v6.56.0 — "Artesano"** hace de PHP, Laravel y Eloquent un stack oficial, y la mutación deja de dar verde
+con código que no sabe mutar:
+
+- **`laravel` es un stack**: guía de arquitectura, detección por `composer.json` con `laravel/framework` y
+  `artisan` (aunque haya `package.json`), CLAUDE.md con sus hooks y línea base con sus órdenes.
+- **Pint antes de cada commit y PHPStan con Larastan** al validar, con PHP en la máquina o en Docker
+  (`SPECBOX_PHP`).
+- **`specbox mutar` muta PHP con Infection**, solo las líneas que cambia la rama; en Laravel, un hilo por base
+  de pruebas con `LARAVEL_PARALLEL_TESTING=1`.
+- **Nunca verde sin comprobar**: el código de un lenguaje sin mutador (Go, Dart…) deja la mutación «sin
+  comprobar», y el bloque del CI local pregunta antes a la CLI qué sabe hacer.
+- **Plantilla de CI local para Laravel**: secretos, calidad, pruebas, mutación e imagen de producción con
+  FrankenPHP, todo en Docker con un PostgreSQL de usar y tirar.
+- **La pasada por riesgo ve Laravel**: borrados de Eloquent y de esquema, Policies, Gates y los `@can` de Blade.
+
+Un proyecto ya registrado como `unknown` pasa a `laravel` con `update_project_meta(stack="laravel")` y
+`upgrade_project`. La mutación necesita la CLI 6.56.0 (`npm i -g specbox`).
 
 ---
 
@@ -1159,6 +1181,7 @@ Migración bidireccional: Trello ↔ Plane (`migrate_project`), Trello/Plane →
 | Go | 1.23+ | testing + httptest + testcontainers-go |
 | Python (FastAPI) | 3.12+ | pytest-bdd + httpx |
 | Google Apps Script | V8 | jest-cucumber |
+| Laravel (PHP) | 12.x (PHP 8.4) | Pruebas de Feature (PHPUnit o Pest) contra PostgreSQL |
 
 Servicios de infraestructura: Supabase, Neon, Stripe, Firebase, n8n, Stitch MCP.
 
@@ -1246,7 +1269,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.55.0 — "Relevo" (over v6.54 "Sensor")
+> v 6.56.0 — "Artesano" (over v6.55 "Relevo")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1260,6 +1283,28 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.56
+
+**v6.56.0 — "Artesano"** makes PHP, Laravel and Eloquent an official stack, and mutation no longer gives green
+for code it cannot mutate:
+
+- **`laravel` is a stack**: architecture guide, detection by `composer.json` with `laravel/framework` and
+  `artisan` (even with a `package.json`), CLAUDE.md with its hooks and a baseline with its commands.
+- **Pint before every commit and PHPStan with Larastan** when validating, with PHP on the machine or in Docker
+  (`SPECBOX_PHP`).
+- **`specbox mutar` mutates PHP with Infection**, only the lines the branch changes; in Laravel, one thread per
+  test database with `LARAVEL_PARALLEL_TESTING=1`.
+- **Never green without checking**: code in a language without a mutator (Go, Dart…) leaves the mutation
+  «unchecked», and the local CI block first asks the CLI what it can do.
+- **Local CI template for Laravel**: secrets, quality, tests, mutation and a FrankenPHP production image, all
+  in Docker with a throwaway PostgreSQL.
+- **The risk pass sees Laravel**: Eloquent and schema deletes, Policies, Gates and Blade's `@can`.
+
+A project already registered as `unknown` moves to `laravel` with `update_project_meta(stack="laravel")` and
+`upgrade_project`. Mutation needs CLI 6.56.0 (`npm i -g specbox`).
+
+---
 
 ## What's new in v6.55
 
@@ -2180,7 +2225,7 @@ Migration: Trello ↔ Plane (existing), Trello/Plane → FreeForm (new in v5.29)
 
 ## Stacks
 
-Flutter 3.38+ (Maestro recommended), React 19.x (Playwright), Go 1.23+ (testing + httptest), Python 3.12+ FastAPI (pytest-bdd), Google Apps Script V8. Services: Supabase, Neon, Stripe, Firebase, n8n, Stitch MCP. Independent MCP packages in `packages/`.
+Flutter 3.38+ (Maestro recommended), React 19.x (Playwright), Go 1.23+ (testing + httptest), Python 3.12+ FastAPI (pytest-bdd), Google Apps Script V8, Laravel 12.x on PHP 8.4 (Feature tests with PHPUnit or Pest against PostgreSQL). Services: Supabase, Neon, Stripe, Firebase, n8n, Stitch MCP. Independent MCP packages in `packages/`.
 
 ## Migrating from v5.28
 

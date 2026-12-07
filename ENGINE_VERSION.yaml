@@ -1,8 +1,8 @@
-version: 6.55.0
-codename: "Relevo"
+version: 6.56.0
+codename: "Artesano"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-06
+release_date: 2026-12-07
 min_claude_code: "1.0.0"
 
 stacks:
@@ -711,7 +711,27 @@ features:
   - visual-setup-provider-from-tokens
   - claude-design-mcp-tools-retired
 
+  # New (v6.56.0) — Artesano
+  - laravel-stack
+  - mutation-unchecked-without-mutator
+  - mutation-php-infection
+  - risk-rule-laravel
+  - ci-local-template-laravel
+  - mutation-cli-contract-probe
+
 changelog:
+  6.56.0:
+    date: 2026-12-07
+    codename: "Artesano"
+    changes:
+      - "fix: specbox mutar no longer gives green with code in a language without a mutator: Go, Dart, PHP without Infection, Ruby, Java… are listed with their language and leave the mutation «sin comprobar» (exit 2) and the local CI block in warning; their tests and generated files do not count (UC-15301, #451)"
+      - "feat: specbox mutar mutates the PHP the branch changes with the project's Infection, only the changed lines since the merge-base; a survivor on a changed line is red with its file and line, @infection-ignore-all needs its reason, PHP can run in Docker (SPECBOX_PHP) and Laravel runs one thread per test database with LARAVEL_PARALLEL_TESTING=1 (UC-15302, #452)"
+      - "feat: the story risk rule sees Laravel: Eloquent, query builder, Storage and schema deletes, Route::delete, Policies/, Gate::…, ->can(, ->cannot(, ->authorize( and Blade's @can, @cannot and @canany; only database/seeders and database/factories do not count. Rule 2026-12-07.2, with hook/server parity (UC-15303, #453, #454)"
+      - "feat: laravel is an official stack: architecture guide (thin controllers, Form Requests, Resources, Eloquent, reversible migrations, Policies and Gates, Sanctum, queues, Scramble and Feature tests against PostgreSQL), detection by composer.json with laravel/framework and artisan (before package.json), CLAUDE.md and baseline with the stack's hooks and commands for every stack (UC-15304, #454)"
+      - "feat: pre-commit-lint runs Pint on the commit's PHP files (php or SPECBOX_PHP, without what pint.json excludes) and post-implement-validate counts PHPStan errors (UC-15304, #454)"
+      - "feat: local CI template for Laravel (templates/ci-local/laravel/): secrets, quality, tests, mutation and a FrankenPHP production image, all in Docker with a throwaway PostgreSQL and names per working copy; proven on a fresh Laravel 12 without PHP on the machine (UC-15304, #454)"
+      - "fix: the mutation block asks the CLI for its contract (specbox _capacidades, new): with CLI 6.55 it gave «nothing to mutate» in green with changed PHP; an older CLI, an older contract or a broken answer now leave it in warning, never green (UC-15304, #454)"
+      - "fix: from a satellite, the hooks use the orchestrator's board instead of the satellite's old frozen board (UC-12906, #450)"
   6.55.0:
     date: 2026-12-06
     codename: "Relevo"

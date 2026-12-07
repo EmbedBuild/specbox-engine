@@ -1,4 +1,4 @@
-# SpecBox Engine v6.55.0
+# SpecBox Engine v6.56.0
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -17,7 +17,7 @@ Este repositorio es un **monorepo unificado** con el sistema completo de program
 
 - **Commands** (`/prd`, `/visual-setup`, `/plan`, `/implement`, `/adapt-ui`, `/optimize-agents`, `/feedback`) — flujo completo de desarrollo
 - **Agent Teams** — configuracion para orquestacion multi-agente nativa de Claude Code
-- **Architecture** — patrones por stack (Flutter, React, Python, Google Apps Script)
+- **Architecture** — patrones por stack (Flutter, React, Python, Google Apps Script, Laravel)
 - **Infrastructure** — patrones por servicio (Supabase, Neon, Stripe, Firebase, n8n)
 - **Design** — integracion con Google Stitch MCP para diseño UI + VEG (Visual Experience Generation)
 - **Templates** — CLAUDE.md, settings.json, team-config para nuevos proyectos
@@ -609,6 +609,13 @@ pone en el `env` de `.claude/settings.local.json`). La plantilla de CI local `te
 tirar, nombres por copia) se probó sobre un Laravel 12 recién creado. Un proyecto ya registrado con otro stack pasa a
 `laravel` con `update_project_meta(stack="laravel")` y `upgrade_project`. Pruebas: `tests/test_stack_laravel.py`,
 `tests/test_ci_local_laravel.py`, `tests/hooks/pre-commit-lint-php.test.mjs`.
+
+El bloque de mutación (`templates/ci-local/bloque-mutacion.sh`) pregunta a la CLI su contrato antes de mutar:
+`specbox _capacidades` responde `{"ok":true,"mutar":2}` (`CONTRATO_MUTAR` en `packages/specbox-cli/lib/mutar.mjs`).
+Con la CLI 6.55, que no tiene la orden, la plantilla daba «nada que mutar» en verde con PHP cambiado; ahora una CLI
+sin la orden, con un contrato anterior o con una respuesta rota deja el bloque en aviso, nunca en verde. Sube
+`CONTRATO_MUTAR` cuando una CLI anterior pueda dar verde donde la nueva no. La imagen de producción necesita BuildKit
+y no lleva `.env`, `auth.json`, `.npmrc` ni la base SQLite local (hallazgo 4 de la revisión por riesgo de US-153).
 
 ## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
 
@@ -3101,7 +3108,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.55.0 "Relevo"
+Current: v6.56.0 "Artesano"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

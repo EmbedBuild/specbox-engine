@@ -17,7 +17,8 @@
  * bloqueara) no se detiene. Sin datos (sin UC activa, sin red) no detiene nada.
  *
  * Los datos salen de doc/tracking/items.json en FreeForm y de `get_uc` con la identidad del dispositivo
- * en native. El nivel de autopilot, de `specbox.autopilot.level` en .claude/settings.local.json.
+ * en native. El nivel de autopilot, de `specbox.autopilot.level` en .claude/settings.local.json; en un
+ * satélite que no declara el suyo, el del orquestador (UC-12912).
  *
  * Además (UC-14902), cuando la fusión cierra la historia de la UC (las demás están hechas o en
  * revisión), mira con la regla de lib/riesgo-historia.mjs si el cambio entero de la historia toca
@@ -28,7 +29,7 @@
 import { execFileSync } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
 import { readHookInput, readJsonFile } from './lib/utils.mjs';
-import { getProjectConfig } from './lib/config.mjs';
+import { getAutopilotSettings, getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
@@ -108,7 +109,7 @@ const politica = await leerPolitica({
   trackingDir: config.freeformRoot,
 });
 const MEASURES = ['closing_evidence', 'human_acceptance'].filter((m) => modoDe(politica, m) !== 'off');
-const level = readJsonFile('.claude/settings.local.json')?.specbox?.autopilot?.level || '';
+const level = getAutopilotSettings(root).level || ''; // en un satélite sin nivel propio, el del orquestador (UC-12912)
 
 /** `{ acs, humanAcceptance, verdicts }` de la UC activa, o null si no se puede leer. */
 async function datosDeLaUc() {

@@ -92,6 +92,32 @@ export function getProjectConfig(root = '.') {
   };
 }
 
+/** The `specbox.autopilot` block a folder declares in its settings.local.json, with its level, or null. */
+function autopilotOf(dir) {
+  const cfg = readJsonFile(join(dir, '.claude/settings.local.json'))?.specbox?.autopilot;
+  return cfg && typeof cfg === 'object' && typeof cfg.level === 'string' && cfg.level ? cfg : null;
+}
+
+/**
+ * UC-12912: the `specbox.autopilot` block `root` works with (level, budget, overrides…).
+ *
+ * The level belongs to the project of the board, so a satellite without a level of its own takes its
+ * orchestrator's whole block (the hooks read only the satellite's settings and worked in «low»: merge-guard
+ * asked for a person's acceptance with the orchestrator in «agresivo»). A satellite that declares its own
+ * level keeps its block, and a single-repo project keeps the one of its settings. `{}` when nobody
+ * declares a level (the readers default to «low»).
+ */
+export function getAutopilotSettings(root = '.') {
+  const own = autopilotOf(root);
+  if (own) return own;
+  const { orchestrator } = boardOf(root);
+  if (orchestrator) {
+    const inherited = autopilotOf(isAbsolute(orchestrator) ? orchestrator : join(root, orchestrator));
+    if (inherited) return inherited;
+  }
+  return readJsonFile(join(root, '.claude/settings.local.json'))?.specbox?.autopilot || {};
+}
+
 /**
  * Read the active UC marker from .quality/active_uc.json.
  * Returns { ucId, feature, timestamp } or null if not found or stale (>24h).

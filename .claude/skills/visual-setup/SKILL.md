@@ -1107,6 +1107,7 @@ Crear `doc/veg/base/veg-{project-slug}.md` derivando TODAS las directivas del br
 - subtle: SOLO page_enter + loading. Skip scroll, hover, feedback.
 - moderate: Todos excepto feedback.
 - expressive: Catalogo completo.
+- En cualquier nivel, cada animacion dura 300 ms como mucho y ninguna respuesta al usuario usa `ease-in` (R-29 de «Lo que se rehúsa», `design-review/reference/defaults.md`).
 
 ## Pilar 3: Diseno
 

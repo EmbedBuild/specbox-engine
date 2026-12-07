@@ -28,6 +28,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { readStdin, git, readJsonFile } from './lib/utils.mjs';
 import { findSystemTokens, fixFor, isUiSource, scanFiles } from './lib/design-gaps.mjs';
+import { getAutopilotSettings } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 
 const MAX_LISTED = 40;
@@ -63,7 +64,7 @@ const settings = readJsonFile(join(root, '.claude', 'settings.local.json')) || {
 function resolveMode() {
   const mode = settings?.specbox?.design_gate?.mode;
   if (['block', 'warn', 'off'].includes(mode)) return mode;
-  const level = settings?.specbox?.autopilot?.level;
+  const level = getAutopilotSettings(root).level; // en un satélite sin nivel propio, el del orquestador (UC-12912)
   return level && level !== 'low' ? 'block' : 'warn';
 }
 

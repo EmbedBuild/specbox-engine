@@ -15,7 +15,8 @@
  * never auto-confirm regardless of tier.
  */
 
-import { readJsonFile, appendLine } from './utils.mjs';
+import { appendLine } from './utils.mjs';
+import { getAutopilotSettings } from './config.mjs';
 import { join } from 'path';
 
 // ── Decision keys catalog ────────────────────────────────────────────
@@ -96,8 +97,8 @@ const DEFAULT_BUDGET_EUR = 5;
  * @param {string} [projectPath] - Project root (default: cwd).
  */
 export function loadAutopilotConfig(projectPath = '.') {
-  const settings = readJsonFile(join(projectPath, '.claude/settings.local.json')) || {};
-  const cfg = settings.specbox?.autopilot || {};
+  // UC-12912: in a satellite without a level of its own, the orchestrator's block.
+  const cfg = getAutopilotSettings(projectPath);
   const level = VALID_TIERS.includes(cfg.level) ? cfg.level : 'low';
   return {
     level,

@@ -4,8 +4,11 @@
 #
 # Muta solo el código que cambia la rama (`specbox mutar`): Stryker para TS/JS y mutmut para Python, con
 # todos los núcleos. Queda en rojo si sobrevive un mutante en las líneas cambiadas, con su fichero y su
-# línea; sin código cambiado dice «nada que mutar» y termina en menos de 5 s. Para un mutante equivalente
-# se desactiva esa línea con su motivo al lado:
+# línea; sin código cambiado dice «nada que mutar» y termina en menos de 5 s. El código de un lenguaje sin
+# mutador (Go, Dart, PHP, Ruby, Java…) lo deja en aviso, nunca en verde, y la línea de resumen nombra el
+# lenguaje («aviso: sin comprobar: sin mutador para Go, Dart…», UC-15301). No son código que mutar las
+# pruebas, la documentación, la configuración, lo generado, las plantillas (.blade.php, .html), los
+# estilos, el shell ni el SQL. Para un mutante equivalente se desactiva esa línea con su motivo al lado:
 #   // Stryker disable next-line all: <motivo>      (TS/JS)
 #   # pragma: no mutate: <motivo>                   (Python)
 #

@@ -6,10 +6,14 @@
 // - TS/JS con Stryker, resuelto desde el proyecto (su configuración si la tiene; si no, vitest o
 //   `npm test`), solo en los rangos de líneas cambiados. Python con mutmut, limitado a los ficheros
 //   cambiados (lib/mutar-mutmut.py); cuentan los mutantes que tocan una línea cambiada.
+// - Código de un lenguaje que aún no tiene mutador (Go, Dart, PHP, Ruby, Java…; UC-15301): se lista
+//   con su lenguaje y deja la mutación «sin comprobar», nunca en verde ni en «nada que mutar».
+//   Plantillas, estilos, shell y SQL no son código que mutar.
 // - Concurrencia: todos los núcleos (os.availableParallelism()), o --concurrencia N.
 // - Rojo si sobrevive alguno en lo cambiado, o si una línea cambiada desactiva la mutación sin su
 //   motivo al lado. Sin comprobar (nunca verde) si falta la herramienta, las pruebas no pasan sin
-//   mutar o el informe no llega. Sin código cambiado: «nada que mutar», sin lanzar nada.
+//   mutar, el informe no llega o hay código sin mutador. Sin código cambiado: «nada que mutar», sin
+//   lanzar nada.
 //
 // Salida: 0 verde o nada que mutar, 1 rojo, 2 sin comprobar. Informe en .quality/mutacion/informe.json.
 
@@ -30,38 +34,80 @@ const posix = (p) => p.split(sep).join("/");
 // ── Qué se muta ─────────────────────────────────────────────────────────────────────────────────────
 
 const GENERADO = [
-  /(^|\/)(node_modules|dist|build|out|coverage|\.next|\.nuxt|\.svelte-kit|\.turbo|mutants|\.stryker-tmp|__pycache__|\.venv|venv|vendor|\.quality|reports)\//,
+  /(^|\/)(node_modules|dist|build|out|coverage|\.next|\.nuxt|\.svelte-kit|\.turbo|mutants|\.stryker-tmp|__pycache__|\.venv|venv|vendor|\.quality|reports|\.dart_tool)\//,
   /\.d\.[cm]?ts$/,
   /\.min\.[cm]?js$/,
   /\.(generated|gen)\.[^/]+$/,
   /_pb2(_grpc)?\.py$/,
+  // Dart (build_runner, freezed, mockito, auto_route, protobuf), Go (protobuf, deepcopy) y PHP (ide-helper).
+  /\.(g|freezed|mocks|gr)\.dart$/,
+  /\.pb(enum|json|grpc|server)?\.dart$/,
+  /\.pb\.go$/,
+  /(^|\/)zz_generated[^/]*\.go$/,
+  /(^|\/)_ide_helper[^/]*\.php$/,
 ];
 const DOCUMENTACION = [/\.(md|mdx|markdown|rst|txt|adoc)$/i, /(^|\/)(doc|docs)\//, /(^|\/)(LICENSE|CHANGELOG|README|NOTICE)(\.[^/]*)?$/i];
 const PRUEBA = [
-  /(^|\/)(tests?|__tests__|e2e|specs?|fixtures|__fixtures__|__mocks__|testdata|test-utils)\//,
+  /(^|\/)(tests?|Tests|__tests__|e2e|specs?|fixtures|__fixtures__|__mocks__|testdata|test-utils)\//,
   /\.(test|spec|e2e)\.[cm]?[jt]sx?$/,
   /(^|\/)test_[^/]*\.py$/,
   /_test\.py$/,
   /(^|\/)conftest\.py$/,
+  /_test\.(go|dart|exs)$/,
+  /(^|\/)[^/]+Test\.php$/,
+  /_spec\.rb$/,
 ];
 const CONFIGURACION = [
   /(^|\/)\.(github|claude|vscode|husky|devcontainer)\//,
   /(^|\/)[^/]+\.config\.[cm]?[jt]s$/,
   /(^|\/)\.[^/]+rc\.[cm]?[jt]s$/,
   /(^|\/)(setup|noxfile|fabfile)\.py$/,
+  // Manifiestos con extensión de código (Gradle, SwiftPM, Mix) y la carpeta config/ de Laravel,
+  // Phoenix y Rails: un cambio de dependencias o de ajustes no es código sin mutador.
+  /\.gradle\.kts$/,
+  /(^|\/)(Package\.swift|mix\.exs)$/,
+  /(^|\/)config\/.+\.(php|exs|rb)$/,
 ];
+const PLANTILLA = /\.blade\.php$/;
 const CODIGO_JS = /\.[cm]?[jt]sx?$/;
 const CODIGO_PY = /\.py$/;
 
-/** Si un fichero (ruta relativa a la raíz) se muta y con qué, o por qué no. */
+/**
+ * Código de lenguajes que `specbox mutar` todavía no sabe mutar (UC-15301). No es «no es código»: un
+ * cambio suyo deja la mutación «sin comprobar», nunca en verde. Plantillas, estilos, shell y SQL no
+ * están aquí: siguen siendo «no es código».
+ */
+const SIN_MUTADOR = [
+  [/\.go$/, "Go"],
+  [/\.dart$/, "Dart"],
+  [/\.php$/, "PHP"],
+  [/\.(rb|rake)$/, "Ruby"],
+  [/\.java$/, "Java"],
+  [/\.kts?$/, "Kotlin"],
+  [/\.swift$/, "Swift"],
+  [/\.rs$/, "Rust"],
+  [/\.cs$/, "C#"],
+  [/\.scala$/, "Scala"],
+  [/\.exs?$/, "Elixir"],
+  [/\.gs$/, "Apps Script"],
+  [/\.(c|cc|cpp|cxx|h|hh|hpp)$/, "C/C++"],
+];
+
+/**
+ * Si un fichero (ruta relativa a la raíz) se muta y con qué (`herramienta`), si es código de un
+ * lenguaje sin mutador (`sinMutador`, con su lenguaje) o por qué no se muta (`motivo`).
+ */
 export function clasificar(rel) {
   const p = posix(rel);
   if (GENERADO.some((r) => r.test(p))) return { motivo: "generado" };
   if (DOCUMENTACION.some((r) => r.test(p))) return { motivo: "documentación" };
   if (PRUEBA.some((r) => r.test(p))) return { motivo: "prueba" };
   if (CONFIGURACION.some((r) => r.test(p))) return { motivo: "configuración" };
+  if (PLANTILLA.test(p)) return { motivo: "plantilla" };
   if (CODIGO_JS.test(p)) return { herramienta: "stryker" };
   if (CODIGO_PY.test(p)) return { herramienta: "mutmut" };
+  const sin = SIN_MUTADOR.find(([r]) => r.test(p));
+  if (sin) return { sinMutador: sin[1] };
   return { motivo: /\.(json|ya?ml|toml|ini|cfg|lock|env)$/i.test(p) || /(^|\/)\.[^/]+$/.test(p) ? "configuración" : "no es código" };
 }
 
@@ -303,16 +349,20 @@ function mutarConMutmut({ root, grupo, ficheros, concurrencia, env, ejecutar }) 
 
 // ── La orden ────────────────────────────────────────────────────────────────────────────────────────
 
-/** Qué se muta: ficheros de código cambiados con sus líneas, y lo que no se muta con su motivo. */
+/**
+ * Qué se muta: ficheros de código cambiados con sus líneas; el código de lenguajes sin mutador, con sus
+ * líneas (UC-15301); y lo que no se muta, con su motivo.
+ */
 export function planDeMutacion({ root, desde, cambiados, soloDir = null }) {
   const nuevos = new Set((git(root, ["ls-files", "--others", "--exclude-standard"]) ?? "").split("\n").map((s) => s.trim()).filter(Boolean));
   const lineasPorFichero = desde ? parsearDiff(git(root, ["diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=d", desde]) ?? "") : new Map();
   const mutar = [];
+  const sinMutador = [];
   const noSeMutan = [];
   for (const rel of cambiados) {
     if (soloDir && !(rel === soloDir || rel.startsWith(`${soloDir}/`))) continue;
     const c = clasificar(rel);
-    if (!c.herramienta) {
+    if (c.motivo) {
       noSeMutan.push({ fichero: rel, motivo: c.motivo });
       continue;
     }
@@ -330,6 +380,10 @@ export function planDeMutacion({ root, desde, cambiados, soloDir = null }) {
       noSeMutan.push({ fichero: rel, motivo: "solo borra líneas" });
       continue;
     }
+    if (c.sinMutador) {
+      sinMutador.push({ fichero: rel, lenguaje: c.sinMutador, lineas: [...lineas].sort((a, b) => a - b) });
+      continue;
+    }
     const desactivadas = [];
     for (const l of [...lineas].sort((a, b) => a - b)) {
       const motivo = motivoDesactivada(todas[l - 1] ?? "", c.herramienta);
@@ -337,8 +391,13 @@ export function planDeMutacion({ root, desde, cambiados, soloDir = null }) {
     }
     mutar.push({ fichero: rel, herramienta: c.herramienta, lineas: [...lineas].sort((a, b) => a - b), desactivadas });
   }
-  return { mutar, noSeMutan };
+  return { mutar, sinMutador, noSeMutan };
 }
+
+/** Lo que el informe y la salida dicen de un fichero sin mutador: fichero, lenguaje, motivo y rangos. */
+const sinMutadorInforme = (s) => ({ fichero: s.fichero, lenguaje: s.lenguaje, motivo: "sin mutador", lineas: rangos(s.lineas) });
+/** Los lenguajes sin mutador de una lista, sin repetir y en orden de aparición. */
+const lenguajesDe = (lista) => [...new Set(lista.map((s) => s.lenguaje))];
 
 /** El veredicto sobre los mutantes: los de lo cambiado cuentan; fuera de lo cambiado, no. */
 export function veredicto({ plan, resultados }) {
@@ -368,18 +427,34 @@ export function veredicto({ plan, resultados }) {
       mutantes: suyos.length, mueren: suyos.filter((m) => m.estado === "muere").length, sobreviven: suyos.filter((m) => m.estado === "sobrevive").length,
     };
   });
+  // Código de un lenguaje sin mutador (UC-15301): no se ha probado, así que el total no es verde.
+  const sinMutador = (plan.sinMutador ?? []).map(sinMutadorInforme);
   let estado = "verde";
-  if (errores.length || sinResultado || (enError && !cuentan.length)) estado = "sin comprobar";
+  if (errores.length || sinResultado || (enError && !cuentan.length) || sinMutador.length) estado = "sin comprobar";
   if (sobreviven.length || sinMotivo.length) estado = "rojo";
-  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, enError, errores };
+  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, enError, contados: cuentan.length, errores, sinMutador };
 }
+
+/** Por qué la mutación queda sin comprobar: todas las razones, no solo la primera. */
+function razonesSinComprobar(v, t) {
+  return [
+    v.errores?.length ? t.razon.herramienta : null,
+    v.sinResultado ? t.razon.sinResultado(v.sinResultado) : null,
+    v.enError && !v.contados ? t.razon.enError(v.enError) : null,
+    v.sinMutador?.length ? t.razon.sinMutador(lenguajesDe(v.sinMutador), v.sinMutador.length) : null,
+  ].filter(Boolean);
+}
+
+const fmtLineas = (lineas) => lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ");
 
 const TEXTOS = {
   es: {
     nada: (n) => `Mutación: nada que mutar${n ? ` (la rama cambia ${n} fichero${n === 1 ? "" : "s"}, ninguno de código)` : " (la rama no cambia ficheros)"}.`,
     sinBase: (b) => `Mutación sin comprobar: no se encuentra la rama base «${b}» (usa --base <rama>).`,
     cabecera: (n, base, c) => `Mutación de lo cambiado desde ${base}: ${n} fichero${n === 1 ? "" : "s"} de código, ${c} en paralelo.`,
-    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, líneas ${f.lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutante${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} sobrevive${f.sobreviven === 1 ? "" : "n"}`}`,
+    soloSinMutador: (n, base) => `Mutación de lo cambiado desde ${base}: ${n} fichero${n === 1 ? "" : "s"} de código, ninguno con mutador.`,
+    sinMutadorFichero: (s) => `  · ${s.fichero} (${s.lenguaje}: sin mutador, líneas ${fmtLineas(s.lineas)})`,
+    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, líneas ${fmtLineas(f.lineas)})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutante${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} sobrevive${f.sobreviven === 1 ? "" : "n"}`}`,
     sobreviven: (n) => `Sobreviven en las líneas cambiadas (${n}):`,
     fuera: (n) => `Sobreviven fuera de lo cambiado, no cuentan: ${n}.`,
     desactivadas: (n) => `Mutación desactivada en lo cambiado (${n}):`,
@@ -393,15 +468,25 @@ const TEXTOS = {
       informeIlegible: (e) => `El informe de ${e.grupo || "la raíz"} no se puede leer: ${e.detalle ?? ""}`,
     },
     rojo: (v) => `En rojo: ${v.sobreviven.length ? `${v.sobreviven.length} mutante${v.sobreviven.length === 1 ? "" : "s"} sobrevive${v.sobreviven.length === 1 ? "" : "n"} en las líneas cambiadas` : ""}${v.sobreviven.length && v.sinMotivo.length ? " y " : ""}${v.sinMotivo.length ? `${v.sinMotivo.length} línea${v.sinMotivo.length === 1 ? "" : "s"} desactivada${v.sinMotivo.length === 1 ? "" : "s"} sin motivo` : ""}. Refuerza las pruebas o, si un mutante es equivalente, desactiva esa línea con su motivo al lado (// Stryker disable next-line all: motivo · # pragma: no mutate: motivo).`,
-    sinComprobar: (v) => `Sin comprobar: ${v.errores.length ? "una herramienta no terminó" : v.sinResultado ? `${v.sinResultado} mutantes sin resultado` : `los ${v.enError} mutantes de las líneas cambiadas dan error al compilar o al ejecutar las pruebas, así que no se ha probado ninguno`}; la mutación no está en verde.`,
+    sinComprobar: (razones) => `Sin comprobar: ${razones.join("; ")}; la mutación no está en verde.`,
+    razon: {
+      herramienta: "una herramienta no terminó",
+      sinResultado: (n) => `${n} mutantes sin resultado`,
+      enError: (n) => `los ${n} mutantes de las líneas cambiadas dan error al compilar o al ejecutar las pruebas, así que no se ha probado ninguno`,
+      sinMutador: (ls, n) => `sin mutador para ${ls.join(", ")} (${n} fichero${n === 1 ? "" : "s"} de código sin probar con mutación)`,
+    },
     verde: (n) => (n ? `En verde: los ${n} mutantes de las líneas cambiadas mueren.` : "En verde: las líneas cambiadas no dan mutantes."),
     resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
+    // La línea de resumen ya lleva el estado delante: no se repite.
+    prefijo: /^(En verde|En rojo|Sin comprobar):\s*/,
   },
   en: {
     nada: (n) => `Mutation: nothing to mutate${n ? ` (the branch changes ${n} file${n === 1 ? "" : "s"}, none of them code)` : " (the branch changes no files)"}.`,
     sinBase: (b) => `Mutation not checked: base branch «${b}» not found (use --base <branch>).`,
     cabecera: (n, base, c) => `Mutation of what changed since ${base}: ${n} code file${n === 1 ? "" : "s"}, ${c} in parallel.`,
-    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, lines ${f.lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ")})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutant${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} survive${f.sobreviven === 1 ? "s" : ""}`}`,
+    soloSinMutador: (n, base) => `Mutation of what changed since ${base}: ${n} code file${n === 1 ? "" : "s"}, none with a mutator.`,
+    sinMutadorFichero: (s) => `  · ${s.fichero} (${s.lenguaje}: no mutator, lines ${fmtLineas(s.lineas)})`,
+    fichero: (f) => `  · ${f.fichero} (${f.herramienta}, lines ${fmtLineas(f.lineas)})${f.mutantes === undefined ? "" : `: ${f.mutantes} mutant${f.mutantes === 1 ? "" : "s"}, ${f.sobreviven} survive${f.sobreviven === 1 ? "s" : ""}`}`,
     sobreviven: (n) => `Surviving on the changed lines (${n}):`,
     fuera: (n) => `Surviving outside what changed, not counted: ${n}.`,
     desactivadas: (n) => `Mutation disabled on what changed (${n}):`,
@@ -415,9 +500,16 @@ const TEXTOS = {
       informeIlegible: (e) => `The report of ${e.grupo || "the root"} cannot be read: ${e.detalle ?? ""}`,
     },
     rojo: (v) => `Red: ${v.sobreviven.length} mutant(s) survive on the changed lines${v.sinMotivo.length ? ` and ${v.sinMotivo.length} line(s) disabled without a reason` : ""}. Strengthen the tests or, if a mutant is equivalent, disable that line with its reason next to it.`,
-    sinComprobar: (v) => `Not checked: ${v.errores.length ? "a tool did not finish" : v.sinResultado ? `${v.sinResultado} mutants without a result` : `the ${v.enError} mutants of the changed lines fail to compile or to run the tests, so none was tested`}; mutation is not green.`,
+    sinComprobar: (razones) => `Not checked: ${razones.join("; ")}; mutation is not green.`,
+    razon: {
+      herramienta: "a tool did not finish",
+      sinResultado: (n) => `${n} mutants without a result`,
+      enError: (n) => `the ${n} mutants of the changed lines fail to compile or to run the tests, so none was tested`,
+      sinMutador: (ls, n) => `no mutator for ${ls.join(", ")} (${n} code file${n === 1 ? "" : "s"} not tested with mutation)`,
+    },
     verde: (n) => (n ? `Green: the ${n} mutants of the changed lines die.` : "Green: the changed lines give no mutants."),
     resumen: { verde: "ok", rojo: "fallo", "sin comprobar": "aviso: sin comprobar", nada: "ok" },
+    prefijo: /^(Green|Red|Not checked):\s*/,
   },
 };
 
@@ -436,7 +528,7 @@ export function runMutar(
   const t = TEXTOS[lang === "en" ? "en" : "es"];
   const t0 = ahora();
   const resumir = (estado, linea) => {
-    if (summaryFile) writeFileSync(summaryFile, `${t.resumen[estado]}: ${linea}\n`);
+    if (summaryFile) writeFileSync(summaryFile, `${t.resumen[estado]}: ${linea.replace(t.prefijo, "")}\n`);
   };
   const rama = ramaBase(projectRoot, base);
   const desde = rama ? (git(projectRoot, ["merge-base", rama, "HEAD"]) ?? "").trim() : "";
@@ -451,7 +543,8 @@ export function runMutar(
   const plan = planDeMutacion({ root: projectRoot, desde, cambiados, soloDir });
   const n = Number(concurrencia ?? env.SPECBOX_MUTAR_CONCURRENCIA) || availableParallelism();
 
-  if (!plan.mutar.length) {
+  const sinMutador = plan.sinMutador.map(sinMutadorInforme);
+  if (!plan.mutar.length && !sinMutador.length) {
     const linea = t.nada(plan.noSeMutan.length);
     print(linea);
     if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
@@ -460,11 +553,31 @@ export function runMutar(
     return 0;
   }
 
+  if (!plan.mutar.length) {
+    // Solo código de lenguajes sin mutador (UC-15301): no se lanza nada y nunca es «nada que mutar».
+    print(t.soloSinMutador(sinMutador.length, rama));
+    for (const s of sinMutador) print(t.sinMutadorFichero(s));
+    if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
+    const linea = t.sinComprobar(razonesSinComprobar({ sinMutador }, t));
+    print(linea);
+    resumir("sin comprobar", linea);
+    if (!soloLista) {
+      guardar(projectRoot, {
+        version: 1, generado: new Date().toISOString(), base: rama, desde, estado: "sin comprobar", ficheros: [],
+        sinMutador, noSeMutan: plan.noSeMutan, segundos: (ahora() - t0) / 1000,
+      });
+    }
+    return 2;
+  }
+
   print(t.cabecera(plan.mutar.length, rama, n));
   if (soloLista) {
     for (const f of plan.mutar) print(t.fichero({ ...f, lineas: rangos(f.lineas) }));
+    for (const s of sinMutador) print(t.sinMutadorFichero(s));
     if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
-    return 0;
+    if (!sinMutador.length) return 0;
+    print(t.sinComprobar(razonesSinComprobar({ sinMutador }, t)));
+    return 2;
   }
 
   mkdirSync(join(projectRoot, CARPETA), { recursive: true });
@@ -484,6 +597,7 @@ export function runMutar(
   }
   const v = veredicto({ plan, resultados });
   for (const f of v.ficheros) print(t.fichero(f));
+  for (const s of v.sinMutador) print(t.sinMutadorFichero(s));
   if (v.sobreviven.length) {
     print(t.sobreviven(v.sobreviven.length));
     for (const s of v.sobreviven) print(`  · ${s.fichero}:${s.linea}  ${s.que}`);
@@ -496,13 +610,13 @@ export function runMutar(
   if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
   for (const e of v.errores) print(t.errores[e.error](e));
   const total = v.ficheros.reduce((s, f) => s + f.mutantes, 0);
-  const linea = v.estado === "rojo" ? t.rojo(v) : v.estado === "sin comprobar" ? t.sinComprobar(v) : t.verde(total);
+  const linea = v.estado === "rojo" ? t.rojo(v) : v.estado === "sin comprobar" ? t.sinComprobar(razonesSinComprobar(v, t)) : t.verde(total);
   print(linea);
   resumir(v.estado, linea.split("\n")[0]);
   guardar(projectRoot, {
     version: 1, generado: new Date().toISOString(), base: rama, desde, estado: v.estado, concurrencia: n,
     ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, desactivadas: v.desactivadas, enError: v.enError,
-    noSeMutan: plan.noSeMutan, errores: v.errores.map(({ error, grupo, motivo, detalle }) => ({ error, grupo, motivo, detalle })),
+    sinMutador: v.sinMutador, noSeMutan: plan.noSeMutan, errores: v.errores.map(({ error, grupo, motivo, detalle }) => ({ error, grupo, motivo, detalle })),
     segundos: (ahora() - t0) / 1000,
   });
   return v.estado === "rojo" ? 1 : v.estado === "sin comprobar" ? 2 : 0;

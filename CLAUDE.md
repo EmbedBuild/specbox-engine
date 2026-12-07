@@ -1,4 +1,4 @@
-# SpecBox Engine v6.56.1
+# SpecBox Engine v6.56.2
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -3116,7 +3116,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.56.1 "Criba"
+Current: v6.56.2 "Compás"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

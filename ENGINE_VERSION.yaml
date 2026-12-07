@@ -1,5 +1,5 @@
-version: 6.56.1
-codename: "Criba"
+version: 6.56.2
+codename: "Compás"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-07
@@ -722,7 +722,15 @@ features:
   # New (v6.56.1) — Criba
   - phpunit-affected-tests
 
+  # New (v6.56.2) — Compás
+  - veg-motion-r29-cap
+
 changelog:
+  6.56.2:
+    date: 2026-12-07
+    codename: "Compás"
+    changes:
+      - "fix: the VEG archetypes no longer ask for animations over 300 ms, which rule R-29 of «Lo que se rehúsa» rejects: Startup (enter 400 → 300 ms), Creative (enter 500 → 300 ms, page transition 400 → 300 ms) and Gen-Z (enter 400 → 300 ms, page transition 350 → 300 ms); the VEG template and /visual-setup state the 300 ms cap and no ease-in, and tests/test_veg_archetypes_motion.py guards it (UC-12910, #458)"
   6.56.1:
     date: 2026-12-07
     codename: "Criba"

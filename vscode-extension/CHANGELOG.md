@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.56.2] — "Compás"
+
+- The engine the extension keeps up to date aligns the VEG's motion with «Lo que se rehúsa»: no archetype
+  asks for animations over 300 ms any more (rule R-29), and the VEG template and `/visual-setup` state the
+  cap. Nothing changes in the extension itself.
+
 ## [6.56.1] — "Criba"
 
 - The bundled `specbox` CLI adds `specbox phpunit afectadas --uc UC-XXXXX`: in a PHP project it runs only

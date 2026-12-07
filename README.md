@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.56.1 — "Criba" (sobre v6.56 "Artesano")<br/>
+  v 6.56.2 — "Compás" (sobre v6.56 "Artesano")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -49,6 +49,9 @@ Un proyecto ya registrado como `unknown` pasa a `laravel` con `update_project_me
 **v6.56.1 — "Criba"** añade `specbox phpunit afectadas --uc UC-XXXXX`: durante una UC lanza solo las
 pruebas de PHPUnit que recorren lo cambiado, según la cobertura por prueba de la última batería, y las del
 grupo de la UC; sin cobertura, la batería entera, y un cambio solo de documentación no lanza nada.
+
+**v6.56.2 — "Compás"** alinea el movimiento del VEG con «Lo que se rehúsa»: ningún arquetipo pide ya
+animaciones de más de 300 ms (R-29), y la plantilla del VEG y `/visual-setup` dicen el tope.
 
 ---
 
@@ -1273,7 +1276,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.56.1 — "Criba" (over v6.56 "Artesano")
+> v 6.56.2 — "Compás" (over v6.56 "Artesano")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1311,6 +1314,9 @@ A project already registered as `unknown` moves to `laravel` with `update_projec
 **v6.56.1 — "Criba"** adds `specbox phpunit afectadas --uc UC-XXXXX`: during a UC it runs only the PHPUnit
 tests that cover what changed, from the last run's per-test coverage, plus the UC's group; without coverage,
 the whole suite, and a change that only touches documentation runs nothing.
+
+**v6.56.2 — "Compás"** brings the VEG's motion in line with «Lo que se rehúsa»: no archetype asks for
+animations over 300 ms any more (R-29), and the VEG template and `/visual-setup` state the cap.
 
 ---
 

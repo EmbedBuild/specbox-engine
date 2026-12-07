@@ -630,7 +630,7 @@ writeFileSync(
 const { appendFileSync, copyFileSync, mkdirSync } = require("node:fs");
 const { dirname, resolve } = require("node:path");
 const args = process.argv.slice(2);
-if (process.env.FALSO_REGISTRO) appendFileSync(process.env.FALSO_REGISTRO, JSON.stringify({ args, cwd: process.cwd(), laravel: process.env.LARAVEL_PARALLEL_TESTING ?? null }) + "\\n");
+if (process.env.FALSO_REGISTRO) appendFileSync(process.env.FALSO_REGISTRO, JSON.stringify({ args, cwd: process.cwd(), laravel: process.env.LARAVEL_PARALLEL_TESTING ?? null, git: [process.env.GIT_CONFIG_COUNT, process.env.GIT_CONFIG_KEY_0, process.env.GIT_CONFIG_VALUE_0] }) + "\\n");
 const logger = args.find((a) => a.startsWith("--logger-json="));
 if (logger && process.env.FALSO_INFORME) {
   const destino = resolve(logger.slice("--logger-json=".length));
@@ -732,6 +732,33 @@ test("UC-15302 AC-02: Infection se lanza solo sobre lo cambiado desde el merge-b
   assert.deepEqual(orden.args.slice(0, 3), ["vendor/bin/infection", "--git-diff-lines", `--git-diff-base=${mergeBase}`]);
   assert.ok(orden.args.includes("--min-msi=0") && orden.args.includes("--min-covered-msi=0"), orden.args.join(" "));
   assert.ok(orden.args.includes("--threads=2"), orden.args.join(" "));
+  // git no agrupa renombrados para Infection: un PHP renombrado y editado sale como nuevo.
+  assert.deepEqual(orden.git, ["1", "diff.renames", "false"]);
+});
+
+test("UC-15302: un PHP renombrado y editado se muta; con PHP en un contenedor que no recibe GIT_CONFIG_*, «sin comprobar» con las -e que faltan", () => {
+  // main ya tiene la factura con IVA; la rama la renombra y cambia el tipo (líneas 5 y 13).
+  const texto = FACTURA_PHP_CON_IVA.replace("class Factura", "class FacturaEmitida").replace("1.21", "1.10");
+  const dir = proyectoPhp({ [FACTURA]: null, "app/Models/FacturaEmitida.php": texto }, { base: { [FACTURA]: FACTURA_PHP_CON_IVA } });
+  assert.match(git(dir, "diff", "--name-status", "main"), /^R\d+\tapp\/Models\/Factura\.php\tapp\/Models\/FacturaEmitida\.php$/m);
+  const ruta = "/app/app/Models/FacturaEmitida.php";
+  const vive = mutanteInfection("app/Models/FacturaEmitida.php", texto, 13, "$base * 1.10", "$base / 1.10", { mutador: "Multiplication", ruta });
+  const fuera = mutanteInfection("app/Models/FacturaEmitida.php", texto, 9, "$base < 0", "$base <= 0", { ruta });
+  const { env, registro } = infectionFalso(informeInfection({ escaped: [vive, fuera] }));
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 1, r.salida);
+  // Infection lo muta entero; cuentan sus líneas cambiadas.
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [["app/Models/FacturaEmitida.php", 13]]);
+  assert.deepEqual(r.informe.fuera.map((s) => [s.fichero, s.linea]), [["app/Models/FacturaEmitida.php", 9]]);
+  assert.deepEqual(registro()[0].git, ["1", "diff.renames", "false"]);
+
+  // En un contenedor sin las -e: no se lanza y se dice qué añadir (también en --list).
+  const docker = { SPECBOX_PHP: 'docker run --rm -v "$PWD":/app -w /app imagen php' };
+  for (const args of [[], ["--list"]]) {
+    const r2 = mutar(dir, args, docker);
+    assert.equal(r2.code, 2, r2.salida);
+    assert.match(r2.salida, /Infection no ve app\/Models\/FacturaEmitida\.php \(renombrado\): .*-e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0/);
+  }
 });
 
 test("UC-15302 AC-03: @infection-ignore-all sin motivo en una línea cambiada deja rojo; con su motivo, queda registrada", () => {
@@ -947,6 +974,13 @@ test("infection.json5 con comentarios y comas finales", () => {
   const r2 = mutar(ilegible, [], infectionFalso(informeInfection()).env);
   assert.equal(r2.code, 2, r2.salida);
   assert.match(r2.salida, /La configuración de Infection de la raíz no se puede leer: infection\.json/);
+
+  // Sin source.directories todo el PHP quedaría fuera y la rama, en «nada que mutar»: no vale.
+  const sinCarpetas = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { config: { "infection.json5": "{ mutators: { '@default': true } }" } });
+  const r3 = mutar(sinCarpetas, [], infectionFalso(informeInfection()).env);
+  assert.equal(r3.code, 2, r3.salida);
+  assert.match(r3.salida, /infection\.json5: sin source\.directories/);
+  assert.doesNotMatch(r3.salida, /nada que mutar/);
 });
 
 test("@infection-ignore-all en // y en /** */", () => {

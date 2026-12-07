@@ -472,7 +472,7 @@ export function veredicto({ plan, resultados }) {
 
 /** Por qué la mutación queda sin comprobar: todas las razones, no solo la primera. */
 // Errores de antes de lanzar: falta la herramienta o lo que necesita; los demás, la herramienta no terminó.
-const FALTA = new Set(["sinStryker", "sinMutmut", "sinInfection", "sinPhp", "sinConfigInfection", "configInfectionIlegible", "infectionNoLoVe"]);
+const FALTA = new Set(["sinStryker", "sinMutmut", "sinInfection", "sinPhp", "sinConfigInfection", "configInfectionIlegible", "infectionNoLoVe", "infectionRenombrados"]);
 
 function razonesSinComprobar(v, t) {
   const faltan = (v.errores ?? []).filter((e) => FALTA.has(e.error));
@@ -507,11 +507,12 @@ const TEXTOS = {
       sinMutmut: (e) => `Falta mutmut en el Python de ${e.grupo || "la raíz"}: uv add --dev "mutmut>=3.10" (o SPECBOX_MUTMUT_PYTHON=<python con mutmut>).`,
       mutmutFallo: (e) => `mutmut no terminó en ${e.grupo || "la raíz"}${e.motivo ? ` (${e.motivo})` : ""} (¿pasan las pruebas sin mutar? ¿dice [tool.mutmut] source_paths dónde está el código?):\n${e.detalle ?? ""}`,
       informeIlegible: (e) => `El informe de ${e.grupo || "la raíz"} no se puede leer: ${e.detalle ?? ""}`,
-      sinInfection: (e) => `Falta Infection en ${e.grupo || "la raíz"}: composer require --dev infection/infection (con pcov o Xdebug para la cobertura).`,
+      sinInfection: (e) => `Falta Infection en ${e.grupo || "la raíz"}: composer require --dev infection/infection (con pcov o Xdebug para la cobertura; con PHP en Docker, composer install dentro del contenedor, para que vendor/ quede en la carpeta del proyecto).`,
       sinPhp: (e) => `Falta PHP para ${e.grupo || "la raíz"}: instala PHP o da la orden que lo lanza en SPECBOX_PHP (p. ej. SPECBOX_PHP='docker run --rm -v "$(git rev-parse --show-toplevel)":/repo -w "/repo/$(git rev-parse --show-prefix)" <imagen> php').`,
       sinConfigInfection: (e) => `Falta la configuración de Infection en ${e.grupo || "la raíz"}: vendor/bin/infection --init, o un infection.json5 con source.directories.`,
       configInfectionIlegible: (e) => `La configuración de Infection de ${e.grupo || "la raíz"} no se puede leer: ${e.detalle ?? ""}`,
-      infectionNoLoVe: (e) => `Infection no ve ${e.ficheros.join(", ")}: solo muta lo que da git diff (añadidos y cambiados)${e.nuevos?.length ? `; añádelo a git: git add ${e.nuevos.join(" ")}` : "; un fichero renombrado no lo ve: cambia el nombre en un commit aparte"}.`,
+      infectionNoLoVe: (e) => `Infection no ve ${e.ficheros.join(", ")}: solo muta lo que da git diff; añádelo a git: git add ${e.ficheros.join(" ")}.`,
+      infectionRenombrados: (e) => `Infection no ve ${e.ficheros.join(", ")} (renombrado): el contenedor de SPECBOX_PHP no recibe el diff.renames=false que le da SpecBox; añade -e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0.`,
       infectionSinFicheros: (e) => `Infection no encontró ficheros cambiados en ${e.grupo || "la raíz"} (${e.ficheros.join(", ")}): con PHP en un contenedor, monta la raíz del repositorio (git la necesita).`,
       infectionFallo: (e) => `Infection no terminó en ${e.grupo || "la raíz"} (¿pasan las pruebas sin mutar? ¿hay pcov o Xdebug?):\n${e.detalle ?? ""}`,
       infectionRutas: (e) => `El informe de Infection de ${e.grupo || "la raíz"} trae rutas que no son del proyecto: ${e.detalle ?? ""}`,
@@ -519,7 +520,7 @@ const TEXTOS = {
     // Lo que le falta a un fichero PHP para mutarse, en `--list`.
     falta: {
       sinStryker: "falta Stryker", sinMutmut: "falta mutmut", sinInfection: "falta Infection", sinPhp: "falta PHP", sinConfigInfection: "falta la configuración de Infection",
-      configInfectionIlegible: "configuración de Infection ilegible", infectionNoLoVe: "Infection no lo ve",
+      configInfectionIlegible: "configuración de Infection ilegible", infectionNoLoVe: "Infection no lo ve", infectionRenombrados: "Infection no lo ve (renombrado)",
     },
     notas: {
       laravelUnHilo: (g) => `${g.grupo || "La raíz"} es Laravel sin LARAVEL_PARALLEL_TESTING=1: Infection corre con 1 hilo, con la base de pruebas del proyecto. Con LARAVEL_PARALLEL_TESTING=1, un hilo por núcleo y cada uno con su base.`,
@@ -559,18 +560,19 @@ const TEXTOS = {
       sinMutmut: (e) => `mutmut missing in the Python of ${e.grupo || "the root"}: uv add --dev "mutmut>=3.10" (or SPECBOX_MUTMUT_PYTHON=<python with mutmut>).`,
       mutmutFallo: (e) => `mutmut did not finish in ${e.grupo || "the root"}${e.motivo ? ` (${e.motivo})` : ""} (do the tests pass unmutated? does [tool.mutmut] source_paths say where the code is?):\n${e.detalle ?? ""}`,
       informeIlegible: (e) => `The report of ${e.grupo || "the root"} cannot be read: ${e.detalle ?? ""}`,
-      sinInfection: (e) => `Infection missing in ${e.grupo || "the root"}: composer require --dev infection/infection (with pcov or Xdebug for coverage).`,
+      sinInfection: (e) => `Infection missing in ${e.grupo || "the root"}: composer require --dev infection/infection (with pcov or Xdebug for coverage; with PHP in Docker, composer install inside the container, so vendor/ ends up in the project folder).`,
       sinPhp: (e) => `PHP missing for ${e.grupo || "the root"}: install PHP or give the command that runs it in SPECBOX_PHP (e.g. SPECBOX_PHP='docker run --rm -v "$(git rev-parse --show-toplevel)":/repo -w "/repo/$(git rev-parse --show-prefix)" <image> php').`,
       sinConfigInfection: (e) => `Infection configuration missing in ${e.grupo || "the root"}: vendor/bin/infection --init, or an infection.json5 with source.directories.`,
       configInfectionIlegible: (e) => `The Infection configuration of ${e.grupo || "the root"} cannot be read: ${e.detalle ?? ""}`,
-      infectionNoLoVe: (e) => `Infection does not see ${e.ficheros.join(", ")}: it only mutates what git diff gives (added and modified)${e.nuevos?.length ? `; add it to git: git add ${e.nuevos.join(" ")}` : "; it does not see a renamed file: rename it in a separate commit"}.`,
+      infectionNoLoVe: (e) => `Infection does not see ${e.ficheros.join(", ")}: it only mutates what git diff gives; add it to git: git add ${e.ficheros.join(" ")}.`,
+      infectionRenombrados: (e) => `Infection does not see ${e.ficheros.join(", ")} (renamed): the SPECBOX_PHP container does not get the diff.renames=false SpecBox gives it; add -e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0.`,
       infectionSinFicheros: (e) => `Infection found no changed files in ${e.grupo || "the root"} (${e.ficheros.join(", ")}): with PHP in a container, mount the repository root (git needs it).`,
       infectionFallo: (e) => `Infection did not finish in ${e.grupo || "the root"} (do the tests pass unmutated? is pcov or Xdebug there?):\n${e.detalle ?? ""}`,
       infectionRutas: (e) => `The Infection report of ${e.grupo || "the root"} has paths outside the project: ${e.detalle ?? ""}`,
     },
     falta: {
       sinStryker: "Stryker missing", sinMutmut: "mutmut missing", sinInfection: "Infection missing", sinPhp: "PHP missing", sinConfigInfection: "Infection configuration missing",
-      configInfectionIlegible: "unreadable Infection configuration", infectionNoLoVe: "Infection does not see it",
+      configInfectionIlegible: "unreadable Infection configuration", infectionNoLoVe: "Infection does not see it", infectionRenombrados: "Infection does not see it (renamed)",
     },
     notas: {
       laravelUnHilo: (g) => `${g.grupo || "The root"} is Laravel without LARAVEL_PARALLEL_TESTING=1: Infection runs with 1 thread, on the project's test database. With LARAVEL_PARALLEL_TESTING=1, one thread per core, each with its own database.`,
@@ -683,7 +685,7 @@ export function runMutar(
     const errores = [...grupos.values()].filter((g) => g.prep?.error).map((g) => g.prep);
     for (const f of plan.mutar) {
       const prep = prepDe.get(f.fichero);
-      const falta = prep?.error && (prep.error !== "infectionNoLoVe" || prep.ficheros.includes(f.fichero)) ? t.falta[prep.error] : null;
+      const falta = prep?.error && (!prep.ficheros || prep.ficheros.includes(f.fichero)) ? t.falta[prep.error] : null;
       print(`${t.fichero({ ...f, lineas: rangos(f.lineas) })}${falta ? `: ${falta}` : ""}`);
     }
     for (const s of sinMutador) print(t.sinMutadorFichero(s));

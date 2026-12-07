@@ -3,8 +3,12 @@
 // test/fixtures/mutar/infection/:
 //
 // - `--git-diff-lines --git-diff-base=<merge-base>`: solo los nodos que tocan una línea cambiada. Lee
-//   `git diff <base> --diff-filter=AM` dentro de sus `source.directories`: no ve los ficheros sin
-//   seguimiento ni los renombrados, así que esos dejan la mutación «sin comprobar».
+//   `git diff <base> --diff-filter=AM` dentro de sus `source.directories` (no admite otro filtro con
+//   --git-diff-lines): no ve los ficheros sin seguimiento (dejan la mutación «sin comprobar» con su
+//   `git add`), y un fichero renombrado y editado sale como «R» y tampoco lo ve. Para ese, Infection
+//   corre con `diff.renames=false` en las variables GIT_CONFIG_* (git ≥ 2.31): el fichero sale como
+//   nuevo y se muta entero, y cuentan sus líneas cambiadas. Si PHP va en un contenedor que no recibe
+//   esas variables, el renombrado deja la mutación «sin comprobar» con las -e que faltan.
 // - El informe (`--logger-json`) trae por mutante `mutator.originalSourceCode` y `mutatedSourceCode`
 //   (el fichero entero, antes y después) y un `diff` con `@@ @@` sin números: las líneas de cada
 //   mutante salen de comparar los dos (prefijo y sufijo comunes). Si no se pueden sacar, el mutante
@@ -101,6 +105,8 @@ export function configInfection(dirGrupo) {
   try {
     const datos = leerJson5(readFileSync(join(dirGrupo, fichero), "utf8"));
     if (!datos || typeof datos !== "object") throw new Error("no es un objeto");
+    // Sin carpetas que mutar, todo el PHP quedaría «fuera» y la rama, en «nada que mutar»: no vale.
+    if (!Array.isArray(datos.source?.directories) || !datos.source.directories.length) throw new Error("sin source.directories");
     return { fichero, datos };
   } catch (e) {
     return { error: "configInfectionIlegible", detalle: `${fichero}: ${e.message}` };
@@ -150,13 +156,21 @@ export function esLaravel(dirGrupo) {
  * Cuántos hilos y por qué. Laravel necesita una base de pruebas por hilo: solo con
  * LARAVEL_PARALLEL_TESTING=1, y si PHP va en un contenedor, pasada a él.
  */
+/** Si SPECBOX_PHP lanza PHP en un contenedor: entonces una variable de entorno solo llega con su -e. */
+const enContenedor = (env) => /\b(docker|podman|nerdctl)\b/.test(env.SPECBOX_PHP ?? "");
+
 export function hilosInfection({ laravel, env, concurrencia }) {
   if (!laravel) return { hilos: concurrencia, nota: null };
   const paralelo = /^(1|true)$/i.test(String(env.LARAVEL_PARALLEL_TESTING ?? ""));
   if (!paralelo) return { hilos: 1, nota: "laravelUnHilo" };
-  const contenedor = /\b(docker|podman|nerdctl)\b/.test(env.SPECBOX_PHP ?? "");
-  if (contenedor && !/LARAVEL_PARALLEL_TESTING/.test(env.SPECBOX_PHP)) return { hilos: 1, nota: "laravelSinPasar" };
+  if (enContenedor(env) && !/LARAVEL_PARALLEL_TESTING/.test(env.SPECBOX_PHP)) return { hilos: 1, nota: "laravelSinPasar" };
   return { hilos: concurrencia, nota: "laravelParalelo" };
+}
+
+/** El entorno de Infection: el de la orden, con `diff.renames=false` para git (renombrados = nuevos). */
+export function entornoInfection(env) {
+  const n = Number(env.GIT_CONFIG_COUNT) || 0;
+  return { ...env, GIT_CONFIG_COUNT: String(n + 1), [`GIT_CONFIG_KEY_${n}`]: "diff.renames", [`GIT_CONFIG_VALUE_${n}`]: "false" };
 }
 
 /**
@@ -269,16 +283,15 @@ export function prepararInfection({ root, grupo, ficheros, concurrencia, env, ej
     else dentro.push(f);
   }
 
-  // Infection no ve lo que `git diff --diff-filter=AM` no da: los nuevos sin añadir y los renombrados.
-  const vistos = lista(git(root, ["diff", "--name-only", "--diff-filter=AM", desde]));
-  const sinSeguimiento = lista(git(root, ["ls-files", "--others", "--exclude-standard"]));
+  // Infection no ve lo que su `git diff --diff-filter=AM` no da: los nuevos sin añadir a git. Los
+  // renombrados los ve como nuevos con diff.renames=false (entornoInfection), si le llega.
+  const vistos = lista(git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=AM", desde]));
   const noLosVe = dentro.filter((f) => !vistos.has(f.fichero));
-  if (noLosVe.length) {
-    return {
-      error: "infectionNoLoVe", grupo, ficheros: noLosVe.map((f) => f.fichero),
-      nuevos: noLosVe.filter((f) => sinSeguimiento.has(f.fichero)).map((f) => f.fichero),
-      noSeMutan,
-    };
+  if (noLosVe.length) return { error: "infectionNoLoVe", grupo, ficheros: noLosVe.map((f) => f.fichero), nuevos: noLosVe.map((f) => f.fichero), noSeMutan };
+  const renombrados = lista(git(root, ["diff", "--name-only", "--diff-filter=R", desde]));
+  const sinVer = dentro.filter((f) => renombrados.has(f.fichero));
+  if (sinVer.length && enContenedor(env) && !/GIT_CONFIG_COUNT/.test(env.SPECBOX_PHP)) {
+    return { error: "infectionRenombrados", grupo, ficheros: sinVer.map((f) => f.fichero), noSeMutan };
   }
   const { hilos, nota } = hilosInfection({ laravel: esLaravel(dirGrupo), env, concurrencia });
   return { pre, dentro, noSeMutan, hilos, nota };
@@ -307,7 +320,7 @@ export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrenc
     "--git-diff-lines", `--git-diff-base=${desde}`, `--logger-json=${posix(relative(dirGrupo, informe))}`, "--log-verbosity=all",
     `--threads=${hilos}`, "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction", ...extra,
   ];
-  const r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env });
+  const r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env: entornoInfection(env) });
   const salida = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
   const base = { grupo, hilos, nota, noSeMutan };
   // Sin ficheros que ver Infection termina bien y puede dejar un informe vacío: no es un verde.

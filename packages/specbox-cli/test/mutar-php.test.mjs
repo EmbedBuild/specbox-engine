@@ -95,27 +95,32 @@ final class SumaTest extends TestCase
 }
 `;
 
-/** El proyecto PHP en un repositorio: main sin la comprobación, y la rama que la añade. */
-function repositorio(vendorDir, { composer = null } = {}) {
+/** El proyecto PHP en un repositorio (en `sub` si se da): main sin la comprobación, y la rama que la añade. */
+function repositorio(vendorDir, { composer = null, sub = "" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "specbox-mutar-php-"));
+  const proyecto = join(dir, sub);
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "pruebas@specbox.invalid");
   git(dir, "config", "user.name", "Pruebas");
-  cpSync(PHP, dir, { recursive: true, filter: (origen) => !origen.endsWith("Dockerfile") });
-  if (composer) writeFileSync(join(dir, "composer.json"), composer(readFileSync(join(dir, "composer.json"), "utf8")));
+  mkdirSync(proyecto, { recursive: true });
+  cpSync(PHP, proyecto, { recursive: true, filter: (origen) => !origen.endsWith("Dockerfile") });
+  if (composer) writeFileSync(join(proyecto, "composer.json"), composer(readFileSync(join(proyecto, "composer.json"), "utf8")));
   writeFileSync(join(dir, ".gitignore"), "vendor/\n.phpunit.cache/\n.tokens\n");
-  writeFileSync(join(dir, "src", "Suma.php"), sinComprobacion);
+  writeFileSync(join(proyecto, "src", "Suma.php"), sinComprobacion);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   git(dir, "checkout", "-q", "-b", "feature/UC-99904-negativos");
-  writeFileSync(join(dir, "src", "Suma.php"), SUMA);
+  writeFileSync(join(proyecto, "src", "Suma.php"), SUMA);
   git(dir, "commit", "-q", "-am", "feat(UC-99904): un importe negativo es un error");
-  cpSync(vendorDir, join(dir, "vendor"), { recursive: true });
+  cpSync(vendorDir, join(proyecto, "vendor"), { recursive: true });
   return dir;
 }
 
 /** La orden que lanza PHP en el contenedor, con el proyecto montado (con su .git) en /app. */
 const specboxPhp = (img, extra = "") => `docker run --rm ${usuario.join(" ")} -v "$PWD":/app -w /app ${extra} ${img} php`.replace(/\s+/g, " ");
+/** La de la cabecera del bloque de mutación: la raíz del repositorio en /repo y la carpeta del proyecto dentro. */
+const specboxPhpRaiz = (img) =>
+  `docker run --rm ${usuario.join(" ")} -v "$(git rev-parse --show-toplevel)":/repo -w "/repo/$(git rev-parse --show-prefix)" -e LARAVEL_PARALLEL_TESTING -e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0 ${img} php`;
 
 function bloque(dir, env) {
   const ciDir = mkdtempSync(join(tmpdir(), "specbox-mutar-php-ci-"));
@@ -185,4 +190,31 @@ test("UC-15302 AC-06: en Laravel con LARAVEL_PARALLEL_TESTING=1 pasado al conten
   assert.deepEqual(varios.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo" }]);
   const vistos = tokens();
   assert.ok(vistos.size >= 2, `TEST_TOKEN vistos: ${[...vistos].join(", ")}`);
+});
+
+test("UC-15302: con composer.json en una subcarpeta, Infection de verdad muta lo cambiado y da api/src/Suma.php y su línea", conDocker, () => {
+  const img = imagen();
+  const dir = repositorio(vendor(img), { sub: "api" });
+  const r = bloque(dir, { SPECBOX_PHP: specboxPhpRaiz(img) });
+  assert.equal(r.code, 1, r.salida);
+  assert.equal(r.informe.estado, "rojo");
+  assert.deepEqual(r.informe.grupos.map((g) => g.grupo), ["api"]);
+  assert.ok(r.informe.sobreviven.every((s) => s.fichero === "api/src/Suma.php"), JSON.stringify(r.informe.sobreviven));
+  assert.match(r.salida, /· api\/src\/Suma\.php:11 {2}LessThan → /);
+  assert.ok(r.informe.ficheros[0].mutantes > 0, JSON.stringify(r.informe.ficheros));
+});
+
+test("UC-15302: un PHP renombrado y editado lo muta Infection de verdad (diff.renames=false llega al contenedor)", conDocker, () => {
+  const img = imagen();
+  const dir = repositorio(vendor(img));
+  git(dir, "mv", "src/Suma.php", "src/Sumador.php");
+  writeFileSync(join(dir, "src", "Sumador.php"), SUMA.replace("final class Suma\n", "final class Sumador\n"));
+  writeFileSync(join(dir, "tests", "SumaTest.php"), readFileSync(join(dir, "tests", "SumaTest.php"), "utf8").replace("use App\\Suma;", "use App\\Sumador as Suma;"));
+  git(dir, "commit", "-q", "-am", "refactor(UC-99904): Suma pasa a Sumador");
+  assert.match(git(dir, "diff", "--name-status", "main"), /^R\d+\tsrc\/Suma\.php\tsrc\/Sumador\.php$/m);
+
+  const r = bloque(dir, { SPECBOX_PHP: specboxPhpRaiz(img) });
+  assert.equal(r.code, 1, r.salida);
+  assert.ok(r.informe.sobreviven.length && r.informe.sobreviven.every((s) => s.fichero === "src/Sumador.php"), JSON.stringify(r.informe.sobreviven));
+  assert.match(r.salida, /· src\/Sumador\.php:11 {2}LessThan → /);
 });

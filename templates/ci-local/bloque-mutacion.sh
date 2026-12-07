@@ -17,11 +17,14 @@
 # PHP (UC-15302): Infection del proyecto (vendor/bin/infection, con pcov o Xdebug) y su configuración
 # (infection.json5, infection.json o sus .dist), con --git-diff-lines desde el merge-base: solo lo
 # cambiado, y lo que su source.directories deja fuera no se muta. Infection solo ve lo que da git diff: un
-# PHP nuevo sin `git add` deja el bloque en aviso. PHP es `php` del PATH o la orden de SPECBOX_PHP, que
-# se lanza con los argumentos de Infection detrás. Con PHP en Docker hay que montar la raíz del
-# repositorio (git la necesita) y entrar en la carpeta del proyecto:
+# PHP nuevo sin `git add` deja el bloque en aviso. Un PHP renombrado y editado se muta entero (cuentan sus
+# líneas cambiadas): Infection corre con diff.renames=false en GIT_CONFIG_COUNT, GIT_CONFIG_KEY_0 y
+# GIT_CONFIG_VALUE_0. PHP es `php` del PATH o la orden de SPECBOX_PHP, que se lanza con los argumentos de
+# Infection detrás. Con PHP en Docker hay que montar la raíz del repositorio (git la necesita), entrar en
+# la carpeta del proyecto y pasar esas variables (si no, un renombrado deja el bloque en aviso):
 #   SPECBOX_PHP='docker run --rm --user "$(id -u):$(id -g)" -v "$(git rev-parse --show-toplevel)":/repo
-#     -w "/repo/$(git rev-parse --show-prefix)" -e LARAVEL_PARALLEL_TESTING <imagen> php'
+#     -w "/repo/$(git rev-parse --show-prefix)" -e LARAVEL_PARALLEL_TESTING
+#     -e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0 <imagen> php'
 # En una copia de trabajo (git worktree), monta también la carpeta común de git en su misma ruta:
 #   -v "$(git rev-parse --path-format=absolute --git-common-dir)":"$(git rev-parse --path-format=absolute --git-common-dir)"
 # Laravel: sin LARAVEL_PARALLEL_TESTING=1 (o si no llega al contenedor: -e LARAVEL_PARALLEL_TESTING),

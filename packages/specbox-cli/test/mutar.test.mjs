@@ -8,13 +8,17 @@
 //   «nada que mutar».
 // (AC-04, 2 ficheros de unas 300 líneas en menos de 5 minutos, se mide en el portal, UC-14806.)
 //
+// UC-15301 — La mutación no da verde con código de un lenguaje sin mutador: Go, Dart y PHP (hasta que
+// llegue Infection) se listan con su lenguaje y dejan la orden en 2 y el bloque en aviso; sus pruebas y
+// sus generados no avisan; plantillas, estilos, shell y SQL siguen en «nada que mutar».
+//
 // Las pruebas de AC pasan por el bloque (templates/ci-local/bloque-mutacion.sh) sobre un repositorio
 // temporal copiado de fixtures/mutar. Necesitan Stryker (npm ci en packages/specbox-cli) y mutmut
 // (uv sync --extra dev en la raíz del engine, o SPECBOX_MUTMUT_PYTHON): sin ellos se saltan, y un
 // recibo vale solo sin saltos.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -154,6 +158,48 @@ test("veredicto: cuentan los mutantes de lo cambiado; fuera, no; sin resultado o
   assert.equal(veredicto({ plan: sinMotivo, resultados: [{ ...base, mutantes: [m(3, "muere")] }] }).estado, "rojo");
 });
 
+// ── UC-15301: un lenguaje sin mutador nunca da verde ────────────────────────────────────────────────
+
+test("UC-15301 AC-03: las pruebas y los generados de Go, Dart y PHP son «prueba» o «generado»; su código, «sin mutador»", () => {
+  const casos = {
+    "cmd/api/main.go": "Go",
+    "lib/src/factura.dart": "Dart",
+    "app/Models/Factura.php": "PHP",
+    "internal/factura_test.go": "prueba",
+    "integration_test/app_test.dart": "prueba",
+    "modules/facturas/FacturaTest.php": "prueba",
+    "tests/Feature/FacturaTest.php": "prueba",
+    "lib/modelos/factura.g.dart": "generado",
+    "lib/modelos/factura.freezed.dart": "generado",
+    "api/v1/factura.pb.go": "generado",
+    "vendor/laravel/framework/src/Foundation/Application.php": "generado",
+  };
+  for (const [rel, esperado] of Object.entries(casos)) {
+    const c = clasificar(rel);
+    assert.equal(c.herramienta ?? c.sinMutador ?? c.motivo, esperado, rel);
+  }
+});
+
+test("un .blade.php es plantilla", () => {
+  assert.deepEqual(clasificar("resources/views/facturas/index.blade.php"), { motivo: "plantilla" });
+  assert.equal(clasificar("app/View/Components/Factura.php").sinMutador, "PHP");
+});
+
+test("UC-15301: con código sin mutador el veredicto nunca es verde; un superviviente sigue en rojo", () => {
+  const plan = {
+    mutar: [{ fichero: "src/a.ts", herramienta: "stryker", lineas: [3], desactivadas: [] }],
+    sinMutador: [{ fichero: "cmd/main.go", lenguaje: "Go", lineas: [4, 5] }],
+    noSeMutan: [],
+  };
+  const base = { herramienta: "stryker", grupo: "", mutados: ["src/a.ts"] };
+  const m = (estado) => ({ fichero: "src/a.ts", herramienta: "stryker", desde: 3, hasta: 3, estado, que: "x" });
+  const todosMueren = veredicto({ plan, resultados: [{ ...base, mutantes: [m("muere")] }] });
+  assert.equal(todosMueren.estado, "sin comprobar");
+  assert.deepEqual(todosMueren.sinMutador.map((s) => [s.fichero, s.lenguaje]), [["cmd/main.go", "Go"]]);
+  assert.equal(veredicto({ plan, resultados: [{ ...base, mutantes: [m("sobrevive")] }] }).estado, "rojo");
+  assert.equal(veredicto({ plan: { ...plan, sinMutador: [] }, resultados: [{ ...base, mutantes: [m("muere")] }] }).estado, "verde");
+});
+
 // ── El bloque sobre un repositorio de verdad ──────────────────────────────────────────────────────────
 
 function git(dir, ...args) {
@@ -208,14 +254,34 @@ function anadirComprobacion(dir, proyectos) {
 
 function bloque(dir, env = {}) {
   const t0 = Date.now();
+  const ciDir = env.CI_DIR ?? mkdtempSync(join(tmpdir(), "specbox-mutar-ci-"));
   const r = spawnSync("bash", [BLOQUE, "--base", "main"], {
     cwd: dir,
     encoding: "utf8",
     // Textos en español (pickLang lee LC_ALL, LC_MESSAGES y LANG): los AC citan «nada que mutar».
     env: {
       ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_CLI: CLI, SPECBOX_MUTMUT_PYTHON: PY,
-      SPECBOX_MUTAR_CONCURRENCIA: "2", CI_DIR: mkdtempSync(join(tmpdir(), "specbox-mutar-ci-")), ...env,
+      SPECBOX_MUTAR_CONCURRENCIA: "2", CI_DIR: ciDir, ...env,
     },
+  });
+  const ruta = join(dir, ".quality", "mutacion", "informe.json");
+  const resumen = join(ciDir, "mutacion.resumen");
+  return {
+    code: r.status,
+    salida: `${r.stdout}${r.stderr}`,
+    ms: Date.now() - t0,
+    informe: existsSync(ruta) ? JSON.parse(readFileSync(ruta, "utf8")) : null,
+    resumen: existsSync(resumen) ? readFileSync(resumen, "utf8").trim() : null,
+  };
+}
+
+/** `specbox mutar` sobre un repositorio, con los textos en español. */
+function mutar(dir, args = [], env = {}) {
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main", ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", ...env },
   });
   const ruta = join(dir, ".quality", "mutacion", "informe.json");
   return {
@@ -224,6 +290,34 @@ function bloque(dir, env = {}) {
     ms: Date.now() - t0,
     informe: existsSync(ruta) ? JSON.parse(readFileSync(ruta, "utf8")) : null,
   };
+}
+
+/** Un repositorio con `base` en main y una rama que escribe (o borra, con null) los ficheros de `rama`. */
+function repoCon(base, rama, { sinCommit = [] } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "specbox-mutar-lenguajes-"));
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "config", "user.email", "pruebas@specbox.invalid");
+  git(dir, "config", "user.name", "Pruebas");
+  const escribir = (ficheros) => {
+    for (const [ruta, contenido] of Object.entries(ficheros)) {
+      if (contenido === null) {
+        rmSync(join(dir, ruta), { force: true });
+        continue;
+      }
+      mkdirSync(dirname(join(dir, ruta)), { recursive: true });
+      writeFileSync(join(dir, ruta), contenido);
+    }
+  };
+  escribir({ "README.md": "# Proyecto de prueba\n", ...base });
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  git(dir, "checkout", "-q", "-b", "feature/UC-99903-lenguajes");
+  const despues = Object.fromEntries(Object.entries(rama).filter(([ruta]) => !sinCommit.includes(ruta)));
+  escribir(despues);
+  git(dir, "add", "-A");
+  if (git(dir, "status", "--porcelain")) git(dir, "commit", "-q", "-m", "feat(UC-99903): cambios");
+  escribir(Object.fromEntries(Object.entries(rama).filter(([ruta]) => sinCommit.includes(ruta))));
+  return dir;
 }
 
 const PRUEBA_TS_ARREGLADA = `import assert from 'node:assert/strict';
@@ -366,4 +460,142 @@ test("sin la herramienta el bloque queda en aviso (sin comprobar), nunca en verd
   assert.equal(r.code, 3, r.salida);
   assert.match(r.salida, /Falta Stryker/);
   assert.equal(r.informe.estado, "sin comprobar");
+});
+
+// ── UC-15301: código de un lenguaje sin mutador ─────────────────────────────────────────────────────
+
+const SUMA_GO = "package suma\n\nfunc Suma(a, b int) int {\n\treturn a + b\n}\n";
+const SUMA_GO_CON_COMPROBACION = "package suma\n\nfunc Suma(a, b int) int {\n\tif a < 0 {\n\t\tpanic(\"negativo\")\n\t}\n\treturn a + b\n}\n";
+const SUMA_DART = "int suma(int a, int b) {\n  if (a < 0) throw ArgumentError('negativo');\n  return a + b;\n}\n";
+const FACTURA_PHP = "<?php\n\nnamespace App\\Models;\n\nclass Factura\n{\n    public function total(int $base): int\n    {\n        return $base;\n    }\n}\n";
+const FACTURA_PHP_CON_IVA = FACTURA_PHP.replace("return $base;", "if ($base < 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return (int) round($base * 1.21);");
+
+test("UC-15301 AC-01: una rama que solo cambia Go y Dart sale con 2, «sin comprobar», con cada fichero, su lenguaje y «sin mutador»", () => {
+  const dir = repoCon(
+    { "cmd/suma/main.go": SUMA_GO },
+    { "cmd/suma/main.go": SUMA_GO_CON_COMPROBACION, "lib/suma.dart": SUMA_DART },
+    { sinCommit: ["lib/suma.dart"] },
+  );
+  const r = mutar(dir);
+  assert.equal(r.code, 2, r.salida);
+  assert.doesNotMatch(r.salida, /nada que mutar/);
+  assert.match(r.salida, /cmd\/suma\/main\.go \(Go: sin mutador/);
+  assert.match(r.salida, /lib\/suma\.dart \(Dart: sin mutador/);
+  assert.match(r.salida, /Sin comprobar: sin mutador para Go, Dart/);
+  assert.equal(r.informe.estado, "sin comprobar");
+  assert.deepEqual(
+    r.informe.sinMutador.map((s) => [s.fichero, s.lenguaje, s.motivo]).sort(),
+    [["cmd/suma/main.go", "Go", "sin mutador"], ["lib/suma.dart", "Dart", "sin mutador"]],
+  );
+  assert.deepEqual(r.informe.sinMutador.find((s) => s.lenguaje === "Go").lineas, [[4, 6]]);
+});
+
+test("UC-15301 AC-02: con PHP cambiado, `specbox mutar --list` enseña cada fichero PHP con lo que falta y sale con 2", () => {
+  const dir = repoCon(
+    { "app/Models/Factura.php": FACTURA_PHP },
+    {
+      "app/Models/Factura.php": FACTURA_PHP_CON_IVA,
+      "app/Http/Controllers/FacturaController.php": "<?php\n\nnamespace App\\Http\\Controllers;\n\nclass FacturaController\n{\n}\n",
+    },
+  );
+  const r = mutar(dir, ["--list"]);
+  assert.equal(r.code, 2, r.salida);
+  assert.match(r.salida, /app\/Models\/Factura\.php \(PHP: sin mutador/);
+  assert.match(r.salida, /app\/Http\/Controllers\/FacturaController\.php \(PHP: sin mutador/);
+  assert.doesNotMatch(r.salida, /nada que mutar/);
+});
+
+test("UC-15301 AC-03: una rama que solo añade pruebas y generados de Go, Dart y PHP no avisa", () => {
+  const dir = repoCon(
+    {},
+    {
+      "internal/suma_test.go": "package suma\n",
+      "integration_test/app_test.dart": "void main() {}\n",
+      "modules/facturas/FacturaTest.php": "<?php\n",
+      "lib/modelos/factura.g.dart": "// GENERATED CODE\n",
+      "lib/modelos/factura.freezed.dart": "// GENERATED CODE\n",
+      "api/v1/factura.pb.go": "package v1\n",
+    },
+  );
+  const r = mutar(dir);
+  assert.equal(r.code, 0, r.salida);
+  assert.match(r.salida, /nada que mutar/);
+  assert.deepEqual(r.informe.noSeMutan.map((x) => x.motivo).sort(), ["generado", "generado", "generado", "prueba", "prueba", "prueba"]);
+  assert.deepEqual(r.informe.sinMutador ?? [], []);
+});
+
+test("los generados reales de Dart, Go y PHP no avisan", () => {
+  const dir = repoCon(
+    {},
+    {
+      "lib/servicios/api.mocks.dart": "// Mocks generated by Mockito\n",
+      "lib/rutas/app_router.gr.dart": "// GENERATED CODE\n",
+      "lib/api/factura.pb.dart": "// Generated code\n",
+      ".dart_tool/flutter_build/dart_plugin_registrant.dart": "// generado\n",
+      "pkg/apis/v1/zz_generated.deepcopy.go": "package v1\n",
+      "_ide_helper.php": "<?php\n",
+      "_ide_helper_models.php": "<?php\n",
+    },
+  );
+  const r = mutar(dir);
+  assert.equal(r.code, 0, r.salida);
+  assert.match(r.salida, /nada que mutar/);
+  assert.deepEqual([...new Set(r.informe.noSeMutan.map((x) => x.motivo))], ["generado"]);
+  assert.equal(r.informe.noSeMutan.length, 7);
+});
+
+test("UC-15301 AC-05: plantillas, estilos, shell y SQL siguen en «nada que mutar», salida 0, en menos de 5 s", () => {
+  const dir = repoCon(
+    {},
+    {
+      "resources/views/facturas/index.blade.php": "<h1>{{ $factura->numero }}</h1>\n",
+      "templates/correo.html.twig": "<p>{{ total }}</p>\n",
+      "public/index.html": "<!doctype html>\n",
+      "resources/css/app.css": "body { margin: 0; }\n",
+      "estilos/tema.scss": "$color: #000;\n",
+      "scripts/despliegue.sh": "#!/usr/bin/env bash\necho hola\n",
+      "database/esquema.sql": "create table factura (id int);\n",
+    },
+  );
+  const r = bloque(dir, { SPECBOX_MUTMUT_PYTHON: "/no/existe/python" });
+  assert.equal(r.code, 0, r.salida);
+  assert.match(r.salida, /nada que mutar/);
+  assert.ok(r.ms < 5000, `${r.ms} ms`);
+  assert.equal(r.informe.estado, "nada");
+  assert.equal(r.informe.noSeMutan.find((x) => x.fichero.endsWith(".blade.php")).motivo, "plantilla");
+});
+
+test("un .go que solo borra líneas no avisa", () => {
+  const dir = repoCon({ "suma/suma.go": SUMA_GO_CON_COMPROBACION }, { "suma/suma.go": SUMA_GO });
+  const r = mutar(dir);
+  assert.equal(r.code, 0, r.salida);
+  assert.match(r.salida, /nada que mutar/);
+  assert.deepEqual(r.informe.noSeMutan, [{ fichero: "suma/suma.go", motivo: "solo borra líneas" }]);
+});
+
+test("UC-15301 AC-04: con una rama de Go o Dart el bloque queda en aviso (3) y su resumen nombra el lenguaje", () => {
+  const dir = repoCon({ "cmd/suma/main.go": SUMA_GO }, { "cmd/suma/main.go": SUMA_GO_CON_COMPROBACION, "lib/suma.dart": SUMA_DART });
+  const r = bloque(dir);
+  assert.equal(r.code, 3, r.salida);
+  assert.match(r.resumen, /^aviso: sin comprobar: sin mutador para Go, Dart/);
+  assert.equal(r.informe.estado, "sin comprobar");
+});
+
+test("TS en verde con un .go queda sin comprobar", conStryker, () => {
+  const dir = repositorio({ ".": "ts" });
+  anadirComprobacion(dir, { ".": "ts" });
+  writeFileSync(join(dir, "test", "suma.test.ts"), PRUEBA_TS_ARREGLADA);
+  mkdirSync(join(dir, "herramientas"), { recursive: true });
+  writeFileSync(join(dir, "herramientas", "suma.go"), SUMA_GO);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "feat(UC-99903): TS probado y una herramienta en Go");
+
+  const r = bloque(dir);
+  assert.equal(r.code, 3, r.salida);
+  assert.equal(r.informe.estado, "sin comprobar");
+  const [suma] = r.informe.ficheros;
+  assert.equal(suma.fichero, "suma.ts");
+  assert.ok(suma.mutantes > 0 && suma.mueren === suma.mutantes, JSON.stringify(r.informe.ficheros));
+  assert.deepEqual(r.informe.sinMutador.map((s) => [s.fichero, s.lenguaje]), [["herramientas/suma.go", "Go"]]);
+  assert.match(r.resumen, /sin mutador para Go/);
 });

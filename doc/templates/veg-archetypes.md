@@ -2,6 +2,9 @@
 
 > Estas reglas son DEFAULTS que el orquestador aplica automaticamente.
 > El JTBD emocional del target puede sobreescribirlas.
+> Ninguna animacion de un arquetipo pasa de 300 ms ni usa `ease-in`: es la regla R-29 de «Lo que se
+> rehúsa» (`.claude/skills/design-review/reference/defaults.md`), y lo comprueba
+> `tests/test_veg_archetypes_motion.py`.
 
 ---
 
@@ -67,7 +70,7 @@ motion_strategy:
   level: moderate
   personality: friendly
   catalog:
-    page_enter: { animation: slide-up, duration: 400, easing: spring }
+    page_enter: { animation: slide-up, duration: 300, easing: spring }
     scroll_reveal: { animation: stagger, duration: 200, stagger_delay: 50 }
     hover_buttons: { animation: scale-1.02, duration: 150 }
     loading: { style: shimmer }
@@ -101,11 +104,11 @@ motion_strategy:
   level: expressive
   personality: elegant
   catalog:
-    page_enter: { animation: scale-in, duration: 500, easing: ease-out }
+    page_enter: { animation: scale-in, duration: 300, easing: ease-out }
     scroll_reveal: { animation: parallax, duration: 300, stagger_delay: 80 }
     hover_buttons: { animation: glow, duration: 200 }
     loading: { style: shimmer }
-    transitions: { pages: morph, duration: 400 }
+    transitions: { pages: morph, duration: 300 }
     feedback: { success: subtle-pulse, error: shake }
 
 design_strategy:
@@ -169,11 +172,11 @@ motion_strategy:
   level: expressive
   personality: playful
   catalog:
-    page_enter: { animation: scale-in, duration: 400, easing: bounce }
+    page_enter: { animation: scale-in, duration: 300, easing: bounce }
     scroll_reveal: { animation: stagger, duration: 250, stagger_delay: 40 }
     hover_buttons: { animation: scale-1.02, duration: 100 }
     loading: { style: dots }
-    transitions: { pages: slide, duration: 350 }
+    transitions: { pages: slide, duration: 300 }
     feedback: { success: confetti, error: shake }
 
 design_strategy:

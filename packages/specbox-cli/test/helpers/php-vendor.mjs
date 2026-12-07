@@ -15,6 +15,24 @@ const lista = (cache) =>
   existsSync(join(cache, "vendor", "bin", "phpunit")) && existsSync(join(cache, "vendor", "bin", "infection"));
 
 /**
+ * Publica la carpeta `obra` como `cache` sin borrar nunca una caché lista: node --test lanza a la vez
+ * las dos pruebas que la usan, y la que acaba segunda no puede quitarle la caché a la que ya la copia.
+ */
+function publicar(obra, cache) {
+  try {
+    renameSync(obra, cache);
+    return;
+  } catch (error) {
+    if (error.code !== "ENOTEMPTY" && error.code !== "EEXIST") throw error;
+  }
+  // Otra batería la publicó antes: se usa la suya, sin tocarla.
+  if (lista(cache)) return;
+  // Una caché a medias que no es de ninguna batería en marcha (el renombrado es atómico): se sustituye.
+  rmSync(cache, { recursive: true, force: true });
+  renameSync(obra, cache);
+}
+
+/**
  * Devuelve `<cache>/vendor`, instalándolo con `instalar(obra)` si la caché no está lista.
  * Se instala en `<cache>.<pid>` y después se publica la carpeta entera en `cache`.
  */
@@ -24,8 +42,8 @@ export function vendorEnCache(cache, instalar) {
   rmSync(obra, { recursive: true, force: true });
   mkdirSync(obra, { recursive: true });
   instalar(obra);
-  rmSync(cache, { recursive: true, force: true });
-  renameSync(obra, cache);
+  publicar(obra, cache);
+  rmSync(obra, { recursive: true, force: true });
   return join(cache, "vendor");
 }
 

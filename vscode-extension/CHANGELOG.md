@@ -8,6 +8,13 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.56.3] — "Herencia"
+
+- The bundled hooks read the autopilot level of the orchestrator in a satellite that declares none: in a
+  satellite of an orchestrator in «agresivo», merge-guard no longer asks for a person's acceptance in the
+  panel, and design-system-gate blocks as it does in autopilot. A satellite with its own level keeps it, and
+  a single-repo project is unchanged.
+
 ## [6.56.2] — "Compás"
 
 - The engine the extension keeps up to date aligns the VEG's motion with «Lo que se rehúsa»: no archetype

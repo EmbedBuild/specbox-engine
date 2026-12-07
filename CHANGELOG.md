@@ -4,6 +4,47 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.56.3] - 2026-12-07 — "Herencia"
+
+El nivel de autopilot es del proyecto del tablero, que en un ecosistema multirepo es el orquestador. Los hooks
+lo leían solo del repositorio donde corrían, así que desde un satélite sin nivel propio trabajaban en «low»:
+al fusionar en el engine con el manager en «agresivo», merge-guard pedía la aceptación de una persona en el
+panel (UC-12912, #461). Esta versión trae también la CLI de vuelta a npm: la 6.56.2 no llegó porque dos
+pruebas de PHP se borraban la caché de `vendor/` en el runner limpio (UC-12911, #460).
+
+### Changed
+
+- **Un satélite sin nivel de autopilot propio trabaja con el de su orquestador**: `getAutopilotSettings(root)`
+  (`.claude/hooks/lib/config.mjs`) da el bloque `specbox.autopilot` con el que trabaja un repositorio. Lo usan
+  merge-guard (la aceptación de una persona fuera de «agresivo»), design-system-gate (bloquea en autopilot) y
+  `loadAutopilotConfig` (las decisiones de las skills).
+- **Las pruebas de PHP de la CLI comparten la caché de `vendor/` sin pisarse**: `test/helpers/php-vendor.mjs`
+  instala en una carpeta de obra por proceso y la publica con un renombrado atómico; si otra batería ya la
+  publicó, usa la suya y no la toca.
+
+### Decisions
+
+- Un satélite que declara su propio nivel conserva el suyo, y un proyecto de un solo repositorio sigue con el
+  de su configuración. Hereda el bloque entero (nivel, presupuesto y excepciones), no solo
+  el nivel.
+- `specpox_site` y `projects-embed` no se declaran satélites en su configuración local: para heredar el nivel
+  tienen que declarar `multirepo`.
+
+### Compatibility
+
+- Sin cambios para un proyecto de un solo repositorio ni para un satélite con nivel propio. Los hooks nuevos
+  llegan a cada proyecto con `specbox hooks update` (o la extensión); hasta entonces, el hook que corre es la
+  copia anterior.
+
+### Tests
+
+- 10 pruebas nuevas, todas verdes:
+  - `tests/hooks/satelite-autopilot.test.mjs` (6): merge-guard con un MCP native falso, design-system-gate y
+    `loadAutopilotConfig` desde un satélite, con sus controles. Fallaban 3 antes del arreglo.
+  - `packages/specbox-cli/test/php-vendor-cache.test.mjs` (4): la caché que otra batería publicó no se borra.
+    Fallaba 1 antes del arreglo; la batería de la CLI pasa con un `TMPDIR` vacío.
+- CI local del engine en verde (11 bloques).
+
 ## [6.56.2] - 2026-12-07 — "Compás"
 
 El VEG es lo que `/visual-setup` y `/plan` aplican por defecto a una pantalla, y tres de sus seis arquetipos

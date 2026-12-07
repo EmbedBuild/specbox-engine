@@ -617,6 +617,46 @@ test("TS en verde con un .go queda sin comprobar", conStryker, () => {
   assert.match(r.resumen, /sin mutador para Go/);
 });
 
+// ── UC-15304: el bloque no se fía de una CLI que no conoce el contrato de mutación ───────────────────
+// Con la CLI 6.55, que no sabe de PHP ni del «sin comprobar» de los lenguajes sin mutador, la plantilla
+// de Laravel daba «nada que mutar» en verde con PHP cambiado (visto el 2026-12-07 sobre un Laravel 12).
+// El bloque pregunta antes `specbox _capacidades`; la 6.55 responde unknown_command y sale con 1.
+
+function cliFalsa(capacidades) {
+  const dir = mkdtempSync(join(tmpdir(), "specbox cli antigua ñ-"));
+  const ruta = join(dir, "specbox");
+  writeFileSync(ruta, [
+    "#!/bin/sh",
+    "case \"$1\" in",
+    `  _capacidades) ${capacidades} ;;`,
+    "  _*) echo '{\"ok\":false,\"reason\":\"unknown_command\"}'; exit 1 ;;",
+    "  *) echo 'Mutation: nothing to mutate (the branch changes 1 file, none of them code).'; exit 0 ;;",
+    "esac",
+    "",
+  ].join("\n"));
+  chmodSync(ruta, 0o755);
+  return ruta;
+}
+
+test("UC-15304: una CLI que no conoce _capacidades (la 6.55) deja el bloque en aviso, nunca en verde", () => {
+  const dir = repoCon({ "app/Models/Factura.php": FACTURA_PHP }, { "app/Models/Factura.php": FACTURA_PHP_CON_IVA });
+  const antigua = cliFalsa("echo '{\"ok\":false,\"reason\":\"unknown_command\"}'; exit 1");
+  const r = bloque(dir, { SPECBOX_CLI: antigua });
+  assert.equal(r.code, 3, r.salida);
+  assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.56\.0 o posterior/);
+  assert.match(r.salida, /npm i -g specbox/);
+  assert.doesNotMatch(r.salida, /nothing to mutate/); // no se le pide la mutación
+});
+
+test("UC-15304: una respuesta de _capacidades rota o con un contrato anterior también deja el bloque en aviso", () => {
+  const dir = repoCon({ "app/Models/Factura.php": FACTURA_PHP }, { "app/Models/Factura.php": FACTURA_PHP_CON_IVA });
+  for (const respuesta of ["echo 'no es json'", "echo '{\"ok\":true,\"mutar\":1}'", "echo '{\"ok\":true}'", "exit 0"]) {
+    const r = bloque(dir, { SPECBOX_CLI: cliFalsa(respuesta) });
+    assert.equal(r.code, 3, `${respuesta}: ${r.salida}`);
+    assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.56\.0 o posterior/, respuesta);
+  }
+});
+
 // ── UC-15302: Infection ─────────────────────────────────────────────────────────────────────────────
 
 // PHP falso: apunta su orden (argumentos, carpeta y LARAVEL_PARALLEL_TESTING), deja en --logger-json el

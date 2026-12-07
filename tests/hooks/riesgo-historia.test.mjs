@@ -458,8 +458,52 @@ test('UC-15303 AC-03: leer, un map.delete de TypeScript y los sembradores y fact
   ]);
 });
 
-test('UC-15303 AC-04: la regla sube a la versión 2026-12-07.1 y el veredicto la lleva', () => {
-  assert.equal(PATRONES.version, '2026-12-07.1');
+test('UC-15303 AC-04: la regla sube de versión (2026-12-07.2 tras la revisión por riesgo) y el veredicto la lleva', () => {
+  assert.equal(PATRONES.version, '2026-12-07.2');
   const r = evaluarCambios([{ path: 'app/Models/Factura.php', added: ['        $this->delete();'] }]);
-  assert.equal(r.rule_version, '2026-12-07.1');
+  assert.equal(r.rule_version, '2026-12-07.2');
+});
+
+// ── Hallazgos de la revisión por riesgo de US-153 ───────────────────────────────────────────────────
+
+test('Hallazgo 1 de la revisión por riesgo de US-153: solo los sembradores y las factorías de database/ no cuentan', () => {
+  const r = evaluarCambios([
+    { path: 'src/factories/adminClient.ts', added: ['const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)'] },
+    { path: 'src/billing/factories/cobro.ts', added: ['const s = new Stripe(key)'] },
+    { path: 'app/Seeders/Purga.php', added: ['        $factura->forceDelete();'] },
+  ]);
+  assert.equal(r.verdict, 'riesgo');
+  assert.deepEqual(r.excluded, []);
+  assert.deepEqual(reglas(r).sort(), [
+    'app/Seeders/Purga.php borrado',
+    'src/billing/factories/cobro.ts pagos',
+    'src/factories/adminClient.ts clave_de_servicio',
+  ]);
+  // Los de Laravel siguen fuera.
+  const laravel = evaluarCambios([
+    { path: 'database/seeders/FacturaSeeder.php', added: ["        DB::table('facturas')->truncate();"] },
+    { path: 'database/factories/FacturaFactory.php', added: ['            $factura->delete();'] },
+  ]);
+  assert.equal(laravel.verdict, 'sin_riesgo');
+});
+
+test('Hallazgo 2 de la revisión por riesgo de US-153: los borrados estáticos y sus variantes son «borrado de datos»', () => {
+  for (const linea of ['User::truncate();', 'Storage::delete($ruta);', 'DB::delete($sql, [$id]);', 'User::forceDestroy($ids);', '$modelo->deleteOrFail();', "Storage::disk('s3')->deleteDirectory($carpeta);"]) {
+    const r = evaluarCambios([{ path: 'app/Console/Commands/Purgar.php', added: [`        ${linea}`] }]);
+    assert.deepEqual(reglas(r), ['app/Console/Commands/Purgar.php borrado'], linea);
+  }
+  const ts = evaluarCambios([{ path: 'src/cache.ts', added: ['  cache.delete(clave);', '  map.delete(clave);'] }]);
+  assert.equal(ts.verdict, 'sin_riesgo');
+});
+
+test('Hallazgo 3 de la revisión por riesgo de US-153: los permisos de una plantilla Blade cuentan', () => {
+  const quitarRol = evaluarCambios([{ path: 'resources/views/empleados/show.blade.php', added: [], removed: ["@if (auth()->user()->hasRole('admin'))"] }]);
+  assert.deepEqual(reglas(quitarRol), ['resources/views/empleados/show.blade.php permisos']);
+  for (const linea of ["@can('ver-salarios')", "@cannot('ver-salarios')", "@canany(['ver', 'editar'], $empleado)", "@can ('ver-salarios')"]) {
+    const r = evaluarCambios([{ path: 'resources/views/empleados/show.blade.php', added: [], removed: [linea] }]);
+    assert.deepEqual(reglas(r), ['resources/views/empleados/show.blade.php permisos'], linea);
+  }
+  // Un formulario de borrado sigue sin ser riesgo: borra el controlador, no la vista.
+  const formulario = evaluarCambios([{ path: 'resources/views/facturas/borrar.blade.php', added: ["<form method=\"POST\" action=\"{{ route('facturas.destroy', $factura) }}\">@method('DELETE')"] }]);
+  assert.equal(formulario.verdict, 'sin_riesgo');
 });

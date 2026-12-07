@@ -76,6 +76,12 @@ CASES = [
     {"path": "database/factories/FacturaFactory.php", "added": ["            $factura->delete();"]},
     {"path": "modules/Facturas/FacturaTest.php", "added": ["        $factura->forceDelete();"]},
     {"path": "database/migrations/2026_12_07_000000_create_facturas_table.php", "added": ["        Schema::dropIfExists('facturas');"]},
+    # Hallazgos 1 a 3 de la revisión única de US-153: factorías fuera de database/, borrados estáticos, Blade.
+    {"path": "src/factories/adminClient.ts", "added": ["const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY)"]},
+    {"path": "app/Console/Commands/Purgar.php", "added": ["        User::truncate();", "        Storage::delete($ruta);"]},
+    {"path": "app/Services/Sql.php", "added": ["        DB::delete($sql, [$id]);"]},
+    {"path": "resources/views/empleados/show.blade.php", "added": [], "removed": ["@can('ver-salarios')"]},
+    {"path": "resources/views/facturas/borrar.blade.php", "added": ["<form method=\"POST\">@method('DELETE')"]},
 ]
 
 
@@ -105,17 +111,20 @@ def test_the_server_rule_decides_the_same_as_the_hook():
     rules = sorted(f"{t['path']} {t['rule']}" for t in server["triggers"])
     assert rules == [
         "api/routes.py borrado",
+        "app/Console/Commands/Purgar.php borrado",
         "app/Http/Controllers/FacturaController.php permisos",
         "app/Jobs/LimpiarAdjuntos.php borrado",
         "app/Models/Factura.php borrado",
         "app/Policies/FacturaPolicy.php permisos",
         "app/Providers/AuthServiceProvider.php permisos",
         "app/Services/Limpieza.php borrado",
+        "app/Services/Sql.php borrado",
         "apps/test/migrations/0001.sql borrado",
         "apps/test/migrations/0001.sql migracion",
         "database/migrations/2026_12_07_000000_create_facturas_table.php borrado",
         "database/migrations/2026_12_07_000000_create_facturas_table.php migracion",
         "openapi.yaml contrato_de_api",
+        "resources/views/empleados/show.blade.php permisos",
         "routes/api.php borrado",
         "server/auth.py permisos",
         "server/backends/native_backend.py permisos",
@@ -123,6 +132,7 @@ def test_the_server_rule_decides_the_same_as_the_hook():
         "server/db/setup.py politica_de_acceso",
         "server/purge.py borrado",
         "server/rbac/rules.py permisos",
+        "src/factories/adminClient.ts clave_de_servicio",
         "src/lib/pay.ts pagos",
         "web/src/checkout/Pay.tsx pagos",
         "web/src/lib/admin.tsx clave_de_servicio",
@@ -132,9 +142,9 @@ def test_the_server_rule_decides_the_same_as_the_hook():
         "database/factories/FacturaFactory.php", "database/seeders/FacturaSeeder.php", "doc/acceso.md",
         "modules/Facturas/FacturaTest.php", "tests/test_borrado.py",
     ]
-    # UC-15303 AC-04: la regla sube de versión y el veredicto la lleva.
-    assert VERSION == "2026-12-07.1"
-    assert server["rule_version"] == hook["rule_version"] == "2026-12-07.1"
+    # UC-15303 AC-04: la regla sube de versión y el veredicto la lleva (2026-12-07.2 tras la revisión por riesgo).
+    assert VERSION == "2026-12-07.2"
+    assert server["rule_version"] == hook["rule_version"] == "2026-12-07.2"
 
 
 def test_screens_only_are_no_risk_and_path_triggers_only_see_paths():

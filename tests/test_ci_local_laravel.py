@@ -13,6 +13,7 @@ manual y su recibo está en el tablero; estas no necesitan Docker.
 """
 from __future__ import annotations
 
+import fnmatch
 import re
 import shutil
 import subprocess
@@ -110,6 +111,28 @@ def test_el_contenedor_corre_con_el_usuario_de_la_maquina():
     assert "HOME=/tmp" in ci and "COMPOSER_HOME=/tmp/composer" in ci  # el usuario de la máquina no tiene carpeta
     produccion = (PLANTILLA / "Dockerfile.produccion").read_text(encoding="utf-8")
     assert re.search(r"^USER laravel$", produccion, re.MULTILINE)
+
+
+def test_hallazgo_4_la_imagen_de_produccion_no_lleva_credenciales_ni_la_base_local():
+    """Hallazgo 4 de la revisión por riesgo de US-153: `COPY . .` no mete en la imagen auth.json (credenciales de
+    Composer), la base SQLite que crea `composer create-project` ni .npmrc; y si el constructor no lee
+    Dockerfile.produccion.dockerignore (DOCKER_BUILDKIT=0), la etapa de dependencias los borra antes de que pasen a
+    la imagen final."""
+    ignora = [
+        ln.strip() for ln in (PLANTILLA / "Dockerfile.produccion.dockerignore").read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#")
+    ]
+    for ruta in (".env", ".env.produccion", "auth.json", ".npmrc", "database/database.sqlite",
+                 "database/database.sqlite-journal"):
+        assert any(fnmatch.fnmatchcase(ruta, patron) for patron in ignora), ruta
+
+    produccion = (PLANTILLA / "Dockerfile.produccion").read_text(encoding="utf-8")
+    dependencias = produccion.split("AS dependencias", 1)[1].split("AS produccion", 1)[0]
+    tras_copiar = dependencias.split("COPY . .", 1)[1]
+    borrado = re.search(r"\brm -f ([^\n\\&]+)", tras_copiar)
+    assert borrado, "la etapa de dependencias borra los secretos tras COPY . ."
+    for ruta in (".env", ".env.*", "auth.json", ".npmrc", "database/*.sqlite*"):
+        assert ruta in borrado.group(1).split(), ruta
 
 
 def test_el_readme_nombra_ficheros_que_existen():

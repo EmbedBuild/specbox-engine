@@ -70,6 +70,11 @@ bash scripts/ci-local.sh --nombres       # contenedores, redes e imágenes de es
 | `LARAVEL_PARALLEL_TESTING` | `1` por defecto en `mutacion`: un hilo por núcleo, cada uno con su base (`laravel_test_<n>`); `0`, un hilo |
 | `SPECBOX_CLI` | Ruta de la CLI de SpecBox |
 
+Durante una UC no hace falta la batería entera: `specbox phpunit afectadas --uc UC-XXXXX` (CLI 6.56.1 o posterior)
+lanza solo las pruebas que recorren lo cambiado y las del grupo de la UC, con la cobertura por prueba que deja
+`pruebas` en `coverage/infection/coverage-xml`. Necesita la misma `SPECBOX_PHP` que los hooks (abajo) y una base para
+las pruebas que la usan. Ver `architecture/laravel/testing-strategy.md` del engine.
+
 Dos copias del mismo proyecto (o dos worktrees) pasan la CI a la vez: contenedores, redes e imágenes llevan una
 huella de la ruta. Los contenedores corren con el usuario de la máquina, así que `vendor/` y `coverage/` quedan
 tuyos. En un worktree, la carpeta común de git se monta en su misma ruta para que Infection pueda comparar ramas.

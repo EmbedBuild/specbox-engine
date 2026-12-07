@@ -75,6 +75,29 @@ final class PrecioTest extends TestCase // PHPUnit\Framework\TestCase: sin arran
 junit en `coverage/infection/`, que la mutación reutiliza para no repetir la batería. `CI_COBERTURA_MIN` pone un
 mínimo de líneas (`--min`).
 
+## Pruebas afectadas durante una UC
+
+La cobertura XML de la última batería dice qué pruebas recorren cada fichero (`<covered by>`). Durante una UC,
+`specbox phpunit afectadas --uc UC-XXXXX` la usa para lanzar solo las pruebas que recorren lo cambiado desde la rama
+base, más las del grupo de la UC, y enseña la lista antes de empezar:
+
+```
+Pruebas afectadas por UC-15401: 3 de 6.
+  · tests/Feature/PedidoTest.php  Tests\Feature\PedidoTest::test_crea_un_pedido  ← recorre app/Actions/CrearPedido.php
+  · tests/Feature/PedidoTest.php  Tests\Feature\PedidoTest::test_rechaza_sin_lineas  ← grupo UC-15401
+```
+
+- **Etiquetar con la UC**: `#[Group('UC-15401')]` en la clase o en el método (o `@group UC-15401`, que PHPUnit 11 da
+  por obsoleto). Esas pruebas entran siempre, recorran o no lo cambiado.
+- **Batería entera, y dice por qué**: sin cobertura, con la cobertura a medias (el CI local la está reescribiendo) o
+  con un fichero cambiado que la cobertura no conoce. Con el `<source>` de Laravel (`app/`), eso incluye `routes/`,
+  `config/`, `database/`, las vistas Blade y `composer.lock`: tocan a muchas pruebas a la vez.
+- **Nada que lanzar**: un cambio solo de documentación, imágenes o carpetas de configuración del repositorio
+  (`.github/`, `.claude/`, `.quality/`…).
+- PHP es el de la máquina o la orden de `SPECBOX_PHP`; las rutas del contenedor se llevan a las del proyecto. La
+  orden no rehace la cobertura: la rehace la batería entera del CI local antes de la PR. `--list` solo enseña la
+  lista y `--cobertura <carpeta>` lee otra. Pest no se soporta todavía.
+
 ## Mutación con Infection
 
 `specbox mutar` muta solo las líneas de PHP que cambia la rama (`--git-diff-lines` desde el merge-base) y decide con

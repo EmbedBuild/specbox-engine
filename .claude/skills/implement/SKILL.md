@@ -1911,6 +1911,10 @@ npx jest tests/acceptance/ --json --outputFile=reports/cucumber-report.json
   empezar. Sin mapa (`.quality/e2e/mapa.json`), o con un fichero cambiado que el mapa no conoce, lanza
   la batería entera, dice por qué y guarda el mapa nuevo (cobertura JS de cada prueba en Chromium).
   `--listar` solo enseña la lista.
+- **PHP (UC-15401)**: en un proyecto con PHPUnit, `npx specbox phpunit afectadas --uc UC-XXX` hace lo
+  mismo con la cobertura por prueba de la última batería con pcov (`coverage/infection/coverage-xml`, la
+  del CI local de Laravel): las pruebas que recorren lo cambiado y las del grupo de la UC
+  (`#[Group('UC-XXX')]`). Sin cobertura, o con un fichero que no conoce, la batería entera y por qué.
 - **Antes de la PR**, la batería entera (`npx playwright test`): con `configBase()` de `paralelo.mjs`
   va en paralelo con un proceso por núcleo libre y un reintento. Cada prueba crea sus datos con el
   fixture `datos` de `datos-propios.mjs` (un prefijo único), así que dos ejecuciones seguidas sobre la

@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<testSuite xmlns="https://xml.phpunit.de/testSuite">
+ <tests>
+  <testClass name="Tests\DocblockTest" file="/app/tests/DocblockTest.php">
+   <testMethod id="Tests\DocblockTest::testDeLaUc" name="testDeLaUc"/>
+   <testMethod id="Tests\DocblockTest::testOtra" name="testOtra"/>
+  </testClass>
+  <testClass name="Tests\EtiquetadaTest" file="/app/tests/EtiquetadaTest.php">
+   <testMethod id="Tests\EtiquetadaTest::testNoRecorreNada" name="testNoRecorreNada"/>
+  </testClass>
+  <testClass name="Tests\RestaTest" file="/app/tests/RestaTest.php">
+   <testMethod id="Tests\RestaTest::testResta#cero" name="testResta"/>
+   <testMethod id="Tests\RestaTest::testResta#uno" name="testResta"/>
+  </testClass>
+  <testClass name="Tests\SumaTest" file="/app/tests/SumaTest.php">
+   <testMethod id="Tests\SumaTest::testSumaDosImportes" name="testSumaDosImportes"/>
+  </testClass>
+ </tests>
+ <groups>
+  <group name="UC-15401">
+   <test id="Tests\DocblockTest::testDeLaUc"/>
+   <test id="Tests\EtiquetadaTest::testNoRecorreNada"/>
+  </group>
+  <group name="default">
+   <test id="Tests\DocblockTest::testOtra"/>
+   <test id="Tests\RestaTest::testResta#cero"/>
+   <test id="Tests\RestaTest::testResta#uno"/>
+   <test id="Tests\SumaTest::testSumaDosImportes"/>
+  </group>
+ </groups>
+</testSuite>

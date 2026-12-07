@@ -73,8 +73,13 @@ test("parseArgs entiende la orden y las opciones", () => {
     projectName: null,
     uc: null,
     listOnly: false,
+    coverage: null,
   });
   assert.equal(parseArgs(["--version"]).command, "version");
+  // UC-15401: phpunit afectadas con su UC, la carpeta de la cobertura y --list.
+  const php = parseArgs(["phpunit", "afectadas", "--uc", "uc-15401", "--cobertura", "cov/xml", "--list"]);
+  assert.deepEqual([php.command, php.args, php.uc, php.coverage, php.listOnly], ["phpunit", ["afectadas"], "UC-15401", "cov/xml", true]);
+  assert.equal(parseArgs(["phpunit", "affected", "--coverage", "c"]).coverage, "c");
   // UC-14804: e2e afectadas con su UC y --listar.
   const afectadas = parseArgs(["e2e", "afectadas", "--uc", "uc-14804", "--listar", "--base", "main"]);
   assert.deepEqual([afectadas.command, afectadas.args, afectadas.uc, afectadas.listOnly, afectadas.base], ["e2e", ["afectadas"], "UC-14804", true, "main"]);

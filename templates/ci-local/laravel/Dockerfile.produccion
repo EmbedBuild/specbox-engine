@@ -24,7 +24,10 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
 COPY . .
-RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views \
+# Por si el constructor no lee Dockerfile.produccion.dockerignore (DOCKER_BUILDKIT=0): ni secretos, ni credenciales
+# de Composer o de npm, ni la base SQLite local pasan a la imagen final.
+RUN rm -f .env .env.* auth.json .npmrc database/*.sqlite* \
+ && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views \
              storage/logs bootstrap/cache \
  && composer dump-autoload --no-dev --optimize --no-interaction
 

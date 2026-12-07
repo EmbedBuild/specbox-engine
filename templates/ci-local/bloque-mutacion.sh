@@ -40,8 +40,11 @@
 # Fuera del estándar, desde la raíz del repositorio: bash bloque-mutacion.sh [--base <rama>] [opciones de
 # `specbox mutar`]. Sale con 0 (verde o nada que mutar), 1 (rojo) o 3 (aviso: sin comprobar; nunca verde).
 #
-# Necesita la CLI de SpecBox: SPECBOX_CLI=<ruta>, la del proyecto (node_modules/.bin/specbox) o `specbox`
-# en el PATH. Las herramientas se resuelven desde el proyecto: @stryker-mutator/core (y su runner, p. ej.
+# Necesita la CLI de SpecBox 6.56.0 o posterior: SPECBOX_CLI=<ruta>, la del proyecto
+# (node_modules/.bin/specbox) o `specbox` en el PATH. Antes de mutar le pregunta su contrato
+# (`specbox _capacidades`, UC-15304): una CLI que no lo tiene (la 6.55 daba «nada que mutar» en verde con PHP
+# cambiado), con un contrato anterior o con una respuesta que no se entiende deja el bloque en aviso, nunca en
+# verde. Las herramientas se resuelven desde el proyecto: @stryker-mutator/core (y su runner, p. ej.
 # @stryker-mutator/vitest-runner) en sus devDependencies, mutmut ≥ 3.10 en su Python (o
 # SPECBOX_MUTMUT_PYTHON) e infection/infection en su composer.json (require-dev). CI_MUTAR_BASE cambia la
 # rama base; SPECBOX_MUTAR_CONCURRENCIA, los procesos.
@@ -69,6 +72,18 @@ mutacion() {
   if ! _specbox_cli; then
     echo "Sin comprobar: falta la CLI de SpecBox (npm i -g specbox, o SPECBOX_CLI=<ruta>)."
     echo "aviso: sin comprobar: falta la CLI de SpecBox" >"$resumen"
+    return 3
+  fi
+  # El contrato de la CLI (2: un lenguaje sin mutador queda «sin comprobar» y el PHP se muta con Infection).
+  # Una CLI sin la orden responde unknown_command; cualquier cosa que no sea un 2 o más, aviso.
+  local contrato
+  # `|| true`: con set -e y pipefail, la salida 1 de una CLI antigua no puede tumbar el bloque (sería rojo, no aviso).
+  contrato="$({ "${SPECBOX_CLI_ORDEN[@]}" _capacidades </dev/null 2>/dev/null || true; } \
+    | sed -n 's/.*"mutar":\([0-9][0-9]*\).*/\1/p' | head -n 1)"
+  if [ -z "$contrato" ] || [ "$contrato" -lt 2 ]; then
+    echo "Sin comprobar: la CLI de SpecBox (${SPECBOX_CLI_ORDEN[*]}) no es la 6.56.0 o posterior: no garantiza el"
+    echo "«sin comprobar» de los lenguajes sin mutador ni muta PHP. Actualízala (npm i -g specbox) o da SPECBOX_CLI=<ruta>."
+    echo "aviso: sin comprobar: la CLI de SpecBox no es la 6.56.0 o posterior" >"$resumen"
     return 3
   fi
   # ${base[@]+…}: con `set -u`, el bash 3.2 de macOS da por no definida una lista vacía.

@@ -19,7 +19,8 @@ usa, solo a mano (`workflow_dispatch`) y lanzando este mismo script.
 
 - Docker, git, gitleaks (`brew install gitleaks`) y Node 22 o superior.
 - La CLI de SpecBox 6.56.0 o posterior para `mutacion`: `npm i -g specbox`, en el proyecto
-  (`node_modules/.bin/specbox`) o la ruta en `SPECBOX_CLI`. Sin ella, `mutacion` queda en aviso, nunca en verde.
+  (`node_modules/.bin/specbox`) o la ruta en `SPECBOX_CLI`. Sin ella, o con una anterior (la 6.55 no muta PHP y
+  daría «nada que mutar»), `mutacion` queda en aviso, nunca en verde: el bloque le pregunta antes su contrato.
 
 ## Instalación
 

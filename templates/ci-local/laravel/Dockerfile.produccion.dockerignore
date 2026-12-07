@@ -1,8 +1,12 @@
 # Lo que no entra en la imagen de producción (plantilla de SpecBox). Docker lo lee junto a Dockerfile.produccion.
 # Ni secretos ni dependencias de la máquina: vendor/ se instala dentro, sin las de desarrollo.
+# Solo lo lee BuildKit; por si el constructor no lo lee, Dockerfile.produccion borra también los secretos.
 .git
 .env
 .env.*
+auth.json
+.npmrc
+database/*.sqlite*
 vendor
 node_modules
 coverage

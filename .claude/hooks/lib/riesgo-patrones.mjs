@@ -20,20 +20,25 @@
  * Laravel (UC-15303, versión 2026-12-07.1): los borrados de Eloquent, del constructor de consultas y
  * de Storage (->delete(…), ->forceDelete…, ::destroy(…), ->truncate()), Route::delete, Schema::drop…
  * y $table->drop…; las Policies (con mayúscula, como las crea Laravel), Gate::…, ->can(, ->cannot(
- * y ->authorize(. Los sembradores, las factorías y los *Test.php no cuentan; las plantillas Blade
- * son pantallas. La regla es textual: un ->delete() en un comentario también cuenta.
+ * y ->authorize(. Los *Test.php no cuentan. La regla es textual: un ->delete() en un comentario
+ * también cuenta.
+ * Versión 2026-12-07.2 (hallazgos de la revisión por riesgo de US-153): solo los sembradores y las
+ * factorías de database/ no cuentan (src/factories/ sí); cuentan los borrados estáticos y sus variantes
+ * (::truncate(, Storage::delete(, DB::delete(, ::forceDestroy(, ->deleteOrFail(, ->deleteDirectory();
+ * y las plantillas Blade no son pantallas: se pintan en el servidor y sus @can, @cannot y @canany
+ * deciden qué datos recibe quien las ve.
  */
 export default {
-  "version": "2026-12-07.1",
+  "version": "2026-12-07.2",
   "no_cuentan": [
     "**/tests/**", "**/test/**", "**/__tests__/**", "**/e2e/**", "**/fixtures/**", "**/seeds/**",
     "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.py", "**/*_test.go", "**/*_test.dart",
-    "**/*Test.php", "**/seeders/**", "**/factories/**",
+    "**/*Test.php", "**/database/seeders/**", "**/database/factories/**",
     "**/*.md", "**/*.markdown", "**/*.mdx", "**/*.txt", "**/*.rst", "/doc/**", "/docs/**"
   ],
   "pantallas": [
     "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/*.html",
-    "**/*.css", "**/*.scss", "**/*.sass", "**/*.less", "**/*.blade.php",
+    "**/*.css", "**/*.scss", "**/*.sass", "**/*.less",
     "**/presentation/**/*.dart", "**/widgets/**/*.dart", "**/screens/**/*.dart", "**/pages/**/*.dart"
   ],
   "reglas": [
@@ -73,7 +78,8 @@ export default {
         {"re": "\\b_?require_?membership", "flags": "i"},
         {"re": "\\bpermissions?\\s*[:=]", "flags": "i"},
         {"re": "\\bGate::(define|allows|denies|authorize|check|any|none|before|after|policy|inspect)\\(", "flags": ""},
-        {"re": "->(can|cannot|authorize)\\(", "flags": ""}
+        {"re": "->(can|cannot|authorize)\\(", "flags": ""},
+        {"re": "@(can|cannot|canany)\\s*\\(", "flags": ""}
       ]
     },
     {
@@ -104,8 +110,8 @@ export default {
         {"re": "methods\\s*=\\s*\\[[^\\]]*['\"]DELETE['\"]", "flags": "i"},
         {"re": "\\.from\\([^)]*\\)\\s*\\.delete\\(|\\bdelete_?many\\b", "flags": "i"},
         {"re": "\\bRoute::delete\\(", "flags": ""},
-        {"re": "->(delete|deleteQuietly|forceDelete|forceDeleteQuietly|truncate)\\(", "flags": ""},
-        {"re": "::destroy\\(", "flags": ""},
+        {"re": "->(delete\\w*|forceDelete\\w*|truncate)\\(", "flags": ""},
+        {"re": "::(destroy|forceDestroy|truncate|delete\\w*)\\(", "flags": ""},
         {"re": "\\bSchema::drop\\w*\\(", "flags": ""},
         {"re": "\\$table->drop\\w*\\(", "flags": ""}
       ]

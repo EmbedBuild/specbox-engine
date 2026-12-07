@@ -2,15 +2,36 @@
 # shellcheck disable=SC2329  # mutacion() la llama ci_correr del estándar ci-local
 # Bloque «mutacion» del CI local (SpecBox, UC-14802): las pruebas prueban.
 #
-# Muta solo el código que cambia la rama (`specbox mutar`): Stryker para TS/JS y mutmut para Python, con
-# todos los núcleos. Queda en rojo si sobrevive un mutante en las líneas cambiadas, con su fichero y su
-# línea; sin código cambiado dice «nada que mutar» y termina en menos de 5 s. El código de un lenguaje sin
-# mutador (Go, Dart, PHP, Ruby, Java…) lo deja en aviso, nunca en verde, y la línea de resumen nombra el
-# lenguaje («aviso: sin comprobar: sin mutador para Go, Dart…», UC-15301). No son código que mutar las
-# pruebas, la documentación, la configuración, lo generado, las plantillas (.blade.php, .html), los
-# estilos, el shell ni el SQL. Para un mutante equivalente se desactiva esa línea con su motivo al lado:
+# Muta solo el código que cambia la rama (`specbox mutar`): Stryker para TS/JS, mutmut para Python e
+# Infection para PHP (UC-15302), con todos los núcleos. Queda en rojo si sobrevive un mutante en las
+# líneas cambiadas, con su fichero y su línea; sin código cambiado dice «nada que mutar» y termina en menos
+# de 5 s. El código de un lenguaje sin mutador (Go, Dart, Ruby, Java…) lo deja en aviso, nunca en verde, y
+# la línea de resumen nombra el lenguaje («aviso: sin comprobar: sin mutador para Go, Dart…», UC-15301).
+# No son código que mutar las pruebas, la documentación, la configuración, lo generado, las plantillas
+# (.blade.php, .html), los estilos, el shell ni el SQL. Para un mutante equivalente se desactiva esa línea
+# con su motivo al lado:
 #   // Stryker disable next-line all: <motivo>      (TS/JS)
 #   # pragma: no mutate: <motivo>                   (Python)
+#   /** @infection-ignore-all <motivo> */           (PHP; también en un comentario //)
+#
+# PHP (UC-15302): Infection del proyecto (vendor/bin/infection, con pcov o Xdebug) y su configuración
+# (infection.json5, infection.json o sus .dist), con --git-diff-lines desde el merge-base: solo lo
+# cambiado, y lo que su source.directories deja fuera no se muta. Infection solo ve lo que da git diff: un
+# PHP nuevo sin `git add` deja el bloque en aviso. Un PHP renombrado y editado se muta entero (cuentan sus
+# líneas cambiadas): Infection corre con diff.renames=false en GIT_CONFIG_COUNT, GIT_CONFIG_KEY_0 y
+# GIT_CONFIG_VALUE_0. PHP es `php` del PATH o la orden de SPECBOX_PHP, que se lanza con los argumentos de
+# Infection detrás. Con PHP en Docker hay que montar la raíz del repositorio (git la necesita), entrar en
+# la carpeta del proyecto y pasar esas variables (si no, un renombrado deja el bloque en aviso):
+#   SPECBOX_PHP='docker run --rm --user "$(id -u):$(id -g)" -v "$(git rev-parse --show-toplevel)":/repo
+#     -w "/repo/$(git rev-parse --show-prefix)" -e LARAVEL_PARALLEL_TESTING
+#     -e GIT_CONFIG_COUNT -e GIT_CONFIG_KEY_0 -e GIT_CONFIG_VALUE_0 <imagen> php'
+# En una copia de trabajo (git worktree), monta también la carpeta común de git en su misma ruta:
+#   -v "$(git rev-parse --path-format=absolute --git-common-dir)":"$(git rev-parse --path-format=absolute --git-common-dir)"
+# Laravel: sin LARAVEL_PARALLEL_TESTING=1 (o si no llega al contenedor: -e LARAVEL_PARALLEL_TESTING),
+# Infection corre con 1 hilo y el informe lo dice; con ella, un hilo por núcleo, y Laravel da a cada uno su
+# base de pruebas por su TEST_TOKEN (el usuario de la base necesita poder crearlas). SPECBOX_INFECTION_OPCIONES
+# añade opciones a Infection (p. ej. --skip-initial-tests --coverage=<carpeta> para reutilizar la cobertura
+# del bloque de pruebas). El MSI mínimo del proyecto no decide: decide lo cambiado.
 #
 # En un scripts/ci-local.sh del estándar ci-local v1:
 #   . "$ROOT/scripts/ci-local/bloque-mutacion.sh"
@@ -21,8 +42,9 @@
 #
 # Necesita la CLI de SpecBox: SPECBOX_CLI=<ruta>, la del proyecto (node_modules/.bin/specbox) o `specbox`
 # en el PATH. Las herramientas se resuelven desde el proyecto: @stryker-mutator/core (y su runner, p. ej.
-# @stryker-mutator/vitest-runner) en sus devDependencies, y mutmut ≥ 3.10 en su Python (o
-# SPECBOX_MUTMUT_PYTHON). CI_MUTAR_BASE cambia la rama base; SPECBOX_MUTAR_CONCURRENCIA, los procesos.
+# @stryker-mutator/vitest-runner) en sus devDependencies, mutmut ≥ 3.10 en su Python (o
+# SPECBOX_MUTMUT_PYTHON) e infection/infection en su composer.json (require-dev). CI_MUTAR_BASE cambia la
+# rama base; SPECBOX_MUTAR_CONCURRENCIA, los procesos.
 
 _specbox_cli() { # deja en SPECBOX_CLI_ORDEN la orden de la CLI, o falla
   local raiz

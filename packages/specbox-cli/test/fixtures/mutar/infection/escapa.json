@@ -1,0 +1,63 @@
+{
+    "stats": {
+        "totalMutantsCount": 3,
+        "killedCount": 2,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 66.67,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 66.67
+    },
+    "escaped": [
+        {
+            "id": "afebf9860f50e166a7bd39a2bfb7ca21",
+            "mutator": {
+                "mutatorName": "LessThan",
+                "originalSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        if ($a < 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "mutatedSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        if ($a <= 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "originalFilePath": "/app/src/Suma.php",
+                "originalStartLine": 11
+            },
+            "diff": "@@ @@\n {\n     public static function de(int $a, int $b): int\n     {\n-        if ($a < 0) {\n+        if ($a <= 0) {\n             throw new \\InvalidArgumentException('negativo');\n         }",
+            "processOutput": "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.4.28\nConfiguration: /tmp/infection/phpunitConfiguration.afebf9860f50e166a7bd39a2bfb7ca21.infection.xml\n\n.                                                                   1 / 1 (100%)\n\nTime: 00:00.011, Memory: 10.00 MB\n\nOK (1 test, 1 assertion)"
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "id": "9c75513ac556bd5c9e4a44f24cb74d17",
+            "mutator": {
+                "mutatorName": "PublicVisibility",
+                "originalSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        if ($a < 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "mutatedSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    protected static function de(int $a, int $b): int\n    {\n        if ($a < 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "originalFilePath": "/app/src/Suma.php",
+                "originalStartLine": 9
+            },
+            "diff": "@@ @@\n\n final class Suma\n {\n-    public static function de(int $a, int $b): int\n+    protected static function de(int $a, int $b): int\n     {\n         if ($a < 0) {\n             throw new \\InvalidArgumentException('negativo');",
+            "processOutput": "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.4.28\nConfiguration: /tmp/infection/phpunitConfiguration.9c75513ac556bd5c9e4a44f24cb74d17.infection.xml\n\nE                                                                   1 / 1 (100%)\n\nTime: 00:00.007, Memory: 10.00 MB\n\nThere was 1 error:\n\n1) Tests\\SumaTest::testSumaDosImportes\nError: Call to protected method App\\Suma::de() from scope Tests\\SumaTest\n\n/app/tests/SumaTest.php:14\n\nERRORS!\nTests: 1, Assertions: 0, Errors: 1."
+        },
+        {
+            "id": "ffa33a908aeb77e9e94e572650687992",
+            "mutator": {
+                "mutatorName": "LessThanNegotiation",
+                "originalSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        if ($a < 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "mutatedSourceCode": "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nfinal class Suma\n{\n    public static function de(int $a, int $b): int\n    {\n        if ($a >= 0) {\n            throw new \\InvalidArgumentException('negativo');\n        }\n\n        return $a + $b;\n    }\n}\n",
+                "originalFilePath": "/app/src/Suma.php",
+                "originalStartLine": 11
+            },
+            "diff": "@@ @@\n {\n     public static function de(int $a, int $b): int\n     {\n-        if ($a < 0) {\n+        if ($a >= 0) {\n             throw new \\InvalidArgumentException('negativo');\n         }",
+            "processOutput": "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.4.28\nConfiguration: /tmp/infection/phpunitConfiguration.ffa33a908aeb77e9e94e572650687992.infection.xml\n\nE                                                                   1 / 1 (100%)\n\nTime: 00:00.027, Memory: 10.00 MB\n\nThere was 1 error:\n\n1) Tests\\SumaTest::testSumaDosImportes\nInvalidArgumentException: negativo\n\n/app/src/Suma.php:12\n/app/tests/SumaTest.php:14\n\nERRORS!\nTests: 1, Assertions: 0, Errors: 1."
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

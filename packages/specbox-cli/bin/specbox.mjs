@@ -17,8 +17,9 @@
  *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
  *   specbox mutar [--base <rama>]   muta solo el código que cambia la rama y dice qué mutantes
- *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python;
- *                    el código de un lenguaje sin mutador queda «sin comprobar» (UC-15301)
+ *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python,
+ *                    Infection para PHP (UC-15302, PHP en SPECBOX_PHP si va en Docker); el código de un
+ *                    lenguaje sin mutador queda «sin comprobar» (UC-15301)
  *
  * Todo se puede inyectar (`run`) para las pruebas.
  */

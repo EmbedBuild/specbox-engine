@@ -225,10 +225,12 @@ imagen() {
   ci_paso "Sin root y sin migraciones pendientes" sin_root_y_migrada
 }
 
-# Detalle del resumen: la línea de pruebas de PHPUnit o Pest y el tamaño de la imagen de producción.
+# Detalle del resumen: la línea de pruebas de PHPUnit o Pest, la de la mutación (también su aviso: sin
+# herramienta, sin la CLI o con una CLI anterior a la 6.56.0) y el tamaño de la imagen de producción.
 ci_detalle() {
   case "$1" in
     pruebas) sed 's/\x1b\[[0-9;]*m//g' "$CI_DIR/pruebas.log" 2>/dev/null | grep -a -E '^ *Tests: ' | tail -n 1 | sed 's/^ *//' ;;
+    mutacion) head -n 1 "$CI_DIR/mutacion.resumen" 2>/dev/null ;;
     imagen)
       local bytes
       bytes="$(docker image inspect -f '{{.Size}}' "$IMAGEN_PROD" 2>/dev/null)" && printf 'Imagen: %s MB\n' "$((bytes / 1000000))"

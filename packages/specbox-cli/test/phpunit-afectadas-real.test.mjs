@@ -13,11 +13,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { vendorPhp } from "./helpers/php-vendor.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHP = join(HERE, "fixtures", "mutar", "php");
@@ -40,21 +41,8 @@ function imagen() {
   return etiqueta;
 }
 
-/** vendor/ del proyecto de prueba, instalado una vez por huella del composer.lock (la caché de mutar-php). */
-function vendor(img) {
-  const cache = join(tmpdir(), `specbox-mutar-php-vendor-${huella(join(PHP, "composer.lock"))}`);
-  if (existsSync(join(cache, "vendor", "bin", "phpunit"))) return join(cache, "vendor");
-  const obra = `${cache}.${process.pid}`;
-  rmSync(obra, { recursive: true, force: true });
-  mkdirSync(obra, { recursive: true });
-  for (const f of ["composer.json", "composer.lock"]) cpSync(join(PHP, f), join(obra, f));
-  execFileSync("docker", ["run", "--rm", ...usuario, "-v", `${obra}:/app`, "-w", "/app", img, "composer", "install", "--no-interaction", "--no-progress", "--prefer-dist", "--quiet"], {
-    stdio: ["ignore", "ignore", "pipe"],
-  });
-  rmSync(cache, { recursive: true, force: true });
-  renameSync(obra, cache);
-  return join(cache, "vendor");
-}
+/** vendor/ del proyecto de prueba: la caché que comparte con mutar-php.test.mjs (UC-12911). */
+const vendor = (img) => vendorPhp(img, PHP);
 
 function git(dir, ...args) {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

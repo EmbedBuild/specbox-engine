@@ -7,6 +7,10 @@
  * - El cambio de la historia es la rama más los commits de sus otras UC en la rama principal; una UC
  *   que no se encuentra cuenta por sus rutas, y sin nada queda «sin comprobar».
  * - merge-guard avisa al fusionar la última UC de una historia con riesgo y sin la revisión única.
+ *
+ * UC-15303 (US-153) — la regla ve los borrados y los permisos de Laravel: Route::delete, los borrados
+ * de Eloquent, Schema::drop, $table->drop…, ->truncate(), Storage…->delete(), app/Policies, Gate::…,
+ * ->can(, ->cannot( y ->authorize(; los sembradores, las factorías y los *Test.php no cuentan.
  * Ejecutar: node --test tests/hooks/riesgo-historia.test.mjs
  */
 import { test } from 'node:test';
@@ -364,4 +368,98 @@ test('hallazgo 5 (AC-02): un riesgo que la revisión única no leyó se nombra a
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ── UC-15303: los borrados y los permisos de Laravel ────────────────────────────────────────────────
+
+test('UC-15303 AC-01: las formas de borrar de Laravel, añadidas o quitadas, son «borrado de datos»', () => {
+  const casos = [
+    ["Route::delete('/facturas/{factura}', [FacturaController::class, 'destroy']);"],
+    ['        $factura->delete();'],
+    ['        $factura->forceDelete();'],
+    ["        Schema::drop('facturas');"],
+    ["        Schema::dropIfExists('facturas');"],
+    ["            $table->dropColumn('importe');"],
+    ["        Factura::query()->where('anulada', true)->truncate();"],
+    ["        DB::table('facturas')->where('id', $id)->delete();"],
+  ];
+  for (const added of casos) {
+    const r = evaluarCambios([{ path: 'app/Services/Facturas.php', added }]);
+    assert.deepEqual(reglas(r), ['app/Services/Facturas.php borrado'], added[0]);
+    assert.equal(r.triggers[0].label, 'borrado de datos');
+  }
+  // Quitar la línea también cuenta.
+  const quitada = evaluarCambios([{ path: 'app/Services/Facturas.php', added: [], removed: ['        $factura->delete();'] }]);
+  assert.deepEqual(reglas(quitada), ['app/Services/Facturas.php borrado']);
+});
+
+test('borrados de Eloquent: delete con argumentos, quietly y destroy', () => {
+  for (const linea of ['$facturas->delete($id);', '$factura->deleteQuietly();', '$factura->forceDeleteQuietly();', 'Factura::destroy($ids);', 'Factura::destroy(1, 2, 3);']) {
+    const r = evaluarCambios([{ path: 'app/Models/Factura.php', added: [`        ${linea}`] }]);
+    assert.deepEqual(reglas(r), ['app/Models/Factura.php borrado'], linea);
+  }
+});
+
+test('Storage delete es borrado', () => {
+  const r = evaluarCambios([{ path: 'app/Jobs/LimpiarAdjuntos.php', added: ["        Storage::disk('s3')->delete($adjunto->ruta);"] }]);
+  assert.deepEqual(reglas(r), ['app/Jobs/LimpiarAdjuntos.php borrado']);
+});
+
+test('UC-15303 AC-02: un fichero bajo Policies y Gate, can, cannot o authorize son «cambio de permisos»', () => {
+  const porRuta = evaluarCambios([{ path: 'app/Policies/FacturaPolicy.php', added: ['    public function view(User $user, Factura $factura): bool'] }]);
+  assert.deepEqual(reglas(porRuta), ['app/Policies/FacturaPolicy.php permisos']);
+  assert.equal(porRuta.triggers[0].label, 'cambio de permisos');
+  const lineas = [
+    "        Gate::define('emitir-factura', fn (User $user) => $user->esAdministrador());",
+    "        if (Gate::allows('emitir-factura')) {",
+    "        if (Gate::denies('emitir-factura')) {",
+    "        return $request->user()->can('update', $factura);",
+    "        if ($user->cannot('delete', $factura)) {",
+    "        $this->authorize('update', $factura);",
+  ];
+  for (const linea of lineas) {
+    const r = evaluarCambios([{ path: 'app/Http/Controllers/FacturaController.php', added: [linea] }]);
+    assert.deepEqual(reglas(r), ['app/Http/Controllers/FacturaController.php permisos'], linea);
+  }
+});
+
+test('Policies y policies', () => {
+  for (const path of ['app/Policies/FacturaPolicy.php', 'src/policies/factura.ts', 'modulos/facturas/Policies/LineaPolicy.php']) {
+    const r = evaluarCambios([{ path, added: null }]);
+    assert.ok(r.triggers.some((t) => t.path === path && (t.rule === 'permisos' || t.rule === 'politica_de_acceso')), path);
+  }
+});
+
+test('UC-15303 AC-03: leer, un map.delete de TypeScript y los sembradores y factorías no son riesgo; una migración de Laravel sí', () => {
+  const r = evaluarCambios([
+    { path: 'app/Http/Controllers/FacturaController.php', added: ['        $facturas = Factura::where(\'cliente_id\', $id)->get();'] },
+    { path: 'routes/web.php', added: ["Route::get('/facturas', [FacturaController::class, 'index']);"] },
+    { path: 'src/cache.ts', added: ['  cache.delete(clave);', '  pendientes.delete(id);'] },
+    { path: 'database/seeders/FacturaSeeder.php', added: ["        DB::table('facturas')->truncate();", '        Factura::query()->delete();'] },
+    { path: 'database/factories/FacturaFactory.php', added: ['            $factura->delete();'] },
+    { path: 'tests/Feature/FacturaTest.php', added: ['        $factura->delete();'] },
+    { path: 'modules/Facturas/FacturaTest.php', added: ['        $factura->forceDelete();'] },
+    { path: 'resources/views/facturas/borrar.blade.php', added: ["<form method=\"POST\" action=\"{{ route('facturas.destroy', $factura) }}\">@method('DELETE')"] },
+  ]);
+  assert.equal(r.verdict, 'sin_riesgo', JSON.stringify(r.triggers));
+  assert.deepEqual(r.excluded.sort(), [
+    'database/factories/FacturaFactory.php', 'database/seeders/FacturaSeeder.php',
+    'modules/Facturas/FacturaTest.php', 'tests/Feature/FacturaTest.php',
+  ]);
+
+  const migracion = evaluarCambios([{
+    path: 'database/migrations/2026_12_07_000000_create_facturas_table.php',
+    added: ["        Schema::create('facturas', function (Blueprint $table) {", "        Schema::dropIfExists('facturas');"],
+  }]);
+  assert.equal(migracion.verdict, 'riesgo');
+  assert.deepEqual(reglas(migracion).sort(), [
+    'database/migrations/2026_12_07_000000_create_facturas_table.php borrado',
+    'database/migrations/2026_12_07_000000_create_facturas_table.php migracion',
+  ]);
+});
+
+test('UC-15303 AC-04: la regla sube a la versión 2026-12-07.1 y el veredicto la lleva', () => {
+  assert.equal(PATRONES.version, '2026-12-07.1');
+  const r = evaluarCambios([{ path: 'app/Models/Factura.php', added: ['        $this->delete();'] }]);
+  assert.equal(r.rule_version, '2026-12-07.1');
 });

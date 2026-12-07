@@ -16,17 +16,24 @@
  *                mayúsculas). Solo se usan construcciones que entienden igual JavaScript y Python.
  *                La clave de servicio cuenta también en una pantalla: allí se salta RLS en el
  *                navegador de cualquiera.
+ *
+ * Laravel (UC-15303, versión 2026-12-07.1): los borrados de Eloquent, del constructor de consultas y
+ * de Storage (->delete(…), ->forceDelete…, ::destroy(…), ->truncate()), Route::delete, Schema::drop…
+ * y $table->drop…; las Policies (con mayúscula, como las crea Laravel), Gate::…, ->can(, ->cannot(
+ * y ->authorize(. Los sembradores, las factorías y los *Test.php no cuentan; las plantillas Blade
+ * son pantallas. La regla es textual: un ->delete() en un comentario también cuenta.
  */
 export default {
-  "version": "2026-12-06.2",
+  "version": "2026-12-07.1",
   "no_cuentan": [
     "**/tests/**", "**/test/**", "**/__tests__/**", "**/e2e/**", "**/fixtures/**", "**/seeds/**",
     "**/*.test.*", "**/*.spec.*", "**/test_*.py", "**/*_test.py", "**/*_test.go", "**/*_test.dart",
+    "**/*Test.php", "**/seeders/**", "**/factories/**",
     "**/*.md", "**/*.markdown", "**/*.mdx", "**/*.txt", "**/*.rst", "/doc/**", "/docs/**"
   ],
   "pantallas": [
     "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/*.html",
-    "**/*.css", "**/*.scss", "**/*.sass", "**/*.less",
+    "**/*.css", "**/*.scss", "**/*.sass", "**/*.less", "**/*.blade.php",
     "**/presentation/**/*.dart", "**/widgets/**/*.dart", "**/screens/**/*.dart", "**/pages/**/*.dart"
   ],
   "reglas": [
@@ -57,14 +64,16 @@ export default {
       "id": "permisos",
       "etiqueta": "cambio de permisos",
       "en_pantallas": false,
-      "rutas": ["**/permissions/**", "**/roles/**", "**/rbac/**", "**/acl/**"],
+      "rutas": ["**/permissions/**", "**/roles/**", "**/rbac/**", "**/acl/**", "**/Policies/**"],
       "contenido": [
         {"re": "\\b(has|require|check|assign|set|grant|revoke)_?roles?\\b", "flags": "i"},
         {"re": "\\b(is_?admin|is_?owner|is_?super_?admin)\\b", "flags": "i"},
         {"re": "\\b(create|alter|drop)\\s+role\\b", "flags": "i"},
         {"re": "\\b(project|org|organization|team|workspace|board)_?members?(hips?)?\\b", "flags": "i"},
         {"re": "\\b_?require_?membership", "flags": "i"},
-        {"re": "\\bpermissions?\\s*[:=]", "flags": "i"}
+        {"re": "\\bpermissions?\\s*[:=]", "flags": "i"},
+        {"re": "\\bGate::(define|allows|denies|authorize|check|any|none|before|after|policy|inspect)\\(", "flags": ""},
+        {"re": "->(can|cannot|authorize)\\(", "flags": ""}
       ]
     },
     {
@@ -93,7 +102,12 @@ export default {
         {"re": "\\b(app|router|server|api)\\.delete\\(\\s*['\"`]/", "flags": ""},
         {"re": "\\bexport\\s+(async\\s+)?function\\s+DELETE\\b", "flags": ""},
         {"re": "methods\\s*=\\s*\\[[^\\]]*['\"]DELETE['\"]", "flags": "i"},
-        {"re": "\\.from\\([^)]*\\)\\s*\\.delete\\(|\\bdelete_?many\\b", "flags": "i"}
+        {"re": "\\.from\\([^)]*\\)\\s*\\.delete\\(|\\bdelete_?many\\b", "flags": "i"},
+        {"re": "\\bRoute::delete\\(", "flags": ""},
+        {"re": "->(delete|deleteQuietly|forceDelete|forceDeleteQuietly|truncate)\\(", "flags": ""},
+        {"re": "::destroy\\(", "flags": ""},
+        {"re": "\\bSchema::drop\\w*\\(", "flags": ""},
+        {"re": "\\$table->drop\\w*\\(", "flags": ""}
       ]
     }
   ]

@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<phpunit xmlns="https://schema.phpunit.de/coverage/1.0">
+  <build time="Mon Dec 7 17:33:13 UTC 2026" phpunit="11.5.58" coverage="11.0.12">
+    <runtime name="PHP" version="8.4.28" url="https://www.php.net/"/>
+    <driver name="pcov" version="1.0.12"/>
+  </build>
+  <project source="/app/src">
+    <tests>
+      <test name="Tests\RestaTest::testResta#cero" size="unknown" status="success"/>
+      <test name="Tests\RestaTest::testResta#uno" size="unknown" status="success"/>
+      <test name="Tests\SumaTest::testSumaDosImportes" size="unknown" status="success"/>
+    </tests>
+    <directory name="/">
+      <totals>
+        <lines total="34" comments="0" code="34" executable="5" executed="4" percent="80.00"/>
+        <methods count="2" tested="1" percent="50.00"/>
+        <functions count="0" tested="0" percent="0"/>
+        <classes count="2" tested="1" percent="50.00"/>
+        <traits count="0" tested="0" percent="0"/>
+      </totals>
+      <directory name="Otra">
+        <totals>
+          <lines total="16" comments="0" code="16" executable="2" executed="2" percent="100.00"/>
+          <methods count="1" tested="1" percent="100.00"/>
+          <functions count="0" tested="0" percent="0"/>
+          <classes count="1" tested="1" percent="100.00"/>
+          <traits count="0" tested="0" percent="0"/>
+        </totals>
+        <file name="Resta.php" href="Otra/Resta.php.xml">
+          <totals>
+            <lines total="16" comments="0" code="16" executable="2" executed="2" percent="100.00"/>
+            <methods count="1" tested="1" percent="100.00"/>
+            <functions count="0" tested="0" percent="0"/>
+            <classes count="1" tested="1" percent="100.00"/>
+            <traits count="0" tested="0" percent="0"/>
+          </totals>
+        </file>
+      </directory>
+      <file name="Suma.php" href="Suma.php.xml">
+        <totals>
+          <lines total="18" comments="0" code="18" executable="3" executed="2" percent="66.67"/>
+          <methods count="1" tested="0" percent="0.00"/>
+          <functions count="0" tested="0" percent="0"/>
+          <classes count="1" tested="0" percent="0.00"/>
+          <traits count="0" tested="0" percent="0"/>
+        </totals>
+      </file>
+    </directory>
+  </project>
+</phpunit>

@@ -62,6 +62,11 @@ const CONFIGURACION = [
   /(^|\/)[^/]+\.config\.[cm]?[jt]s$/,
   /(^|\/)\.[^/]+rc\.[cm]?[jt]s$/,
   /(^|\/)(setup|noxfile|fabfile)\.py$/,
+  // Manifiestos con extensión de código (Gradle, SwiftPM, Mix) y la carpeta config/ de Laravel,
+  // Phoenix y Rails: un cambio de dependencias o de ajustes no es código sin mutador.
+  /\.gradle\.kts$/,
+  /(^|\/)(Package\.swift|mix\.exs)$/,
+  /(^|\/)config\/.+\.(php|exs|rb)$/,
 ];
 const PLANTILLA = /\.blade\.php$/;
 const CODIGO_JS = /\.[cm]?[jt]sx?$/;

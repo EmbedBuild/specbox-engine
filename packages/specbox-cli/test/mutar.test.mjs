@@ -173,6 +173,15 @@ test("UC-15301 AC-03: las pruebas y los generados de Go, Dart y PHP son «prueba
     "lib/modelos/factura.freezed.dart": "generado",
     "api/v1/factura.pb.go": "generado",
     "vendor/laravel/framework/src/Foundation/Application.php": "generado",
+    // Manifiestos y configuración con extensión de código: un cambio de dependencias no avisa.
+    "android/app/build.gradle.kts": "configuración",
+    "settings.gradle.kts": "configuración",
+    "Package.swift": "configuración",
+    "mix.exs": "configuración",
+    "config/app.php": "configuración",
+    "api/config/database.php": "configuración",
+    "config/runtime.exs": "configuración",
+    "config/environments/production.rb": "configuración",
   };
   for (const [rel, esperado] of Object.entries(casos)) {
     const c = clasificar(rel);

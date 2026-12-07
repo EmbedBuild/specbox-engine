@@ -40,6 +40,10 @@ export function messages(lang) {
           "           pisa los que cambiaste (--overwrite <fichero> para sustituirlo)",
           "  e2e afectadas --uc UC-XXXXX   solo las pruebas e2e etiquetadas con la UC y las que",
           "           recorren lo cambiado (--base <rama>, --listar); sin mapa, la batería entera",
+          "  phpunit afectadas --uc UC-XXXXX   solo las pruebas de PHPUnit del grupo de la UC y las que",
+          "           recorren lo cambiado, según la cobertura por prueba de la última batería con pcov",
+          "           (--cobertura <carpeta>, por defecto coverage/infection/coverage-xml; --base <rama>,",
+          "           --dir <carpeta>, --listar); sin cobertura, la batería entera",
           "  mutar    muta solo el código que cambia la rama (Stryker para TS/JS, mutmut para Python,",
           "           Infection para PHP) y dice qué mutantes sobreviven en las líneas cambiadas, con su",
           "           fichero y su línea; el código de un lenguaje sin mutador queda «sin comprobar»",
@@ -71,6 +75,10 @@ export function messages(lang) {
           "           overwrite the ones you changed (--overwrite <file> to replace it)",
           "  e2e affected --uc UC-XXXXX   only the e2e tests tagged with the UC and the ones that",
           "           cover what changed (--base <branch>, --list); without a map, the full run",
+          "  phpunit affected --uc UC-XXXXX   only the PHPUnit tests in the UC's group and the ones",
+          "           that cover what changed, from the per-test coverage of the last run with pcov",
+          "           (--coverage <folder>, coverage/infection/coverage-xml by default; --base <branch>,",
+          "           --dir <folder>, --list); without coverage, the full run",
           "  mutate   mutate only the code the branch changes (Stryker for TS/JS, mutmut for Python,",
           "           Infection for PHP) and list the mutants that survive on the changed lines, with",
           "           file and line; code in a language without a mutator is left «unchecked»",
@@ -240,6 +248,55 @@ export function messages(lang) {
       return es
         ? `Mapa guardado en ${ruta}: ${mapa.pruebas.length} pruebas, ${archivos} ficheros recorridos.`
         : `Map saved in ${ruta}: ${mapa.pruebas.length} tests, ${archivos} files covered.`;
+    },
+    phpunitSinPhpunit: (dir) =>
+      es
+        ? `No encuentro vendor/bin/phpunit en ${dir}: instala las dependencias del proyecto (composer install) o da su carpeta con --dir <carpeta>.`
+        : `vendor/bin/phpunit cannot be found in ${dir}: install the project's dependencies (composer install) or give its folder with --dir <folder>.`,
+    phpunitSinPhp: () =>
+      es
+        ? `Falta PHP: instala PHP o da la orden que lo lanza en SPECBOX_PHP (p. ej. SPECBOX_PHP='docker run --rm -v "$PWD":/app -w /app <imagen> php').`
+        : `PHP is missing: install PHP or give the command that runs it in SPECBOX_PHP (e.g. SPECBOX_PHP='docker run --rm -v "$PWD":/app -w /app <image> php').`,
+    phpunitListaFallida: (salida) =>
+      (es ? "PHPUnit no pudo listar las pruebas (--list-tests-xml):\n" : "PHPUnit could not list the tests (--list-tests-xml):\n") +
+      String(salida).trim().split("\n").slice(-12).join("\n"),
+    phpunitAfectadas: (sel, { uc, cobertura }) => {
+      const lines = [];
+      const motivo = sel.motivo;
+      if (sel.modo === "entera") {
+        const lista = (fs) => `${fs.slice(0, 5).join(", ")}${fs.length > 5 ? (es ? ` y ${fs.length - 5} más` : ` and ${fs.length - 5} more`) : ""}`;
+        const porque = !motivo
+          ? ""
+          : motivo.clave === "sinCobertura"
+            ? es
+              ? `no hay cobertura por prueba de la última batería (${cobertura}); la deja la batería con pcov del CI local`
+              : `there is no per-test coverage of the last run (${cobertura}); the local CI's run with pcov leaves it`
+            : motivo.clave === "coberturaAMedias"
+              ? es
+                ? `la cobertura de la última batería está a medias (${cobertura}): se está escribiendo o se cortó`
+                : `the coverage of the last run is half written (${cobertura}): it is being written or was cut`
+              : motivo.clave === "sinBase"
+                ? es
+                  ? `no encuentro la rama base (${motivo.base}) para saber qué cambió (--base <rama>)`
+                  : `the base branch (${motivo.base}) cannot be found to know what changed (--base <branch>)`
+                : es
+                  ? `la cobertura no conoce ${lista(motivo.ficheros)}`
+                  : `the coverage does not know ${lista(motivo.ficheros)}`;
+        lines.push(es ? `Batería entera (${sel.total} pruebas): ${porque}.` : `Full run (${sel.total} tests): ${porque}.`);
+        return lines.join("\n");
+      }
+      const quien = uc ? (es ? ` por ${uc}` : ` by ${uc}`) : "";
+      if (!sel.elegidas.length) {
+        lines.push(es ? `Ninguna prueba afectada${quien} (de ${sel.total}): no se lanza nada.` : `No tests affected${quien} (of ${sel.total}): nothing runs.`);
+      } else {
+        lines.push(es ? `Pruebas afectadas${quien}: ${sel.elegidas.length} de ${sel.total}.` : `Tests affected${quien}: ${sel.elegidas.length} of ${sel.total}.`);
+        for (const p of sel.elegidas) lines.push(`  · ${p.fichero ?? "?"}  ${p.clave}  ← ${p.porque.join("; ")}`);
+      }
+      if (sel.sinEfecto.length) {
+        const fs = `${sel.sinEfecto.slice(0, 8).join(", ")}${sel.sinEfecto.length > 8 ? "…" : ""}`;
+        lines.push(es ? `Cambios que no eligen pruebas: ${fs}` : `Changes that select no tests: ${fs}`);
+      }
+      return lines.join("\n");
     },
     hooksNotPackaged: es
       ? "Este specbox no trae hooks empaquetados (¿se ejecuta desde el repositorio?). Usa npx specbox@latest hooks."

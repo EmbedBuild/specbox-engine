@@ -74,7 +74,7 @@ async function afectadas(dir, argv, php = phpFalso()) {
   const err = [];
   const code = await run(["phpunit", "afectadas", ...argv], {
     cwd: dir,
-    env: { ...process.env, SPECBOX_LANG: "es", SPECBOX_PHP: "" },
+    env: { ...process.env, LC_ALL: "es_ES.UTF-8", SPECBOX_PHP: "" },
     print: (l) => php.salida.push(l),
     printErr: (l) => err.push(l),
     ejecutarPhp: php.ejecutar,
@@ -119,7 +119,7 @@ test("el filtro de PHPUnit lanza esos métodos con todos sus conjuntos de datos 
 });
 
 test("ignorablePhp: documentación, imágenes y carpetas de configuración sí; código y pruebas PHP no", () => {
-  for (const f of ["README.md", "doc/guia.md", "docs/a.png", ".github/workflows/ci.yml", ".claude/settings.json", ".quality/x.json", ".vscode/settings.json", "CHANGELOG.md", "LICENSE"]) {
+  for (const f of ["README.md", "doc/guia.md", "docs/a.png", ".github/workflows/ci.yml", ".claude/settings.json", ".quality/x.json", ".vscode/settings.json", "CHANGELOG.md", "LICENSE", ".phpunit.result.cache", ".phpunit.cache/test-results", "api/.phpunit.result.cache"]) {
     assert.ok(ignorablePhp(f), f);
   }
   for (const f of ["src/Suma.php", "tests/SumaTest.php", "tests/TestCase.php", "routes/web.php", "config/app.php", "composer.lock", "resources/views/a.blade.php"]) {

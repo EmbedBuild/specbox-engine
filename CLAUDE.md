@@ -617,6 +617,14 @@ sin la orden, con un contrato anterior o con una respuesta rota deja el bloque e
 `CONTRATO_MUTAR` cuando una CLI anterior pueda dar verde donde la nueva no. La imagen de producción necesita BuildKit
 y no lleva `.env`, `auth.json`, `.npmrc` ni la base SQLite local (hallazgo 4 de la revisión por riesgo de US-153).
 
+Durante una UC, `specbox phpunit afectadas --uc UC-XXXXX` (US-154, UC-15401;
+`packages/specbox-cli/lib/phpunit-afectadas.mjs`) lanza solo las pruebas de PHPUnit que recorren lo cambiado, según
+la cobertura XML de la última batería con pcov (`<covered by>`, la que deja el bloque `pruebas` en
+`coverage/infection/coverage-xml`), y las del grupo de la UC (`phpunit --list-tests-xml`). Sin cobertura, a medias
+o con un fichero que no conoce, la batería entera y por qué; un cambio solo de documentación no lanza nada. Las
+rutas del contenedor se llevan a las del repositorio por sufijo y lo cambiado se lee con `git -z` (tildes intactas).
+Pruebas: `test/phpunit-afectadas.test.mjs` y `test/phpunit-afectadas-real.test.mjs` (PHPUnit y pcov en Docker).
+
 ## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
 
 claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro de Claude como lienzo

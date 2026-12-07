@@ -16,6 +16,8 @@
  *   specbox e2e [estado|instalar|actualizar]   los sensores de pantalla en la e2e del proyecto
  *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
+ *   specbox phpunit afectadas --uc UC-XXXXX   solo las pruebas de PHPUnit de la UC y de lo cambiado, con la
+ *                    cobertura por prueba de la última batería con pcov (UC-15401)
  *   specbox mutar [--base <rama>]   muta solo el código que cambia la rama y dice qué mutantes
  *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python,
  *                    Infection para PHP (UC-15302, PHP en SPECBOX_PHP si va en Docker); el código de un
@@ -34,6 +36,7 @@ import { runDrift } from "../lib/drift.mjs";
 import { loadPackagedE2e, runE2e } from "../lib/e2e.mjs";
 import { runAfectadas } from "../lib/e2e-afectadas.mjs";
 import { runMutar } from "../lib/mutar.mjs";
+import { runPhpunitAfectadas } from "../lib/phpunit-afectadas.mjs";
 import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
@@ -47,7 +50,7 @@ export function parseArgs(argv) {
     command: null, server: null, cloud: null, browser: true, args: [], project: null, overwrite: [],
     base: null, json: false, summary: null,
     dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
-    uc: null, listOnly: false,
+    uc: null, listOnly: false, coverage: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -62,6 +65,7 @@ export function parseArgs(argv) {
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
     else if (arg === "--uc") opts.uc = String(argv[(i += 1)] ?? "").toUpperCase() || null;
     else if (arg === "--listar" || arg === "--list") opts.listOnly = true;
+    else if (arg === "--cobertura" || arg === "--coverage") opts.coverage = argv[(i += 1)];
     else if (arg === "--workers" || arg === "--concurrencia" || arg === "--concurrency") opts.workers = Number(argv[(i += 1)]);
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
@@ -277,6 +281,26 @@ export async function run(argv, deps = {}) {
           packaged: (deps.loadPackagedE2e ?? loadPackagedE2e)(),
         },
         { print, printErr, t },
+      );
+    }
+    case "phpunit": {
+      // UC-15401: solo las pruebas de PHPUnit de la UC y de lo cambiado, con la cobertura de la última batería.
+      if (opts.args[0] !== "afectadas" && opts.args[0] !== "affected") {
+        printErr(t.usage);
+        return 1;
+      }
+      const base = deps.cwd ?? process.cwd();
+      return runPhpunitAfectadas(
+        {
+          projectRoot: projectRootOf(resolve(opts.project ?? base)),
+          dir: opts.dir ? resolve(base, opts.dir) : null,
+          uc: opts.uc,
+          base: opts.base,
+          cobertura: opts.coverage ? resolve(base, opts.coverage) : null,
+          soloLista: opts.listOnly,
+          env,
+        },
+        { print, printErr, t, ...(deps.ejecutarPhp ? { ejecutar: deps.ejecutarPhp } : {}) },
       );
     }
     case "drift": {

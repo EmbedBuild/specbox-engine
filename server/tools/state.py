@@ -27,7 +27,7 @@ State layout on disk:
 
 import json
 import shutil
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import structlog
@@ -161,7 +161,7 @@ def _auto_register(state_path: Path, project: str) -> None:
             "stack": "unknown",
             "infra": [],
             "repo_url": "",
-            "registered_at": datetime.now(timezone.utc).isoformat(),
+            "registered_at": datetime.now(UTC).isoformat(),
         }
         _write_registry(state_path, registry)
 
@@ -180,7 +180,7 @@ def _available_projects(state_path: Path, scope: CallerScope | None = None) -> l
 
 def _filter_by_days(records: list[dict], days: int, ts_key: str = "timestamp") -> list[dict]:
     """Filter records to only include those within the last N days."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
     return [r for r in records if r.get(ts_key, "") >= cutoff]
 
 
@@ -214,8 +214,8 @@ def _apply_session_decay(state: dict, decay_minutes: int = 30) -> dict:
     if not received_at:
         return state
     try:
-        received_dt = datetime.fromisoformat(received_at.replace("Z", "+00:00"))
-        age = datetime.now(timezone.utc) - received_dt
+        received_dt = datetime.fromisoformat(received_at)
+        age = datetime.now(UTC) - received_dt
         if age > timedelta(minutes=decay_minutes):
             result = dict(state)
             result["session_active"] = False
@@ -394,7 +394,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
             project: Project name (e.g. 'tempo-zenon').
             feature: Feature name (e.g. 'staff_management').
             timestamp: ISO 8601 timestamp.
-            stack: Technology stack (flutter, react, go, python, google-apps-script).
+            stack: Technology stack (flutter, react, go, python, google-apps-script, laravel).
             tests_total: Total number of acceptance tests executed.
             tests_passed: Number of tests that passed.
             tests_failed: Number of tests that failed.
@@ -758,7 +758,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
         _auto_register(state_path, project)
 
         record = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "total": total,
             "passing": passing,
             "failing": failing,
@@ -804,7 +804,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
 
         Args:
             project: Project name (e.g. 'escandallo-app').
-            stack: Technology stack (flutter, react, go, python, google-apps-script).
+            stack: Technology stack (flutter, react, go, python, google-apps-script, laravel).
             infra: Comma-separated infra services (supabase, stripe, etc.).
             repo_url: Git repository URL.
             description: Accepted for compatibility and IGNORED — the shared registry
@@ -847,7 +847,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
             "stack": stack or "unknown",
             "infra": infra_list,
             "repo_url": repo_url,
-            "registered_at": datetime.now(timezone.utc).isoformat(),
+            "registered_at": datetime.now(UTC).isoformat(),
         }
         if existing:
             if existing.get(REGISTERED_BY_FIELD):
@@ -1158,7 +1158,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
     async def _record_state_reset(scope: CallerScope, target: str) -> None:
         """UC-3804 AC-02: an executed reset leaves its own access-log event."""
         record = AccessRecord(
-            occurred_at=datetime.now(timezone.utc).isoformat(),
+            occurred_at=datetime.now(UTC).isoformat(),
             tool=STATE_RESET_EVENT,
             identity_kind=KIND_DEVELOPER,
             developer_id=scope.developer_id,
@@ -1337,7 +1337,7 @@ def register_state_tools(mcp: FastMCP, engine_path: Path, state_path: Path):
         state = {
             "project": project,
             "timestamp": timestamp,
-            "received_at": datetime.now(timezone.utc).isoformat(),
+            "received_at": datetime.now(UTC).isoformat(),
             "source": "heartbeat",
             "session_active": session_active,
             "current_phase": current_phase or None,

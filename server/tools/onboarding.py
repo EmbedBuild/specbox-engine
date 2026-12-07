@@ -12,7 +12,7 @@ detect_project_stack and get_onboarding_status remain for local (stdio) use.
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -21,8 +21,6 @@ from fastmcp import Context, FastMCP
 from .. import __version__ as MCP_VERSION
 from ..coordination.i18n_messages import extract_locale_from_ctx
 from ..coordination.identity import UnauthenticatedError
-from ..design_system import SystemTokensError, parse_system_tokens, system_tokens_notice
-from ..design_system.code_gaps import DesignSystemRules, design_gap_report
 from ..coordination.project_id import InvalidProjectIdError, validate_project_id
 from ..coordination.project_state_scope import InvalidProjectNameError, project_state_dir
 from ..coordination.scope import (
@@ -36,11 +34,14 @@ from ..coordination.scope import (
     stamp_owner,
     unauthenticated_envelope,
 )
+from ..design_system import SystemTokensError, parse_system_tokens, system_tokens_notice
+from ..design_system.code_gaps import DesignSystemRules, design_gap_report
 
 logger = logging.getLogger(__name__)
 
 
-# Stack detection rules: filename → stack name
+# Stack detection rules: filename → stack name. Laravel goes before them (UC-15304): its composer.json
+# says so only by its content, and a Laravel project usually has a package.json too (Vite).
 _STACK_MARKERS: dict[str, str] = {
     "pubspec.yaml": "flutter",
     "package.json": "react",
@@ -64,6 +65,7 @@ _INFRA_KEYWORDS: dict[str, str] = {
 _DEP_FILES: list[str] = [
     "pubspec.yaml",
     "package.json",
+    "composer.json",
     "go.mod",
     "pyproject.toml",
     "requirements.txt",
@@ -81,6 +83,83 @@ _STACK_ROLES: dict[str, list[str]] = {
     "go": ["lead-agent", "go-specialist", "qa-reviewer"],
     "python": ["lead-agent", "python-specialist", "qa-reviewer"],
     "google-apps-script": ["lead-agent", "gas-specialist", "qa-reviewer"],
+    "laravel": ["lead-agent", "laravel-specialist", "qa-reviewer"],
+}
+
+# Laravel (UC-15304): a Composer manifest that requires laravel/framework (require or require-dev, any
+# version) and the artisan file at the root.
+_LARAVEL_MARKERS: tuple[str, ...] = ("composer.json", "artisan")
+
+
+def _is_laravel(composer_text: str | None, has_artisan: bool) -> bool:
+    """True when the composer.json text requires laravel/framework and there is an artisan file.
+
+    A broken or unexpected composer.json is simply not Laravel: detection never raises.
+    """
+    if not has_artisan or not composer_text:
+        return False
+    try:
+        data = json.loads(composer_text)
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    for section in ("require", "require-dev"):
+        deps = data.get(section)
+        if isinstance(deps, dict) and "laravel/framework" in deps:
+            return True
+    return False
+
+
+# What the CLAUDE.md says about each stack's hooks and the commands of its quality baseline
+# (UC-15304). Commands go into JSON strings: no double quotes or backslashes.
+_STACK_TOOLING: dict[str, dict[str, str]] = {
+    "flutter": {
+        "hooks": "dart analyze (pre-commit-lint, sobre los ficheros del commit)",
+        "lint": "dart analyze",
+        "test": "flutter test",
+        "coverage": "flutter test --coverage",
+    },
+    "react": {
+        "hooks": "ESLint del proyecto con --max-warnings=0 (pre-commit-lint, sobre los ficheros del commit)",
+        "lint": "npx eslint . --max-warnings=0",
+        "test": "npm test",
+        "coverage": "npm test -- --coverage",
+    },
+    "go": {
+        "hooks": "ninguno propio: pre-commit-lint no tiene linter de Go; la línea base usa go vet",
+        "lint": "go vet ./...",
+        "test": "go test ./...",
+        "coverage": "go test -coverprofile=coverage.out ./...",
+    },
+    "python": {
+        "hooks": "ruff check (pre-commit-lint, sobre los ficheros del commit; .venv/bin/ruff o ruff)",
+        "lint": "ruff check .",
+        "test": "pytest",
+        "coverage": "pytest --cov",
+    },
+    "google-apps-script": {
+        "hooks": "ESLint del proyecto si está en node_modules (pre-commit-lint)",
+        "lint": "npx eslint . --max-warnings=0",
+        "test": "npm test",
+        "coverage": "npm test -- --coverage",
+    },
+    "laravel": {
+        "hooks": (
+            "Pint (pre-commit-lint: vendor/bin/pint --test sobre los PHP del commit, con php o con "
+            "SPECBOX_PHP si PHP va en Docker) y PHPStan con Larastan (post-implement-validate, si hay "
+            "phpstan.neon)"
+        ),
+        "lint": "vendor/bin/pint --test && vendor/bin/phpstan analyse",
+        "test": "php artisan test",
+        "coverage": "php artisan test --coverage",
+    },
+}
+_NO_STACK_TOOLING: dict[str, str] = {
+    "hooks": "ninguno propio del stack (sin stack detectado: los comunes de SpecBox)",
+    "lint": "",
+    "test": "",
+    "coverage": "",
 }
 
 # Quality directory structure
@@ -194,8 +273,9 @@ def _generate_onboarding_files(
     Returns (files_dict, quality_dirs, warnings).
     """
     roles = _STACK_ROLES.get(stack, _STACK_ROLES.get("python", []))
+    tooling = _STACK_TOOLING.get(stack, _NO_STACK_TOOLING)
     engine_version = _read_engine_version(engine_path)
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     infra_joined = ", ".join(infra_list) if infra_list else "none"
     primary_service = infra_list[0] if infra_list else "none"
 
@@ -231,17 +311,17 @@ def _generate_onboarding_files(
         "PLANE_PROJECT": "TBD",
         "PLANE_PROJECT_ID": "TBD",
         "USER_ID": "TBD",
-        "STACK_HOOKS": f"(hooks estandar para {stack})",
+        "STACK_HOOKS": tooling["hooks"],
 
         # quality-baseline.json numeric/string defaults.
         # The template was updated so numeric placeholders have NO surrounding
         # quotes — substituting with "0" keeps the JSON syntactically valid.
-        "LINT_COMMAND": "",
+        "LINT_COMMAND": tooling["lint"],
         "COVERAGE_PERCENT": "0",
-        "COVERAGE_COMMAND": "",
+        "COVERAGE_COMMAND": tooling["coverage"],
         "TOTAL_TESTS": "0",
         "PASSING_TESTS": "0",
-        "TEST_COMMAND": "",
+        "TEST_COMMAND": tooling["test"],
         "VIOLATIONS_COUNT": "0",
         "DEAD_CODE_COUNT": "0",
         "OUTDATED_COUNT": "0",
@@ -327,6 +407,15 @@ def _detect_stack(project_path: Path) -> dict:
     files_found: list[str] = []
     detected_stack = ""
 
+    composer = project_path / "composer.json"
+    try:
+        composer_text = composer.read_text(encoding="utf-8") if composer.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        composer_text = None
+    if _is_laravel(composer_text, (project_path / "artisan").is_file()):
+        detected_stack = "laravel"
+        files_found.extend(_LARAVEL_MARKERS)
+
     for marker, stack in _STACK_MARKERS.items():
         if (project_path / marker).exists():
             files_found.append(marker)
@@ -335,7 +424,9 @@ def _detect_stack(project_path: Path) -> dict:
 
     # Determine architecture pattern
     pattern = "unknown"
-    if detected_stack == "flutter":
+    if detected_stack == "laravel":
+        pattern = "laravel-app"
+    elif detected_stack == "flutter":
         if (project_path / "lib" / "features").exists():
             pattern = "feature-first"
         elif (project_path / "lib" / "screens").exists():
@@ -395,7 +486,7 @@ def _detect_infra(project_path: Path) -> list[str]:
     return sorted(infra)
 
 
-import re as _re  # noqa: E402 — helper section, kept next to its users
+import re as _re
 
 # Matches UPPERCASE placeholder tokens like {PROJECT_NAME}, {ENGINE_VERSION}.
 # Requires a non-$ preceding char (or start-of-string) to skip shell-style
@@ -437,8 +528,8 @@ def _create_initial_baseline(project_name: str, stack: str) -> dict:
     return {
         "project": project_name,
         "stack": stack,
-        "created": datetime.now(timezone.utc).isoformat(),
-        "updated": datetime.now(timezone.utc).isoformat(),
+        "created": datetime.now(UTC).isoformat(),
+        "updated": datetime.now(UTC).isoformat(),
         "metrics": {
             "lint_errors": 0,
             "lint_warnings": 0,
@@ -594,12 +685,18 @@ def register_onboarding_tools(
                 "requires_absolute_path": False,
                 "default_relative_path": "doc/tracking",
                 "client_steps": [
-                    "set_auth_token(api_key='freeform', token='', backend_type='freeform') "
-                    "without root_path",
-                    "setup_board(board_name) and save the returned items_content as "
-                    "doc/tracking/items.json",
-                    "send the current doc/tracking/items.json as items_content in every "
-                    "FreeForm tool call and save the items_content each mutation returns",
+                    (
+                        "set_auth_token(api_key='freeform', token='', backend_type='freeform') "
+                        "without root_path"
+                    ),
+                    (
+                        "setup_board(board_name) and save the returned items_content as "
+                        "doc/tracking/items.json"
+                    ),
+                    (
+                        "send the current doc/tracking/items.json as items_content in every "
+                        "FreeForm tool call and save the items_content each mutation returns"
+                    ),
                 ],
                 "summary": (
                     "This MCP server is remote: it cannot read or write the client's files. "
@@ -642,10 +739,16 @@ def register_onboarding_tools(
 
         * ``marker_files_present`` — sorted list of marker files that exist
           at the repo root (subset of ``["pubspec.yaml", "package.json",
-          "go.mod", "pyproject.toml", "requirements.txt", ".clasp.json"]``).
+          "go.mod", "pyproject.toml", "requirements.txt", ".clasp.json",
+          "composer.json", "artisan"]``).
         * ``dep_files`` — mapping of dependency-file name (e.g. ``"package.json"``,
-          ``"pubspec.yaml"``) to the file's UTF-8 content. Used to detect
-          infra services. Pass ``{}`` if none exist.
+          ``"pubspec.yaml"``, ``"composer.json"``) to the file's UTF-8 content.
+          Used to detect infra services and Laravel. Pass ``{}`` if none exist.
+
+        Laravel (UC-15304) is detected before the other markers: ``composer.json``
+        and ``artisan`` in ``marker_files_present`` and the ``composer.json``
+        content in ``dep_files`` requiring ``laravel/framework`` (``require`` or
+        ``require-dev``). Without that content it is not ``laravel``.
         * ``feature_dirs_present`` — sorted list of architectural marker
           directories that exist (subset of ``["lib/features", "lib/screens",
           "src/app", "src/pages", "src/components", "src", "app", "cmd",
@@ -662,6 +765,10 @@ def register_onboarding_tools(
 
         files_found: list[str] = []
         detected_stack = ""
+        composer_text = deps.get("composer.json") if "composer.json" in markers else None
+        if _is_laravel(composer_text if isinstance(composer_text, str) else None, "artisan" in markers):
+            detected_stack = "laravel"
+            files_found.extend(_LARAVEL_MARKERS)
         for marker, stack in _STACK_MARKERS.items():
             if marker in markers:
                 files_found.append(marker)
@@ -669,7 +776,9 @@ def register_onboarding_tools(
                     detected_stack = stack
 
         pattern = "unknown"
-        if detected_stack == "flutter":
+        if detected_stack == "laravel":
+            pattern = "laravel-app"
+        elif detected_stack == "flutter":
             if "lib/features" in feature_dirs:
                 pattern = "feature-first"
             elif "lib/screens" in feature_dirs:
@@ -705,7 +814,7 @@ def register_onboarding_tools(
             pattern = "clasp-project"
 
         infra: set[str] = set()
-        for _name, content in deps.items():
+        for content in deps.values():
             if not isinstance(content, str):
                 continue
             haystack = content.lower()
@@ -863,7 +972,7 @@ def register_onboarding_tools(
             native_project_id: Optional canonical ``owner/repo`` of the native tenant this
                 project tracks in. Members of that tenant then see the entry too.
             dev_token: Developer token when the current session is not native.
-            stack: Technology stack (flutter, react, go, python, google-apps-script). Leave empty if unknown.
+            stack: Technology stack (flutter, react, go, python, google-apps-script, laravel). Leave empty if unknown.
             infra: Comma-separated infra services (supabase, neon, stripe, etc.).
             repo_url: Git repository URL for reference.
             developer_name: Developer name for templates. Defaults to 'Jesús Pérez'.
@@ -947,7 +1056,7 @@ def register_onboarding_tools(
                             project=project,
                             board_id=board_id,
                         )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 — el onboarding sigue sin tablero y lo avisa
                     warnings.append(f"Trello board creation failed: {e}")
 
         # Multi-repo: inherit board_id from orchestrator and generate settings.local.json
@@ -962,7 +1071,7 @@ def register_onboarding_tools(
                     multirepo_board_id = orch_entry.get("trello_board_id", "")
                     if not board_id and multirepo_board_id:
                         board_id = multirepo_board_id
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 — sin registro del orquestador, se avisa y sigue
                     warnings.append(f"Could not read orchestrator registry: {e}")
 
             # Generate settings.local.json with multi-repo config
@@ -1037,10 +1146,10 @@ def register_onboarding_tools(
             try:
                 from .state import (
                     _ensure_project_dir,
-                    _read_registry,
-                    _write_registry,
-                    _write_meta,
                     _invalidate_cache,
+                    _read_registry,
+                    _write_meta,
+                    _write_registry,
                 )
 
                 _ensure_project_dir(state_path, project)
@@ -1049,7 +1158,7 @@ def register_onboarding_tools(
                     "stack": detected_stack,
                     "infra": infra_list,
                     "repo_url": repo_url,
-                    "registered_at": datetime.now(timezone.utc).isoformat(),
+                    "registered_at": datetime.now(UTC).isoformat(),
                     "engine_version": current_engine_version,
                 }
                 if board_id:
@@ -1092,7 +1201,7 @@ def register_onboarding_tools(
                 _write_meta(project_dir, meta)
                 _invalidate_cache(state_path)
                 registered = True
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 — los ficheros se devuelven aunque el registro falle
                 warnings.append(f"State registration failed: {e}")
 
         # v6.0 (UC-D005 AC-10): on a fresh onboard, every canonical doc with
@@ -1100,7 +1209,7 @@ def register_onboarding_tools(
         # of the project. For onboard the relevant set is "all of them",
         # since engine_version_at_onboard == current. We still pass through
         # the helper for consistency with upgrade_project.
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         canonical_docs_to_create, canonical_warnings = _collect_canonical_doc_templates(
             engine_path,
             engine_version_at_onboard=None,  # at onboard nothing is "new" — caller decides
@@ -1166,11 +1275,11 @@ def register_onboarding_tools(
             return {"error": "State path not configured — cannot upgrade."}
 
         from .state import (
-            _read_registry,
+            _invalidate_cache,
             _read_meta,
+            _read_registry,
             _write_meta,
             _write_registry,
-            _invalidate_cache,
         )
 
         registry = _read_registry(state_path)
@@ -1205,7 +1314,7 @@ def register_onboarding_tools(
 
         # Record version info (do NOT re-register)
         current_engine_version = _read_engine_version(engine_path)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         # v6.0 (UC-D005 AC-05): preserve engine_version_at_onboard if it was
         # captured at onboard time. Pre-v6.0 projects won't have this field —
@@ -1473,7 +1582,7 @@ def register_onboarding_tools(
         except UnauthenticatedError:
             return unauthenticated_envelope(ctx)
 
-        from .state import _read_registry, _read_meta
+        from .state import _read_meta, _read_registry
 
         registry = _read_registry(state_path)
         current_engine = _read_engine_version(engine_path)
@@ -1585,11 +1694,11 @@ def register_onboarding_tools(
                 },
                 {
                     "field": "stack",
-                    "question": "Stack tecnologico (flutter, react, go, python, google-apps-script)",
+                    "question": "Stack tecnologico (flutter, react, go, python, google-apps-script, laravel)",
                     "explanation": "Define que patrones de arquitectura, agentes especializados y quality gates se aplican.",
                     "type": "choice",
                     "required": False,
-                    "options": ["flutter", "react", "go", "python", "google-apps-script"],
+                    "options": ["flutter", "react", "go", "python", "google-apps-script", "laravel"],
                     "default": "unknown",
                 },
                 {
@@ -1904,11 +2013,11 @@ def register_onboarding_tools(
             return unauthenticated_envelope(ctx)
 
         from .state import (
-            _read_registry,
-            _write_registry,
-            _read_meta,
-            _write_meta,
             _invalidate_cache,
+            _read_meta,
+            _read_registry,
+            _write_meta,
+            _write_registry,
         )
 
         registry = _read_registry(state_path)
@@ -1916,7 +2025,7 @@ def register_onboarding_tools(
         if entry is None or not scope.can_see(project, entry):
             return not_visible_envelope(project, scope, registry.get("projects"))
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         # Update project meta
         project_dir = project_state_dir(state_path, project)

@@ -1,0 +1,117 @@
+# Arquitectura Laravel - Estrategia de Testing
+
+## Tipos de pruebas
+
+| Tipo | Carpeta | Base de datos | Qué prueba |
+|------|---------|---------------|------------|
+| Unit | `tests/Unit/` | No | Acciones y clases puras (cálculos, reglas, enums) |
+| Feature | `tests/Feature/` | PostgreSQL, `RefreshDatabase` | La API de verdad: rutas, validación, autorización, Resources y la base |
+| Mutación | (las mismas) | PostgreSQL, una base por hilo | Que las pruebas fallan cuando el código cambia (`specbox mutar`, Infection) |
+
+`php artisan test` lanza PHPUnit o Pest, el que tenga el proyecto: es la orden de la línea base de SpecBox y la del
+CI. Con Pest, en `infection.json5` va `"testFramework": "pest"`.
+
+## Feature contra PostgreSQL
+
+Las pruebas de Feature corren contra PostgreSQL con `RefreshDatabase`, nunca contra SQLite en memoria: tipos, JSON,
+índices únicos, claves ajenas y mayúsculas en `like` se comportan distinto. El CI local levanta un PostgreSQL de
+usar y tirar por ejecución y pasa la conexión por variables de entorno; en `phpunit.xml`, las `<env>` sin
+`force="true"` no las pisan.
+
+```php
+final class GuardarTareaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_un_miembro_crea_una_tarea(): void
+    {
+        $proyecto = Proyecto::factory()->conMiembro($user = User::factory()->create())->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/tareas', ['titulo' => 'Revisar', 'proyecto_id' => $proyecto->id])
+            ->assertCreated()
+            ->assertJsonPath('data.titulo', 'Revisar');
+
+        $this->assertDatabaseHas('tareas', ['titulo' => 'Revisar', 'proyecto_id' => $proyecto->id]);
+    }
+
+    public function test_quien_no_es_miembro_recibe_403(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/tareas', ['titulo' => 'x', 'proyecto_id' => Proyecto::factory()->create()->id])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('tareas', 0);
+    }
+
+    public function test_el_titulo_es_obligatorio(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/tareas', [])->assertJsonValidationErrors(['titulo', 'proyecto_id']);
+    }
+}
+```
+
+Cada ruta que cambia datos tiene, como mínimo, su caso bueno, el 403 de quien no puede y el 422 de la entrada mala.
+Las factories dan datos realistas; un estado con nombre (`conMiembro`) vale más que diez `create([...])`.
+
+## Unit
+
+```php
+final class PrecioTest extends TestCase // PHPUnit\Framework\TestCase: sin arrancar Laravel
+{
+    public function test_redondea_al_centimo_mas_cercano(): void
+    {
+        $this->assertSame(83, Precio::conIva(69));
+    }
+}
+```
+
+## Cobertura con pcov
+
+`php artisan test --coverage` usa pcov (la imagen de CI lo trae activo). El CI guarda además la cobertura en XML y el
+junit en `coverage/infection/`, que la mutación reutiliza para no repetir la batería. `CI_COBERTURA_MIN` pone un
+mínimo de líneas (`--min`).
+
+## Mutación con Infection
+
+`specbox mutar` muta solo las líneas de PHP que cambia la rama (`--git-diff-lines` desde el merge-base) y decide con
+ellas: rojo si un mutante sobrevive en una línea cambiada, con su fichero y su línea; el MSI mínimo del proyecto no
+cuenta. Un superviviente pide una prueba mejor, no subir un porcentaje:
+
+```
+Surviving on the changed lines (1):
+  · app/Support/Precio.php:10  IncrementInteger → return intdiv($centimos * (100 + $porcentaje) + 51, 100);
+```
+
+Aquí faltaba la prueba del redondeo en el límite (`conIva(69)` da 83 con `+ 50` y 84 con `+ 51`).
+
+- **Una base por hilo.** Con `LARAVEL_PARALLEL_TESTING=1`, Infection da a cada hilo su `TEST_TOKEN` y Laravel crea
+  y migra `<base>_test_<n>` para él: los hilos no se pisan. El usuario de la base necesita poder crear bases. Sin
+  esa variable, Infection corre con un hilo y el informe lo dice.
+- **Solo lo que ve git.** Un PHP nuevo sin `git add` deja la mutación «sin comprobar». Un PHP renombrado y editado se
+  muta entero.
+- **Mutante equivalente.** Se desactiva en su línea con su motivo: `/** @infection-ignore-all <motivo> */`. Sin
+  motivo, la mutación queda en rojo.
+- **PHP en Docker.** `SPECBOX_PHP` es la orden que lanza PHP (la plantilla de CI la monta con la red de su
+  PostgreSQL, la carpeta común de git en un worktree y las variables que hacen falta).
+
+## Análisis estático y estilo
+
+- **Larastan** (`phpstan.neon`, nivel 6 en la plantilla): entiende Eloquent, los facades y los genéricos de las
+  relaciones. Sin errores y sin lista de excepciones; se sube de nivel cuando el proyecto lo aguanta.
+- **Pint** (preset de Laravel): el hook de SpecBox lo pasa a los PHP de cada commit (`pint --test`), respetando las
+  exclusiones de `pint.json`.
+
+## Reglas
+
+- Una prueba por criterio de aceptación, con el nombre del criterio en la frase de la prueba.
+- Nada de `sleep` ni de reloj real: `$this->travelTo(...)` y `Carbon::setTestNow`.
+- Servicios externos con `Http::fake()` y `Mail::fake()`; la cola con `Queue::fake()` cuando se prueba que se encola.
+- Una prueba que pasa sin el código que prueba no prueba nada: la mutación lo dice.
+
+## Documentos Relacionados
+
+- [overview.md](overview.md) · [patterns.md](patterns.md) · [ci-local.md](ci-local.md)

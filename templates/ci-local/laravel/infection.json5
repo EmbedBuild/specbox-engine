@@ -1,0 +1,16 @@
+// Infection del bloque «mutacion» (plantilla de SpecBox, UC-15304). Lo lanza `specbox mutar`, que pone
+// --git-diff-lines (solo las líneas que cambia la rama), los hilos, el informe JSON y --min-msi=0: decide lo
+// cambiado, no el MSI. Lo que source.directories deja fuera no se muta.
+// Un mutante equivalente se desactiva en su línea, con su motivo:  /** @infection-ignore-all <motivo> */
+// Con Pest: "testFramework": "pest".
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["app"]
+    },
+    "timeout": 30,
+    "mutators": {
+        "@default": true
+    },
+    "testFramework": "phpunit"
+}

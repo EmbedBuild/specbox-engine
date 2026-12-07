@@ -1,0 +1,24 @@
+# Imagen de las pruebas de un proyecto Laravel (plantilla de SpecBox, UC-15304). No es la de producción
+# (Dockerfile.produccion): lleva Composer, pcov y git, y no lleva código. scripts/ci-local.sh la construye sin
+# contexto (docker build - < Dockerfile.ci) y monta el proyecto en /app con el usuario de la máquina.
+#   pdo_pgsql  las pruebas corren contra PostgreSQL, nunca contra SQLite en memoria
+#   pcov       cobertura de las pruebas (--coverage) y de Infection; activo por defecto
+#   git        Infection compara la rama con su base (--git-diff-lines)
+#   intl, zip, bcmath, pcntl  las que piden los paquetes habituales de Laravel; quita las que no uses
+FROM php:8.4-cli
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git unzip libpq-dev libicu-dev libzip-dev \
+ && docker-php-ext-install -j"$(nproc)" pdo_pgsql intl zip bcmath pcntl \
+ && pecl install pcov \
+ && docker-php-ext-enable pcov \
+ && rm -rf /var/lib/apt/lists/* /tmp/pear \
+ && git config --system --add safe.directory '*'
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# El usuario de la máquina (docker run --user) no tiene carpeta personal dentro de la imagen.
+ENV HOME=/tmp \
+    COMPOSER_HOME=/tmp/composer
+
+WORKDIR /app

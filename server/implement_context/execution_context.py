@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,7 +24,7 @@ EVIDENCE_DIR = Path(".quality/evidence")
 
 def _now() -> str:
     return (
-        datetime.now(timezone.utc)
+        datetime.now(UTC)
         .replace(microsecond=0)
         .isoformat()
         .replace("+00:00", "Z")
@@ -51,7 +51,7 @@ class ExecutionContext(BaseModel):
     us_id: str | None = None
     branch: str
     base_branch: str = "main"
-    stack: str  # flutter | react | python | go | google-apps-script | ...
+    stack: str  # flutter | react | python | go | google-apps-script | laravel | ...
     backend_type: str = "freeform"  # freeform | trello | plane
     board_id: str | None = None
     project_name: str

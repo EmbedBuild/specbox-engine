@@ -1,0 +1,24 @@
+# Lo que no entra en la imagen de producción (plantilla de SpecBox). Docker lo lee junto a Dockerfile.produccion.
+# Ni secretos ni dependencias de la máquina: vendor/ se instala dentro, sin las de desarrollo.
+.git
+.env
+.env.*
+vendor
+node_modules
+coverage
+.phpunit.cache
+.phpunit.result.cache
+tests
+storage/*
+bootstrap/cache/*.php
+public/hot
+public/storage
+.claude
+.quality
+doc
+docs
+scripts
+Dockerfile*
+compose*.yaml
+docker-compose*.yml
+*.log

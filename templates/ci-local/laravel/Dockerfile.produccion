@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Imagen de producción de un proyecto Laravel (plantilla de SpecBox, UC-15304): FrankenPHP con PHP 8.4, sin
+# Composer, sin pcov y sin dependencias de desarrollo; un usuario sin privilegios; HTTP en el 8000.
+#   dependencias  composer install --no-dev con el lockfile y el autoload optimizado
+#   produccion    el código y vendor/, con su usuario
+# Al arrancar: migraciones, cachés de Laravel (optimize) y el servidor. Si lanzas las migraciones aparte (varias
+# réplicas), quita `php artisan migrate --force` del CMD. Sin secretos en la imagen: APP_KEY, DB_* y el resto se
+# dan al arrancar. Entra lo que no excluye Dockerfile.produccion.dockerignore.
+# Fija FRANKENPHP por digest cuando la adoptes: docker buildx imagetools inspect dunglas/frankenphp:1-php8.4-bookworm
+# Assets de Vite: si la aplicación sirve public/build, constrúyelos antes (o añade una etapa de Node).
+ARG FRANKENPHP=dunglas/frankenphp:1-php8.4-bookworm
+
+FROM ${FRANKENPHP} AS base
+# Las extensiones que suele pedir Laravel con PostgreSQL; pcntl deja que queue:work termine el trabajo en curso.
+RUN install-php-extensions pdo_pgsql intl zip bcmath pcntl \
+ && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+ && printf '%s\n' 'expose_php = Off' 'opcache.validate_timestamps = 0' > "$PHP_INI_DIR/conf.d/zz-produccion.ini"
+WORKDIR /app
+
+FROM base AS dependencias
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+# Esta capa solo cambia con composer.json o composer.lock.
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
+COPY . .
+RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views \
+             storage/logs bootstrap/cache \
+ && composer dump-autoload --no-dev --optimize --no-interaction
+
+FROM base AS produccion
+RUN useradd --system --uid 10001 --user-group --home-dir /app --no-create-home --shell /usr/sbin/nologin laravel \
+ && chown -R laravel:laravel /config /data
+COPY --from=dependencias --chown=laravel:laravel /app /app
+# SERVER_NAME=:8000: HTTP sin certificados (el proxy de delante pone el TLS). Registro a stderr.
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    SERVER_NAME=:8000
+USER laravel
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1
+CMD ["sh", "-c", "php artisan migrate --force && php artisan optimize && exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]

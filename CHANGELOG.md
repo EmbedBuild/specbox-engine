@@ -4,6 +4,37 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.56.2] - 2026-12-07 — "Compás"
+
+El VEG es lo que `/visual-setup` y `/plan` aplican por defecto a una pantalla, y tres de sus seis arquetipos
+pedían animaciones de más de 300 ms, que la regla R-29 de «Lo que se rehúsa» rechaza. El VEG empujaba así
+justo lo que la dirección y la verificación de la pantalla tenían que quitar después. Esta versión los alinea
+(UC-12910, #458).
+
+### Changed
+
+- **Los arquetipos del VEG piden 300 ms como mucho** (`doc/templates/veg-archetypes.md`): Startup (entrada de
+  400 a 300 ms), Creative (entrada de 500 a 300 ms y transición de página de 400 a 300 ms) y Gen-Z (entrada de
+  400 a 300 ms y transición de página de 350 a 300 ms).
+- **La plantilla del VEG y `/visual-setup` dicen el tope**: en cualquier nivel, cada animación dura 300 ms como
+  mucho y ninguna respuesta al usuario usa `ease-in`, así que un VEG derivado no vuelve a pasarse.
+
+### Decisions
+
+- `bounce`, `spring`, `parallax` y `confetti` no están en «Lo que se rehúsa» y no cambian: solo R-29
+  contradecía al VEG. `scale-in` empieza en 0,9, así que tampoco choca con R-30.
+
+### Compatibility
+
+- Solo cambian plantillas y guías: los VEG ya generados de cada proyecto no se reescriben. Llega a los
+  proyectos con la actualización del engine.
+
+### Tests
+
+- 15 pruebas nuevas en `tests/test_veg_archetypes_motion.py`, todas verdes: duración y `ease-in` de los seis
+  arquetipos, el tope en la plantilla y que R-29 siga diciendo 300 ms. Fallaban 4 antes del arreglo.
+- CI local del engine en verde (11 bloques).
+
 ## [6.56.1] - 2026-12-07 — "Criba"
 
 Durante una UC en un proyecto PHP, pasar la batería entera de PHPUnit tras cada cambio cuesta minutos que

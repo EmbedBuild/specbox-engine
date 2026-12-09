@@ -8,6 +8,15 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.57.0] — "Constancia"
+
+- `specbox mutar`, the CLI the engine uses for mutation, makes PHP mutation faster and steadier:
+  - each mutant runs only the tests that go through its line;
+  - a mutant that reaches the timeout is rerun with three times the time before it counts as killed;
+  - each run is saved in `.quality/mutacion/pasadas/` and compared with the previous one.
+
+  Nothing changes in the extension itself.
+
 ## [6.56.3] — "Herencia"
 
 - The bundled hooks read the autopilot level of the orchestrator in a satellite that declares none: in a

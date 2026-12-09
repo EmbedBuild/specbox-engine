@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.56.3 — "Herencia" (sobre v6.56 "Artesano")<br/>
+  v 6.57.0 — "Constancia" (sobre v6.56 "Artesano")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,21 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.57
+
+**v6.57.0 — "Constancia"** hace que la mutación de PHP tarde lo justo y dé el mismo resultado con el mismo código:
+
+- **Cada mutante lanza solo las pruebas que pasan por su línea**, no los ficheros de prueba enteros: 4,8 veces más
+  rápido en el proyecto de prueba. `SPECBOX_INFECTION_FICHEROS_ENTEROS=1` vuelve a los ficheros enteros.
+- **Un mutante que llega al tiempo máximo ya no se da por muerto sin más**: se vuelve a lanzar solo, con el triple de
+  tiempo, y si vuelve a llegar sale aparte como «muere por tiempo».
+- **Cada pasada se guarda comprimida en `.quality/mutacion/pasadas/`** (las 5 más recientes), y el resumen dice qué
+  mutantes cambian de resultado respecto a la anterior, o «Mismo resultado que la pasada anterior».
+
+El bloque de mutación del CI local pide la CLI 6.57.0 (`npm i -g specbox`).
 
 ---
 
@@ -1280,7 +1295,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.56.3 — "Herencia" (over v6.56 "Artesano")
+> v 6.57.0 — "Constancia" (over v6.56 "Artesano")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1294,6 +1309,22 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.57
+
+**v6.57.0 — "Constancia"** makes PHP mutation take only the time it needs and give the same result for the same
+code:
+
+- **Each mutant runs only the tests that go through its line**, not the whole test files: 4.8 times faster in the
+  test project. `SPECBOX_INFECTION_FICHEROS_ENTEROS=1` goes back to whole files.
+- **A mutant that reaches the timeout is no longer just taken as killed**: it is rerun alone with three times the
+  time, and if it reaches it again it is listed apart as «dies by timeout».
+- **Each run is saved compressed in `.quality/mutacion/pasadas/`** (the 5 most recent), and the summary lists the
+  mutants whose result changes since the previous run, or «Mismo resultado que la pasada anterior».
+
+The local CI mutation block needs CLI 6.57.0 (`npm i -g specbox`).
+
+---
 
 ## What's new in v6.56
 

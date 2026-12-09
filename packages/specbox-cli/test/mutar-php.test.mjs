@@ -20,6 +20,14 @@
 // - Caso límite: con un data provider cuyos nombres llevan comillas y acentos, el filtro de PHPUnit los
 //   encuentra y el mutante muere por la aserción, no por un error del filtro.
 //
+// UC-15602, con el mismo Infection:
+//
+// - AC-07: con un tiempo máximo de 2 s, dos mutantes que alargan una espera del código hasta unos 3 s (1,5
+//   veces) llegan al tiempo máximo en la pasada, y el repaso (con 6 s) los decide: muerto o vivo según la
+//   prueba, nunca muerto por tiempo, y los mismos en 3 pasadas seguidas. Infection da a cada mutante
+//   min(5 s + 5 × lo que tardan sus clases de prueba, timeout): aquí manda el timeout.
+// - Caso límite: el repaso funciona igual en una carpeta con espacios y acentos, con PHP en Docker.
+//
 // El proyecto es fixtures/mutar/php: en main, src/Suma.php sin la comprobación; la rama la añade. La
 // imagen (PHP 8.4 CLI con pcov, git y Composer) se construye una vez por huella del Dockerfile, y vendor/
 // se instala una vez por huella del composer.lock en una caché del directorio temporal. Sin Docker se
@@ -27,7 +35,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -95,8 +103,8 @@ final class SumaTest extends TestCase
 `;
 
 /** El proyecto PHP en un repositorio (en `sub` si se da): main sin la comprobación, y la rama que la añade. */
-function repositorio(vendorDir, { composer = null, sub = "" } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "specbox-mutar-php-"));
+function repositorio(vendorDir, { composer = null, sub = "", padre = tmpdir() } = {}) {
+  const dir = mkdtempSync(join(padre, "specbox-mutar-php-"));
   const proyecto = join(dir, sub);
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "pruebas@specbox.invalid");
@@ -181,12 +189,12 @@ test("UC-15302 AC-06: en Laravel con LARAVEL_PARALLEL_TESTING=1 pasado al conten
 
   const uno = bloque(dir, { SPECBOX_PHP: specboxPhp(img) });
   assert.equal(uno.code, 0, uno.salida);
-  assert.deepEqual(uno.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren" }]);
+  assert.deepEqual(uno.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren", repaso: null }]);
   assert.ok(tokens().size <= 1);
 
   const varios = bloque(dir, { SPECBOX_PHP: specboxPhp(img, "-e LARAVEL_PARALLEL_TESTING"), LARAVEL_PARALLEL_TESTING: "1" });
   assert.equal(varios.code, 0, varios.salida);
-  assert.deepEqual(varios.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren" }]);
+  assert.deepEqual(varios.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren", repaso: null }]);
   const vistos = tokens();
   assert.ok(vistos.size >= 2, `TEST_TOKEN vistos: ${[...vistos].join(", ")}`);
 });
@@ -220,17 +228,20 @@ test("UC-15302: un PHP renombrado y editado lo muta Infection de verdad (diff.re
 
 // ── UC-15601: cada mutante lanza solo las pruebas que pasan por su línea ────────────────────────────
 
-/** `specbox mutar` con 1 hilo, como lo lanza el bloque: { code, salida, ms, informe, infection }. */
-function mutarUnHilo(dir, env) {
+/** `specbox mutar` con 1 hilo (o los que se den): { code, salida, ms, informe, infection, repaso }. */
+function mutarUnHilo(dir, env, hilos = 1) {
   const t0 = Date.now();
   const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main"], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "1", LARAVEL_PARALLEL_TESTING: "", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", ...env },
+    env: {
+      ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: String(hilos), LARAVEL_PARALLEL_TESTING: "",
+      SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", SPECBOX_INFECTION_TIEMPO_REPASO: "", ...env,
+    },
   });
   const ms = Date.now() - t0;
   const leer = (f) => (existsSync(join(dir, ".quality", "mutacion", f)) ? JSON.parse(readFileSync(join(dir, ".quality", "mutacion", f), "utf8")) : null);
-  return { code: r.status, salida: `${r.stdout}${r.stderr}`, ms, informe: leer("informe.json"), infection: leer("infection-raiz.json") };
+  return { code: r.status, salida: `${r.stdout}${r.stderr}`, ms, informe: leer("informe.json"), infection: leer("infection-raiz.json"), repaso: leer("infection-raiz-repaso.json") };
 }
 
 /** Los mutantes del informe de Infection, con su lista (killed, escaped…). */
@@ -375,4 +386,85 @@ test("nombres con comillas y acentos: el mutante muere por la aserción", conDoc
   }
   // El filtro encuentra los dos datos: los vivos pasan con las 2 pruebas.
   for (const m of vivos) assert.match(m.processOutput, /OK \(2 tests/, m.processOutput);
+});
+
+// ── UC-15602: el repaso de los que llegan al tiempo máximo, con Infection de verdad ──────────────────
+
+// Infection 0.35 no lanza un mutante cuyas clases de prueba tardan todas más que el `timeout`, y no cuenta
+// como muerto el que llega al límite cuando sus pruebas ya tardaban más: los dos salen como saltados. Un
+// mutante llega de verdad al tiempo máximo cuando el cambio vuelve lento el código: aquí, dos esperas de
+// 1 ms que el mutante de la resta (`-` → `+`) alarga a unos 3 s (1,5 veces los 2 s del proyecto). La
+// segunda espera cambia también lo que devuelve la suma, y la prueba lo ve; la primera, no.
+const SUMA_CON_ESPERAS = SUMA.replace(
+  "        return $a + $b;",
+  [
+    "        $espera = 1_500_000 - 1_499_000;",
+    "        usleep($espera);",
+    "",
+    "        $pausa = 1_500_000 - 1_499_000;",
+    "        usleep($pausa);",
+    "",
+    "        return $a + $b + intdiv($pausa, 1_000_000);",
+  ].join("\n"),
+);
+
+/** El proyecto de prueba con un tiempo máximo de 2 s y las dos esperas que alarga un mutante. */
+function conEsperas(dir) {
+  const config = readFileSync(join(dir, "infection.json5"), "utf8").replace('"minMsi": 90,', '"minMsi": 90,\n    "timeout": 2,');
+  assert.match(config, /"timeout": 2/);
+  writeFileSync(join(dir, "infection.json5"), config);
+  conPruebas(dir, readFileSync(join(dir, "tests", "SumaTest.php"), "utf8"), SUMA_CON_ESPERAS);
+}
+
+/** El estado de cada mutante por su id, tras el repaso: { id: lista del informe de Infection }. */
+function estadosPorId(r) {
+  const estados = Object.fromEntries(mutantesDe(r.infection).map((m) => [m.id, m.lista]));
+  for (const m of mutantesDe(r.repaso)) estados[m.id] = `repaso:${m.lista}`;
+  return estados;
+}
+
+/** Lo que se repasa en una pasada: los que llegaron al tiempo máximo, por su id. */
+const porTiempoEnLaPasada = (r) => mutantesDe(r.infection).filter((m) => m.lista === "timeouted");
+
+test("UC-15602 AC-07: un mutante cuyas pruebas tardan 1,5 veces el tiempo máximo queda vivo o muerto según sus pruebas, nunca muerto por tiempo, en 3 pasadas", conDocker, (t) => {
+  const img = imagen();
+  const dir = repositorio(vendor(img));
+  conEsperas(dir);
+  const env = { SPECBOX_PHP: specboxPhp(img) };
+
+  const pasadas = [1, 2, 3].map(() => mutarUnHilo(dir, env, 4));
+  for (const [i, r] of pasadas.entries()) {
+    const n = `pasada ${i + 1}`;
+    // La espera que no cambia el resultado deja un vivo de verdad: rojo, con salida 1.
+    assert.equal(r.code, 1, `${n}: ${r.salida}`);
+    const lentos = porTiempoEnLaPasada(r);
+    assert.deepEqual(lentos.map((m) => m.mutator.mutatorName), ["Minus", "Minus"], `${n}: ${JSON.stringify(lentos.map((m) => m.mutator.mutatorName))}`);
+    // El repaso lanza justo esos ids, e Infection devuelve esos mismos.
+    assert.deepEqual(mutantesDe(r.repaso).map((m) => m.id).sort(), lentos.map((m) => m.id).sort(), n);
+    const { repaso } = r.informe.grupos[0];
+    assert.equal(repaso.tiempo, 6, n);
+    // Vivo (la primera espera) y muerto (la segunda), según la prueba; ninguno por tiempo.
+    assert.deepEqual(repaso.repasados.map((x) => x.estado).sort(), ["muere", "sobrevive"], `${n}: ${JSON.stringify(repaso.repasados)}`);
+    assert.deepEqual(r.informe.porTiempo, [], n);
+    assert.doesNotMatch(r.salida, /Mueren por tiempo/, n);
+    assert.match(r.salida, /Repaso de los que llegaron al tiempo máximo \(2 mutantes, con un tiempo máximo de 6 s; [\d,]+ s en total\):/, n);
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith("infection.specbox-repaso-")), [], n);
+    t.diagnostic(`UC-15602 AC-07 ${n}: ${lentos.length} por tiempo en la pasada; repaso con 6 s en ${repaso.segundos.toFixed(1)} s: ${repaso.repasados.map((x) => `línea ${x.linea} ${x.estado}`).join(", ")}`);
+  }
+  // Mismo commit, mismo resultado.
+  assert.deepEqual(estadosPorId(pasadas[1]), estadosPorId(pasadas[0]));
+  assert.deepEqual(estadosPorId(pasadas[2]), estadosPorId(pasadas[0]));
+});
+
+test("repaso en una carpeta con espacios y acentos", conDocker, () => {
+  const img = imagen();
+  const padre = mkdtempSync(join(tmpdir(), "Proyecto ñandú con espacios "));
+  const dir = repositorio(vendor(img), { padre });
+  conEsperas(dir);
+  const r = mutarUnHilo(dir, { SPECBOX_PHP: specboxPhp(img) }, 4);
+  assert.equal(r.code, 1, r.salida);
+  const { repaso } = r.informe.grupos[0];
+  assert.deepEqual(repaso.repasados.map((x) => x.estado).sort(), ["muere", "sobrevive"], JSON.stringify(repaso));
+  assert.deepEqual(r.informe.errores, []);
+  assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith("infection.specbox-repaso-")), []);
 });

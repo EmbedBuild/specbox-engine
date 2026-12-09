@@ -22,13 +22,16 @@
 // recibo vale solo sin saltos.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { clasificar, configStryker, motivoDesactivada, parsearDiff, rangos, runMutar, veredicto } from "../lib/mutar.mjs";
-import { configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, lineasDelMutante, modoPruebas } from "../lib/mutar-infection.mjs";
+import {
+  configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, limpiarCopiasRepaso, lineasDelMutante, modoPruebas,
+  separarConfiguracion, tiempoDelRepaso,
+} from "../lib/mutar-infection.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINE = resolve(HERE, "..", "..", "..");
@@ -295,7 +298,7 @@ function mutar(dir, args = [], env = {}) {
   const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main", ...args], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", ...env },
+    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", SPECBOX_INFECTION_TIEMPO_REPASO: "", ...env },
   });
   const ruta = join(dir, ".quality", "mutacion", "informe.json");
   return {
@@ -643,17 +646,18 @@ test("UC-15304: una CLI que no conoce _capacidades (la 6.55) deja el bloque en a
   const antigua = cliFalsa("echo '{\"ok\":false,\"reason\":\"unknown_command\"}'; exit 1");
   const r = bloque(dir, { SPECBOX_CLI: antigua });
   assert.equal(r.code, 3, r.salida);
-  assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.56\.0 o posterior/);
+  assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.57\.0 o posterior/);
   assert.match(r.salida, /npm i -g specbox/);
   assert.doesNotMatch(r.salida, /nothing to mutate/); // no se le pide la mutación
 });
 
 test("UC-15304: una respuesta de _capacidades rota o con un contrato anterior también deja el bloque en aviso", () => {
   const dir = repoCon({ "app/Models/Factura.php": FACTURA_PHP }, { "app/Models/Factura.php": FACTURA_PHP_CON_IVA });
-  for (const respuesta of ["echo 'no es json'", "echo '{\"ok\":true,\"mutar\":1}'", "echo '{\"ok\":true}'", "exit 0"]) {
+  // UC-15602: la 6.56 (contrato 2) contaría como muertos por tiempo mutantes que la 6.57 saca vivos.
+  for (const respuesta of ["echo 'no es json'", "echo '{\"ok\":true,\"mutar\":1}'", "echo '{\"ok\":true,\"mutar\":2}'", "echo '{\"ok\":true}'", "exit 0"]) {
     const r = bloque(dir, { SPECBOX_CLI: cliFalsa(respuesta) });
     assert.equal(r.code, 3, `${respuesta}: ${r.salida}`);
-    assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.56\.0 o posterior/, respuesta);
+    assert.match(r.resumen, /^aviso: sin comprobar: la CLI de SpecBox no es la 6\.57\.0 o posterior/, respuesta);
   }
 });
 
@@ -667,16 +671,24 @@ const PHP_FALSO = join(PHP_FALSO_DIR, "php");
 writeFileSync(
   PHP_FALSO,
   `#!${process.execPath}
-const { appendFileSync, copyFileSync, mkdirSync } = require("node:fs");
+const { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { dirname, resolve } = require("node:path");
 const args = process.argv.slice(2);
-if (process.env.FALSO_REGISTRO) appendFileSync(process.env.FALSO_REGISTRO, JSON.stringify({ args, cwd: process.cwd(), laravel: process.env.LARAVEL_PARALLEL_TESTING ?? null, git: [process.env.GIT_CONFIG_COUNT, process.env.GIT_CONFIG_KEY_0, process.env.GIT_CONFIG_VALUE_0] }) + "\\n");
+// La configuración que recibe (el repaso de UC-15602 da su copia), leída mientras corre.
+const conf = args.find((a) => a.startsWith("--configuration="));
+const rutaConf = conf ? resolve(conf.slice("--configuration=".length)) : null;
+const config = rutaConf && existsSync(rutaConf) ? readFileSync(rutaConf, "utf8") : null;
+if (process.env.FALSO_REGISTRO) appendFileSync(process.env.FALSO_REGISTRO, JSON.stringify({ args, cwd: process.cwd(), laravel: process.env.LARAVEL_PARALLEL_TESTING ?? null, git: [process.env.GIT_CONFIG_COUNT, process.env.GIT_CONFIG_KEY_0, process.env.GIT_CONFIG_VALUE_0], config }) + "\\n");
 const logger = args.find((a) => a.startsWith("--logger-json="));
-if (logger && process.env.FALSO_INFORME) {
+// Con --id es el repaso: su informe es FALSO_INFORME_REPASO («ninguno»: no deja informe).
+const repaso = args.some((a) => a.startsWith("--id="));
+const fuente = repaso && process.env.FALSO_INFORME_REPASO ? process.env.FALSO_INFORME_REPASO : process.env.FALSO_INFORME;
+if (logger && fuente && fuente !== "ninguno") {
   const destino = resolve(logger.slice("--logger-json=".length));
   mkdirSync(dirname(destino), { recursive: true });
-  copyFileSync(process.env.FALSO_INFORME, destino);
+  copyFileSync(fuente, destino);
 }
+if (repaso && process.env.FALSO_CODIGO_REPASO) process.exit(Number(process.env.FALSO_CODIGO_REPASO));
 if (process.env.FALSO_SALIDA) process.stdout.write(process.env.FALSO_SALIDA);
 process.exit(Number(process.env.FALSO_CODIGO || 0));
 `,
@@ -724,26 +736,35 @@ function mutanteInfection(fichero, texto, linea, de, a, { mutador = "LessThan", 
 }
 
 /** El informe JSON de Infection 0.35 con esas listas de mutantes. */
-function informeInfection({ escaped = [], killed = [], uncovered = [], errored = [], ignored = [], skipped = 0 } = {}) {
-  const total = escaped.length + killed.length + uncovered.length + errored.length + ignored.length;
+function informeInfection({ escaped = [], killed = [], uncovered = [], errored = [], ignored = [], timeouted = [], skipped = 0 } = {}) {
+  const total = escaped.length + killed.length + uncovered.length + errored.length + ignored.length + timeouted.length;
   return {
     stats: {
       totalMutantsCount: total, killedCount: killed.length, killedByStaticAnalysisCount: 0, notCoveredCount: uncovered.length,
       escapedCount: escaped.length, errorCount: errored.length, syntaxErrorCount: 0, skippedCount: skipped, ignoredCount: ignored.length,
-      timeOutCount: 0, msi: 0, mutationCodeCoverage: 100, coveredCodeMsi: 0,
+      timeOutCount: timeouted.length, msi: 0, mutationCodeCoverage: 100, coveredCodeMsi: 0,
     },
-    escaped, timeouted: [], killed, killedByStaticAnalysis: [], errored, syntaxErrors: [], uncovered, ignored,
+    escaped, timeouted, killed, killedByStaticAnalysis: [], errored, syntaxErrors: [], uncovered, ignored,
   };
 }
 
-/** El entorno que lanza el PHP falso con ese informe; `registro()` da sus órdenes. */
-function infectionFalso(informe, { salida = "", codigo = 0 } = {}) {
+/**
+ * El entorno que lanza el PHP falso con ese informe (y el del repaso, si se da; «ninguno»: sin informe);
+ * `registro()` da sus órdenes.
+ */
+function infectionFalso(informe, { salida = "", codigo = 0, repaso = null, codigoRepaso = null } = {}) {
   const d = mkdtempSync(join(tmpdir(), "specbox-infection-falso-"));
-  const env = { SPECBOX_PHP: `"${PHP_FALSO}"`, FALSO_REGISTRO: join(d, "registro.jsonl"), FALSO_SALIDA: salida, FALSO_CODIGO: String(codigo), LARAVEL_PARALLEL_TESTING: "" };
+  const env = { SPECBOX_PHP: `"${PHP_FALSO}"`, FALSO_REGISTRO: join(d, "registro.jsonl"), FALSO_SALIDA: salida, FALSO_CODIGO: String(codigo), LARAVEL_PARALLEL_TESTING: "", FALSO_INFORME_REPASO: "", FALSO_CODIGO_REPASO: "" };
   if (informe) {
     env.FALSO_INFORME = join(d, "informe.json");
     writeFileSync(env.FALSO_INFORME, JSON.stringify(informe));
   }
+  if (repaso === "ninguno") env.FALSO_INFORME_REPASO = "ninguno";
+  else if (repaso) {
+    env.FALSO_INFORME_REPASO = join(d, "repaso.json");
+    writeFileSync(env.FALSO_INFORME_REPASO, JSON.stringify(repaso));
+  }
+  if (codigoRepaso !== null) env.FALSO_CODIGO_REPASO = String(codigoRepaso);
   const registro = () => (existsSync(env.FALSO_REGISTRO) ? readFileSync(env.FALSO_REGISTRO, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
   return { env, registro };
 }
@@ -881,7 +902,7 @@ test("UC-15302 AC-06: en Laravel, 1 hilo sin LARAVEL_PARALLEL_TESTING=1 y lo dic
   const r1 = mutar(dir, ["--concurrencia", "4"], uno.env);
   assert.equal(r1.code, 0, r1.salida);
   assert.ok(uno.registro()[0].args.includes("--threads=1"), uno.registro()[0].args.join(" "));
-  assert.deepEqual(r1.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren" }]);
+  assert.deepEqual(r1.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren", repaso: null }]);
   assert.match(r1.salida, /es Laravel sin LARAVEL_PARALLEL_TESTING=1: Infection corre con 1 hilo/);
 
   const todos = infectionFalso(informeInfection({ killed: [muereMenor()] }));
@@ -890,7 +911,7 @@ test("UC-15302 AC-06: en Laravel, 1 hilo sin LARAVEL_PARALLEL_TESTING=1 y lo dic
   const [orden] = todos.registro();
   assert.ok(orden.args.includes("--threads=4"), orden.args.join(" "));
   assert.equal(orden.laravel, "1");
-  assert.deepEqual(r2.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren" }]);
+  assert.deepEqual(r2.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren", repaso: null }]);
   assert.match(r2.salida, /Infection corre con 4 hilos y cada uno prueba contra su propia base/);
 
   // Un contenedor que no recibe la variable: 1 hilo. Fuera de Laravel, todos y sin nota.
@@ -1138,4 +1159,202 @@ test("una línea sin pruebas sale como viva", () => {
   assert.equal(r.informe.estado, "rojo");
   assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [[FACTURA, 13]]);
   assert.match(r.salida, /En rojo: 1 mutante sobrevive en las líneas cambiadas/);
+});
+
+// ── UC-15602: un mutante que llega al tiempo máximo se repasa antes de darlo por muerto ──────────────
+
+const COPIA_REPASO = /^infection\.specbox-repaso-\d+-\d+\.json5$/;
+const copiasRepaso = (dir) => readdirSync(dir).filter((f) => COPIA_REPASO.test(f));
+const ID_IVA = `${FACTURA}-13-Multiplication`;
+const ID_MENOR = `${FACTURA}-9-LessThan`;
+/** La orden sin lo que cambia el repaso (informe, hilos, configuración e ids), para compararlas. */
+const sinLoDelRepaso = (args) => args.filter((a) => !/^--(logger-json|threads|configuration|id)=/.test(a));
+
+test("UC-15602 AC-01: un mutante de una línea cambiada que llega al tiempo máximo se repasa por su id con el triple de tiempo; si una prueba falla, queda muerto entre los repasados", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) });
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(r.informe.estado, "verde");
+
+  const [pasada, repaso, ...mas] = registro();
+  assert.equal(mas.length, 0);
+  // Solo ese mutante, por su id, con la misma orden que la pasada y una copia de la configuración.
+  assert.deepEqual(repaso.args.filter((a) => a.startsWith("--id=")), [`--id=${ID_IVA}`]);
+  assert.deepEqual(sinLoDelRepaso(repaso.args), sinLoDelRepaso(pasada.args));
+  assert.ok(repaso.args.includes("--threads=1"), repaso.args.join(" "));
+  assert.ok(repaso.args.includes("--logger-json=.quality/mutacion/infection-raiz-repaso.json"), repaso.args.join(" "));
+  const conf = repaso.args.find((a) => a.startsWith("--configuration="));
+  assert.match(conf, /^--configuration=infection\.specbox-repaso-\d+-\d+\.json5$/);
+  // El proyecto no fija timeout: 3 × los 10 s de Infection; el resto de su configuración, igual y sin logs.
+  const copia = JSON.parse(repaso.config);
+  assert.equal(copia.timeout, 30);
+  assert.deepEqual(copia.source.directories, ["app"]);
+  assert.equal(copia.minMsi, 90);
+  assert.equal(copia.logs, undefined);
+
+  assert.match(r.salida, /Repaso de los que llegaron al tiempo máximo \(1 mutante, con un tiempo máximo de 30 s; [\d,]+ s en total\):\n {2}· app\/Models\/Factura\.php:13 {2}Multiplication → .*: muere\n/);
+  assert.doesNotMatch(r.salida, /Mueren por tiempo/);
+  const [grupo] = r.informe.grupos;
+  assert.equal(grupo.repaso.tiempo, 30);
+  assert.deepEqual(grupo.repaso.repasados.map((x) => [x.fichero, x.linea, x.estado]), [[FACTURA, 13, "muere"]]);
+  assert.deepEqual(r.informe.porTiempo, []);
+  assert.deepEqual(copiasRepaso(dir), []);
+});
+
+test("UC-15602 AC-02: si en el repaso todas sus pruebas pasan, queda vivo con su fichero, su línea y su mutador, y sale con 1", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env } = infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: informeInfection({ escaped: [muereIva()] }) });
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 1, r.salida);
+  assert.equal(r.informe.estado, "rojo");
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [[FACTURA, 13]]);
+  assert.match(r.salida, /Sobreviven en las líneas cambiadas \(1\):\n {2}· app\/Models\/Factura\.php:13 {2}Multiplication → /);
+  assert.match(r.salida, /· app\/Models\/Factura\.php:13 {2}Multiplication → .*: sobrevive\n/);
+});
+
+test("UC-15602 AC-03: si vuelve a llegar al tiempo máximo, «muere por tiempo»: cuenta como muerto, va bajo su título y el informe guarda «tiempo»", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env } = infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: informeInfection({ timeouted: [muereIva()] }) });
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(r.informe.estado, "verde");
+  assert.match(r.salida, /Mueren por tiempo \(1\): llegan al tiempo máximo también en el repaso y cuentan como muertos\.\n {2}· app\/Models\/Factura\.php:13 {2}Multiplication → /);
+  assert.match(r.salida, /En verde: los 2 mutantes de las líneas cambiadas mueren/);
+  assert.deepEqual(r.informe.porTiempo.map((s) => [s.fichero, s.linea]), [[FACTURA, 13]]);
+  assert.deepEqual(r.informe.grupos[0].repaso.repasados.map((x) => x.estado), ["tiempo"]);
+  assert.deepEqual(r.informe.ficheros.map((f) => [f.mutantes, f.mueren, f.sobreviven]), [[2, 2, 0]]);
+});
+
+test("UC-15602 AC-04: SPECBOX_INFECTION_TIEMPO_REPASO fija el tiempo del repaso, y el resumen dice el tiempo, cuántos y cuántos segundos", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ timeouted: [muereMenor(), muereIva()] }), { repaso: informeInfection({ killed: [muereMenor(), muereIva()] }) });
+  const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_TIEMPO_REPASO: "45" });
+  assert.equal(r.code, 0, r.salida);
+  const repaso = registro()[1];
+  assert.equal(JSON.parse(repaso.config).timeout, 45);
+  assert.deepEqual(repaso.args.filter((a) => a.startsWith("--id=")).sort(), [`--id=${ID_IVA}`, `--id=${ID_MENOR}`].sort());
+  // mín(hilos de la pasada, mutantes que se repasan): 2 y 2.
+  assert.ok(repaso.args.includes("--threads=2"), repaso.args.join(" "));
+  assert.match(r.salida, /Repaso de los que llegaron al tiempo máximo \(2 mutantes, con un tiempo máximo de 45 s; [\d,]+ s en total\):/);
+  const { repaso: datos } = r.informe.grupos[0];
+  assert.equal(datos.tiempo, 45);
+  assert.equal(datos.n, 2);
+  assert.equal(typeof datos.segundos, "number");
+  assert.equal(datos.aviso, null);
+  // Con un timeout en la configuración, el triple de ese.
+  assert.deepEqual(tiempoDelRepaso({}, 7), { segundos: 21, base: 7, aviso: null });
+  assert.deepEqual(tiempoDelRepaso({ SPECBOX_INFECTION_TIEMPO_REPASO: " 12 " }, 7), { segundos: 12, base: 7, aviso: null });
+});
+
+test("UC-15602 AC-05: si el repaso no da su informe, «sin comprobar», sale con 2 y el bloque del CI local queda en aviso", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const falso = () => infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: "ninguno", codigoRepaso: 1 });
+  const r = mutar(dir, [], falso().env);
+  assert.equal(r.code, 2, r.salida);
+  assert.equal(r.informe.estado, "sin comprobar");
+  assert.deepEqual(r.informe.errores.map((e) => e.error), ["repasoFallo"]);
+  assert.match(r.salida, /El repaso de los mutantes que llegaron al tiempo máximo no dio su informe en la raíz; quedan sin resultado/);
+  assert.match(r.salida, /Sin comprobar: .*1 mutantes sin resultado.*la mutación no está en verde/);
+  assert.deepEqual(copiasRepaso(dir), []);
+
+  const b = bloque(dir, falso().env);
+  assert.equal(b.code, 3, b.salida);
+  assert.match(b.resumen, /^aviso: sin comprobar/);
+
+  // Un vivo de la pasada no se esconde detrás del repaso que falla: sigue en rojo.
+  const conVivo = infectionFalso(informeInfection({ escaped: [muereMenor()], timeouted: [muereIva()] }), { repaso: "ninguno" });
+  const r2 = mutar(dir, [], conVivo.env);
+  assert.equal(r2.code, 1, r2.salida);
+  assert.deepEqual(r2.informe.sobreviven.map((s) => [s.fichero, s.linea]), [[FACTURA, 9]]);
+});
+
+test("UC-15602 AC-06: sin mutantes que lleguen al tiempo máximo, Infection se lanza 1 sola vez y el resumen no tiene sección de repaso", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] }), { repaso: informeInfection({ escaped: [muereIva()] }) });
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(registro().length, 1);
+  assert.doesNotMatch(r.salida, /Repaso de|Mueren por tiempo/);
+  assert.equal(r.informe.grupos[0].repaso, null);
+});
+
+test("la configuración del repaso no queda en la carpeta", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  // Existe mientras corre el repaso y se borra al acabar, también cuando Infection falla.
+  const falla = infectionFalso(informeInfection({ timeouted: [muereIva()] }), { repaso: "ninguno", codigoRepaso: 1 });
+  const r = mutar(dir, [], falla.env);
+  assert.equal(r.code, 2, r.salida);
+  assert.ok(falla.registro()[1].config, "la copia existe mientras corre");
+  assert.deepEqual(copiasRepaso(dir), []);
+
+  // La que dejó una pasada cortada (de un proceso que ya no existe) se borra al empezar la siguiente; la de
+  // un proceso vivo se respeta.
+  const muerto = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout;
+  const cortada = `infection.specbox-repaso-${muerto}-1.json5`;
+  const viva = `infection.specbox-repaso-${process.pid}-2.json5`;
+  writeFileSync(join(dir, cortada), "{}\n");
+  writeFileSync(join(dir, viva), "{}\n");
+  const bien = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  assert.equal(mutar(dir, [], bien.env).code, 0);
+  assert.deepEqual(copiasRepaso(dir), [viva]);
+  assert.deepEqual(limpiarCopiasRepaso(dir), []);
+  rmSync(join(dir, viva));
+});
+
+test("tiempo del repaso inválido usa el triple y avisa", () => {
+  for (const valor of ["0", "-5", "abc", "2.5", "1e3"]) {
+    assert.deepEqual(tiempoDelRepaso({ SPECBOX_INFECTION_TIEMPO_REPASO: valor }, 10), { segundos: 30, base: 10, aviso: valor }, valor);
+  }
+  for (const valor of [undefined, "", "  "]) assert.deepEqual(tiempoDelRepaso({ SPECBOX_INFECTION_TIEMPO_REPASO: valor }, undefined), { segundos: 30, base: 10, aviso: null });
+  assert.equal(tiempoDelRepaso({}, 0).segundos, 30);
+  assert.equal(tiempoDelRepaso({}, 1.5).segundos, 4.5);
+
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) });
+  const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_TIEMPO_REPASO: "0" });
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(JSON.parse(registro()[1].config).timeout, 30);
+  assert.match(r.salida, /SPECBOX_INFECTION_TIEMPO_REPASO=«0» no es un número entero de segundos mayor que 0: el repaso usa el triple del tiempo máximo del proyecto \(30 s\)\./);
+  assert.equal(r.informe.grupos[0].repaso.aviso, "0");
+});
+
+test("un mutante por tiempo fuera de lo cambiado no se repasa", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()], timeouted: [visibilidad()] }), { repaso: informeInfection({ escaped: [visibilidad()] }) });
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  assert.equal(registro().length, 1);
+  assert.doesNotMatch(r.salida, /Repaso de|Mueren por tiempo/);
+  assert.deepEqual(r.informe.porTiempo, []);
+});
+
+test("UC-15602: con --configuration en SPECBOX_INFECTION_OPCIONES, el repaso copia esa configuración y la cambia por su copia", () => {
+  const otra = "{ source: { directories: ['app'] }, timeout: 4, logs: { text: 'infection.log' } }\n";
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA }, { config: { "infection.json5": CONFIG_INFECTION, "ci/infection.ci.json5": otra } });
+  for (const opciones of ["--configuration=ci/infection.ci.json5 --skip-initial-tests", "-c ci/infection.ci.json5 --skip-initial-tests", "--configuration ci/infection.ci.json5 --skip-initial-tests", "-cci/infection.ci.json5 --skip-initial-tests"]) {
+    const { env, registro } = infectionFalso(informeInfection({ timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) });
+    const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_OPCIONES: opciones });
+    assert.equal(r.code, 0, `${opciones}: ${r.salida}`);
+    const [pasada, repaso] = registro();
+    assert.deepEqual(pasada.args.filter((a) => /^(--configuration|-c)/.test(a)), ["--configuration=ci/infection.ci.json5"], opciones);
+    const confs = repaso.args.filter((a) => /^(--configuration|-c)/.test(a));
+    assert.equal(confs.length, 1, opciones);
+    // Junto a la que usa la pasada: sus rutas se leen desde su carpeta.
+    assert.match(confs[0], /^--configuration=ci\/infection\.specbox-repaso-\d+-\d+\.json5$/, opciones);
+    assert.ok(repaso.args.includes("--skip-initial-tests"), opciones);
+    const copia = JSON.parse(repaso.config);
+    assert.equal(copia.timeout, 12, opciones);
+    assert.equal(copia.logs, undefined, opciones);
+    assert.deepEqual(copiasRepaso(join(dir, "ci")), [], opciones);
+  }
+  assert.deepEqual(separarConfiguracion(["--threads=2", "-c", "a.json5", "--x"]), { resto: ["--threads=2", "--x"], configuracion: "a.json5" });
+
+  // Una configuración que no se puede leer desde aquí (una ruta del contenedor): sin comprobar, nunca la del
+  // proyecto en su lugar.
+  const { env, registro } = infectionFalso(informeInfection({ timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) });
+  const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_OPCIONES: "--configuration=/app/no-existe/infection.json5" });
+  assert.equal(r.code, 2, r.salida);
+  assert.equal(registro().length, 1);
+  assert.match(r.salida, /No se puede leer la configuración de la pasada: \/app\/no-existe\/infection\.json5/);
 });

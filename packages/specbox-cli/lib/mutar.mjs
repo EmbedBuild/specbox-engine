@@ -28,15 +28,17 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ficherosCambiados, ramaBase } from "./e2e-afectadas.mjs";
-import { MARCADORES as MARCADORES_INFECTION, mutarConInfection, prepararInfection } from "./mutar-infection.mjs";
+import { MARCADORES as MARCADORES_INFECTION, mutarConInfection, prepararInfection, tocaLoCambiado } from "./mutar-infection.mjs";
 
 /**
  * El contrato de mutación de esta CLI, que el bloque del CI local pregunta con `specbox _capacidades` antes de
  * fiarse de su verde (UC-15304). 2: un fichero de un lenguaje sin mutador deja la mutación «sin comprobar»
- * (UC-15301) y el PHP se muta con Infection (UC-15302). La 6.55 y anteriores no tienen la orden: el bloque queda
- * en aviso. Súbelo cuando una CLI anterior pueda dar verde donde esta no.
+ * (UC-15301) y el PHP se muta con Infection (UC-15302). 3: un mutante de PHP que llega al tiempo máximo se
+ * repasa antes de darlo por muerto (UC-15602); la 6.56 lo contaba como muerto y podía dar verde donde esta saca
+ * un vivo. La 6.55 y anteriores no tienen la orden: el bloque queda en aviso. Súbelo cuando una CLI anterior
+ * pueda dar verde donde esta no.
  */
-export const CONTRATO_MUTAR = 2;
+export const CONTRATO_MUTAR = 3;
 
 export const CARPETA = ".quality/mutacion";
 export const INFORME = `${CARPETA}/informe.json`;
@@ -442,19 +444,16 @@ const lenguajesDe = (lista) => [...new Set(lista.map((s) => s.lenguaje))];
 /** El veredicto sobre los mutantes: los de lo cambiado cuentan; fuera de lo cambiado, no. */
 export function veredicto({ plan, resultados }) {
   const lineas = new Map(plan.mutar.map((f) => [f.fichero, new Set(f.lineas)]));
-  const enLoCambiado = (m) => {
-    const ls = lineas.get(m.fichero);
-    if (!ls) return false;
-    // Un mutante de Infection cuyas líneas no se pueden sacar cuenta: Infection ya lo eligió por tocar
-    // una línea cambiada (UC-15302), y no saber dónde cae nunca puede dar verde.
-    if (m.siempre) return true;
-    for (let l = m.desde; l <= Math.max(m.desde, m.hasta); l += 1) if (ls.has(l)) return true;
-    return false;
-  };
+  // Un mutante de Infection cuyas líneas no se pueden sacar cuenta: Infection ya lo eligió por tocar una
+  // línea cambiada (UC-15302), y no saber dónde cae nunca puede dar verde. La misma regla elige qué se
+  // repasa (UC-15602).
+  const enLoCambiado = (m) => tocaLoCambiado(m, lineas.get(m.fichero));
   const mutantes = resultados.flatMap((r) => r.mutantes ?? []);
   const cuentan = mutantes.filter((m) => m.estado !== "no cuenta" && enLoCambiado(m));
   const sobreviven = cuentan.filter((m) => m.estado === "sobrevive").map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que, herramienta: m.herramienta }));
   const fuera = mutantes.filter((m) => m.estado === "sobrevive" && !enLoCambiado(m)).map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que }));
+  // Llegan al tiempo máximo también en el repaso (UC-15602): cuentan como muertos y se listan aparte.
+  const porTiempo = cuentan.filter((m) => m.estado === "tiempo").map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que, herramienta: m.herramienta }));
   const sinResultado = cuentan.filter((m) => m.estado === "sin resultado").length;
   // Mutantes de lo cambiado que no se pudieron probar (error al compilar o al ejecutar las pruebas).
   // Si son todos, no se ha probado nada: «sin comprobar», nunca «no dan mutantes» (UC-14802).
@@ -467,7 +466,7 @@ export function veredicto({ plan, resultados }) {
     return {
       fichero: f.fichero, herramienta: f.herramienta, lineas: rangos(f.lineas),
       mutado: resultados.some((r) => (r.mutados ?? []).includes(f.fichero)),
-      mutantes: suyos.length, mueren: suyos.filter((m) => m.estado === "muere").length, sobreviven: suyos.filter((m) => m.estado === "sobrevive").length,
+      mutantes: suyos.length, mueren: suyos.filter((m) => m.estado === "muere" || m.estado === "tiempo").length, sobreviven: suyos.filter((m) => m.estado === "sobrevive").length,
     };
   });
   // Código de un lenguaje sin mutador (UC-15301): no se ha probado, así que el total no es verde.
@@ -477,7 +476,7 @@ export function veredicto({ plan, resultados }) {
   let estado = "verde";
   if (errores.length || sinResultado || (enError && !cuentan.length) || sinMutador.length || saltados) estado = "sin comprobar";
   if (sobreviven.length || sinMotivo.length) estado = "rojo";
-  return { estado, ficheros: porFichero, sobreviven, fuera, desactivadas, sinMotivo, sinResultado, enError, contados: cuentan.length, errores, sinMutador, saltados };
+  return { estado, ficheros: porFichero, sobreviven, fuera, porTiempo, desactivadas, sinMotivo, sinResultado, enError, contados: cuentan.length, errores, sinMutador, saltados };
 }
 
 /** Por qué la mutación queda sin comprobar: todas las razones, no solo la primera. */
@@ -495,6 +494,9 @@ function razonesSinComprobar(v, t) {
     v.saltados ? t.razon.saltados(v.saltados) : null,
   ].filter(Boolean);
 }
+
+/** Segundos con coma decimal: 30, 4,2. */
+const segundosEs = (s) => (Number.isInteger(s) ? String(s) : s.toFixed(1).replace(".", ","));
 
 const fmtLineas = (lineas) => lineas.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ");
 
@@ -526,7 +528,16 @@ const TEXTOS = {
       infectionSinFicheros: (e) => `Infection no encontró ficheros cambiados en ${e.grupo || "la raíz"} (${e.ficheros.join(", ")}): con PHP en un contenedor, monta la raíz del repositorio (git la necesita).`,
       infectionFallo: (e) => `Infection no terminó en ${e.grupo || "la raíz"} (¿pasan las pruebas sin mutar? ¿hay pcov o Xdebug?):\n${e.detalle ?? ""}`,
       infectionRutas: (e) => `El informe de Infection de ${e.grupo || "la raíz"} trae rutas que no son del proyecto: ${e.detalle ?? ""}`,
+      repasoFallo: (e) => `El repaso de los mutantes que llegaron al tiempo máximo no dio su informe en ${e.grupo || "la raíz"}; quedan sin resultado:\n${e.detalle ?? ""}`,
     },
+    // El repaso de los que llegan al tiempo máximo (UC-15602).
+    repaso: (r) => `Repaso de los que llegaron al tiempo máximo${r.grupo ? ` en ${r.grupo}` : ""} (${r.n} mutante${r.n === 1 ? "" : "s"}, con un tiempo máximo de ${segundosEs(r.tiempo)} s; ${segundosEs(r.segundos)} s en total):`,
+    estadoRepaso: {
+      muere: "muere", sobrevive: "sobrevive", tiempo: "vuelve a llegar al tiempo máximo: muere por tiempo",
+      "no cuenta": "da error al ejecutar las pruebas: no cuenta", "sin resultado": "no vuelve en el informe: sin resultado",
+    },
+    avisoTiempo: (r) => `SPECBOX_INFECTION_TIEMPO_REPASO=«${r.aviso}» no es un número entero de segundos mayor que 0: el repaso usa el triple del tiempo máximo del proyecto (${segundosEs(r.tiempo)} s).`,
+    porTiempo: (n) => `Mueren por tiempo (${n}): llegan al tiempo máximo también en el repaso y cuentan como muertos.`,
     // Lo que le falta a un fichero PHP para mutarse, en `--list`.
     falta: {
       sinStryker: "falta Stryker", sinMutmut: "falta mutmut", sinInfection: "falta Infection", sinPhp: "falta PHP", sinConfigInfection: "falta la configuración de Infection",
@@ -584,7 +595,15 @@ const TEXTOS = {
       infectionSinFicheros: (e) => `Infection found no changed files in ${e.grupo || "the root"} (${e.ficheros.join(", ")}): with PHP in a container, mount the repository root (git needs it).`,
       infectionFallo: (e) => `Infection did not finish in ${e.grupo || "the root"} (do the tests pass unmutated? is pcov or Xdebug there?):\n${e.detalle ?? ""}`,
       infectionRutas: (e) => `The Infection report of ${e.grupo || "the root"} has paths outside the project: ${e.detalle ?? ""}`,
+      repasoFallo: (e) => `The rerun of the mutants that reached the timeout gave no report in ${e.grupo || "the root"}; they are left without a result:\n${e.detalle ?? ""}`,
     },
+    repaso: (r) => `Rerun of the mutants that reached the timeout${r.grupo ? ` in ${r.grupo}` : ""} (${r.n} mutant${r.n === 1 ? "" : "s"}, with a timeout of ${r.tiempo} s; ${r.segundos.toFixed(1)} s in total):`,
+    estadoRepaso: {
+      muere: "dies", sobrevive: "survives", tiempo: "reaches the timeout again: dies by timeout",
+      "no cuenta": "errors when running the tests: not counted", "sin resultado": "missing from the report: no result",
+    },
+    avisoTiempo: (r) => `SPECBOX_INFECTION_TIEMPO_REPASO=«${r.aviso}» is not a whole number of seconds above 0: the rerun uses three times the project's timeout (${r.tiempo} s).`,
+    porTiempo: (n) => `Die by timeout (${n}): they reach the timeout in the rerun too and count as killed.`,
     falta: {
       sinStryker: "Stryker missing", sinMutmut: "mutmut missing", sinInfection: "Infection missing", sinPhp: "PHP missing", sinConfigInfection: "Infection configuration missing",
       configInfectionIlegible: "unreadable Infection configuration", infectionNoLoVe: "Infection does not see it", infectionRenombrados: "Infection does not see it (renamed)",
@@ -726,7 +745,7 @@ export function runMutar(
     const args = { root: projectRoot, grupo: g.grupo, ficheros: g.ficheros, concurrencia: n, env, ejecutar, node };
     let r;
     if (g.herramienta === "stryker") r = mutarConStryker(args);
-    else if (g.herramienta === "infection") r = mutarConInfection({ ...args, conocidos: cambiados, desde, git, carpeta: CARPETA, prep: g.prep });
+    else if (g.herramienta === "infection") r = mutarConInfection({ ...args, conocidos: cambiados, desde, git, carpeta: CARPETA, prep: g.prep, ahora });
     else r = mutarConMutmut(args);
     resultados.push({ herramienta: g.herramienta, grupo: g.grupo, ...r });
   }
@@ -741,12 +760,22 @@ export function runMutar(
     print(t.fuera(v.fuera.length));
     for (const s of v.fuera) print(`  · ${s.fichero}:${s.linea}  ${s.que}`);
   }
+  for (const r of resultados) {
+    if (!r.repaso) continue;
+    print(t.repaso({ ...r.repaso, grupo: r.grupo }));
+    for (const x of r.repaso.repasados) print(`  · ${x.fichero}:${x.linea}  ${x.que}: ${t.estadoRepaso[x.estado] ?? x.estado}`);
+    if (r.repaso.aviso) print(t.avisoTiempo(r.repaso));
+  }
+  if (v.porTiempo.length) {
+    print(t.porTiempo(v.porTiempo.length));
+    for (const s of v.porTiempo) print(`  · ${s.fichero}:${s.linea}  ${s.que}`);
+  }
   if (v.desactivadas.length) {
     print(t.desactivadas(v.desactivadas.length));
     for (const d of v.desactivadas) print(`  · ${d.fichero}:${d.linea}  ${d.motivo || t.sinMotivoLinea}`);
   }
   if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
-  const gruposInforme = resultados.filter((r) => r.herramienta === "infection").map((r) => ({ herramienta: r.herramienta, grupo: r.grupo, hilos: r.hilos ?? null, nota: r.nota ?? null, pruebas: r.pruebas ?? null }));
+  const gruposInforme = resultados.filter((r) => r.herramienta === "infection").map((r) => ({ herramienta: r.herramienta, grupo: r.grupo, hilos: r.hilos ?? null, nota: r.nota ?? null, pruebas: r.pruebas ?? null, repaso: r.repaso ?? null }));
   notas(gruposInforme);
   for (const e of v.errores) print(t.errores[e.error](e));
   const total = v.ficheros.reduce((s, f) => s + f.mutantes, 0);
@@ -755,7 +784,7 @@ export function runMutar(
   resumir(v.estado, linea.split("\n")[0]);
   guardar(projectRoot, {
     version: 1, generado: new Date().toISOString(), base: rama, desde, estado: v.estado, concurrencia: n,
-    ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, desactivadas: v.desactivadas, enError: v.enError,
+    ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, porTiempo: v.porTiempo, desactivadas: v.desactivadas, enError: v.enError,
     sinMutador: v.sinMutador, noSeMutan: plan.noSeMutan, saltados: v.saltados, grupos: gruposInforme,
     errores: v.errores.map(({ error, grupo, motivo, detalle, ficheros }) => ({ error, grupo, motivo, detalle, ficheros })),
     segundos: (ahora() - t0) / 1000,

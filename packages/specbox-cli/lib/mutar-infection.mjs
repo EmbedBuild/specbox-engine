@@ -25,9 +25,15 @@
 //   pruebas (con PHPUnit, por --filter): SpecBox la pasa por defecto, salvo con
 //   SPECBOX_INFECTION_FICHEROS_ENTEROS=1 (o true). Un mutante sin pruebas que pasen por él sigue saliendo
 //   sin cubrir (vivo): la opción solo deja de lanzar las pruebas que no pasan por la línea.
+// - Repaso de los que llegan al tiempo máximo (UC-15602): Infection da por muerto un mutante que llega a su
+//   `timeout` aunque ninguna prueba lo detecte, y cerca del límite eso depende de la carga de la máquina. Los
+//   de las líneas cambiadas se vuelven a lanzar, solo ellos (`--id`, que se puede repetir y filtra después de
+//   generar: los demás no salen en el informe), con la misma orden y 3 veces el tiempo máximo
+//   (SPECBOX_INFECTION_TIEMPO_REPASO lo fija). El tiempo solo se fija en la configuración y sus rutas se leen
+//   desde su carpeta: el repaso usa una copia junto a ella, con nombre único, que se borra al acabar.
 
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 const posix = (p) => p.split(sep).join("/");
 
@@ -175,6 +181,25 @@ export function hilosInfection({ laravel, env, concurrencia }) {
 /** Las opciones de Infection que añade el proyecto en SPECBOX_INFECTION_OPCIONES, separadas por espacios. */
 export const opcionesExtra = (env) => String(env.SPECBOX_INFECTION_OPCIONES ?? "").split(/\s+/).filter(Boolean);
 
+/**
+ * SPECBOX_INFECTION_OPCIONES sin la configuración (`--configuration=X`, `--configuration X`, `-c X` o `-cX`)
+ * y la configuración que traía: { resto, configuracion }.
+ */
+export function separarConfiguracion(opciones) {
+  const resto = [];
+  let configuracion = null;
+  for (let i = 0; i < opciones.length; i += 1) {
+    const o = opciones[i];
+    if (o.startsWith("--configuration=")) configuracion = o.slice("--configuration=".length);
+    else if (o === "--configuration" || o === "-c") {
+      if (i + 1 < opciones.length) configuracion = opciones[i + 1];
+      i += 1;
+    } else if (/^-c[^-]/.test(o)) configuracion = o.slice(2).replace(/^=/, "");
+    else resto.push(o);
+  }
+  return { resto, configuracion };
+}
+
 const SOLO_LAS_QUE_CUBREN = "--only-covering-test-cases";
 
 /**
@@ -187,6 +212,22 @@ export function modoPruebas(env) {
   if (opcionesExtra(env).includes(SOLO_LAS_QUE_CUBREN)) return { pruebas: "cubren", opcion: [] };
   if (/^(1|true)$/i.test(String(env.SPECBOX_INFECTION_FICHEROS_ENTEROS ?? "").trim())) return { pruebas: "ficheros", opcion: [] };
   return { pruebas: "cubren", opcion: [SOLO_LAS_QUE_CUBREN] };
+}
+
+/**
+ * La orden de Infection, la misma para la pasada y el repaso (UC-15602) para que no se aparten: lo cambiado
+ * desde la base, el informe, los hilos, el modo de pruebas y las opciones del proyecto; el repaso cambia la
+ * configuración por su copia y añade un `--id` por mutante.
+ */
+export function ordenInfection({ prefijo, desde, informe, dirGrupo, hilos, env, configuracion = null, ids = [] }) {
+  const { resto, configuracion: delProyecto } = separarConfiguracion(opcionesExtra(env));
+  const conf = configuracion ?? delProyecto;
+  return [
+    ...prefijo, "vendor/bin/infection",
+    "--git-diff-lines", `--git-diff-base=${desde}`, `--logger-json=${posix(relative(dirGrupo, informe))}`, "--log-verbosity=all",
+    `--threads=${hilos}`, "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction", ...modoPruebas(env).opcion,
+    ...resto, ...(conf ? [`--configuration=${conf}`] : []), ...ids.map((id) => `--id=${id}`),
+  ];
 }
 
 /** El entorno de Infection: el de la orden, con `diff.renames=false` para git (renombrados = nuevos). */
@@ -230,7 +271,8 @@ export function lineasDelMutante(original, mutado) {
 }
 
 const ESTADO_INFECTION = {
-  killed: "muere", killedByStaticAnalysis: "muere", timeouted: "muere",
+  // Llegar al tiempo máximo no es que una prueba lo detecte: «tiempo» hasta que lo aclare el repaso (UC-15602).
+  killed: "muere", killedByStaticAnalysis: "muere", timeouted: "tiempo",
   escaped: "sobrevive", uncovered: "sobrevive",
   errored: "no cuenta", syntaxErrors: "no cuenta",
   ignored: "desactivado",
@@ -271,7 +313,7 @@ export function leerInforme(datos, { root, dirGrupo, planificados, conocidos }) 
       const inicio = Number(mut.originalStartLine) || 0;
       const nuevo = String(m?.diff ?? "").split("\n").find((l) => l.startsWith("+") && !l.startsWith("+++"));
       mutantes.push({
-        fichero, herramienta: "infection",
+        id: m?.id ? String(m.id) : null, fichero, herramienta: "infection",
         desde: lineas ? lineas[0] : inicio, hasta: lineas ? lineas[1] : inicio,
         // Sin sus líneas, el mutante cuenta: Infection ya lo eligió por tocar una línea cambiada.
         siempre: !lineas,
@@ -319,12 +361,147 @@ export function prepararInfection({ root, grupo, ficheros, concurrencia, env, ej
   return { pre, dentro, noSeMutan, hilos, nota, pruebas: modoPruebas(env).pruebas };
 }
 
+// ── El repaso de los que llegan al tiempo máximo (UC-15602) ─────────────────────────────────────────
+
+/**
+ * Si un mutante toca una línea cambiada (`lineas`: las del fichero). La regla del veredicto, también para
+ * elegir qué se repasa: un mutante de Infection cuyas líneas no se pueden sacar cuenta (UC-15302).
+ */
+export function tocaLoCambiado(m, lineas) {
+  if (!lineas) return false;
+  if (m.siempre) return true;
+  for (let l = m.desde; l <= Math.max(m.desde, m.hasta); l += 1) if (lineas.has(l)) return true;
+  return false;
+}
+
+/**
+ * El tiempo máximo del repaso: SPECBOX_INFECTION_TIEMPO_REPASO si es un entero de 1 o más; si no, 3 veces el
+ * `timeout` de la configuración (10 s, el de Infection, si no lo fija). Un valor que no vale usa el triple y
+ * lo devuelve en `aviso`: un 0 haría que todo llegara al tiempo máximo.
+ */
+export function tiempoDelRepaso(env, timeout) {
+  const base = Number(timeout) > 0 ? Number(timeout) : 10;
+  const triple = Math.round(base * 3 * 1000) / 1000;
+  const valor = String(env.SPECBOX_INFECTION_TIEMPO_REPASO ?? "").trim();
+  if (!valor) return { segundos: triple, base, aviso: null };
+  if (/^\d+$/.test(valor) && Number(valor) >= 1) return { segundos: Number(valor), base, aviso: null };
+  return { segundos: triple, base, aviso: valor };
+}
+
+/**
+ * La configuración que usa la pasada: la de `--configuration` si SPECBOX_INFECTION_OPCIONES la trae (leída
+ * desde la carpeta del proyecto; si no se puede leer, error, nunca la del proyecto en su lugar), o la del
+ * proyecto. { ruta, datos } o { error }.
+ */
+export function configDeLaPasada({ dirGrupo, pre, env }) {
+  const { configuracion } = separarConfiguracion(opcionesExtra(env));
+  if (!configuracion) return { ruta: join(dirGrupo, pre.config.fichero), datos: pre.config.datos };
+  const ruta = resolve(dirGrupo, configuracion);
+  try {
+    const datos = leerJson5(readFileSync(ruta, "utf8"));
+    if (!datos || typeof datos !== "object") throw new Error("no es un objeto");
+    return { ruta, datos };
+  } catch (e) {
+    return { error: `${configuracion}: ${e.message}` };
+  }
+}
+
+const COPIA_REPASO = /^infection\.specbox-repaso-(\d+)-\d+\.json5$/;
+
+const procesoVivo = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+
+/** Borra las copias de configuración que dejó un repaso cortado (las de un proceso que ya no existe). */
+export function limpiarCopiasRepaso(dir) {
+  let nombres = [];
+  try {
+    nombres = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const borradas = [];
+  for (const n of nombres) {
+    const m = COPIA_REPASO.exec(n);
+    if (m && !procesoVivo(Number(m[1]))) {
+      rmSync(join(dir, n), { force: true });
+      borradas.push(n);
+    }
+  }
+  return borradas;
+}
+
+/**
+ * Repasa los mutantes de las líneas cambiadas que llegaron al tiempo máximo: los vuelve a lanzar por su id,
+ * con la misma orden y una copia de la configuración con más tiempo. Cambia su estado en `mutantes`
+ * (muere, sobrevive, «tiempo» si vuelve a llegar al límite, «no cuenta» si da error, «sin resultado» si no
+ * vuelve) y devuelve { repaso } o { repaso, error: "repasoFallo", detalle }; null si no hay nada que repasar.
+ */
+function repasar({ mutantes, dentro, conf, pre, root, dirGrupo, carpeta, slug, desde, hilos, env, ejecutar, ahora }) {
+  const lineas = new Map(dentro.map((f) => [f.fichero, new Set(f.lineas)]));
+  const dudosos = mutantes.filter((m) => m.estado === "tiempo" && m.id && tocaLoCambiado(m, lineas.get(m.fichero)));
+  if (!dudosos.length) return null;
+  const fallo = (detalle, repaso) => {
+    for (const m of dudosos) m.estado = "sin resultado";
+    repaso.repasados = dudosos.map((m) => ({ fichero: m.fichero, linea: m.desde, que: m.que, estado: m.estado }));
+    return { repaso, error: "repasoFallo", detalle };
+  };
+  const tiempo = tiempoDelRepaso(env, conf.datos?.timeout);
+  const repaso = { n: dudosos.length, tiempo: tiempo.segundos, base: tiempo.base, aviso: tiempo.aviso, segundos: 0, repasados: [] };
+  if (conf.error) return fallo(`No se puede leer la configuración de la pasada: ${conf.error}`, repaso);
+
+  // La copia va junto a la configuración: Infection lee sus rutas desde su carpeta. Sin `logs`, para que el
+  // repaso no pise los informes del proyecto con solo los mutantes repasados.
+  const { logs: _logs, ...datos } = conf.datos;
+  const copia = join(dirname(conf.ruta), `infection.specbox-repaso-${process.pid}-${Date.now()}.json5`);
+  const informe = join(root, carpeta, `infection-${slug}-repaso.json`);
+  rmSync(informe, { force: true });
+  const args = ordenInfection({
+    prefijo: pre.php.prefijo, desde, informe, dirGrupo, hilos: Math.max(1, Math.min(hilos, dudosos.length)), env,
+    configuracion: posix(relative(dirGrupo, copia)), ids: dudosos.map((m) => m.id),
+  });
+  const t0 = ahora();
+  let r;
+  try {
+    writeFileSync(copia, `${JSON.stringify({ ...datos, timeout: tiempo.segundos }, null, 4)}\n`);
+    r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env: entornoInfection(env) });
+  } finally {
+    rmSync(copia, { force: true });
+  }
+  repaso.segundos = (ahora() - t0) / 1000;
+  const salida = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
+  if (!existsSync(informe)) return fallo(cola(`${salida}${r.error ? `\n${r.error.message}` : ""}`), repaso);
+  let datosRepaso;
+  try {
+    datosRepaso = JSON.parse(readFileSync(informe, "utf8"));
+  } catch (e) {
+    return fallo(`informe del repaso ilegible: ${e.message}`, repaso);
+  }
+  // Del informe del repaso solo cuenta el estado de cada id: sus totales no deciden nada.
+  const porId = new Map();
+  for (const [clave, listaRepaso] of Object.entries(datosRepaso ?? {})) {
+    if (clave === "stats" || !Array.isArray(listaRepaso)) continue;
+    for (const m of listaRepaso) if (m?.id) porId.set(String(m.id), ESTADO_INFECTION[clave] ?? "sin resultado");
+  }
+  for (const m of dudosos) {
+    m.estado = porId.get(m.id) ?? "sin resultado";
+    m.repasado = true;
+    repaso.repasados.push({ fichero: m.fichero, linea: m.desde, que: m.que, estado: m.estado });
+  }
+  return { repaso };
+}
+
 /**
  * Infection en un proyecto PHP: { mutantes, mutados, saltados, hilos, nota, noSeMutan } o { error }.
  * `ficheros`: los del plan de este proyecto; `conocidos`: todos sus ficheros cambiados; `prep`: lo que
  * ya devolvió prepararInfection (si no, se prepara aquí).
  */
-export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrencia, env, ejecutar, desde, git, carpeta, prep: preparado = null }) {
+export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrencia, env, ejecutar, desde, git, carpeta, prep: preparado = null, ahora = () => Date.now() }) {
   const dirGrupo = join(root, grupo);
   const prep = preparado ?? prepararInfection({ root, grupo, ficheros, concurrencia, env, ejecutar, desde, git });
   if (prep.error) return prep;
@@ -335,16 +512,16 @@ export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrenc
   // la ruta sigue valiendo dentro.
   const informe = join(root, carpeta, `infection-${slug}.json`);
   mkdirSync(join(root, carpeta), { recursive: true });
+  // El informe del repaso de una pasada anterior tampoco vale para esta (UC-15602), ni las copias de su
+  // configuración que dejó un repaso cortado.
   rmSync(informe, { force: true });
-  const modo = modoPruebas(env);
-  const args = [
-    ...pre.php.prefijo, "vendor/bin/infection",
-    "--git-diff-lines", `--git-diff-base=${desde}`, `--logger-json=${posix(relative(dirGrupo, informe))}`, "--log-verbosity=all",
-    `--threads=${hilos}`, "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction", ...modo.opcion, ...opcionesExtra(env),
-  ];
+  rmSync(join(root, carpeta, `infection-${slug}-repaso.json`), { force: true });
+  const conf = configDeLaPasada({ dirGrupo, pre, env });
+  limpiarCopiasRepaso(conf.ruta ? dirname(conf.ruta) : dirGrupo);
+  const args = ordenInfection({ prefijo: pre.php.prefijo, desde, informe, dirGrupo, hilos, env });
   const r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env: entornoInfection(env) });
   const salida = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
-  const base = { grupo, hilos, nota, noSeMutan, pruebas: modo.pruebas };
+  const base = { grupo, hilos, nota, noSeMutan, pruebas: modoPruebas(env).pruebas };
   // Sin ficheros que ver Infection termina bien y puede dejar un informe vacío: no es un verde.
   if (/Could not find any modified files/i.test(salida)) return { ...base, error: "infectionSinFicheros", ficheros: dentro.map((f) => f.fichero) };
   // El informe decide, no el código de salida: con un MSI mínimo que no llega, sale con 1 y lo escribe.
@@ -359,5 +536,8 @@ export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrenc
     root, dirGrupo, planificados: dentro.map((f) => f.fichero), conocidos: conocidos.filter((c) => c === grupo || !grupo || c.startsWith(`${grupo}/`)),
   });
   if (leido.desconocidas.length) return { ...base, error: "infectionRutas", detalle: leido.desconocidas.slice(0, 10).join(", ") };
-  return { ...base, mutantes: leido.mutantes, mutados: dentro.map((f) => f.fichero), saltados: leido.saltados, ajenos: leido.ajenos };
+  const hecho = { ...base, mutantes: leido.mutantes, mutados: dentro.map((f) => f.fichero), saltados: leido.saltados, ajenos: leido.ajenos };
+  // Si el repaso falla, los mutantes de la pasada se quedan: un vivo de verdad sigue dejando rojo.
+  const repaso = repasar({ mutantes: leido.mutantes, dentro, conf, pre, root, dirGrupo, carpeta, slug, desde, hilos, env, ejecutar, ahora });
+  return repaso ? { ...hecho, ...repaso } : hecho;
 }

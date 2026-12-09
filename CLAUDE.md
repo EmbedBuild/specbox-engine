@@ -611,7 +611,8 @@ tirar, nombres por copia) se probó sobre un Laravel 12 recién creado. Un proye
 `tests/test_ci_local_laravel.py`, `tests/hooks/pre-commit-lint-php.test.mjs`.
 
 El bloque de mutación (`templates/ci-local/bloque-mutacion.sh`) pregunta a la CLI su contrato antes de mutar:
-`specbox _capacidades` responde `{"ok":true,"mutar":2}` (`CONTRATO_MUTAR` en `packages/specbox-cli/lib/mutar.mjs`).
+`specbox _capacidades` responde `{"ok":true,"mutar":3}` (`CONTRATO_MUTAR` en `packages/specbox-cli/lib/mutar.mjs`; 3 desde
+UC-15602, y el bloque pide 3 o más).
 Con la CLI 6.55, que no tiene la orden, la plantilla daba «nada que mutar» en verde con PHP cambiado; ahora una CLI
 sin la orden, con un contrato anterior o con una respuesta rota deja el bloque en aviso, nunca en verde. Sube
 `CONTRATO_MUTAR` cuando una CLI anterior pueda dar verde donde la nueva no. La imagen de producción necesita BuildKit
@@ -632,6 +633,16 @@ es lo que hace Infection sin opciones; el resumen dice el modo y el informe lo g
 si `SPECBOX_INFECTION_OPCIONES` ya trae la opción no se repite. Una línea sin pruebas que pasen por ella sigue viva
 (sin cubrir). Medido en el proyecto de prueba con 1 hilo y 7 mutantes: 3,7 s frente a 17,8 s con una prueba de 2 s
 en el mismo fichero (`test/mutar-php.test.mjs`).
+
+Un mutante de PHP de una línea cambiada que llega al tiempo máximo no se da por muerto (UC-15602): `specbox mutar` lo
+vuelve a lanzar solo, por su id (`--id`, que filtra después de generar), con la misma orden (`ordenInfection`, una para
+la pasada y el repaso) y una copia de la configuración con el `timeout` triplicado
+(`SPECBOX_INFECTION_TIEMPO_REPASO` lo fija), junto a la original y con nombre único
+(`infection.specbox-repaso-<pid>-<ms>.json5`, sin `logs`, borrada al acabar; las de un proceso muerto se borran al
+empezar). Muere, sobrevive o, si vuelve a llegar, «muere por tiempo» (estado «tiempo»: cuenta como muerto, sale aparte
+y en `porTiempo` del informe); sin informe del repaso, `repasoFallo` y «sin comprobar». Infection 0.35 da a cada
+mutante min(5 s + 5 × lo que tardan sus clases de prueba, `timeout`), y salta (sin id en el informe) el que tiene
+todas sus clases más lentas que el `timeout` o llega a un límite que sus pruebas ya pasaban.
 
 ## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
 

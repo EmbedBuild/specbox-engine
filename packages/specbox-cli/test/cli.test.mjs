@@ -263,10 +263,10 @@ test("_disconnect desconecta en el panel y borra la credencial", async () => {
   assert.equal(h.store.read(accountFor(MCP)), null);
 });
 
-test("_capacidades da el contrato de mutación (2: lenguaje sin mutador = sin comprobar, PHP con Infection)", async () => {
+test("_capacidades da el contrato de mutación (3: además, PHP repasa los mutantes que llegan al tiempo máximo)", async () => {
   const h = harness(() => [200, {}]);
   assert.equal(await internal(h, "_capacidades"), 0);
-  assert.deepEqual(JSON.parse(h.out.at(-1)), { ok: true, mutar: 2 });
+  assert.deepEqual(JSON.parse(h.out.at(-1)), { ok: true, mutar: 3 });
 });
 
 test("una orden interna desconocida falla con JSON", async () => {

@@ -119,6 +119,18 @@ Aquí faltaba la prueba del redondeo en el límite (`conIva(69)` da 83 con `+ 50
   que pase por ella sigue saliendo como viva (sin cubrir). Si una línea la cubren tantas pruebas que el filtro
   pasaría de unos 30 000 caracteres, Infection lo acorta (el método entero en vez de cada dato del data provider) y,
   en último caso, lanza los ficheros enteros: nunca más lento que sin la opción.
+- **El repaso de los que llegan al tiempo máximo.** Infection da a cada mutante un límite: el menor entre 5 s más 5
+  veces lo que tardan sus clases de prueba y el `timeout` de la configuración. Si lo alcanza, lo cuenta como muerto
+  aunque ninguna prueba lo detecte, y cerca del límite eso depende de la carga de la máquina: dos pasadas sobre el
+  mismo commit daban mutantes distintos. `specbox mutar` vuelve a lanzar solo esos, los de las líneas cambiadas, por
+  su id, con la misma orden y el `timeout` triplicado (`SPECBOX_INFECTION_TIEMPO_REPASO=<segundos>` lo fija; con 0,
+  un negativo o texto usa el triple y lo avisa). Muere si una prueba falla y sobrevive si pasan; si vuelve a llegar
+  al límite, sale aparte como «muere por tiempo» y cuenta como muerto: revísalo, suele ser un bucle sin fin. Más
+  tiempo solo ayuda cuando manda el `timeout`; cuando manda el tope de Infection, el repaso ayuda porque lanza solo
+  los dudosos, con menos procesos a la vez. Sin `--skip-initial-tests`, el repaso vuelve a pasar la batería inicial.
+- **Saltados.** Infection no lanza un mutante cuyas clases de prueba tardan todas más que el `timeout`, y no cuenta
+  como muerto el que llega al límite cuando sus pruebas ya tardaban más: los dos salen como saltados, sin id en el
+  informe, y la mutación queda «sin comprobar». Para esos, sube el `timeout` de la configuración.
 - **Una base por hilo.** Con `LARAVEL_PARALLEL_TESTING=1`, Infection da a cada hilo su `TEST_TOKEN` y Laravel crea
   y migra `<base>_test_<n>` para él: los hilos no se pisan. El usuario de la base necesita poder crear bases. Sin
   esa variable, Infection corre con un hilo y el informe lo dice.

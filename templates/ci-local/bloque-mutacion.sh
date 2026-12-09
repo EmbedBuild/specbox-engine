@@ -76,16 +76,18 @@ mutacion() {
     echo "aviso: sin comprobar: falta la CLI de SpecBox" >"$resumen"
     return 3
   fi
-  # El contrato de la CLI (2: un lenguaje sin mutador queda «sin comprobar» y el PHP se muta con Infection).
-  # Una CLI sin la orden responde unknown_command; cualquier cosa que no sea un 2 o más, aviso.
+  # El contrato de la CLI (2: un lenguaje sin mutador queda «sin comprobar» y el PHP se muta con Infection;
+  # 3: un mutante de PHP que llega al tiempo máximo se repasa antes de darlo por muerto, UC-15602). Una CLI sin
+  # la orden responde unknown_command; cualquier cosa que no sea un 3 o más, aviso.
   local contrato
   # `|| true`: con set -e y pipefail, la salida 1 de una CLI antigua no puede tumbar el bloque (sería rojo, no aviso).
   contrato="$({ "${SPECBOX_CLI_ORDEN[@]}" _capacidades </dev/null 2>/dev/null || true; } \
     | sed -n 's/.*"mutar":\([0-9][0-9]*\).*/\1/p' | head -n 1)"
-  if [ -z "$contrato" ] || [ "$contrato" -lt 2 ]; then
-    echo "Sin comprobar: la CLI de SpecBox (${SPECBOX_CLI_ORDEN[*]}) no es la 6.56.0 o posterior: no garantiza el"
-    echo "«sin comprobar» de los lenguajes sin mutador ni muta PHP. Actualízala (npm i -g specbox) o da SPECBOX_CLI=<ruta>."
-    echo "aviso: sin comprobar: la CLI de SpecBox no es la 6.56.0 o posterior" >"$resumen"
+  if [ -z "$contrato" ] || [ "$contrato" -lt 3 ]; then
+    echo "Sin comprobar: la CLI de SpecBox (${SPECBOX_CLI_ORDEN[*]}) no es la 6.57.0 o posterior: no garantiza el"
+    echo "«sin comprobar» de los lenguajes sin mutador, ni muta PHP repasando los mutantes que llegan al tiempo máximo."
+    echo "Actualízala (npm i -g specbox) o da SPECBOX_CLI=<ruta>."
+    echo "aviso: sin comprobar: la CLI de SpecBox no es la 6.57.0 o posterior" >"$resumen"
     return 3
   fi
   # ${base[@]+…}: con `set -u`, el bash 3.2 de macOS da por no definida una lista vacía.

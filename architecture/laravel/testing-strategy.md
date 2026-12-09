@@ -128,6 +128,16 @@ Aquí faltaba la prueba del redondeo en el límite (`conIva(69)` da 83 con `+ 50
   al límite, sale aparte como «muere por tiempo» y cuenta como muerto: revísalo, suele ser un bucle sin fin. Más
   tiempo solo ayuda cuando manda el `timeout`; cuando manda el tope de Infection, el repaso ayuda porque lanza solo
   los dudosos, con menos procesos a la vez. Sin `--skip-initial-tests`, el repaso vuelve a pasar la batería inicial.
+- **Las pasadas guardadas.** Cada pasada que lanza Infection, también la que acaba «sin comprobar», se guarda en
+  `.quality/mutacion/pasadas/<fecha y hora UTC>-<commit corto>-<pid>/`, comprimida con gzip: el informe de SpecBox,
+  los de Infection tal cual llegaron y cada mutante con su id, fichero, línea, mutador, estado tras el repaso y la
+  huella de su fichero. Un informe de Infection de 42 MB queda en unos 2 MB (con ficheros de más de 32 KB comprime
+  bastante menos: 44 MB de ficheros de 30 a 60 KB quedan en 11 MB). Se guardan las 5 más recientes
+  (`SPECBOX_MUTAR_PASADAS` cambia el número) y el resumen compara con la anterior: por id y solo en los ficheros con
+  el mismo código, lista cada mutante que cambia de resultado (también el que deja de salir, con la misma base), o
+  dice «Mismo resultado que la pasada anterior» con los comparados. Infection calcula el id con la ruta del fichero:
+  una pasada en la máquina y otra en un contenedor no se pueden comparar, y el resumen lo dice. Para revisar una a
+  mano: `zcat .quality/mutacion/pasadas/<pasada>/infection-raiz.json.gz | jq '.escaped'`.
 - **Saltados.** Infection no lanza un mutante cuyas clases de prueba tardan todas más que el `timeout`, y no cuenta
   como muerto el que llega al límite cuando sus pruebas ya tardaban más: los dos salen como saltados, sin id en el
   informe, y la mutación queda «sin comprobar». Para esos, sube el `timeout` de la configuración.

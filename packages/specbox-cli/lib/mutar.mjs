@@ -18,6 +18,10 @@
 //   motivo al lado. Sin comprobar (nunca verde) si falta la herramienta, las pruebas no pasan sin
 //   mutar, el informe no llega, la herramienta salta mutantes sin ejecutarlos o hay código sin mutador.
 //   Sin código cambiado: «nada que mutar», sin lanzar nada.
+// - Pasadas (UC-15603): una pasada que lanza Infection se guarda comprimida en .quality/mutacion/pasadas/
+//   (las 5 más recientes, o SPECBOX_MUTAR_PASADAS) y el resumen dice qué mutantes cambian de resultado
+//   respecto a la anterior en los ficheros idénticos (lib/mutar-pasadas.mjs). «Nada que mutar», --list y
+//   un error de antes de lanzar no guardan ni borran ninguna.
 //
 // Salida: 0 verde o nada que mutar, 1 rojo, 2 sin comprobar. Informe en .quality/mutacion/informe.json.
 
@@ -29,6 +33,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ficherosCambiados, ramaBase } from "./e2e-afectadas.mjs";
 import { MARCADORES as MARCADORES_INFECTION, mutarConInfection, prepararInfection, tocaLoCambiado } from "./mutar-infection.mjs";
+import { compararConLaAnterior, cuantasPasadas, guardarPasada, mutantesDeLaPasada, podar } from "./mutar-pasadas.mjs";
 
 /**
  * El contrato de mutación de esta CLI, que el bloque del CI local pregunta con `specbox _capacidades` antes de
@@ -538,6 +543,19 @@ const TEXTOS = {
     },
     avisoTiempo: (r) => `SPECBOX_INFECTION_TIEMPO_REPASO=«${r.aviso}» no es un número entero de segundos mayor que 0: el repaso usa el triple del tiempo máximo del proyecto (${segundosEs(r.tiempo)} s).`,
     porTiempo: (n) => `Mueren por tiempo (${n}): llegan al tiempo máximo también en el repaso y cuentan como muertos.`,
+    // La comparación con la pasada anterior y la pasada guardada (UC-15603).
+    comparacion: {
+      sinAnterior: () => "Comparación con la pasada anterior: nada que comparar (no hay ninguna pasada guardada).",
+      ilegible: (c) => `Comparación con la pasada anterior: nada que comparar (la pasada ${c.anterior} no se puede leer: ${c.detalle}).`,
+      sinIdenticos: (c) => `Comparación con la pasada anterior: nada que comparar (ningún fichero mutado es idéntico al de la pasada ${c.anterior}).`,
+      sinIds: (c) => `Comparación con la pasada anterior: nada que comparar (los ficheros son idénticos a los de la pasada ${c.anterior}, pero ningún mutante tiene el mismo id: Infection lo calcula con la ruta del fichero, que cambia entre la máquina y un contenedor).`,
+      igual: (c) => `Mismo resultado que la pasada anterior (${c.comparados} mutante${c.comparados === 1 ? "" : "s"} comparado${c.comparados === 1 ? "" : "s"} en ficheros idénticos).`,
+      cambian: (c) => `Cambian de resultado respecto a la pasada anterior (${c.cambian.length}; ${c.comparados} mutante${c.comparados === 1 ? "" : "s"} comparado${c.comparados === 1 ? "" : "s"} en ficheros idénticos):`,
+    },
+    estadoPasada: { muere: "muere", sobrevive: "sobrevive", tiempo: "muere por tiempo", "no cuenta": "da error", "sin resultado": "sin resultado", desactivado: "desactivado", ausente: "no sale" },
+    pasadaGuardada: (p) => `Pasada guardada en ${p.ruta} (se guardan las ${p.n} más recientes).`,
+    pasadaError: (e) => `No se pudo guardar la pasada: ${e}.`,
+    avisoPasadas: (a) => `SPECBOX_MUTAR_PASADAS=«${a.aviso}» no es un número entero mayor que 0: se guardan las ${a.n} pasadas más recientes.`,
     // Lo que le falta a un fichero PHP para mutarse, en `--list`.
     falta: {
       sinStryker: "falta Stryker", sinMutmut: "falta mutmut", sinInfection: "falta Infection", sinPhp: "falta PHP", sinConfigInfection: "falta la configuración de Infection",
@@ -604,6 +622,18 @@ const TEXTOS = {
     },
     avisoTiempo: (r) => `SPECBOX_INFECTION_TIEMPO_REPASO=«${r.aviso}» is not a whole number of seconds above 0: the rerun uses three times the project's timeout (${r.tiempo} s).`,
     porTiempo: (n) => `Die by timeout (${n}): they reach the timeout in the rerun too and count as killed.`,
+    comparacion: {
+      sinAnterior: () => "Comparison with the previous run: nothing to compare (no run has been saved).",
+      ilegible: (c) => `Comparison with the previous run: nothing to compare (run ${c.anterior} cannot be read: ${c.detalle}).`,
+      sinIdenticos: (c) => `Comparison with the previous run: nothing to compare (no mutated file is identical to the one in run ${c.anterior}).`,
+      sinIds: (c) => `Comparison with the previous run: nothing to compare (the files are identical to those in run ${c.anterior}, but no mutant has the same id: Infection computes it from the file path, which changes between the machine and a container).`,
+      igual: (c) => `Same result as the previous run (${c.comparados} mutant${c.comparados === 1 ? "" : "s"} compared in identical files).`,
+      cambian: (c) => `Results that change since the previous run (${c.cambian.length}; ${c.comparados} mutant${c.comparados === 1 ? "" : "s"} compared in identical files):`,
+    },
+    estadoPasada: { muere: "dies", sobrevive: "survives", tiempo: "dies by timeout", "no cuenta": "errors", "sin resultado": "no result", desactivado: "disabled", ausente: "not in the run" },
+    pasadaGuardada: (p) => `Run saved in ${p.ruta} (the ${p.n} most recent are kept).`,
+    pasadaError: (e) => `The run could not be saved: ${e}.`,
+    avisoPasadas: (a) => `SPECBOX_MUTAR_PASADAS=«${a.aviso}» is not a whole number above 0: the ${a.n} most recent runs are kept.`,
     falta: {
       sinStryker: "Stryker missing", sinMutmut: "mutmut missing", sinInfection: "Infection missing", sinPhp: "PHP missing", sinConfigInfection: "Infection configuration missing",
       configInfectionIlegible: "unreadable Infection configuration", infectionNoLoVe: "Infection does not see it", infectionRenombrados: "Infection does not see it (renamed)",
@@ -643,7 +673,7 @@ function guardar(root, informe) {
 /** `specbox mutar`. Devuelve 0 (verde o nada que mutar), 1 (rojo) o 2 (sin comprobar). */
 export function runMutar(
   { projectRoot, base = null, dir = null, concurrencia = null, soloLista = false, summaryFile = null, env = process.env, lang = "es" },
-  { print, ejecutar = ejecutarPorDefecto, node = process.execPath, ahora = () => Date.now() } = {},
+  { print, ejecutar = ejecutarPorDefecto, node = process.execPath, ahora = () => Date.now(), pid = process.pid } = {},
 ) {
   const t = TEXTOS[lang === "en" ? "en" : "es"];
   const t0 = ahora();
@@ -778,16 +808,44 @@ export function runMutar(
   const gruposInforme = resultados.filter((r) => r.herramienta === "infection").map((r) => ({ herramienta: r.herramienta, grupo: r.grupo, hilos: r.hilos ?? null, nota: r.nota ?? null, pruebas: r.pruebas ?? null, repaso: r.repaso ?? null }));
   notas(gruposInforme);
   for (const e of v.errores) print(t.errores[e.error](e));
+
+  // Una pasada que llegó a lanzar Infection se compara con la anterior y se guarda, también si acaba sin
+  // comprobar (UC-15603). Guardarla no cambia el veredicto: si falla, se dice y la salida es la misma.
+  const infection = resultados.filter((r) => r.herramienta === "infection" && r.lanzado);
+  const mutantes = infection.length ? mutantesDeLaPasada(infection) : [];
+  const comparacion = infection.length ? compararConLaAnterior({ root: projectRoot, mutantes, desde }) : null;
+  if (comparacion) {
+    print(t.comparacion[comparacion.estado](comparacion));
+    const est = (e) => t.estadoPasada[e] ?? e;
+    for (const x of comparacion.cambian) print(`  · ${x.fichero}:${x.linea}  ${x.mutador}: ${est(x.antes)} → ${est(x.ahora)}`);
+  }
+
   const total = v.ficheros.reduce((s, f) => s + f.mutantes, 0);
   const linea = v.estado === "rojo" ? t.rojo(v) : v.estado === "sin comprobar" ? t.sinComprobar(razonesSinComprobar(v, t)) : t.verde(total);
-  print(linea);
-  resumir(v.estado, linea.split("\n")[0]);
-  guardar(projectRoot, {
+  let informe = {
     version: 1, generado: new Date().toISOString(), base: rama, desde, estado: v.estado, concurrencia: n,
     ficheros: v.ficheros, sobreviven: v.sobreviven, fuera: v.fuera, porTiempo: v.porTiempo, desactivadas: v.desactivadas, enError: v.enError,
     sinMutador: v.sinMutador, noSeMutan: plan.noSeMutan, saltados: v.saltados, grupos: gruposInforme,
     errores: v.errores.map(({ error, grupo, motivo, detalle, ficheros }) => ({ error, grupo, motivo, detalle, ficheros })),
+    comparacion, pasada: null,
     segundos: (ahora() - t0) / 1000,
-  });
+  };
+  if (infection.length) {
+    const cuantas = cuantasPasadas(env);
+    const g = guardarPasada({
+      root: projectRoot, informe, mutantes, desde, informesInfection: infection.flatMap((r) => r.informes ?? []),
+      ahora: ahora(), pid, commit: git(projectRoot, ["rev-parse", "--short", "HEAD"]),
+    });
+    if (g.error) print(t.pasadaError(g.error));
+    else {
+      informe = g.informe;
+      podar({ root: projectRoot, n: cuantas.n, nueva: g.nombre });
+      print(t.pasadaGuardada({ ruta: g.ruta, n: cuantas.n }));
+    }
+    if (cuantas.aviso) print(t.avisoPasadas(cuantas));
+  }
+  print(linea);
+  resumir(v.estado, linea.split("\n")[0]);
+  guardar(projectRoot, informe);
   return v.estado === "rojo" ? 1 : v.estado === "sin comprobar" ? 2 : 0;
 }

@@ -4,6 +4,71 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.57.0] - 2026-12-10 — "Constancia"
+
+La mutación de PHP con Infection tardaba mucho y daba resultados distintos con el mismo código. En un proyecto
+Laravel, cada mutante lanzaba los ficheros de prueba enteros que tenían alguna prueba de su línea, y un mutante que
+llegaba al tiempo máximo contaba como muerto aunque ninguna prueba lo detectara, algo que cerca del límite dependía de
+la carga de la máquina. Esta versión lanza solo las pruebas de cada línea (UC-15601, #465), repasa los que llegan al
+tiempo máximo antes de darlos por muertos (UC-15602, #466) y guarda cada pasada para compararla con la anterior
+(UC-15603, #467).
+
+### Added
+
+- **El repaso de los que llegan al tiempo máximo**: un mutante de una línea cambiada que llega al tiempo máximo se
+  vuelve a lanzar solo, por su id (`--id`), con la misma orden y una copia de la configuración con el `timeout`
+  triplicado (`SPECBOX_INFECTION_TIEMPO_REPASO` fija los segundos). Muere si una prueba falla, sobrevive si pasan y,
+  si vuelve a llegar, sale aparte como «muere por tiempo» y cuenta como muerto. Sin informe del repaso, la mutación
+  queda «sin comprobar».
+- **Las pasadas guardadas** (`packages/specbox-cli/lib/mutar-pasadas.mjs`): cada pasada que lanza Infection, también
+  la que acaba «sin comprobar», se guarda con gzip en `.quality/mutacion/pasadas/<fecha y hora UTC>-<commit
+  corto>-<pid>/`. Lleva el informe de SpecBox, los de Infection tal cual llegaron y cada mutante con la huella de su
+  fichero. Se conservan las 5 más recientes (`SPECBOX_MUTAR_PASADAS`), y la poda nunca borra la recién guardada.
+- **La comparación con la pasada anterior**: el resumen lista cada mutante que cambia de resultado en los ficheros con
+  el mismo código, también el que deja de salir con la misma base. Si nada cambia, dice «Mismo resultado que la
+  pasada anterior» con cuántos compara.
+
+### Changed
+
+- **Cada mutante de PHP lanza solo las pruebas que pasan por su línea** (`--only-covering-test-cases`), no los
+  ficheros de prueba enteros que tienen alguna. `SPECBOX_INFECTION_FICHEROS_ENTEROS=1` (o `true`) vuelve a los
+  ficheros enteros, y el resumen y el informe dicen el modo. En el proyecto de prueba del engine, con 1 hilo y 7
+  mutantes, tarda 3,7 s frente a 17,8 s.
+- **Contrato de mutación 3**: `specbox _capacidades` responde `{"ok":true,"mutar":3}` y el bloque de mutación del CI
+  local pide 3 o más. Una CLI 6.56 contaba como muerto un mutante que llegaba al tiempo máximo y podía dar verde donde
+  esta saca un vivo.
+
+### Decisions
+
+- Los que llegan al tiempo máximo se repasan con más tiempo, no se cuentan como vivos (`--with-timeouts`): un bucle
+  sin fin de verdad saldría vivo y pediría una prueba que no se puede escribir.
+- La copia de la configuración del repaso va junto a la original, con nombre único, sin `logs` y borrada al acabar,
+  porque Infection lee sus rutas desde su carpeta. Las que deja un proceso que ya no existe se borran al empezar.
+- Las pasadas se comparan por id y solo en ficheros con el mismo código, porque Infection calcula el id con la ruta,
+  el mutador y la posición. Una pasada en la máquina y otra en un contenedor no se pueden comparar, y el resumen lo
+  dice.
+- Las pasadas se guardan con gzip, que se abre con `zcat`. Un informe sintético de 41,6 MB queda en 1,7 MB, y el real
+  del proyecto que lo motivó, de 42 MB, en 2,2 MB. Límite: gzip solo ve 32 KB hacia atrás, así que con ficheros mutados
+  de más de 32 KB comprime mucho menos (44,4 MB de ficheros de 30 a 60 KB quedan en 11,2 MB).
+
+### Compatibility
+
+- Sin opciones nuevas obligatorias. El bloque de mutación nuevo pide la CLI 6.57.0 (`npm i -g specbox`): con una
+  anterior queda en aviso, nunca en verde.
+- Infection 0.35 salta, sin id en el informe, el mutante cuyas clases de prueba tardan todas más que el `timeout` y el
+  que llega a un límite que sus pruebas ya pasaban: el repaso no los ve y siguen dejando la mutación «sin comprobar».
+  Para esos, hay que subir el `timeout` de la configuración.
+
+### Tests
+
+- 32 pruebas nuevas, todas verdes:
+  - `packages/specbox-cli/test/mutar.test.mjs` (21): el modo de pruebas, el repaso y las pasadas con un PHP falso.
+  - `packages/specbox-cli/test/mutar-pasadas.test.mjs` (7): las carpetas, la poda, una pasada rota, la comparación y
+    el tamaño (AC-06).
+  - `packages/specbox-cli/test/mutar-php.test.mjs` (4): con Infection 0.35 de verdad en Docker, 4,8 veces más rápido
+    y un mutante cerca del tiempo máximo que sale igual en 3 pasadas.
+- CI local del engine en verde (11 bloques).
+
 ## [6.56.3] - 2026-12-07 — "Herencia"
 
 El nivel de autopilot es del proyecto del tablero, que en un ecosistema multirepo es el orquestador. Los hooks

@@ -1,8 +1,8 @@
-version: 6.56.3
-codename: "Herencia"
+version: 6.57.0
+codename: "Constancia"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-07
+release_date: 2026-12-10
 min_claude_code: "1.0.0"
 
 stacks:
@@ -728,7 +728,19 @@ features:
   # New (v6.56.3) — Herencia
   - satellite-autopilot-inheritance
 
+  # New (v6.57.0) — Constancia
+  - mutation-php-covering-tests
+  - mutation-php-timeout-rerun
+  - mutation-runs-saved-compared
+
 changelog:
+  6.57.0:
+    date: 2026-12-10
+    codename: "Constancia"
+    changes:
+      - "feat: in PHP, each Infection mutant runs only the tests that go through its line (--only-covering-test-cases), not the whole test files that contain one; SPECBOX_INFECTION_FICHEROS_ENTEROS=1 (or true) goes back to whole files and the summary and the report state the mode; 3.7 s against 17.8 s with 1 thread and 7 mutants in the engine's test project (UC-15601, #465)"
+      - "feat: a PHP mutant of a changed line that reaches the timeout is no longer taken as killed: specbox mutar reruns it alone by its id (--id), with the same command and a copy of the configuration with three times the timeout (SPECBOX_INFECTION_TIEMPO_REPASO sets it); it dies, survives or «dies by timeout» (listed apart, counted as killed), and a rerun without its report leaves the mutation «sin comprobar»; CONTRATO_MUTAR goes to 3 and the local CI block asks for 3 or more (UC-15602, #466)"
+      - "feat: each specbox mutar run that launches Infection is saved gzip-compressed in .quality/mutacion/pasadas/<UTC time>-<short commit>-<pid>/ (SpecBox report, Infection reports as they came, mutants with their file hash), keeping the 5 most recent (SPECBOX_MUTAR_PASADAS); the summary lists the mutants whose result changes since the previous run in identical files, or «Mismo resultado que la pasada anterior»; a 41.6 MB report takes 1.7 MB (UC-15603, #467)"
   6.56.3:
     date: 2026-12-07
     codename: "Herencia"

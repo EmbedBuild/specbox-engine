@@ -20,6 +20,11 @@
 //   que se lanza con `sh -c '<SPECBOX_PHP> "$@"'` para que los argumentos lleguen intactos) o `php`.
 // - Laravel: sin LARAVEL_PARALLEL_TESTING=1 (o si SPECBOX_PHP lanza un contenedor y no se la pasa),
 //   1 hilo; con ella, todos: Infection da a cada hilo su TEST_TOKEN y Laravel, su base de pruebas.
+// - Pruebas por mutante (UC-15601): sin opciones, Infection lanza los ficheros de prueba enteros que
+//   tienen alguna prueba que pasa por la línea mutada. Con `--only-covering-test-cases` lanza solo esas
+//   pruebas (con PHPUnit, por --filter): SpecBox la pasa por defecto, salvo con
+//   SPECBOX_INFECTION_FICHEROS_ENTEROS=1 (o true). Un mutante sin pruebas que pasen por él sigue saliendo
+//   sin cubrir (vivo): la opción solo deja de lanzar las pruebas que no pasan por la línea.
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -167,6 +172,23 @@ export function hilosInfection({ laravel, env, concurrencia }) {
   return { hilos: concurrencia, nota: "laravelParalelo" };
 }
 
+/** Las opciones de Infection que añade el proyecto en SPECBOX_INFECTION_OPCIONES, separadas por espacios. */
+export const opcionesExtra = (env) => String(env.SPECBOX_INFECTION_OPCIONES ?? "").split(/\s+/).filter(Boolean);
+
+const SOLO_LAS_QUE_CUBREN = "--only-covering-test-cases";
+
+/**
+ * Qué pruebas lanza Infection en cada mutante (UC-15601): { pruebas, opcion }. «cubren»: solo las que
+ * pasan por su línea, con la opción que lo pide (ninguna si SPECBOX_INFECTION_OPCIONES ya la trae, para
+ * no repetirla). «ficheros»: los ficheros de prueba enteros, solo con SPECBOX_INFECTION_FICHEROS_ENTEROS
+ * a 1 o true; con 0, false o vacía sigue el modo por defecto, que no devuelva la lentitud sin querer.
+ */
+export function modoPruebas(env) {
+  if (opcionesExtra(env).includes(SOLO_LAS_QUE_CUBREN)) return { pruebas: "cubren", opcion: [] };
+  if (/^(1|true)$/i.test(String(env.SPECBOX_INFECTION_FICHEROS_ENTEROS ?? "").trim())) return { pruebas: "ficheros", opcion: [] };
+  return { pruebas: "cubren", opcion: [SOLO_LAS_QUE_CUBREN] };
+}
+
 /** El entorno de Infection: el de la orden, con `diff.renames=false` para git (renombrados = nuevos). */
 export function entornoInfection(env) {
   const n = Number(env.GIT_CONFIG_COUNT) || 0;
@@ -294,7 +316,7 @@ export function prepararInfection({ root, grupo, ficheros, concurrencia, env, ej
     return { error: "infectionRenombrados", grupo, ficheros: sinVer.map((f) => f.fichero), noSeMutan };
   }
   const { hilos, nota } = hilosInfection({ laravel: esLaravel(dirGrupo), env, concurrencia });
-  return { pre, dentro, noSeMutan, hilos, nota };
+  return { pre, dentro, noSeMutan, hilos, nota, pruebas: modoPruebas(env).pruebas };
 }
 
 /**
@@ -314,15 +336,15 @@ export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrenc
   const informe = join(root, carpeta, `infection-${slug}.json`);
   mkdirSync(join(root, carpeta), { recursive: true });
   rmSync(informe, { force: true });
-  const extra = String(env.SPECBOX_INFECTION_OPCIONES ?? "").split(/\s+/).filter(Boolean);
+  const modo = modoPruebas(env);
   const args = [
     ...pre.php.prefijo, "vendor/bin/infection",
     "--git-diff-lines", `--git-diff-base=${desde}`, `--logger-json=${posix(relative(dirGrupo, informe))}`, "--log-verbosity=all",
-    `--threads=${hilos}`, "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction", ...extra,
+    `--threads=${hilos}`, "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction", ...modo.opcion, ...opcionesExtra(env),
   ];
   const r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env: entornoInfection(env) });
   const salida = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
-  const base = { grupo, hilos, nota, noSeMutan };
+  const base = { grupo, hilos, nota, noSeMutan, pruebas: modo.pruebas };
   // Sin ficheros que ver Infection termina bien y puede dejar un informe vacío: no es un verde.
   if (/Could not find any modified files/i.test(salida)) return { ...base, error: "infectionSinFicheros", ficheros: dentro.map((f) => f.fichero) };
   // El informe decide, no el código de salida: con un MSI mínimo que no llega, sale con 1 y lo escribe.

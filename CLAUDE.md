@@ -625,6 +625,14 @@ o con un fichero que no conoce, la batería entera y por qué; un cambio solo de
 rutas del contenedor se llevan a las del repositorio por sufijo y lo cambiado se lee con `git -z` (tildes intactas).
 Pruebas: `test/phpunit-afectadas.test.mjs` y `test/phpunit-afectadas-real.test.mjs` (PHPUnit y pcov en Docker).
 
+En `specbox mutar`, cada mutante de PHP lanza solo las pruebas que pasan por su línea (US-156, UC-15601:
+`--only-covering-test-cases`, con PHPUnit por `--filter`), no los ficheros de prueba enteros que tienen alguna, que
+es lo que hace Infection sin opciones; el resumen dice el modo y el informe lo guarda por grupo (`pruebas`).
+`SPECBOX_INFECTION_FICHEROS_ENTEROS=1` (o `true`; `0`, `false` o vacía no cuentan) vuelve a los ficheros enteros, y
+si `SPECBOX_INFECTION_OPCIONES` ya trae la opción no se repite. Una línea sin pruebas que pasen por ella sigue viva
+(sin cubrir). Medido en el proyecto de prueba con 1 hilo y 7 mutantes: 3,7 s frente a 17,8 s con una prueba de 2 s
+en el mismo fichero (`test/mutar-php.test.mjs`).
+
 ## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
 
 claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro de Claude como lienzo

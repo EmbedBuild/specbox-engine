@@ -7,7 +7,9 @@
 //   `npm test`), solo en los rangos de líneas cambiados. Python con mutmut, limitado a los ficheros
 //   cambiados (lib/mutar-mutmut.py); cuentan los mutantes que tocan una línea cambiada. PHP con el
 //   Infection del proyecto (UC-15302, lib/mutar-infection.mjs): --git-diff-lines desde el merge-base,
-//   PHP de la máquina o de SPECBOX_PHP (Docker), un hilo en Laravel sin LARAVEL_PARALLEL_TESTING=1.
+//   PHP de la máquina o de SPECBOX_PHP (Docker), un hilo en Laravel sin LARAVEL_PARALLEL_TESTING=1, y
+//   en cada mutante solo las pruebas que pasan por su línea (UC-15601; ficheros enteros con
+//   SPECBOX_INFECTION_FICHEROS_ENTEROS=1).
 // - Código de un lenguaje que aún no tiene mutador (Go, Dart, Ruby, Java…; UC-15301): se lista con su
 //   lenguaje y deja la mutación «sin comprobar», nunca en verde ni en «nada que mutar».
 //   Plantillas, estilos, shell y SQL no son código que mutar.
@@ -530,6 +532,11 @@ const TEXTOS = {
       sinStryker: "falta Stryker", sinMutmut: "falta mutmut", sinInfection: "falta Infection", sinPhp: "falta PHP", sinConfigInfection: "falta la configuración de Infection",
       configInfectionIlegible: "configuración de Infection ilegible", infectionNoLoVe: "Infection no lo ve", infectionRenombrados: "Infection no lo ve (renombrado)",
     },
+    // Qué pruebas lanza Infection en cada mutante (UC-15601).
+    pruebas: {
+      cubren: (g) => `${g.grupo || "La raíz"}: Infection lanza solo las pruebas que pasan por cada línea mutada (--only-covering-test-cases). Para lanzar los ficheros de prueba enteros: SPECBOX_INFECTION_FICHEROS_ENTEROS=1.`,
+      ficheros: (g) => `${g.grupo || "La raíz"}: Infection lanza los ficheros de prueba enteros que tienen alguna prueba que pasa por la línea mutada (SPECBOX_INFECTION_FICHEROS_ENTEROS=1; sin ella, solo las que pasan por la línea).`,
+    },
     notas: {
       laravelUnHilo: (g) => `${g.grupo || "La raíz"} es Laravel sin LARAVEL_PARALLEL_TESTING=1: Infection corre con 1 hilo, con la base de pruebas del proyecto. Con LARAVEL_PARALLEL_TESTING=1, un hilo por núcleo y cada uno con su base.`,
       laravelSinPasar: (g) => `${g.grupo || "La raíz"} es Laravel y LARAVEL_PARALLEL_TESTING=1 no llega al contenedor de SPECBOX_PHP (añade -e LARAVEL_PARALLEL_TESTING): Infection corre con 1 hilo.`,
@@ -581,6 +588,10 @@ const TEXTOS = {
     falta: {
       sinStryker: "Stryker missing", sinMutmut: "mutmut missing", sinInfection: "Infection missing", sinPhp: "PHP missing", sinConfigInfection: "Infection configuration missing",
       configInfectionIlegible: "unreadable Infection configuration", infectionNoLoVe: "Infection does not see it", infectionRenombrados: "Infection does not see it (renamed)",
+    },
+    pruebas: {
+      cubren: (g) => `${g.grupo || "The root"}: Infection runs only the tests that go through each mutated line (--only-covering-test-cases). To run the whole test files: SPECBOX_INFECTION_FICHEROS_ENTEROS=1.`,
+      ficheros: (g) => `${g.grupo || "The root"}: Infection runs the whole test files that have a test going through the mutated line (SPECBOX_INFECTION_FICHEROS_ENTEROS=1; without it, only the tests that go through the line).`,
     },
     notas: {
       laravelUnHilo: (g) => `${g.grupo || "The root"} is Laravel without LARAVEL_PARALLEL_TESTING=1: Infection runs with 1 thread, on the project's test database. With LARAVEL_PARALLEL_TESTING=1, one thread per core, each with its own database.`,
@@ -685,7 +696,10 @@ export function runMutar(
   }
 
   const notas = (lista) => {
-    for (const g of lista) if (g.nota) print(t.notas[g.nota](g));
+    for (const g of lista) {
+      if (g.pruebas) print(t.pruebas[g.pruebas](g));
+      if (g.nota) print(t.notas[g.nota](g));
+    }
   };
   print(t.cabecera(plan.mutar.length, rama, n));
   if (soloLista) {
@@ -732,7 +746,7 @@ export function runMutar(
     for (const d of v.desactivadas) print(`  · ${d.fichero}:${d.linea}  ${d.motivo || t.sinMotivoLinea}`);
   }
   if (plan.noSeMutan.length) print(t.noSeMutan(plan.noSeMutan));
-  const gruposInforme = resultados.filter((r) => r.herramienta === "infection").map((r) => ({ herramienta: r.herramienta, grupo: r.grupo, hilos: r.hilos ?? null, nota: r.nota ?? null }));
+  const gruposInforme = resultados.filter((r) => r.herramienta === "infection").map((r) => ({ herramienta: r.herramienta, grupo: r.grupo, hilos: r.hilos ?? null, nota: r.nota ?? null, pruebas: r.pruebas ?? null }));
   notas(gruposInforme);
   for (const e of v.errores) print(t.errores[e.error](e));
   const total = v.ficheros.reduce((s, f) => s + f.mutantes, 0);

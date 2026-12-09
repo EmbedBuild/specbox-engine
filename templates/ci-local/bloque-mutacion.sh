@@ -31,7 +31,9 @@
 # Infection corre con 1 hilo y el informe lo dice; con ella, un hilo por núcleo, y Laravel da a cada uno su
 # base de pruebas por su TEST_TOKEN (el usuario de la base necesita poder crearlas). SPECBOX_INFECTION_OPCIONES
 # añade opciones a Infection (p. ej. --skip-initial-tests --coverage=<carpeta> para reutilizar la cobertura
-# del bloque de pruebas). El MSI mínimo del proyecto no decide: decide lo cambiado.
+# del bloque de pruebas). Cada mutante lanza solo las pruebas que pasan por su línea (UC-15601,
+# --only-covering-test-cases); SPECBOX_INFECTION_FICHEROS_ENTEROS=1 vuelve a los ficheros de prueba enteros.
+# El MSI mínimo del proyecto no decide: decide lo cambiado.
 #
 # En un scripts/ci-local.sh del estándar ci-local v1:
 #   . "$ROOT/scripts/ci-local/bloque-mutacion.sh"

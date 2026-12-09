@@ -28,7 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { clasificar, configStryker, motivoDesactivada, parsearDiff, rangos, runMutar, veredicto } from "../lib/mutar.mjs";
-import { configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, lineasDelMutante } from "../lib/mutar-infection.mjs";
+import { configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, lineasDelMutante, modoPruebas } from "../lib/mutar-infection.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINE = resolve(HERE, "..", "..", "..");
@@ -295,7 +295,7 @@ function mutar(dir, args = [], env = {}) {
   const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main", ...args], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", ...env },
+    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", ...env },
   });
   const ruta = join(dir, ".quality", "mutacion", "informe.json");
   return {
@@ -881,7 +881,7 @@ test("UC-15302 AC-06: en Laravel, 1 hilo sin LARAVEL_PARALLEL_TESTING=1 y lo dic
   const r1 = mutar(dir, ["--concurrencia", "4"], uno.env);
   assert.equal(r1.code, 0, r1.salida);
   assert.ok(uno.registro()[0].args.includes("--threads=1"), uno.registro()[0].args.join(" "));
-  assert.deepEqual(r1.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo" }]);
+  assert.deepEqual(r1.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren" }]);
   assert.match(r1.salida, /es Laravel sin LARAVEL_PARALLEL_TESTING=1: Infection corre con 1 hilo/);
 
   const todos = infectionFalso(informeInfection({ killed: [muereMenor()] }));
@@ -890,7 +890,7 @@ test("UC-15302 AC-06: en Laravel, 1 hilo sin LARAVEL_PARALLEL_TESTING=1 y lo dic
   const [orden] = todos.registro();
   assert.ok(orden.args.includes("--threads=4"), orden.args.join(" "));
   assert.equal(orden.laravel, "1");
-  assert.deepEqual(r2.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo" }]);
+  assert.deepEqual(r2.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren" }]);
   assert.match(r2.salida, /Infection corre con 4 hilos y cada uno prueba contra su propia base/);
 
   // Un contenedor que no recibe la variable: 1 hilo. Fuera de Laravel, todos y sin nota.
@@ -1055,7 +1055,87 @@ test("SPECBOX_PHP con espacios y acentos", () => {
   assert.deepEqual(orden.args, [
     "vendor/bin/infection", "--git-diff-lines", `--git-diff-base=${mergeBase}`, "--logger-json=.quality/mutacion/infection-raiz.json",
     "--log-verbosity=all", "--threads=2", "--min-msi=0", "--min-covered-msi=0", "--no-progress", "--no-interaction",
-    "--skip-initial-tests", "--coverage=coverage/infection",
+    "--only-covering-test-cases", "--skip-initial-tests", "--coverage=coverage/infection",
   ]);
   assert.equal(ficheroDeRuta(`${dir}/app/Models/Factura.php`, { root: dir, dirGrupo: dir, ficheros: [FACTURA] }), FACTURA);
+});
+
+// ── UC-15601: cada mutante lanza solo las pruebas que pasan por su línea ────────────────────────────
+
+const SOLO_CUBREN = "--only-covering-test-cases";
+const LINEA_CUBREN = /La raíz: Infection lanza solo las pruebas que pasan por cada línea mutada \(--only-covering-test-cases\)\. Para lanzar los ficheros de prueba enteros: SPECBOX_INFECTION_FICHEROS_ENTEROS=1\./;
+const LINEA_FICHEROS = /La raíz: Infection lanza los ficheros de prueba enteros que tienen alguna prueba que pasa por la línea mutada/;
+
+test("UC-15601 AC-02: por defecto Infection lanza solo las pruebas que pasan por cada línea, y el resumen y el informe lo dicen", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] }));
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  const [orden] = registro();
+  assert.equal(orden.args.filter((a) => a === SOLO_CUBREN).length, 1, orden.args.join(" "));
+  assert.match(r.salida, LINEA_CUBREN);
+  assert.doesNotMatch(r.salida, LINEA_FICHEROS);
+  assert.deepEqual(r.informe.grupos.map((g) => g.pruebas), ["cubren"]);
+  // --list dice lo mismo antes de lanzar nada.
+  const l = mutar(dir, ["--list"], infectionFalso(null).env);
+  assert.equal(l.code, 0, l.salida);
+  assert.match(l.salida, LINEA_CUBREN);
+});
+
+test("UC-15601 AC-03: con SPECBOX_INFECTION_FICHEROS_ENTEROS=1, Infection lanza los ficheros enteros y el resumen dice ese modo", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  for (const valor of ["1", "true", "TRUE"]) {
+    const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] }));
+    const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_FICHEROS_ENTEROS: valor });
+    assert.equal(r.code, 0, `${valor}: ${r.salida}`);
+    assert.ok(!registro()[0].args.includes(SOLO_CUBREN), `${valor}: ${registro()[0].args.join(" ")}`);
+    assert.match(r.salida, LINEA_FICHEROS, valor);
+    assert.doesNotMatch(r.salida, /solo las pruebas que pasan por cada línea mutada/, valor);
+    assert.deepEqual(r.informe.grupos.map((g) => g.pruebas), ["ficheros"], valor);
+  }
+});
+
+test("UC-15601 AC-04: si SPECBOX_INFECTION_OPCIONES ya trae --only-covering-test-cases, la orden la lleva 1 sola vez", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  for (const opciones of [`${SOLO_CUBREN} --skip-initial-tests`, ` --skip-initial-tests  ${SOLO_CUBREN} `]) {
+    // También con SPECBOX_INFECTION_FICHEROS_ENTEROS=1: la opción que pide el proyecto manda.
+    for (const enteros of ["", "1"]) {
+      const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+      const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_OPCIONES: opciones, SPECBOX_INFECTION_FICHEROS_ENTEROS: enteros });
+      assert.equal(r.code, 0, r.salida);
+      const args = registro()[0].args;
+      assert.equal(args.filter((a) => a === SOLO_CUBREN).length, 1, args.join(" "));
+      assert.ok(args.includes("--skip-initial-tests"), args.join(" "));
+      assert.match(r.salida, LINEA_CUBREN);
+    }
+  }
+});
+
+test("ficheros enteros solo con 1 o true", () => {
+  for (const valor of ["1", "true", "TRUE", "True", " 1 "]) {
+    assert.deepEqual(modoPruebas({ SPECBOX_INFECTION_FICHEROS_ENTEROS: valor }), { pruebas: "ficheros", opcion: [] }, JSON.stringify(valor));
+  }
+  for (const valor of [undefined, "", "0", "false", "no", "yes", "2", "verdadero"]) {
+    assert.deepEqual(modoPruebas({ SPECBOX_INFECTION_FICHEROS_ENTEROS: valor }), { pruebas: "cubren", opcion: [SOLO_CUBREN] }, JSON.stringify(valor));
+  }
+  // De punta a punta: con «0» la orden sigue llevando la opción.
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  const r = mutar(dir, [], { ...env, SPECBOX_INFECTION_FICHEROS_ENTEROS: "0" });
+  assert.equal(r.code, 0, r.salida);
+  assert.ok(registro()[0].args.includes(SOLO_CUBREN), registro()[0].args.join(" "));
+  assert.match(r.salida, LINEA_CUBREN);
+});
+
+test("una línea sin pruebas sale como viva", () => {
+  // Infection da «uncovered» a un mutante sin pruebas que pasen por él, con la opción o sin ella: sigue
+  // contando como vivo en la línea cambiada y deja la mutación en rojo.
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env, registro } = infectionFalso(informeInfection({ killed: [muereMenor()], uncovered: [muereIva()] }));
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 1, r.salida);
+  assert.ok(registro()[0].args.includes(SOLO_CUBREN), registro()[0].args.join(" "));
+  assert.equal(r.informe.estado, "rojo");
+  assert.deepEqual(r.informe.sobreviven.map((s) => [s.fichero, s.linea]), [[FACTURA, 13]]);
+  assert.match(r.salida, /En rojo: 1 mutante sobrevive en las líneas cambiadas/);
 });

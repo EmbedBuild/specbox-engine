@@ -9,6 +9,17 @@
 //   contenedor, Infection corre con varios hilos y cada uno recibe su TEST_TOKEN, el que Laravel usa para
 //   darle su propia base de pruebas; sin la variable, un hilo.
 //
+// UC-15601, con el mismo Infection:
+//
+// - AC-01: en un fichero de pruebas con una prueba que pasa por la línea cambiada y otra (de 2 s) que no,
+//   el registro de cada mutante muestra 1 prueba ejecutada y la de 2 s no corre en ninguno.
+// - AC-05: con 1 hilo y al menos 5 mutantes, el modo por defecto tarda al menos 8 s menos que con los
+//   ficheros enteros. La prueba de 2 s va primero en el fichero: Infection ordena las pruebas de cada
+//   mutante por fallos anteriores (con una caché nueva por mutante, el orden del fichero) y para en el
+//   primer fallo, así que con los ficheros enteros la de 2 s corre en cada mutante.
+// - Caso límite: con un data provider cuyos nombres llevan comillas y acentos, el filtro de PHPUnit los
+//   encuentra y el mutante muere por la aserción, no por un error del filtro.
+//
 // El proyecto es fixtures/mutar/php: en main, src/Suma.php sin la comprobación; la rama la añade. La
 // imagen (PHP 8.4 CLI con pcov, git y Composer) se construye una vez por huella del Dockerfile, y vendor/
 // se instala una vez por huella del composer.lock en una caché del directorio temporal. Sin Docker se
@@ -170,12 +181,12 @@ test("UC-15302 AC-06: en Laravel con LARAVEL_PARALLEL_TESTING=1 pasado al conten
 
   const uno = bloque(dir, { SPECBOX_PHP: specboxPhp(img) });
   assert.equal(uno.code, 0, uno.salida);
-  assert.deepEqual(uno.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo" }]);
+  assert.deepEqual(uno.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 1, nota: "laravelUnHilo", pruebas: "cubren" }]);
   assert.ok(tokens().size <= 1);
 
   const varios = bloque(dir, { SPECBOX_PHP: specboxPhp(img, "-e LARAVEL_PARALLEL_TESTING"), LARAVEL_PARALLEL_TESTING: "1" });
   assert.equal(varios.code, 0, varios.salida);
-  assert.deepEqual(varios.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo" }]);
+  assert.deepEqual(varios.informe.grupos, [{ herramienta: "infection", grupo: "", hilos: 4, nota: "laravelParalelo", pruebas: "cubren" }]);
   const vistos = tokens();
   assert.ok(vistos.size >= 2, `TEST_TOKEN vistos: ${[...vistos].join(", ")}`);
 });
@@ -205,4 +216,163 @@ test("UC-15302: un PHP renombrado y editado lo muta Infection de verdad (diff.re
   assert.equal(r.code, 1, r.salida);
   assert.ok(r.informe.sobreviven.length && r.informe.sobreviven.every((s) => s.fichero === "src/Sumador.php"), JSON.stringify(r.informe.sobreviven));
   assert.match(r.salida, /· src\/Sumador\.php:11 {2}LessThan → /);
+});
+
+// ── UC-15601: cada mutante lanza solo las pruebas que pasan por su línea ────────────────────────────
+
+/** `specbox mutar` con 1 hilo, como lo lanza el bloque: { code, salida, ms, informe, infection }. */
+function mutarUnHilo(dir, env) {
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "1", LARAVEL_PARALLEL_TESTING: "", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", ...env },
+  });
+  const ms = Date.now() - t0;
+  const leer = (f) => (existsSync(join(dir, ".quality", "mutacion", f)) ? JSON.parse(readFileSync(join(dir, ".quality", "mutacion", f), "utf8")) : null);
+  return { code: r.status, salida: `${r.stdout}${r.stderr}`, ms, informe: leer("informe.json"), infection: leer("infection-raiz.json") };
+}
+
+/** Los mutantes del informe de Infection, con su lista (killed, escaped…). */
+const mutantesDe = (informe) =>
+  Object.entries(informe ?? {}).flatMap(([lista, ms]) => (lista !== "stats" && Array.isArray(ms) ? ms.map((m) => ({ lista, ...m })) : []));
+
+/** Escribe las pruebas de la rama (y el código, si se da; que git no vea el rastro .lenta) y las confirma. */
+function conPruebas(dir, pruebas, codigo = null) {
+  writeFileSync(join(dir, ".gitignore"), "vendor/\n.phpunit.cache/\n.tokens\n.lenta\n");
+  writeFileSync(join(dir, "tests", "SumaTest.php"), pruebas);
+  if (codigo) writeFileSync(join(dir, "src", "Suma.php"), codigo);
+  git(dir, "commit", "-q", "-am", "test(UC-99904): pruebas del modo de Infection");
+}
+
+// La rama, además de la comprobación del negativo, pone un tope al importe: 8 o 9 mutantes en lo cambiado
+// (el AC-05 pide al menos 5).
+const SUMA_CON_TOPE = SUMA.replace(
+  "        return $a + $b;",
+  "        if ($b > 1_000_000) {\n            throw new \\InvalidArgumentException('demasiado');\n        }\n\n        return $a + $b;",
+);
+
+const PRUEBA_CON_LENTA = `<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\\Suma;
+use PHPUnit\\Framework\\TestCase;
+
+final class SumaTest extends TestCase
+{
+    public function testLaQueNoPasaPorLaComprobacionTardaDosSegundos(): void
+    {
+        file_put_contents(__DIR__ . '/../.lenta', "lenta\\n", FILE_APPEND);
+        usleep(2_000_000);
+        self::assertSame('App\\\\Suma', Suma::class);
+    }
+
+    public function testLosImportesFueraDeRangoSonUnError(): void
+    {
+        self::assertSame(3, Suma::de(0, 3));
+        self::assertSame(1_000_000, Suma::de(0, 1_000_000));
+        try {
+            Suma::de(0, 1_000_001);
+            self::fail('un importe por encima del tope no da error');
+        } catch (\\InvalidArgumentException $e) {
+            self::assertSame('demasiado', $e->getMessage());
+        }
+        $this->expectException(\\InvalidArgumentException::class);
+        $this->expectExceptionMessage('negativo');
+        Suma::de(-1, 3);
+    }
+}
+`;
+
+test("UC-15601 AC-01 y AC-05: cada mutante lanza 1 prueba, la de 2 s no corre en ninguno, y con 1 hilo se ahorran al menos 8 s", conDocker, (t) => {
+  const img = imagen();
+  const dir = repositorio(vendor(img));
+  conPruebas(dir, PRUEBA_CON_LENTA, SUMA_CON_TOPE);
+  const env = { SPECBOX_PHP: specboxPhp(img) };
+  const lentas = () => {
+    const ruta = join(dir, ".lenta");
+    const n = existsSync(ruta) ? readFileSync(ruta, "utf8").trim().split("\n").length : 0;
+    rmSync(ruta, { force: true });
+    return n;
+  };
+
+  const cubren = mutarUnHilo(dir, env);
+  assert.equal(cubren.code, 0, cubren.salida);
+  assert.match(cubren.salida, /Infection lanza solo las pruebas que pasan por cada línea mutada/);
+  const mutantes = mutantesDe(cubren.infection);
+  assert.ok(mutantes.length >= 5, `${mutantes.length} mutantes`);
+  for (const m of mutantes) {
+    // AC-01: el registro de cada mutante dice 1 prueba de 1, y la de 2 s no aparece.
+    assert.match(m.processOutput, /\b1 \/ 1 \(100%\)/, `${m.mutator.mutatorName}: ${m.processOutput}`);
+    assert.doesNotMatch(m.processOutput, /TardaDosSegundos/, m.mutator.mutatorName);
+  }
+  // La de 2 s solo corre en la batería inicial de Infection (la de la cobertura).
+  assert.equal(lentas(), 1);
+
+  const ficheros = mutarUnHilo(dir, { ...env, SPECBOX_INFECTION_FICHEROS_ENTEROS: "1" });
+  assert.equal(ficheros.code, 0, ficheros.salida);
+  assert.match(ficheros.salida, /Infection lanza los ficheros de prueba enteros/);
+  assert.equal(mutantesDe(ficheros.infection).length, mutantes.length);
+  // Con los ficheros enteros, la de 2 s corre también en cada mutante.
+  assert.equal(lentas(), 1 + mutantes.length);
+
+  // AC-05: con 1 hilo y al menos 5 mutantes, al menos 8 s menos.
+  const ahorro = ficheros.ms - cubren.ms;
+  t.diagnostic(`UC-15601 AC-05: ${mutantes.length} mutantes con 1 hilo; solo las que cubren ${(cubren.ms / 1000).toFixed(1)} s, ficheros enteros ${(ficheros.ms / 1000).toFixed(1)} s, ${(ahorro / 1000).toFixed(1)} s menos`);
+  assert.ok(ahorro >= 8000, `solo las que cubren ${cubren.ms} ms, ficheros enteros ${ficheros.ms} ms`);
+});
+
+const PRUEBA_CON_DATA_PROVIDER = `<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\\Suma;
+use PHPUnit\\Framework\\Attributes\\DataProvider;
+use PHPUnit\\Framework\\TestCase;
+
+final class SumaTest extends TestCase
+{
+    /** @return array<string, array{int}> */
+    public static function negativos(): array
+    {
+        return [
+            'importe "negativo" con tilde: ñandú' => [-1],
+            "otro 'negativo' en camión" => [-5],
+        ];
+    }
+
+    #[DataProvider('negativos')]
+    public function testUnImporteNegativoEsUnError(int $importe): void
+    {
+        $this->expectException(\\InvalidArgumentException::class);
+        Suma::de($importe, 3);
+    }
+}
+`;
+
+test("nombres con comillas y acentos: el mutante muere por la aserción", conDocker, () => {
+  const img = imagen();
+  const dir = repositorio(vendor(img));
+  conPruebas(dir, PRUEBA_CON_DATA_PROVIDER);
+  const r = mutarUnHilo(dir, { SPECBOX_PHP: specboxPhp(img) });
+  // Los dos negativos no ven los mutantes que dejan fuera el cero: la mutación queda en rojo, y lo que se
+  // mira es cómo muere cada mutante.
+  assert.equal(r.code, 1, r.salida);
+  const mutantes = mutantesDe(r.infection);
+  const muertos = mutantes.filter((m) => m.lista === "killed");
+  const vivos = mutantes.filter((m) => m.lista === "escaped");
+  assert.ok(muertos.length >= 2 && vivos.length >= 1, JSON.stringify(mutantes.map((m) => [m.lista, m.mutator.mutatorName])));
+  for (const m of mutantes) assert.doesNotMatch(m.processOutput, /No tests executed/i, m.mutator.mutatorName);
+  for (const m of muertos) {
+    // Muere porque la prueba ve que falta la excepción, con el nombre del dato tal cual.
+    assert.match(m.processOutput, /Failed asserting that exception of type "\w+" (is thrown|matches expected exception "InvalidArgumentException")/, m.processOutput);
+    assert.match(m.processOutput, /ñandú|camión/, m.processOutput);
+  }
+  // El filtro encuentra los dos datos: los vivos pasan con las 2 pruebas.
+  for (const m of vivos) assert.match(m.processOutput, /OK \(2 tests/, m.processOutput);
 });

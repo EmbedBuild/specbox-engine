@@ -111,6 +111,14 @@ Surviving on the changed lines (1):
 
 Aquí faltaba la prueba del redondeo en el límite (`conIva(69)` da 83 con `+ 50` y 84 con `+ 51`).
 
+- **Solo las pruebas que pasan por la línea.** Cada mutante lanza solo las pruebas que pasan por su línea
+  (`--only-covering-test-cases`; con PHPUnit, por `--filter`), no los ficheros de prueba enteros que tienen alguna,
+  que es lo que hace Infection sin opciones. En un fichero de Feature con decenas de pruebas, cada mutante pasa de
+  segundos a milisegundos, y el resumen dice qué modo se usó. `SPECBOX_INFECTION_FICHEROS_ENTEROS=1` (o `true`)
+  vuelve a los ficheros enteros; con `0`, `false` o vacía sigue el modo rápido. Una línea cambiada sin ninguna prueba
+  que pase por ella sigue saliendo como viva (sin cubrir). Si una línea la cubren tantas pruebas que el filtro
+  pasaría de unos 30 000 caracteres, Infection lo acorta (el método entero en vez de cada dato del data provider) y,
+  en último caso, lanza los ficheros enteros: nunca más lento que sin la opción.
 - **Una base por hilo.** Con `LARAVEL_PARALLEL_TESTING=1`, Infection da a cada hilo su `TEST_TOKEN` y Laravel crea
   y migra `<base>_test_<n>` para él: los hilos no se pisan. El usuario de la base necesita poder crear bases. Sin
   esa variable, Infection corre con un hilo y el informe lo dice.

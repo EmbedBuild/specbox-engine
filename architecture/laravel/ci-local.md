@@ -32,7 +32,9 @@ en verde, cuando no puede comprobar (falta la CLI de SpecBox, un PHP nuevo sin `
 - **Sin `.env`.** Una copia recién sacada no lo trae: el CI copia `.env.example`; las variables del CI mandan.
 - **Mutación.** `SPECBOX_PHP` lanza PHP en la imagen de CI, en la red de su PostgreSQL, con la base por variables,
   `LARAVEL_PARALLEL_TESTING` (1 por defecto: un hilo por núcleo y una base por hilo) y las variables de git que
-  hacen que un PHP renombrado y editado se mute entero.
+  hacen que un PHP renombrado y editado se mute entero. Reutiliza la cobertura y el junit del bloque `pruebas`
+  (`--skip-initial-tests --coverage=…`), y con ellos cada mutante lanza solo las pruebas que pasan por su línea;
+  `SPECBOX_INFECTION_FICHEROS_ENTEROS=1` vuelve a los ficheros de prueba enteros.
 
 ## La imagen de producción
 

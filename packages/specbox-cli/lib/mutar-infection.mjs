@@ -31,9 +31,13 @@
 //   generar: los demás no salen en el informe), con la misma orden y 3 veces el tiempo máximo
 //   (SPECBOX_INFECTION_TIEMPO_REPASO lo fija). El tiempo solo se fija en la configuración y sus rutas se leen
 //   desde su carpeta: el repaso usa una copia junto a ella, con nombre único, que se borra al acabar.
+// - Pasadas guardadas (UC-15603): cada mutante lleva su mutador y la huella de su fichero (sha256 de
+//   `originalSourceCode`), y la pasada dice si Infection llegó a lanzarse (`lanzado`) y qué informes dejó
+//   (`informes`), para guardarla y compararla con la anterior (lib/mutar-pasadas.mjs).
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { huella } from "./mutar-pasadas.mjs";
 
 const posix = (p) => p.split(sep).join("/");
 
@@ -319,6 +323,9 @@ export function leerInforme(datos, { root, dirGrupo, planificados, conocidos }) 
         siempre: !lineas,
         estado: ESTADO_INFECTION[clave] ?? "sin resultado",
         que: `${mut.mutatorName ?? "?"}${nuevo ? ` → ${nuevo.slice(1).trim()}` : ""}`,
+        // Para comparar pasadas (UC-15603): solo se empareja el mismo mutante del mismo código.
+        mutador: mut.mutatorName ?? "?",
+        huella: huella(mut.originalSourceCode),
       });
     }
   }
@@ -511,17 +518,19 @@ export function mutarConInfection({ root, grupo, ficheros, conocidos, concurrenc
   // Relativo a la carpeta del proyecto PHP: con PHP en un contenedor que monta la raíz del repositorio,
   // la ruta sigue valiendo dentro.
   const informe = join(root, carpeta, `infection-${slug}.json`);
+  const informeRepaso = join(root, carpeta, `infection-${slug}-repaso.json`);
   mkdirSync(join(root, carpeta), { recursive: true });
   // El informe del repaso de una pasada anterior tampoco vale para esta (UC-15602), ni las copias de su
   // configuración que dejó un repaso cortado.
   rmSync(informe, { force: true });
-  rmSync(join(root, carpeta, `infection-${slug}-repaso.json`), { force: true });
+  rmSync(informeRepaso, { force: true });
   const conf = configDeLaPasada({ dirGrupo, pre, env });
   limpiarCopiasRepaso(conf.ruta ? dirname(conf.ruta) : dirGrupo);
   const args = ordenInfection({ prefijo: pre.php.prefijo, desde, informe, dirGrupo, hilos, env });
   const r = ejecutar(pre.php.cmd, args, { cwd: dirGrupo, env: entornoInfection(env) });
   const salida = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
-  const base = { grupo, hilos, nota, noSeMutan, pruebas: modoPruebas(env).pruebas };
+  // Desde aquí Infection se ha lanzado: la pasada se guarda aunque acabe sin comprobar (UC-15603).
+  const base = { grupo, hilos, nota, noSeMutan, pruebas: modoPruebas(env).pruebas, lanzado: true, informes: [informe, informeRepaso] };
   // Sin ficheros que ver Infection termina bien y puede dejar un informe vacío: no es un verde.
   if (/Could not find any modified files/i.test(salida)) return { ...base, error: "infectionSinFicheros", ficheros: dentro.map((f) => f.fichero) };
   // El informe decide, no el código de salida: con un MSI mínimo que no llega, sale con 1 y lo escribe.

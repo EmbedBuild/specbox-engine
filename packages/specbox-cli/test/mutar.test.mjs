@@ -27,6 +27,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { clasificar, configStryker, motivoDesactivada, parsearDiff, rangos, runMutar, veredicto } from "../lib/mutar.mjs";
 import {
   configInfection, esLaravel, ficheroDeRuta, fueraDeFuente, hilosInfection, leerInforme, leerJson5, limpiarCopiasRepaso, lineasDelMutante, modoPruebas,
@@ -278,7 +279,7 @@ function bloque(dir, env = {}) {
     // Textos en español (pickLang lee LC_ALL, LC_MESSAGES y LANG): los AC citan «nada que mutar».
     env: {
       ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_CLI: CLI, SPECBOX_MUTMUT_PYTHON: PY,
-      SPECBOX_MUTAR_CONCURRENCIA: "2", CI_DIR: ciDir, ...env,
+      SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_MUTAR_PASADAS: "", CI_DIR: ciDir, ...env,
     },
   });
   const ruta = join(dir, ".quality", "mutacion", "informe.json");
@@ -298,7 +299,7 @@ function mutar(dir, args = [], env = {}) {
   const r = spawnSync(process.execPath, [CLI, "mutar", "--base", "main", ...args], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", SPECBOX_INFECTION_TIEMPO_REPASO: "", ...env },
+    env: { ...process.env, LC_ALL: "", LC_MESSAGES: "es_ES.UTF-8", SPECBOX_MUTAR_CONCURRENCIA: "2", SPECBOX_INFECTION_FICHEROS_ENTEROS: "", SPECBOX_INFECTION_OPCIONES: "", SPECBOX_INFECTION_TIEMPO_REPASO: "", SPECBOX_MUTAR_PASADAS: "", ...env },
   });
   const ruta = join(dir, ".quality", "mutacion", "informe.json");
   return {
@@ -1358,3 +1359,190 @@ test("UC-15602: con --configuration en SPECBOX_INFECTION_OPCIONES, el repaso cop
   assert.equal(registro().length, 1);
   assert.match(r.salida, /No se puede leer la configuración de la pasada: \/app\/no-existe\/infection\.json5/);
 });
+
+// ── UC-15603: cada pasada guarda su informe y se compara con la anterior ────────────────────────────
+
+const PASADAS = join(".quality", "mutacion", "pasadas");
+const pasadasDe = (dir) => (existsSync(join(dir, PASADAS)) ? readdirSync(join(dir, PASADAS)).sort() : []);
+const leerGz = (f) => JSON.parse(gunzipSync(readFileSync(f)).toString("utf8"));
+const NOMBRE_PASADA = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}\.\d{3}Z)-([0-9a-f]+)-(\d+)$/;
+/** Siembra pasadas antiguas (con un fichero dentro) para ver que nadie las borra. */
+function sembrarPasadas(dir, n) {
+  const nombres = Array.from({ length: n }, (_, i) => `2026120${i + 1}T080000.000Z-a1b2c3d-1`);
+  for (const nombre of nombres) {
+    mkdirSync(join(dir, PASADAS, nombre), { recursive: true });
+    writeFileSync(join(dir, PASADAS, nombre, "informe.json.gz"), "");
+  }
+  return nombres;
+}
+
+test("UC-15603 AC-01: cada pasada que lanza Infection guarda, comprimidos, su informe de Infection y el de SpecBox en una carpeta con la fecha, la hora y el commit, y la siguiente no los borra", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env } = infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) });
+  const antes = Date.now();
+  const r = mutar(dir, [], env);
+  assert.equal(r.code, 0, r.salida);
+  const [primera, ...otras] = pasadasDe(dir);
+  assert.deepEqual(otras, []);
+  const partes = NOMBRE_PASADA.exec(primera);
+  assert.ok(partes, primera);
+  // La fecha y la hora (UTC, con milisegundos) son las de la pasada; luego, el commit corto.
+  const hora = Date.parse(`${partes[1]}-${partes[2]}-${partes[3]}T${partes[4]}:${partes[5]}:${partes[6]}`);
+  assert.ok(hora >= antes && hora <= Date.now(), primera);
+  assert.equal(partes[7], git(dir, "rev-parse", "--short", "HEAD"));
+
+  const carpeta = join(dir, PASADAS, primera);
+  const ficheros = ["infection-raiz-repaso.json.gz", "infection-raiz.json.gz", "informe.json.gz", "mutantes.json.gz"];
+  assert.deepEqual(readdirSync(carpeta).sort(), ficheros);
+  // Los informes de Infection, tal cual llegaron; el de SpecBox, el mismo que .quality/mutacion/informe.json.
+  assert.deepEqual(leerGz(join(carpeta, "infection-raiz.json.gz")), JSON.parse(readFileSync(env.FALSO_INFORME, "utf8")));
+  assert.deepEqual(leerGz(join(carpeta, "infection-raiz-repaso.json.gz")), JSON.parse(readFileSync(env.FALSO_INFORME_REPASO, "utf8")));
+  const informe = leerGz(join(carpeta, "informe.json.gz"));
+  assert.deepEqual(informe, r.informe);
+  assert.equal(informe.estado, "verde");
+  assert.equal(informe.pasada, `.quality/mutacion/pasadas/${primera}`);
+  // Cada mutante con su id, fichero, línea, mutador, estado tras el repaso y la huella de su fichero.
+  const { mutantes, desde } = leerGz(join(carpeta, "mutantes.json.gz"));
+  assert.equal(desde, git(dir, "merge-base", "main", "HEAD"));
+  assert.deepEqual(mutantes.map((m) => [m.id, m.fichero, m.linea, m.mutador, m.estado]).sort(), [[ID_IVA, FACTURA, 13, "Multiplication", "muere"], [ID_MENOR, FACTURA, 9, "LessThan", "muere"]]);
+  for (const m of mutantes) assert.match(m.huella, /^[0-9a-f]{64}$/);
+  assert.match(r.salida, /Pasada guardada en \.quality\/mutacion\/pasadas\/\S+ \(se guardan las 5 más recientes\)\.\nEn verde/);
+
+  // La pasada siguiente guarda la suya y no borra la anterior.
+  const r2 = mutar(dir, [], env);
+  assert.equal(r2.code, 0, r2.salida);
+  const nombres = pasadasDe(dir);
+  assert.equal(nombres.length, 2);
+  assert.equal(nombres[0], primera);
+  assert.deepEqual(readdirSync(carpeta).sort(), ficheros);
+  assert.deepEqual(leerGz(join(carpeta, "informe.json.gz")), informe);
+});
+
+test("UC-15603 AC-02: quedan las 5 pasadas más recientes; al guardar la sexta se borra la más antigua, y SPECBOX_MUTAR_PASADAS cambia ese número", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const { env } = infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] }));
+  for (let i = 0; i < 5; i += 1) assert.equal(mutar(dir, [], env).code, 0);
+  const cinco = pasadasDe(dir);
+  assert.equal(cinco.length, 5);
+  assert.equal(mutar(dir, [], env).code, 0);
+  const seis = pasadasDe(dir);
+  assert.equal(seis.length, 5);
+  assert.deepEqual(seis.slice(0, 4), cinco.slice(1));
+  assert.ok(!seis.includes(cinco[0]));
+
+  const r = mutar(dir, [], { ...env, SPECBOX_MUTAR_PASADAS: "2" });
+  assert.equal(r.code, 0, r.salida);
+  assert.deepEqual(pasadasDe(dir).slice(0, 1), seis.slice(-1));
+  assert.equal(pasadasDe(dir).length, 2);
+  assert.match(r.salida, /se guardan las 2 más recientes/);
+
+  // Un valor que no vale guarda 5 y lo avisa; un 0 no borra la pasada recién guardada.
+  const r3 = mutar(dir, [], { ...env, SPECBOX_MUTAR_PASADAS: "0" });
+  assert.equal(r3.code, 0, r3.salida);
+  assert.equal(pasadasDe(dir).length, 3);
+  assert.match(r3.salida, /SPECBOX_MUTAR_PASADAS=«0» no es un número entero mayor que 0: se guardan las 5 pasadas más recientes\./);
+});
+
+test("UC-15603 AC-03: el resumen incluye cada mutante que cambia de resultado en un fichero idéntico, con su fichero, su línea, su mutador, el resultado de antes y el de ahora", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  assert.equal(mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] })).env).code, 0);
+  const [anterior] = pasadasDe(dir);
+  const r = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()], escaped: [muereIva()] })).env);
+  assert.equal(r.code, 1, r.salida);
+  assert.match(r.salida, /Cambian de resultado respecto a la pasada anterior \(1; 2 mutantes comparados en ficheros idénticos\):\n {2}· app\/Models\/Factura\.php:13 {2}Multiplication: muere → sobrevive\n/);
+  assert.equal(r.informe.comparacion.estado, "cambian");
+  assert.equal(r.informe.comparacion.anterior, anterior);
+  assert.deepEqual(r.informe.comparacion.cambian, [{ fichero: FACTURA, linea: 13, mutador: "Multiplication", antes: "muere", ahora: "sobrevive" }]);
+
+  // Con la misma base y el mismo código, un mutante que deja de salir también cambia: es lo que hay que poder ver.
+  const r2 = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()] })).env);
+  assert.equal(r2.code, 0, r2.salida);
+  assert.match(r2.salida, /Cambian de resultado respecto a la pasada anterior \(1; 1 mutante comparado en ficheros idénticos\):\n {2}· app\/Models\/Factura\.php:13 {2}Multiplication: sobrevive → no sale\n/);
+  // Uno que muere por tiempo en el repaso se nombra con las palabras del resumen.
+  const r3 = mutar(dir, [], infectionFalso(informeInfection({ timeouted: [muereMenor()] }), { repaso: informeInfection({ timeouted: [muereMenor()] }) }).env);
+  assert.match(r3.salida, /· app\/Models\/Factura\.php:9 {2}LessThan: muere → muere por tiempo\n/);
+});
+
+test("UC-15603 AC-04: sin cambios, «Mismo resultado que la pasada anterior» con los mutantes comparados; sin pasada anterior o sin ficheros idénticos, nada que comparar", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  // La primera: no hay pasada anterior.
+  const r1 = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: informeInfection({ killed: [muereIva()] }) }).env);
+  assert.equal(r1.code, 0, r1.salida);
+  assert.match(r1.salida, /Comparación con la pasada anterior: nada que comparar \(no hay ninguna pasada guardada\)\./);
+  assert.equal(r1.informe.comparacion.estado, "sinAnterior");
+  // Muere en el repaso en la primera y a la primera en la segunda: el mismo resultado.
+  const r2 = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor(), muereIva()] })).env);
+  assert.equal(r2.code, 0, r2.salida);
+  assert.match(r2.salida, /Mismo resultado que la pasada anterior \(2 mutantes comparados en ficheros idénticos\)\./);
+  assert.deepEqual([r2.informe.comparacion.estado, r2.informe.comparacion.comparados], ["igual", 2]);
+
+  // Otro código en el fichero: ningún fichero idéntico.
+  const otro = `${FACTURA_PHP_CON_IVA}// otra versión\n`;
+  const deOtro = [mutanteInfection(FACTURA, otro, 9, "$base < 0", "$base <= 0")];
+  const r3 = mutar(dir, [], infectionFalso(informeInfection({ killed: deOtro })).env);
+  assert.match(r3.salida, /Comparación con la pasada anterior: nada que comparar \(ningún fichero mutado es idéntico al de la pasada \S+\)\./);
+  assert.equal(r3.informe.comparacion.estado, "sinIdenticos");
+  // El mismo código con otros ids (Infection los calcula con la ruta: la máquina o un contenedor): nada que comparar.
+  const otrosIds = deOtro.map((m) => ({ ...m, id: `contenedor-${m.id}` }));
+  const r4 = mutar(dir, [], infectionFalso(informeInfection({ killed: otrosIds })).env);
+  assert.match(r4.salida, /nada que comparar \(los ficheros son idénticos a los de la pasada \S+, pero ningún mutante tiene el mismo id/);
+
+  // Una pasada anterior que no se puede leer: nada que comparar, y la salida es la del veredicto.
+  const [ultima] = pasadasDe(dir).slice(-1);
+  writeFileSync(join(dir, PASADAS, ultima, "mutantes.json.gz"), "cortado");
+  const r5 = mutar(dir, [], infectionFalso(informeInfection({ killed: otrosIds })).env);
+  assert.equal(r5.code, 0, r5.salida);
+  assert.match(r5.salida, new RegExp(`nada que comparar \\(la pasada ${ultima.replace(/\./g, "\\.")} no se puede leer: `));
+});
+
+test("UC-15603 AC-05: «nada que mutar», --list y una mutación «sin comprobar» antes de lanzar Infection no guardan pasada ni borran ninguna", () => {
+  // Nada que mutar: la rama solo cambia documentación.
+  const sinCodigo = proyectoPhp({ "README.md": "# Factura\n" });
+  const previas = sembrarPasadas(sinCodigo, 7);
+  const nada = mutar(sinCodigo, [], infectionFalso(informeInfection({ killed: [muereMenor()] })).env);
+  assert.equal(nada.code, 0, nada.salida);
+  assert.match(nada.salida, /nada que mutar/);
+  assert.deepEqual(pasadasDe(sinCodigo), previas);
+
+  // --list: dice qué se mutaría sin lanzar Infection.
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  const sembradas = sembrarPasadas(dir, 7);
+  const lista = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  const l = mutar(dir, ["--list"], lista.env);
+  assert.equal(l.code, 0, l.salida);
+  assert.deepEqual(lista.registro(), []);
+  assert.deepEqual(pasadasDe(dir), sembradas);
+
+  // Sin comprobar antes de lanzar: falta Infection en el proyecto.
+  rmSync(join(dir, "vendor"), { recursive: true });
+  const sin = infectionFalso(informeInfection({ killed: [muereMenor()] }));
+  const r = mutar(dir, [], sin.env);
+  assert.equal(r.code, 2, r.salida);
+  assert.deepEqual(sin.registro(), []);
+  assert.deepEqual(pasadasDe(dir), sembradas);
+  assert.doesNotMatch(r.salida, /Pasada guardada|Comparación con la pasada anterior/);
+  assert.equal(r.informe.pasada, null);
+  assert.equal(r.informe.comparacion, null);
+});
+
+test("una pasada sin comprobar tras lanzar Infection se guarda", () => {
+  const dir = proyectoPhp({ [FACTURA]: FACTURA_PHP_CON_IVA });
+  // El repaso no da su informe: sin comprobar, y la pasada se guarda con el informe de Infection que sí llegó.
+  const r = mutar(dir, [], infectionFalso(informeInfection({ killed: [muereMenor()], timeouted: [muereIva()] }), { repaso: "ninguno", codigoRepaso: 1 }).env);
+  assert.equal(r.code, 2, r.salida);
+  assert.equal(r.informe.estado, "sin comprobar");
+  const [pasada] = pasadasDe(dir);
+  assert.deepEqual(readdirSync(join(dir, PASADAS, pasada)).sort(), ["infection-raiz.json.gz", "informe.json.gz", "mutantes.json.gz"]);
+  assert.equal(leerGz(join(dir, PASADAS, pasada, "informe.json.gz")).estado, "sin comprobar");
+  assert.deepEqual(leerGz(join(dir, PASADAS, pasada, "mutantes.json.gz")).mutantes.map((m) => [m.linea, m.estado]).sort(), [[13, "sin resultado"], [9, "muere"]]);
+  assert.match(r.salida, /Pasada guardada en /);
+
+  // Infection se lanzó y no dejó informe: también se guarda, sin informes de Infection que guardar.
+  const r2 = mutar(dir, [], infectionFalso(null, { salida: "PHP Fatal error", codigo: 255 }).env);
+  assert.equal(r2.code, 2, r2.salida);
+  assert.deepEqual(r2.informe.errores.map((e) => e.error), ["infectionFallo"]);
+  const segunda = pasadasDe(dir)[1];
+  assert.deepEqual(readdirSync(join(dir, PASADAS, segunda)).sort(), ["informe.json.gz", "mutantes.json.gz"]);
+  assert.match(r2.salida, /Comparación con la pasada anterior: nada que comparar/);
+});
+

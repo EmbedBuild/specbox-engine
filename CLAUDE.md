@@ -644,6 +644,21 @@ y en `porTiempo` del informe); sin informe del repaso, `repasoFallo` y «sin com
 mutante min(5 s + 5 × lo que tardan sus clases de prueba, `timeout`), y salta (sin id en el informe) el que tiene
 todas sus clases más lentas que el `timeout` o llega a un límite que sus pruebas ya pasaban.
 
+Cada pasada que lanza Infection, también la que acaba «sin comprobar», se guarda (UC-15603,
+`packages/specbox-cli/lib/mutar-pasadas.mjs`) en `.quality/mutacion/pasadas/<AAAAMMDDTHHMMSS.mmmZ>-<commit corto>-<pid>/`
+con gzip: `informe.json.gz` (el de SpecBox, el último en escribirse), `mutantes.json.gz` (id, fichero, línea, mutador,
+estado tras el repaso y huella sha256 del `originalSourceCode`, que `leerInforme` pone en cada mutante) y los informes de
+Infection tal cual (`infection-*.json.gz`; `mutarConInfection` devuelve `lanzado` e `informes`). La carpeta se crea sin
+`recursive` y con sufijo si ya existe, así que dos pasadas a la vez no se pisan. Se conservan las N más recientes por
+nombre (`SPECBOX_MUTAR_PASADAS`, 5; un valor que no vale guarda 5 y avisa) y la poda nunca borra la recién guardada.
+Antes de guardar, el resumen compara con la más reciente: por id, solo en ficheros con la misma ruta y huella, y con
+la misma base también los que salen en una sola pasada («no sale»); sin anterior, ilegible, sin ficheros idénticos
+o sin ids en común (Infection los calcula con la ruta), «nada que comparar». «Nada que mutar», `--listar` y un error de
+antes de lanzar no guardan ni podan. Guardar nunca cambia la salida. Un informe sintético de 41,6 MB con PHP de la
+variedad del real y ficheros de 1 a 30 KB queda en 1,7 MB (`test/mutar-pasadas.test.mjs`; el real del proyecto que lo
+motivó, 42 MB en 2,2 MB). Límite: gzip solo ve 32 KB hacia atrás, así que con ficheros mutados de más de 32 KB no
+aprovecha la copia del mutante anterior (ficheros de 30 a 60 KB: 44,4 MB en 11,2 MB; de 16 a 32 KB: 45,7 MB en 0,8 MB).
+
 ## Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)
 
 claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro de Claude como lienzo

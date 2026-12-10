@@ -4,6 +4,44 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.57.1] - 2026-12-10 — "Mediana"
+
+`specbox ritmo` daba las llamadas por UC del total de la máquina: una media, en la que un proyecto con mil
+llamadas por UC arrastra a los demás. El criterio que cierra EP-23 (UC-15002 AC-03) pide la mediana de los
+proyectos actualizados junto a la de la semana anterior, y la orden no la calculaba. Esta versión la calcula
+(UC-15002, #469).
+
+### Added
+
+- **La mediana de llamadas por UC de los proyectos**: `specbox ritmo` cuenta también por proyecto (la carpeta
+  de sus registros), y cada semana lleva `projects_with_ucs` y `median_calls_per_uc`. La tabla gana la columna
+  «mediana/UC» junto a «llamadas/UC», así que la de la semana anterior queda en la fila de encima. Los
+  proyectos que no entregaron ninguna UC esa semana no cuentan.
+- **`--por-proyecto`** (`--by-project`): cada proyecto por semana, con el nombre de su carpeta de trabajo (la
+  última carpeta de la primera respuesta de su sesión principal); `--json` lo da en `projects`.
+
+### Changed
+
+- **`--proyecto` acepta una lista**, con comas o repitiendo la opción: entra el proyecto cuya carpeta contenga
+  alguno de los nombres, y la mediana sale solo de esos.
+
+### Decisions
+
+- Jesús eligió el 2026-12-10 que la orden diera la mediana en vez de reescribir el criterio.
+- La mediana es entre proyectos, no entre UC: la orden no sabe qué llamadas son de cada UC, solo cuántas hace
+  cada proyecto en la semana y cuántas UC entrega.
+
+### Compatibility
+
+- La tabla gana una columna y `--json` dos campos por semana; lo demás sale igual. `--proyecto` con un solo
+  nombre filtra como antes.
+
+### Tests
+
+- 4 pruebas nuevas en `packages/specbox-cli/test/ritmo.test.mjs` (mediana con número par e impar de
+  proyectos, proyectos sin UC, semana sin UC, lista de proyectos, desglose, y lo mismo con hilos que sin
+  ellos) y un caso nuevo en `test/cli.test.mjs`. CI local entero en verde.
+
 ## [6.57.0] - 2026-12-10 — "Constancia"
 
 La mutación de PHP con Infection tardaba mucho y daba resultados distintos con el mismo código. En un proyecto

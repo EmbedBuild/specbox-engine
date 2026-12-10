@@ -1,5 +1,5 @@
-version: 6.57.0
-codename: "Constancia"
+version: 6.57.1
+codename: "Mediana"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-10
@@ -733,7 +733,15 @@ features:
   - mutation-php-timeout-rerun
   - mutation-runs-saved-compared
 
+  # New (v6.57.1) — Mediana
+  - ritmo-median-per-project
+
 changelog:
+  6.57.1:
+    date: 2026-12-10
+    codename: "Mediana"
+    changes:
+      - "feat: specbox ritmo also counts per project (the folder of its logs): each week carries projects_with_ucs and median_calls_per_uc, the median of calls per UC across the projects that delivered a UC that week, and the table a «mediana/UC» column next to calls/UC, so the previous week's median sits in the row above; --proyecto takes a list (commas or repeated) and the median then comes only from those projects; --por-proyecto (--by-project) breaks each project down per week, named after its working folder, and --json returns it in projects (UC-15002, #469)"
   6.57.0:
     date: 2026-12-10
     codename: "Constancia"

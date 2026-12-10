@@ -70,7 +70,11 @@ export function parseArgs(argv) {
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
     else if (arg === "--hasta" || arg === "--until") opts.until = argv[(i += 1)];
-    else if (arg === "--proyecto" || arg === "--project-name") opts.projectName = argv[(i += 1)];
+    else if (arg === "--proyecto" || arg === "--project-name") {
+      // UC-15002: varios proyectos, con comas o repitiendo la opción.
+      const names = String(argv[(i += 1)] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+      opts.projectName = [...(opts.projectName ?? []), ...names];
+    } else if (arg === "--por-proyecto" || arg === "--by-project") opts.byProject = true;
     else if (arg === "--overwrite") opts.overwrite.push(...String(argv[(i += 1)] ?? "").split(",").filter(Boolean));
     else if (arg === "--version" || arg === "-v") opts.command = "version";
     else if (arg === "--help" || arg === "-h") opts.command = "help";
@@ -335,7 +339,8 @@ export async function run(argv, deps = {}) {
       return runRitmo(
         {
           dir: opts.dir, workers: opts.workers ?? undefined, weeks: opts.weeks, since: opts.since,
-          until: opts.until, project: opts.projectName, json: opts.json, env, lang: pickLang(env),
+          until: opts.until, project: opts.projectName, byProject: Boolean(opts.byProject), json: opts.json, env,
+          lang: pickLang(env),
         },
         { print, printErr },
       );

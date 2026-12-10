@@ -70,6 +70,95 @@ function sampleDir() {
   return root;
 }
 
+/**
+ * Un proyecto con una sesión que, a partir de `ts0`, hace `calls` llamadas; las `ucs` últimas cierran
+ * cada una una UC. La primera línea lleva la carpeta de trabajo `cwd`.
+ */
+function projectWith(root, folder, { cwd, ts0, calls, ucs = [] }) {
+  const t = Date.parse(ts0);
+  const lines = [];
+  for (let i = 0; i < calls; i += 1) {
+    const ucIdx = i - (calls - ucs.length);
+    const tool = ucIdx >= 0 ? { name: "mcp__SpecBox-MCP__complete_uc", input: { uc_id: ucs[ucIdx] } } : null;
+    const line = JSON.parse(assistant(new Date(t + i * 1000).toISOString(), `${folder}-${ts0}-${i}`, { tool }));
+    if (i === 0 && cwd) line.cwd = cwd;
+    lines.push(JSON.stringify(line));
+  }
+  writeLines(join(root, folder, `s-${t}.jsonl`), lines);
+}
+
+/**
+ * UC-15002 AC-03. Semana 2026-S49: alfa 4 llamadas/UC y beta 6 (mediana 5, número par). Semana 2026-S50:
+ * alfa 4, beta 10, gamma 100 y delta con llamadas pero sin UC (no cuenta): mediana 10. Semana
+ * 2026-S51: solo llamadas, ninguna UC (mediana «—»).
+ */
+function medianDir() {
+  const root = mkdtempSync(join(tmpdir(), "ritmo-mediana-"));
+  projectWith(root, "-Users-x-alfa", { cwd: "/Users/x/alfa", ts0: "2026-12-02T10:00:00Z", calls: 8, ucs: ["UC-1", "UC-2"] });
+  projectWith(root, "-Users-x-beta", { cwd: "/Users/x/beta", ts0: "2026-12-02T11:00:00Z", calls: 6, ucs: ["UC-3"] });
+  projectWith(root, "-Users-x-alfa", { cwd: "/Users/x/alfa", ts0: "2026-12-08T10:00:00Z", calls: 4, ucs: ["UC-4"] });
+  projectWith(root, "-Users-x-beta", { cwd: "/Users/x/beta", ts0: "2026-12-08T11:00:00Z", calls: 10, ucs: ["UC-5"] });
+  projectWith(root, "-Users-x-gamma", { cwd: "/Users/x/gamma", ts0: "2026-12-08T12:00:00Z", calls: 100, ucs: ["UC-6"] });
+  projectWith(root, "-Users-x-delta", { cwd: "/Users/x/delta", ts0: "2026-12-08T13:00:00Z", calls: 50 });
+  projectWith(root, "-Users-x-alfa", { cwd: "/Users/x/alfa", ts0: "2026-12-15T10:00:00Z", calls: 3 });
+  return root;
+}
+
+test("UC-15002 AC-03: cada semana lleva la mediana de llamadas por UC de los proyectos que entregaron UC", async () => {
+  const res = await measureRitmo({ dir: medianDir(), workers: 0 });
+  const by = Object.fromEntries(res.weeks.map((w) => [w.week, w]));
+  assert.equal(by["2026-S49"].projects_with_ucs, 2);
+  assert.equal(by["2026-S49"].median_calls_per_uc, 5); // 4 y 6: número par, la media de los dos del medio
+  assert.equal(by["2026-S50"].projects_with_ucs, 3); // delta tiene llamadas pero ninguna UC: no cuenta
+  assert.equal(by["2026-S50"].median_calls_per_uc, 10); // 4, 10 y 100
+  assert.equal(by["2026-S50"].calls_per_uc, 54.7); // la media del total sigue igual: 164 llamadas / 3 UC
+  assert.equal(by["2026-S51"].projects_with_ucs, 0);
+  assert.equal(by["2026-S51"].median_calls_per_uc, null);
+  assert.equal(res.projects, undefined); // el desglose solo con --por-proyecto
+});
+
+test("UC-15002 AC-03: --proyecto acepta una lista y la mediana sale solo de esos proyectos", async () => {
+  const dir = medianDir();
+  const res = await measureRitmo({ dir, workers: 0, project: ["alfa", "gamma"] });
+  const s50 = res.weeks.find((w) => w.week === "2026-S50");
+  assert.equal(s50.projects_with_ucs, 2);
+  assert.equal(s50.median_calls_per_uc, 52); // 4 y 100
+  const comma = await measureRitmo({ dir, workers: 0, project: "alfa,gamma" });
+  assert.deepEqual(comma.weeks, res.weeks);
+});
+
+test("UC-15002 AC-03: --por-proyecto desglosa cada proyecto con el nombre de su carpeta de trabajo", async () => {
+  const res = await measureRitmo({ dir: medianDir(), workers: 0, byProject: true, weeks: 2 });
+  assert.deepEqual(res.weeks.map((w) => w.week), ["2026-S50", "2026-S51"]);
+  assert.deepEqual(res.projects.map((p) => p.label), ["alfa", "beta", "delta", "gamma"]);
+  const gamma = res.projects.find((p) => p.label === "gamma");
+  assert.equal(gamma.project, "-Users-x-gamma");
+  assert.deepEqual(gamma.weeks.map((w) => [w.week, w.ucs, w.calls, w.calls_per_uc]), [["2026-S50", 1, 100, 100]]);
+  const alfa = res.projects.find((p) => p.label === "alfa");
+  assert.deepEqual(alfa.weeks.map((w) => w.week), ["2026-S50", "2026-S51"]); // la S49 queda fuera de --semanas 2
+  const threads = await measureRitmo({ dir: medianDir(), workers: 3, byProject: true, weeks: 2 });
+  assert.deepEqual(threads.projects, res.projects);
+  assert.deepEqual(threads.weeks, res.weeks);
+});
+
+test("UC-15002 AC-03: la orden enseña la mediana junto a la de la semana anterior, y el desglose con --por-proyecto", async () => {
+  const lines = [];
+  const code = await run(["ritmo", "--dir", medianDir(), "--workers", "0", "--proyecto", "alfa", "--proyecto", "beta,gamma", "--por-proyecto"], {
+    print: (l) => lines.push(l),
+    env: { LANG: "es_ES.UTF-8" },
+  });
+  assert.equal(code, 0);
+  const rows = lines.join("\n").split("\n");
+  assert.match(rows[0], /llamadas\/UC\s+mediana\/UC/);
+  const cells = (week) => rows.find((l) => l.startsWith(week)).trim().split(/\s+/);
+  assert.equal(cells("2026-S49")[4], "5"); // la mediana de la semana anterior, en la fila de encima
+  assert.equal(cells("2026-S50")[4], "10");
+  const text = rows.join("\n");
+  assert.doesNotMatch(text, /delta/); // fuera de la lista de --proyecto
+  assert.match(text, /^2026-S50\s+gamma\s+1\s+100\s+100\b/m);
+  assert.match(text, /Mediana\/UC/);
+});
+
 test("la semana ISO sale de la hora UTC: lunes a domingo", () => {
   assert.equal(weekOf("2026-11-09T00:00:00Z"), "2026-S46");
   assert.equal(weekOf("2026-11-15T23:59:59Z"), "2026-S46");

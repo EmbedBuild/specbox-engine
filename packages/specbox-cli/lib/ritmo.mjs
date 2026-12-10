@@ -6,6 +6,11 @@
  * entregadas, las llamadas por UC (sesión principal y subagentes), los subagentes por UC (y cuántos
  * de revisión) y el contexto medio por llamada de la sesión principal.
  *
+ * UC-15002: cuenta también por proyecto (la carpeta de sus registros). Cada semana lleva la mediana de
+ * las llamadas por UC de los proyectos que entregaron alguna UC, así que la de la semana anterior queda
+ * en la fila de encima; `--proyecto a,b` (o repetido) acota la medida a esos proyectos y
+ * `--por-proyecto` desglosa cada uno, con el nombre de su carpeta de trabajo.
+ *
  * Los registros son conversaciones privadas: esta orden no abre ninguna conexión ni escribe nada.
  * El recorrido se reparte en hilos, tantos como núcleos (`--workers` lo cambia; 0, en el mismo
  * proceso), y cada hilo filtra por texto antes de leer JSON.
@@ -26,6 +31,15 @@ export function logsDir(dir, env = process.env) {
   return join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects");
 }
 
+/**
+ * Las partes de nombre de proyecto que se piden: una o varias (`--proyecto a,b` o repetido, UC-15002).
+ * Un proyecto entra si el nombre de su carpeta contiene alguna.
+ */
+export function projectNeedles(project) {
+  const list = Array.isArray(project) ? project : project ? [project] : [];
+  return list.flatMap((p) => String(p).split(",")).map((p) => p.trim().toLowerCase()).filter(Boolean);
+}
+
 /** Los `.jsonl` de la carpeta, con su proyecto (la primera carpeta) y si son de un subagente. */
 export function listLogs(dir, project = null) {
   let entries;
@@ -34,14 +48,14 @@ export function listLogs(dir, project = null) {
   } catch {
     return [];
   }
-  const needle = project ? String(project).toLowerCase() : null;
+  const needles = projectNeedles(project);
   const out = [];
   for (const rel of entries) {
     const r = String(rel);
     if (!r.endsWith(".jsonl")) continue;
     const parts = r.split(sep);
     if (parts.length < 2) continue;
-    if (needle && !parts[0].toLowerCase().includes(needle)) continue;
+    if (needles.length > 0 && !needles.some((n) => parts[0].toLowerCase().includes(n))) continue;
     const path = join(dir, r);
     let size = 0;
     try {
@@ -83,22 +97,21 @@ const round1 = (x) => Math.round(x * 10) / 10;
 /** Junta lo contado por los hilos y calcula los cocientes de cada semana. */
 const emptyRow = () => ({ calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0, hook_not_found: 0, hook_missing_args: 0, hook_other: 0 });
 
-function merge(parts) {
-  const weeks = {};
-  const ucs = {};
-  let bytes = 0;
-  for (const p of parts) {
-    bytes += p.bytes;
-    for (const [w, row] of Object.entries(p.weeks)) {
-      const acc = (weeks[w] ??= emptyRow());
-      for (const k of Object.keys(acc)) acc[k] += row[k] ?? 0;
-    }
-    for (const [w, list] of Object.entries(p.ucs)) {
-      const set = (ucs[w] ??= new Set());
-      for (const uc of list) set.add(uc);
-    }
+/** Suma las semanas y las UC de un trozo (`src`) en el acumulado (`acc`). */
+function addInto(acc, src) {
+  for (const [w, row] of Object.entries(src.weeks ?? {})) {
+    const into = (acc.weeks[w] ??= emptyRow());
+    for (const k of Object.keys(into)) into[k] += row[k] ?? 0;
   }
-  const rows = Object.keys({ ...weeks, ...ucs })
+  for (const [w, list] of Object.entries(src.ucs ?? {})) {
+    const set = (acc.ucs[w] ??= new Set());
+    for (const uc of list) set.add(uc);
+  }
+}
+
+/** Las filas por semana de unas semanas y sus UC, con sus cocientes. */
+function toRows({ weeks, ucs }) {
+  return Object.keys({ ...weeks, ...ucs })
     .sort()
     .map((week) => {
       const r = weeks[week] ?? emptyRow();
@@ -119,7 +132,61 @@ function merge(parts) {
         hook_other: r.hook_other,
       };
     });
-  return { rows, bytes };
+}
+
+/** La mediana de unos números, o null si no hay ninguno (con un número par, la media de los dos del medio). */
+export function median(values) {
+  const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/** El nombre de un proyecto: la última carpeta de su carpeta de trabajo, o el nombre de la carpeta de registros. */
+function labelOf(name, cwd) {
+  const last = typeof cwd === "string" ? cwd.split(/[\\/]+/).filter(Boolean).pop() : null;
+  return last || name;
+}
+
+/**
+ * Junta lo contado por los hilos. Cada semana del total lleva, además, cuántos proyectos entregaron
+ * alguna UC y la mediana de sus llamadas por UC (UC-15002); los que no entregaron ninguna no cuentan.
+ */
+function merge(parts) {
+  const total = { weeks: {}, ucs: {} };
+  const byProject = {};
+  let bytes = 0;
+  for (const p of parts) {
+    bytes += p.bytes;
+    addInto(total, p);
+    for (const [name, src] of Object.entries(p.projects ?? {})) {
+      const acc = (byProject[name] ??= { weeks: {}, ucs: {}, firstMs: null, cwd: null });
+      addInto(acc, src);
+      if (src.firstMs !== null && src.firstMs !== undefined && (acc.firstMs === null || src.firstMs < acc.firstMs)) {
+        acc.firstMs = src.firstMs;
+        acc.cwd = src.cwd;
+      }
+    }
+  }
+  const projects = Object.entries(byProject).map(([name, acc]) => {
+    const raw = {};
+    for (const [w, row] of Object.entries(acc.weeks)) {
+      const n = acc.ucs[w]?.size ?? 0;
+      if (n > 0) raw[w] = row.calls / n;
+    }
+    return { project: name, label: labelOf(name, acc.cwd), weeks: toRows(acc), raw };
+  });
+  // Dos carpetas con el mismo nombre de trabajo se distinguen por la carpeta de registros.
+  const seenLabels = new Map();
+  for (const p of projects) seenLabels.set(p.label, (seenLabels.get(p.label) ?? 0) + 1);
+  for (const p of projects) if (seenLabels.get(p.label) > 1) p.label = p.project;
+  projects.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : a.project < b.project ? -1 : 1));
+  const rows = toRows(total).map((r) => {
+    const perUc = projects.map((p) => p.raw[r.week]).filter((x) => x !== undefined);
+    const m = median(perUc);
+    return { ...r, projects_with_ucs: perUc.length, median_calls_per_uc: m === null ? null : round1(m) };
+  });
+  return { rows, projects: projects.map(({ raw, ...p }) => p), bytes };
 }
 
 const toMs = (v) => {
@@ -130,8 +197,9 @@ const toMs = (v) => {
 };
 
 /**
- * Mide el ritmo. Opciones: `dir`, `project` (parte del nombre de la carpeta del proyecto), `since` y
- * `until` (fechas ISO), `weeks` (las últimas N), `workers` (0 = mismo proceso), `env`.
+ * Mide el ritmo. Opciones: `dir`, `project` (parte del nombre de la carpeta del proyecto, o una lista:
+ * entra el que contenga alguna), `since` y `until` (fechas ISO), `weeks` (las últimas N), `workers`
+ * (0 = mismo proceso), `byProject` (añade `projects`, cada proyecto con sus semanas), `env`.
  */
 export async function measureRitmo(opts = {}) {
   const t0 = process.hrtime.bigint();
@@ -141,10 +209,17 @@ export async function measureRitmo(opts = {}) {
   const requested = opts.workers ?? availableParallelism();
   const n = Math.max(0, Math.min(Number(requested) || 0, files.length));
   const parts = n === 0 ? [scanFiles(files, options)] : await Promise.all(partition(files, n).map((b) => inWorker(b.files, options)));
-  const { rows, bytes } = merge(parts);
+  const { rows, projects, bytes } = merge(parts);
   const weeks = opts.weeks ? rows.slice(-Number(opts.weeks)) : rows;
   const seconds = Number(process.hrtime.bigint() - t0) / 1e9;
-  return { dir, files: files.length, bytes, seconds: Math.round(seconds * 10) / 10, weeks };
+  const res = { dir, files: files.length, bytes, seconds: Math.round(seconds * 10) / 10, weeks };
+  if (opts.byProject) {
+    const shown = new Set(weeks.map((w) => w.week));
+    res.projects = projects
+      .map((p) => ({ ...p, weeks: p.weeks.filter((w) => shown.has(w.week)) }))
+      .filter((p) => p.weeks.length > 0);
+  }
+  return res;
 }
 
 function fmt(v, lang) {
@@ -152,17 +227,25 @@ function fmt(v, lang) {
   return typeof v === "number" ? v.toLocaleString(lang === "es" ? "es-ES" : "en-GB") : String(v);
 }
 
-/** La tabla por semana, en el idioma del sistema. */
+/** Las filas de una tabla alineadas: la primera columna (y las `left` siguientes) a la izquierda. */
+function align(head, body, left = 1) {
+  const widths = head.map((h, i) => Math.max(h.length, ...body.map((r) => r[i].length)));
+  const line = (r) => r.map((c, i) => (i < left ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ").trimEnd();
+  return [line(head), ...body.map(line)];
+}
+
+/** La tabla por semana, en el idioma del sistema; con `projects`, también la de cada proyecto. */
 export function ritmoTable(res, lang = "es") {
   const es = lang === "es";
   const head = es
-    ? ["semana", "UC", "llamadas", "llamadas/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio", "hook perdido"]
-    : ["week", "UCs", "calls", "calls/UC", "main", "subagents", "subag./UC", "review", "avg context", "hook lost"];
+    ? ["semana", "UC", "llamadas", "llamadas/UC", "mediana/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio", "hook perdido"]
+    : ["week", "UCs", "calls", "calls/UC", "median/UC", "main", "subagents", "subag./UC", "review", "avg context", "hook lost"];
   const body = res.weeks.map((w) => [
     w.week,
     fmt(w.ucs, lang),
     fmt(w.calls, lang),
     fmt(w.calls_per_uc, lang),
+    fmt(w.median_calls_per_uc, lang),
     fmt(w.calls_main, lang),
     fmt(w.calls_sub, lang),
     fmt(w.subagents_per_uc, lang),
@@ -170,17 +253,30 @@ export function ritmoTable(res, lang = "es") {
     w.avg_context_main === null ? "—" : `${fmt(Math.round(w.avg_context_main / 1000), lang)}k`,
     fmt((w.hook_not_found ?? 0) + (w.hook_missing_args ?? 0), lang),
   ]);
-  const widths = head.map((h, i) => Math.max(h.length, ...body.map((r) => r[i].length)));
-  const line = (r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ");
   const gb = (res.bytes / 1e9).toFixed(1);
   const foot = es
     ? `${fmt(res.files, lang)} registros · ${gb.replace(".", ",")} GB · ${String(res.seconds).replace(".", ",")} s · leído en esta máquina, sin conexiones`
     : `${fmt(res.files, lang)} logs · ${gb} GB · ${res.seconds} s · read on this machine, no connections`;
   const note = es
-    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal.\nHook perdido: hooks que no se encontraron (ruta relativa desde otra carpeta) o scripts de /implement registrados como hook; --json los da por separado."
-    : "UCs: closed or moved to review that week. Average context: the main session's.\nHook lost: hooks not found (relative path from another folder) or /implement scripts registered as hooks; --json splits them.";
+    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal.\nMediana/UC: la mediana de las llamadas por UC de los proyectos que entregaron alguna UC esa semana (--por-proyecto da cada uno; --proyecto a,b la acota a esos).\nHook perdido: hooks que no se encontraron (ruta relativa desde otra carpeta) o scripts de /implement registrados como hook; --json los da por separado."
+    : "UCs: closed or moved to review that week. Average context: the main session's.\nMedian/UC: the median of calls per UC of the projects that delivered a UC that week (--by-project shows each one; --project-name a,b limits it to those).\nHook lost: hooks not found (relative path from another folder) or /implement scripts registered as hooks; --json splits them.";
   if (body.length === 0) return [es ? `Sin registros en ${res.dir}` : `No logs in ${res.dir}`, foot].join("\n");
-  return [line(head), ...body.map(line), "", note, foot].join("\n");
+  const out = [...align(head, body)];
+  if (Array.isArray(res.projects)) {
+    const phead = es
+      ? ["semana", "proyecto", "UC", "llamadas", "llamadas/UC", "subagentes", "de revisión"]
+      : ["week", "project", "UCs", "calls", "calls/UC", "subagents", "review"];
+    const pbody = [];
+    for (const w of res.weeks) {
+      for (const p of res.projects) {
+        const r = p.weeks.find((x) => x.week === w.week);
+        if (!r || (r.calls === 0 && r.ucs === 0)) continue;
+        pbody.push([w.week, p.label, fmt(r.ucs, lang), fmt(r.calls, lang), fmt(r.calls_per_uc, lang), fmt(r.subagents, lang), fmt(r.review_subagents, lang)]);
+      }
+    }
+    if (pbody.length > 0) out.push("", ...align(phead, pbody, 2));
+  }
+  return [...out, "", note, foot].join("\n");
 }
 
 /** La orden: imprime la tabla o, con `json`, las cifras. Devuelve el código de salida. */

@@ -105,12 +105,15 @@ function forEachAssistantLine(path, onLine) {
 }
 
 /**
- * Recorre los ficheros (`{path, project, sub}`) y devuelve lo contado por semana.
+ * Recorre los ficheros (`{path, project, sub}`) y devuelve lo contado por semana, en total y por
+ * proyecto (UC-15002: la carpeta de los registros; `projects[carpeta]` lleva sus semanas, sus UC y la
+ * carpeta de trabajo de su primera respuesta de la sesión principal, para nombrarlo).
  * `since`/`until` (ms) dejan fuera lo de antes y lo de después.
  */
 export function scanFiles(files, { since = null, until = null } = {}) {
   const weeks = {};
   const ucs = {};
+  const projects = {};
   let bytes = 0;
   const inRange = (ts) => {
     const ms = Date.parse(ts);
@@ -121,6 +124,7 @@ export function scanFiles(files, { since = null, until = null } = {}) {
   };
   for (const f of files) {
     const seen = new Set();
+    const proj = (projects[f.project] ??= { weeks: {}, ucs: {}, firstMs: null, cwd: null });
     bytes += forEachAssistantLine(f.path, (text) => {
       let d;
       try {
@@ -131,23 +135,32 @@ export function scanFiles(files, { since = null, until = null } = {}) {
       const hookError = d?.type === "attachment" && d.attachment?.type === "hook_non_blocking_error";
       if (d?.type !== "assistant" && !hookError) return;
       const ts = d.timestamp;
+      const ms = typeof ts === "string" ? Date.parse(ts) : Number.NaN;
+      if (!f.sub && !hookError && typeof d.cwd === "string" && d.cwd && !Number.isNaN(ms) && (proj.firstMs === null || ms < proj.firstMs)) {
+        proj.firstMs = ms;
+        proj.cwd = d.cwd;
+      }
       if (typeof ts !== "string" || !inRange(ts)) return;
       const w = weekOf(ts);
       if (!w) return;
+      // Lo mismo se suma al total y al proyecto.
+      const rows = [(weeks[w] ??= emptyWeek()), (proj.weeks[w] ??= emptyWeek())];
+      const add = (k, n = 1) => {
+        for (const r of rows) r[k] += n;
+      };
       if (hookError) {
-        (weeks[w] ??= emptyWeek())[`hook_${hookErrorKind(d.attachment)}`] += 1;
+        add(`hook_${hookErrorKind(d.attachment)}`);
         return;
       }
       const m = d.message ?? {};
-      const row = (weeks[w] ??= emptyWeek());
       const u = m.usage;
       if (m.id && !seen.has(m.id) && u && typeof u === "object" && Object.keys(u).length > 0) {
         seen.add(m.id);
-        row.calls += 1;
-        if (f.sub) row.calls_sub += 1;
+        add("calls");
+        if (f.sub) add("calls_sub");
         else {
-          row.calls_main += 1;
-          row.ctx_main += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+          add("calls_main");
+          add("ctx_main", (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0));
         }
       }
       if (!Array.isArray(m.content)) return;
@@ -155,18 +168,24 @@ export function scanFiles(files, { since = null, until = null } = {}) {
         if (!c || c.type !== "tool_use" || typeof c.name !== "string") continue;
         const input = c.input ?? {};
         if (SUBAGENT_TOOLS.has(c.name)) {
-          row.subagents += 1;
-          if (isReviewSubagent(input)) row.review_subagents += 1;
+          add("subagents");
+          if (isReviewSubagent(input)) add("review_subagents");
           continue;
         }
         const tool = UC_TOOL.exec(c.name);
         if (!tool || typeof input.uc_id !== "string" || !input.uc_id) continue;
-        if (tool[1] === "complete_uc" || input.target === "review") (ucs[w] ??= new Set()).add(input.uc_id);
+        if (tool[1] === "complete_uc" || input.target === "review") {
+          (ucs[w] ??= new Set()).add(input.uc_id);
+          (proj.ucs[w] ??= new Set()).add(input.uc_id);
+        }
       }
     });
   }
-  const ucLists = Object.fromEntries(Object.entries(ucs).map(([w, set]) => [w, [...set]]));
-  return { weeks, ucs: ucLists, bytes };
+  const lists = (byWeek) => Object.fromEntries(Object.entries(byWeek).map(([w, set]) => [w, [...set]]));
+  const projectLists = Object.fromEntries(
+    Object.entries(projects).map(([name, p]) => [name, { weeks: p.weeks, ucs: lists(p.ucs), firstMs: p.firstMs, cwd: p.cwd }]),
+  );
+  return { weeks, ucs: lists(ucs), projects: projectLists, bytes };
 }
 
 if (!isMainThread && workerData?.ritmo) {

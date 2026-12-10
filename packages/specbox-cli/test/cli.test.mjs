@@ -85,7 +85,11 @@ test("parseArgs entiende la orden y las opciones", () => {
   assert.deepEqual([afectadas.command, afectadas.args, afectadas.uc, afectadas.listOnly, afectadas.base], ["e2e", ["afectadas"], "UC-14804", true, "main"]);
   // UC-15001: ritmo con sus filtros.
   const ritmo = parseArgs(["ritmo", "--semanas", "4", "--hasta", "2026-12-05", "--proyecto", "manager", "--workers", "0"]);
-  assert.deepEqual([ritmo.command, ritmo.weeks, ritmo.until, ritmo.projectName, ritmo.workers], ["ritmo", 4, "2026-12-05", "manager", 0]);
+  assert.deepEqual([ritmo.command, ritmo.weeks, ritmo.until, ritmo.projectName, ritmo.workers], ["ritmo", 4, "2026-12-05", ["manager"], 0]);
+  // UC-15002: varios proyectos (con comas o repitiendo la opción) y el desglose por proyecto.
+  const varios = parseArgs(["ritmo", "--proyecto", "manager, orion", "--project-name", "futplanner", "--por-proyecto"]);
+  assert.deepEqual([varios.projectName, varios.byProject], [["manager", "orion", "futplanner"], true]);
+  assert.equal(parseArgs(["ritmo", "--by-project"]).byProject, true);
   // UC-12602: drift con su base, su resumen y --json.
   const drift = parseArgs(["drift", "--base", "origin/dev", "--summary", "/tmp/r", "--json"]);
   assert.deepEqual([drift.command, drift.base, drift.summary, drift.json], ["drift", "origin/dev", "/tmp/r", true]);

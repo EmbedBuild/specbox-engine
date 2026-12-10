@@ -8,6 +8,14 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.57.1] — "Mediana"
+
+- `specbox ritmo`, the CLI's weekly pace from this computer's logs, shows the median of calls per UC across
+  projects, next to the previous week's (`--by-project` breaks each project down; `--project-name a,b` limits
+  it to those).
+
+  Nothing changes in the extension itself.
+
 ## [6.57.0] — "Constancia"
 
 - `specbox mutar`, the CLI the engine uses for mutation, makes PHP mutation faster and steadier:

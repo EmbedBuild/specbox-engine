@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.57.0 — "Constancia" (sobre v6.56 "Artesano")<br/>
+  v 6.57.1 — "Mediana" (sobre v6.57 "Constancia")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -38,6 +38,9 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
   mutantes cambian de resultado respecto a la anterior, o «Mismo resultado que la pasada anterior».
 
 El bloque de mutación del CI local pide la CLI 6.57.0 (`npm i -g specbox`).
+
+**v6.57.1 — "Mediana"** `specbox ritmo` da la mediana de llamadas por UC de los proyectos que entregaron alguna UC
+cada semana, junto a la de la semana anterior; `--por-proyecto` enseña cada uno y `--proyecto a,b` la acota.
 
 ---
 
@@ -1295,7 +1298,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.57.0 — "Constancia" (over v6.56 "Artesano")
+> v 6.57.1 — "Mediana" (over v6.57 "Constancia")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1323,6 +1326,9 @@ code:
   mutants whose result changes since the previous run, or «Mismo resultado que la pasada anterior».
 
 The local CI mutation block needs CLI 6.57.0 (`npm i -g specbox`).
+
+**v6.57.1 — "Mediana"** `specbox ritmo` shows the median of calls per UC across the projects that delivered a UC
+each week, next to the previous week's; `--by-project` shows each one and `--project-name a,b` limits it.
 
 ---
 

@@ -463,6 +463,8 @@ test("AC-06: el paquete trae el agente de fase con su manifiesto (versión, huel
     const real = loadPackaged(join(out, "hooks"));
     assert.equal(real.agents.files["specbox-fase.md"], sha(readFileSync(join(ENGINE_ROOT, AGENT_PATH))));
     assert.ok(real.agents.history["specbox-fase.md"].includes(real.agents.files["specbox-fase.md"]));
+    // El de la revisión por riesgo (Paso 8.5.1d de /implement) viaja igual, sin tocar el empaquetado.
+    assert.equal(real.agents.files["specbox-riesgo.md"], sha(readFileSync(join(ENGINE_ROOT, ".claude/agents/specbox-riesgo.md"))));
 
     // npm publica la carpeta, git no la versiona y la extensión la lleva en su copia de la CLI.
     const cliDir = join(HERE, "..");

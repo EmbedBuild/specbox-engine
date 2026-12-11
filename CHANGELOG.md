@@ -4,6 +4,46 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+Un subagente lanzaba la mutación, el CI local o las e2e, y lo que las reglas decían en texto no lo paraba
+nadie. Desde esta versión los subagentes implementan y prueban lo que tocan, y el CI local de la sesión
+principal prueba el resto (US-157). Lo imponen hooks, con tres medidas nuevas que empiezan en «block», también en
+los tableros que ya existían.
+
+### Added
+
+- **Un tope de vida para cada subagente** (UC-15703, medida `subagent_budget`, hooks `subagent-guard` y
+  `subagent-start`): a las 80 llamadas, 30 minutos o 120.000 tokens de contexto, un aviso para cerrar; a las 120,
+  45 minutos o 180.000, se le pide que responda ya con su resumen; 10 llamadas después se le corta, y la sesión
+  principal sigue. Los umbrales se cambian en `specbox.subagentes.tope`.
+- **Órdenes que un subagente no lanza** (UC-15702, medida `subagent_commands`): el CI local, la mutación, las e2e,
+  instalar un mutador y las esperas en bucle se le deniegan con el motivo y qué hacer. Al arrancar, cada subagente
+  recibe la regla «probar es del CI local». `specbox.subagentes.ordenes` cambia la lista.
+- **El agente de fase y el control del lanzamiento** (UC-15701, medida `subagent_launch`): /implement lanza cada
+  fase con `specbox-fase` (lee, edita y prueba solo lo que toca, sin el CLAUDE.md del proyecto, 150 turnos como
+  mucho) y la revisión por riesgo de la historia con `specbox-riesgo` (solo lee, 80 turnos). Con una UC activa,
+  `subagent-launch-guard` no deja lanzar un subagente sin tipo, genérico (`general-purpose`, `claude`) o `fork`, ni
+  un encargo que pida las pruebas del CI local, la mutación, las e2e o la aceptación. `specbox hooks update`
+  instala los dos agentes en `.claude/agents/` y avisa si falta alguno.
+
+### Changed
+
+- **La plantilla de fase de /implement** pide solo el lint, la compilación y las pruebas de lo que toca, en vez de
+  «tests pass (BLOQUEANTE)», y dice que el CI local, la mutación, las e2e y la aceptación son de la sesión
+  principal. Las reglas globales lo escriben como regla («Quién prueba qué»), con el hook que impone cada parte, y
+  la guía de hooks explica cómo sabe un hook que corre en un subagente.
+- **Los diseños con Stitch del Paso 3 de /implement los hace la sesión principal**: necesitan el MCP, que el
+  agente de fase no tiene.
+- `record_enforcement_event` admite `warned` y unos `details` de claves cerradas (tipo de subagente, escalón,
+  llamadas, minutos, contexto y clase de orden), nunca texto libre.
+
+### Compatibility
+
+- Las tres medidas nuevas empiezan en «block» también en los tableros que ya existían (decisión de Jesús del
+  2026-12-11, escrita en el PRD). Se bajan con `set_enforcement_mode` a «warn» (nota) u «off».
+- Un proyecto sin el agente de fase instalado no se queda parado: con una UC activa, el subagente genérico se lanza
+  con un aviso para instalarlo (`specbox hooks update`).
+- Sin una UC activa, el control del lanzamiento no dice nada.
+
 ## [6.57.1] - 2026-12-10 — "Mediana"
 
 `specbox ritmo` daba las llamadas por UC del total de la máquina: una media, en la que un proyecto con mil

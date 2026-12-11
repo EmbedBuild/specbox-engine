@@ -6,9 +6,9 @@
  * Sin UC activa (`.quality/active_uc.json` de menos de 24 h, `getActiveUC`) sale al momento, sin leer la política.
  * Con ella:
  *
- * - Tipo: `subagent_type` vacío o, normalizado (minúsculas, sin espacios, «-» ni «_»), `general-purpose` o `fork`
- *   no se lanza; el mensaje dice que una fase va con `subagent_type: "specbox-fase"` y lo de solo leer con Explore o
- *   Plan. Si el proyecto no tiene la definición (`.claude/agents/specbox-fase.md` en la raíz del proyecto o en
+ * - Tipo: `subagent_type` vacío o, normalizado (minúsculas, sin espacios, «-» ni «_»), `general-purpose`, `claude`
+ *   (el comodín con todas las herramientas) o `fork` no se lanza; el mensaje dice que una fase va con
+ *   `subagent_type: "specbox-fase"` y lo de solo leer con Explore o Plan. Si el proyecto no tiene la definición (`.claude/agents/specbox-fase.md` en la raíz del proyecto o en
  *   `CLAUDE_PROJECT_DIR`), se lanza con un aviso para instalarla: `specbox hooks update`.
  * - Encargo: si `tool_input.prompt` pide lanzar la mutación, el CI local, las e2e o las pruebas de aceptación, o
  *   incluye una variable del CI o de la mutación (`lib/encargo-pruebas.mjs`), no se lanza, sea del tipo que sea; el
@@ -28,8 +28,9 @@ import { join } from 'node:path';
 const MEDIDA = 'subagent_launch';
 const POR = 'subagent-launch-guard';
 const HERRAMIENTAS = new Set(['Agent', 'Task']);
-// Sin espacios, «-» ni «_»: «General-Purpose », «general purpose» y «GENERAL_PURPOSE» son el genérico.
-const GENERICOS = new Set(['', 'generalpurpose', 'fork']);
+// Sin espacios, «-» ni «_»: «General-Purpose », «general purpose» y «GENERAL_PURPOSE» son el genérico. `claude` es el
+// comodín de Claude Code con todas las herramientas: cuenta igual.
+const GENERICOS = new Set(['', 'generalpurpose', 'claude', 'fork']);
 const AGENTE_DE_FASE = join('.claude', 'agents', 'specbox-fase.md');
 const TIPO = /^[A-Za-z0-9_.:-]{1,64}$/;
 const CLASES = {

@@ -5,8 +5,9 @@
  * Cada prueba lanza el hook como Claude Code: la entrada por stdin y `CLAUDE_PROJECT_DIR`, en un proyecto temporal
  * FreeForm (el modo sale de doc/tracking/policy.json y los eventos van a doc/tracking/enforcement_events.jsonl).
  *
- * - AC-03: un subagente genérico, uno sin tipo o una bifurcación quedan bloqueados y el mensaje pide el agente de
- *   fase; uno de solo lectura se lanza sin aviso.
+ * - AC-03: un subagente genérico (`general-purpose` o `claude`), uno sin tipo o una bifurcación quedan bloqueados y
+ *   el mensaje pide el agente de fase; uno de solo lectura o con nombre propio se lanza sin aviso.
+ * - AC-07: los encargos de fase de la skill /implement, con el agente de fase, se lanzan sin aviso.
  * - AC-04: un encargo que pide lanzar la mutación, el CI local o las e2e queda bloqueado, en cualquier tipo.
  * - AC-05: un encargo que solo las prohíbe o las nombra como tema se lanza sin aviso.
  * - AC-08: cada bloqueo queda en el tablero con la medida, la UC y el tipo, sin el texto del encargo.
@@ -125,6 +126,34 @@ test('AC-03: un subagente de solo lectura o el agente de fase se lanzan sin avis
   const p = proyecto();
   try {
     for (const tipo of ['Explore', 'Plan', 'specbox-fase']) silencio(lanzar(p, { subagent_type: tipo, prompt: FASE }), tipo);
+    assert.deepEqual(p.eventos(), []);
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-03: el tipo «claude» (el comodín con todas las herramientas) cuenta como genérico; el de la revisión por riesgo y los demás con nombre se lanzan', () => {
+  const p = proyecto();
+  try {
+    for (const tipo of ['claude', 'Claude', ' CLAUDE ']) {
+      const r = lanzar(p, { subagent_type: tipo, prompt: FASE });
+      bloqueado(r, tipo);
+      assert.match(r.stderr, /subagent_type: "specbox-fase"/, `${tipo}: el mensaje dice con qué se lanza una fase`);
+    }
+    assert.deepEqual(p.eventos().map((e) => [e.measure, e.outcome, e.agent_type]), Array(3).fill(['subagent_launch', 'blocked', 'claude']));
+    for (const tipo of ['specbox-riesgo', 'claude-code-guide']) silencio(lanzar(p, { subagent_type: tipo, prompt: FASE }), tipo);
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-07: los encargos de fase de la skill /implement, lanzados con el agente de fase, pasan sin aviso', () => {
+  const skill = readFileSync(join(repoRoot, '.claude/skills/implement/SKILL.md'), 'utf8');
+  const plantillas = [...skill.matchAll(/^```\n((?:Execute Phase|You are AG-01)[\s\S]*?)^```/gm)].map((m) => m[1]);
+  assert.equal(plantillas.length, 3, 'Phase Task Template, 5.0 y 5.1');
+  const p = proyecto();
+  try {
+    for (const prompt of plantillas) silencio(lanzar(p, { subagent_type: 'specbox-fase', prompt }), prompt.split('\n')[0]);
     assert.deepEqual(p.eventos(), []);
   } finally {
     p.done();

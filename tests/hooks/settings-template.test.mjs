@@ -82,6 +82,16 @@ test('el tope de vida de los subagentes (UC-15703): subagent-guard en cada herra
   }
 });
 
+test('los CI completos por UC (UC-15704): ci-rounds-guard antes de cada orden del CI local, en las dos formas', () => {
+  for (const regs of [engine, template]) {
+    const keys = regs.filter((r) => r.name === 'ci-rounds-guard').map((r) => r.key).sort();
+    assert.deepEqual(keys, [
+      'PreToolUse | Bash | Bash(*ci-local*) | ci-rounds-guard | 15',
+      'PreToolUse | Bash | Bash(*ci:local*) | ci-rounds-guard | 15',
+    ]);
+  }
+});
+
 test('cada hook registrado existe en .claude/hooks', () => {
   for (const name of new Set([...names(engine), ...names(template)])) {
     assert.ok(existsSync(join(hooksDir, `${name}.mjs`)), `${name}.mjs`);

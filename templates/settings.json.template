@@ -342,6 +342,18 @@
             "if": "Bash(*gh pr create*)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-local-pr-guard.mjs\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(*ci-local*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-rounds-guard.mjs\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "if": "Bash(*ci:local*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-rounds-guard.mjs\"",
+            "timeout": 15
           }
         ]
       },

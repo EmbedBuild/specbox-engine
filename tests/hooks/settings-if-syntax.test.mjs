@@ -80,6 +80,12 @@ const EXPECTED = {
   'uc-lifecycle-guard': { Bash: { yes: PUSH, no: [...COMMIT, ...OTHER] } },
   'design-system-gate': { Bash: { yes: ['gh pr create --help', 'gh pr create --title x --body y'], no: ['gh pr list', ...PUSH, ...OTHER] } },
   'ci-local-pr-guard': { Bash: { yes: ['gh pr create --title x --body y', 'cd repositorios/engine && gh pr create --fill'], no: ['gh pr list', 'gh pr merge 1', ...PUSH, ...OTHER] } },
+  'ci-rounds-guard': {
+    Bash: {
+      yes: ['bash scripts/ci-local.sh', './scripts/ci-local.sh hooks', 'cd repositorios/engine && bash scripts/ci-local.sh', 'pnpm ci:local', 'npm run ci:local -- hooks'],
+      no: ['gh pr create --fill', 'npm test', ...COMMIT, ...PUSH, ...OTHER],
+    },
+  },
   'spec-guard': {
     Write: { yes: ['src/app.ts', 'lib/util.dart', 'src/features/a/b.tsx'], no: ['docs/nota.md', 'README.md', 'test/src.ts'] },
     Edit: { yes: ['src/app.ts', 'lib/util.dart'], no: ['docs/nota.md'] },

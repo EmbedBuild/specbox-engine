@@ -78,6 +78,28 @@ test('complete_uc y release_uc borran el marcador de esa UC, no el de otra (AC-0
   }
 });
 
+// UC-15704 (caso límite aceptado en el plan): una UC reabierta empieza su cuenta de CI completos de cero.
+test('al cerrar la UC su cuenta de CI se borra', () => {
+  const p = project();
+  try {
+    const cuenta = (uc) => join(p.dir, '.quality/ci_rondas', `${uc}.jsonl`);
+    mkdirSync(join(p.dir, '.quality/ci_rondas'), { recursive: true });
+    for (const uc of ['UC-12216', 'UC-99999']) writeFileSync(cuenta(uc), '{"tipo":"ronda","resultado":"rojo"}\n');
+    hook(p, 'start_uc', { uc_id: 'UC-12216' }, remote({ active_uc_marker: MARKER }));
+    hook(p, 'complete_uc', { uc_id: 'UC-12216' }, remote({ error: 'Backend credentials not configured' }));
+    assert.ok(existsSync(cuenta('UC-12216')), 'un error de complete_uc no la borra');
+    hook(p, 'release_uc', { uc_id: 'UC-12216' }, { structuredContent: { success: true, uc_id: 'UC-12216' } });
+    assert.ok(existsSync(cuenta('UC-12216')), 'soltar la reserva no cierra la UC: la cuenta sigue');
+    hook(p, 'complete_uc', { uc_id: 'UC-12216' }, remote({ uc_id: 'UC-12216', completed_at: 'x' }));
+    assert.equal(existsSync(cuenta('UC-12216')), false, 'cerrar la UC borra su cuenta');
+    assert.ok(existsSync(cuenta('UC-99999')), 'la de otra UC se queda');
+    hook(p, 'complete_uc', { uc_id: '../UC-99999' }, remote({ uc_id: '../UC-99999', completed_at: 'x' }));
+    assert.ok(existsSync(cuenta('UC-99999')), 'un id que no es de una UC no borra nada');
+  } finally {
+    p.done();
+  }
+});
+
 test('un error de la tool no escribe ni borra nada', () => {
   const p = project();
   try {

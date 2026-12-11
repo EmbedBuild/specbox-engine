@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 /**
- * subagent-guard.mjs — PreToolUse de cualquier herramienta: el tope de vida de cada subagente (US-157 · UC-15703).
+ * subagent-guard.mjs — PreToolUse de cualquier herramienta: el tope de vida de cada subagente (US-157 · UC-15703)
+ * y las órdenes que un subagente no lanza (UC-15702).
  *
  * Corre en CADA llamada, también de la sesión principal: sin `agent_id` en la entrada sale al momento, sin
  * cargar nada más que `node:fs`. Dentro de un subagente:
+ *
+ * 0. Órdenes vetadas (UC-15702, medida `subagent_commands`, «block» por defecto): en Bash, antes del tope,
+ *    `lib/subagent-commands.mjs` reconoce el CI local, la mutación, las e2e, instalar un mutador y las esperas
+ *    (`sleep` en un bucle while/until o de 10 s o más), también dentro de envoltorios (`bash -c`, `docker
+ *    compose exec`, `cd … &&`, `npx`…). «block»: `deny` con el motivo y qué hacer (dejarlo para el CI local de
+ *    la sesión principal y responder); «warn»: una nota; «off»: nada. `specbox.subagentes.ordenes` (`anadir`,
+ *    `quitar`) de los settings cambia la lista. La llamada cuenta igual en el tope.
  *
  * 1. Protección (AC-08): un Write o Edit sobre `.quality/subagentes/`, o una orden de Bash que la borra, la
  *    mueve, la trunca o la reescribe, queda denegada (`lib/subagent-budget.mjs`, `tocaLaCuenta`).
@@ -19,12 +27,13 @@
  *      subagente y deja seguir a la sesión principal.
  *    Umbrales en `specbox.subagentes.tope` de .claude/settings.local.json o .claude/settings.json.
  *
- * La medida `subagent_budget` (lib/enforcement-policy.mjs, «block» por defecto) se lee solo cuando hay algo
- * que aplicar: «off» no hace nada; «warn» convierte el resumen, el corte y la protección en avisos.
- * Cada cambio de escalón va al tablero una vez (`record_enforcement_event`, outcome warned o blocked, y
- * `details` sin texto: tipo de subagente, escalón, llamadas, minutos y contexto): FreeForm en línea; native
- * en un proceso aparte que no se espera. Sin UC activa, solo una línea en .quality/logs/subagentes.jsonl
- * (que lleva cada cambio de escalón, con UC o sin ella). Un error interno nunca deniega.
+ * Las dos medidas (lib/enforcement-policy.mjs) se leen solo cuando hay algo que aplicar, y cada una va por su
+ * lado. `subagent_budget`, «block» por defecto: «off» no hace nada; «warn» convierte el resumen, el corte y la
+ * protección en avisos. Cada cambio de escalón va al tablero una vez, y cada orden vetada cada vez
+ * (`record_enforcement_event`, outcome warned o blocked, y `details` sin texto: tipo de subagente y escalón,
+ * llamadas, minutos y contexto, o la clase de orden): FreeForm en línea; native en un proceso aparte que no se
+ * espera. Sin UC activa, solo una línea en .quality/logs/subagentes.jsonl (que lleva cada evento, con UC o sin
+ * ella; las de órdenes con `measure`). Un error interno nunca deniega.
  *
  * SPECBOX_SUBAGENT_EVENTS=off no manda eventos al tablero.
  */
@@ -32,6 +41,7 @@
 import { readFileSync } from 'node:fs';
 
 const MEDIDA = 'subagent_budget';
+const MEDIDA_ORDENES = 'subagent_commands';
 const POR = 'subagent-guard';
 
 // Proceso aparte para el tablero native: `node subagent-guard.mjs --evento <raíz> '<argumentos JSON>'`.
@@ -82,53 +92,94 @@ async function comprobar(entrada) {
   // 1 y 2: ¿toca la cuenta? Se apunta la llamada igual, también la que se va a denegar.
   const toca = lib.tocaLaCuenta({ toolName, toolInput, root, cwd: entrada.cwd || root });
   if (lib.registrarLlamada(root, id, toolName)) lib.asegurarIgnorados(root);
+  const ajustes = [leerJson(join(root, '.claude', 'settings.json')), leerJson(join(root, '.claude', 'settings.local.json'))];
+
+  // 0: la orden vetada (UC-15702), antes del tope; la llamada ya cuenta.
+  let veto = null;
+  let ordenes = null;
+  if (toolName === 'Bash' && typeof toolInput.command === 'string') {
+    ordenes = await import('./lib/subagent-commands.mjs');
+    veto = ordenes.clasificar(toolInput.command, ordenes.ordenesDe(...ajustes));
+  }
 
   // 3: el escalón.
-  const tope = lib.topeDe(leerJson(join(root, '.claude', 'settings.json')), leerJson(join(root, '.claude', 'settings.local.json')));
+  const tope = lib.topeDe(...ajustes);
   const estado = lib.estadoDe({ root, agentId: id, payload: entrada, tope });
   const { existsSync } = await import('node:fs');
   const sinTranscripcionPorAvisar = estado.sinTranscripcion && !existsSync(lib.rutaMarca(root, id, 'sin-transcripcion'));
-  if (!toca && !estado.escalon && !sinTranscripcionPorAvisar) return null;
+  if (!veto && !toca && !estado.escalon && !sinTranscripcionPorAvisar) return null;
 
-  // La medida, solo ahora: en native puede preguntar al tablero (caché de 10 min).
+  // Las medidas, solo ahora: en native puede preguntar al tablero (caché de 10 min). Cada una por su lado.
   const { getProjectConfig } = await import('./lib/config.mjs');
   const { leerPolitica, modoDe, textoDeMedida } = await import('./lib/enforcement-policy.mjs');
   const config = getProjectConfig(root);
   const politica = await leerPolitica({ root, backendType: config.backendType, boardId: config.boardId, trackingDir: config.freeformRoot, topeMs: 1500 });
   const modo = modoDe(politica, MEDIDA);
-  if (modo === 'off') return null;
+  const modoOrdenes = veto ? modoDe(politica, MEDIDA_ORDENES) : 'off';
+  if (modo === 'off' && modoOrdenes === 'off') return null;
 
-  const textos = textosDe({ estado, tope, modo, tipo: entrada.agent_type, textoDeMedida });
   const notas = [];
   let deniega = [];
   let detener = false;
+  let parada = '';
 
-  if (toca) {
-    if (modo === 'block') deniega.push(textos.proteccion);
-    else notas.push(textos.proteccion);
+  if (modoOrdenes !== 'off') {
+    const texto = textoDeOrden({ veto, modo: modoOrdenes, textoDeMedida });
+    if (modoOrdenes === 'block') deniega.push(texto);
+    else notas.push(texto);
+    await registrarEvento({
+      root,
+      config,
+      id,
+      medida: MEDIDA_ORDENES,
+      details: ordenes.detallesDe({ agentType: entrada.agent_type, clase: veto.clase }),
+      outcome: modoOrdenes === 'block' ? 'blocked' : 'warned',
+      modo: modoOrdenes,
+      registro: lib.REGISTRO,
+    });
   }
 
-  const e = estado.escalon;
-  if (e) {
-    const nuevo = lib.marcar(root, id, e, estado.llamadas);
-    const desde = nuevo ? estado.llamadas : Number.isFinite(estado.marcas[e]) ? estado.marcas[e] : estado.llamadas;
-    const toca10 = nuevo || (estado.llamadas > desde && (estado.llamadas - desde) % 10 === 0);
-    if (e === 'aviso') {
-      if (toca10) notas.push(textos.aviso);
-    } else if (modo === 'block') {
-      deniega = [e === 'corte' ? textos.corte : textos.resumen, ...deniega];
-      detener = e === 'corte';
-    } else if (toca10) {
-      notas.push(e === 'corte' ? textos.corte : textos.resumen);
+  if (modo !== 'off') {
+    const textos = textosDe({ estado, tope, modo, tipo: entrada.agent_type, textoDeMedida });
+    parada = textos.parada;
+    if (toca) {
+      if (modo === 'block') deniega.push(textos.proteccion);
+      else notas.push(textos.proteccion);
     }
-    if (nuevo) await registrarEvento({ root, config, id, entrada, estado, escalon: e, modo, lib });
-  }
 
-  if (estado.sinTranscripcion && lib.marcar(root, id, 'sin-transcripcion', estado.llamadas)) notas.push(textos.sinTranscripcion);
+    const e = estado.escalon;
+    if (e) {
+      const nuevo = lib.marcar(root, id, e, estado.llamadas);
+      const desde = nuevo ? estado.llamadas : Number.isFinite(estado.marcas[e]) ? estado.marcas[e] : estado.llamadas;
+      const toca10 = nuevo || (estado.llamadas > desde && (estado.llamadas - desde) % 10 === 0);
+      if (e === 'aviso') {
+        if (toca10) notas.push(textos.aviso);
+      } else if (modo === 'block') {
+        deniega = [e === 'corte' ? textos.corte : textos.resumen, ...deniega];
+        detener = e === 'corte';
+      } else if (toca10) {
+        notas.push(e === 'corte' ? textos.corte : textos.resumen);
+      }
+      if (nuevo) {
+        await registrarEvento({
+          root,
+          config,
+          id,
+          medida: MEDIDA,
+          details: lib.detallesDe({ agentType: entrada.agent_type, step: e, llamadas: estado.llamadas, minutos: estado.minutos, contexto: estado.contexto }),
+          outcome: e === 'aviso' || modo !== 'block' ? 'warned' : 'blocked',
+          modo,
+          registro: lib.REGISTRO,
+        });
+      }
+    }
+
+    if (estado.sinTranscripcion && lib.marcar(root, id, 'sin-transcripcion', estado.llamadas)) notas.push(textos.sinTranscripcion);
+  }
 
   if (deniega.length) {
     return {
-      ...(detener ? { continue: false, stopReason: textos.parada } : {}),
+      ...(detener ? { continue: false, stopReason: parada } : {}),
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
@@ -187,12 +238,43 @@ function textosDe({ estado, tope, modo, tipo, textoDeMedida }) {
   };
 }
 
+/**
+ * El motivo y qué hacer con una orden vetada (UC-15702), sin repetir la orden. Las constantes van dentro: el
+ * nivel superior del módulo llama a `comprobar` antes de llegar a cualquier `const` de aquí abajo.
+ */
+function textoDeOrden({ veto, modo, textoDeMedida }) {
+  const ORDEN = {
+    ci: 'el CI local',
+    mutacion: 'la mutación',
+    e2e: 'las pruebas e2e',
+    instalacion: 'instalar un mutador (Stryker, Infection o mutmut)',
+    espera: 'una espera: un sleep dentro de un bucle while o until, o de 10 s o más',
+  };
+  const sigue = modo === 'block' ? '' : ' La medida está en «warn»: la orden se ejecuta.';
+  const resumen = 'responde con tu resumen (qué hiciste, qué ficheros tocaste y qué queda por probar)';
+  if (veto.clase === 'espera') {
+    return textoDeMedida({
+      medida: MEDIDA_ORDENES,
+      modo,
+      motivo: `un subagente no espera; esta orden es ${ORDEN.espera}.`,
+      comoSeguir: `no esperes: la sesión principal recibe un aviso cuando termina un proceso en segundo plano. Sigue con tu encargo o ${resumen}.${sigue}`,
+    });
+  }
+  return textoDeMedida({
+    medida: MEDIDA_ORDENES,
+    modo,
+    motivo: `probar es del CI local de la sesión principal: dentro de un subagente no se lanza ${ORDEN[veto.clase] || 'esta orden'} («${veto.programa}»).`,
+    comoSeguir: `no la lances: déjala para el CI local de la sesión principal y ${resumen}. Sí puedes lanzar el lint, la compilación y las pruebas de lo que tocas.${sigue}`,
+  });
+}
+
 // ── Eventos ────────────────────────────────────────────────────────
 
-/** Un cambio de escalón: una línea en .quality/logs/subagentes.jsonl y, con UC activa, el evento del tablero. */
-async function registrarEvento({ root, config, id, entrada, estado, escalon, modo, lib }) {
-  const details = lib.detallesDe({ agentType: entrada.agent_type, step: escalon, llamadas: estado.llamadas, minutos: estado.minutos, contexto: estado.contexto });
-  const outcome = escalon === 'aviso' || modo !== 'block' ? 'warned' : 'blocked';
+/**
+ * Un evento de una medida: una línea en .quality/logs/subagentes.jsonl y, con UC activa, el evento del tablero
+ * con sus `details` (sin texto). Las líneas de órdenes vetadas llevan `measure`; las del tope, no.
+ */
+async function registrarEvento({ root, config, id, medida, details, outcome, modo, registro }) {
   let ucId = '';
   try {
     const { getActiveUC } = await import('./lib/config.mjs');
@@ -203,14 +285,15 @@ async function registrarEvento({ root, config, id, entrada, estado, escalon, mod
   try {
     const { appendFileSync, mkdirSync } = await import('node:fs');
     const { dirname, join } = await import('node:path');
-    const log = join(root, lib.REGISTRO);
+    const log = join(root, registro);
     mkdirSync(dirname(log), { recursive: true });
-    appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), agent_id: id, ...details, outcome, mode: modo, ...(ucId ? { uc_id: ucId } : {}) })}\n`);
+    const linea = { at: new Date().toISOString(), agent_id: id, ...(medida === MEDIDA ? {} : { measure: medida }), ...details, outcome, mode: modo, ...(ucId ? { uc_id: ucId } : {}) };
+    appendFileSync(log, `${JSON.stringify(linea)}\n`);
   } catch {
     // sin registro local: no frena al subagente
   }
   if (!ucId || process.env.SPECBOX_SUBAGENT_EVENTS === 'off') return;
-  const args = { measure: MEDIDA, ucId, outcome, details };
+  const args = { measure: medida, ucId, outcome, details };
   if (config.backendType === 'freeform') {
     // Una línea en doc/tracking/enforcement_events.jsonl: local y al momento.
     try {

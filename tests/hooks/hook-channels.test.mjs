@@ -34,7 +34,6 @@ const EXEMPT = {
   'uc-state-marker': 'PostToolUse de las tools de SpecBox (UC-12216): solo escribe o borra .quality/active_uc.json, en silencio',
   'uc-usage': 'Stop, SubagentStop y antes de complete_uc (UC-12403): manda los tokens de la UC al board en segundo plano; nunca habla ni bloquea',
   'app-docs-fragment': 'PostToolUse de las tools de SpecBox (UC-12203): escribe la zona roadmap de app_prd.md y solo quita el cuerpo de la respuesta',
-  'subagent-start': 'SubagentStart (UC-15703): solo apunta la hora de arranque del subagente en .quality/subagentes/, en silencio; no puede bloquear',
 };
 
 function registered() {
@@ -271,6 +270,14 @@ const SCENARIOS = {
     ['resumen: deny con el motivo', 'deny', (p) => subagentCall(p, { aviso: { llamadas: 1 }, resumen: { llamadas: 1 } })],
     ['corte: deny + continue: false', 'stop', (p) => subagentCall(p, { aviso: { llamadas: 1 }, resumen: { llamadas: 1 }, corte: { llamadas: 1 } })],
     ['sesión principal (sin agent_id)', 'silent', (p) => run('subagent-guard', p.dir, 'PreToolUse', 'Read', { file_path: join(p.dir, 'README.md') }, { CLAUDE_PROJECT_DIR: p.dir })],
+    // UC-15702: una orden del CI local dentro de un subagente, denegada con el motivo (sin detenerlo).
+    ['orden vetada (CI local): deny con el motivo', 'deny', (p) => run('subagent-guard', p.dir, 'PreToolUse', 'Bash', { command: 'bash scripts/ci-local.sh' }, { CLAUDE_PROJECT_DIR: p.dir },
+      { agent_id: 'a1', agent_type: 'specbox-fase', session_id: 's1' })],
+  ],
+  // UC-15702: al arrancar un subagente, la regla «probar es del CI local» por additionalContext; no bloquea.
+  'subagent-start': [
+    ['regla «probar es del CI local» al arrancar', 'note', (p) => run('subagent-start', p.dir, 'SubagentStart', undefined, undefined, { CLAUDE_PROJECT_DIR: p.dir },
+      { agent_id: 'a1', agent_type: 'specbox-fase', session_id: 's1' })],
   ],
 };
 

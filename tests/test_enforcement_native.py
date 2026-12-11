@@ -19,6 +19,15 @@ PG_OK, PG_SKIP_REASON = reachable()
 pytestmark = pytest.mark.skipif(not PG_OK, reason=PG_SKIP_REASON)
 
 MOTIVO = "El cliente validó estos criterios en la reunión del martes."
+#: US-157: las cuatro medidas que nacen en «block» también en los tableros que ya existían.
+BORN_BLOCKING = {"subagent_budget", "subagent_commands", "subagent_launch", "ci_rounds"}
+
+
+def _modes(policy: dict) -> tuple[set[str], set[str]]:
+    """(las que bloquean, los modos del resto)."""
+    measures = policy["measures"]
+    return ({k for k, m in measures.items() if m["mode"] == "block"},
+            {m["mode"] for k, m in measures.items() if k not in BORN_BLOCKING})
 
 
 async def _pool():
@@ -81,7 +90,7 @@ async def test_a_board_created_now_is_new_and_one_from_before_is_existing():
         await provision_native_project(pool, project_id=project_id, developer_id=owner[0], name="Nuevo")
         out = await get_enforcement_policy(None, board_id=project_id, dev_token=owner[1])
         assert out["success"] and out["policy"]["origin"] == "new"
-        assert {m["mode"] for m in out["policy"]["measures"].values()} == {"warn"}
+        assert _modes(out["policy"]) == (BORN_BLOCKING, {"warn"})
 
         await _to_block(project_id, owner[1])
         # Cada set_auth_token vuelve a pasar por el alta: no reescribe la política.
@@ -96,7 +105,7 @@ async def test_a_board_created_now_is_new_and_one_from_before_is_existing():
     try:
         out = await get_enforcement_policy(None, board_id=project_id, dev_token=member[1])
         assert out["policy"]["origin"] == "existing"
-        assert {m["mode"] for m in out["policy"]["measures"].values()} == {"warn"}
+        assert _modes(out["policy"]) == (BORN_BLOCKING, {"warn"})
     finally:
         await _cleanup(pool, project_id, admin, member, stranger)
 
@@ -311,5 +320,50 @@ async def test_readiness_is_for_the_operator_only(monkeypatch):
         assert out["success"] and set(out["measures"]) >= {"spec_quality", "closing_evidence"}
         assert all(m["candidate"] is False for m in out["measures"].values())  # sin 20 bloqueos no hay dato
         assert "codename" in out["rule"]
+    finally:
+        await _cleanup(pool, project_id, admin, member, stranger)
+
+
+async def test_a_warning_with_its_details_stays_in_the_audit_and_is_not_a_block():
+    """US-157 · UC-15703 AC-06 con Postgres: el aviso va a audit_log con sus detalles en metadata."""
+    pool = await _pool()
+    project_id, admin, member, stranger = await _existing_board(pool)
+    details = {"agent_type": "specbox-fase", "step": "aviso", "calls": 80, "minutes": 30.5, "context_tokens": 120000}
+    try:
+        await record_enforcement_event(None, "subagent_budget", "UC-15703", "blocked", board_id=project_id,
+                                       dev_token=member[1], details={**details, "step": "corte"})
+        warn = await record_enforcement_event(None, "subagent_budget", "UC-15703", "warned", board_id=project_id,
+                                              dev_token=member[1], details=details)
+        assert warn["success"] and warn["event"]["outcome"] == "warned" and warn["event"]["calls"] == 80
+        row = await pool.fetchrow(
+            "SELECT developer_id, target_id, metadata FROM audit_log "
+            "WHERE project_id = $1 AND operation = 'enforcement_warn'",
+            project_id,
+        )
+        metadata = json.loads(row["metadata"]) if isinstance(row["metadata"], str) else row["metadata"]
+        assert (row["developer_id"], row["target_id"]) == (member[0], "UC-15703")
+        assert metadata == {"measure": "subagent_budget", "uc_id": "UC-15703", **details}
+
+        before = await pool.fetchval("SELECT count(*) FROM audit_log WHERE project_id = $1", project_id)
+        bad = await record_enforcement_event(None, "subagent_budget", "UC-15703", "warned", board_id=project_id,
+                                             dev_token=member[1], details={"nota": "texto de la conversación"})
+        assert bad["code"] == "INVALID_DETAILS"
+        assert await pool.fetchval("SELECT count(*) FROM audit_log WHERE project_id = $1", project_id) == before
+
+        report = (await get_enforcement_impact(None, board_id=project_id, dev_token=member[1]))["report"]
+        events = report["measures"]["subagent_budget"]["events"]
+        assert (events["blocks"], events["corrected"], events["open"]) == (1, 0, 1)
+
+        # Sin details, la fila es la de siempre (hooks 6.57.x) y corrige el bloqueo.
+        await record_enforcement_event(None, "subagent_budget", "UC-15703", "passed", board_id=project_id,
+                                       dev_token=member[1])
+        passed = await pool.fetchval(
+            "SELECT metadata FROM audit_log WHERE project_id = $1 AND operation = 'enforcement_pass'", project_id
+        )
+        passed = json.loads(passed) if isinstance(passed, str) else passed
+        assert passed == {"measure": "subagent_budget", "uc_id": "UC-15703"}
+        report = (await get_enforcement_impact(None, board_id=project_id, dev_token=member[1]))["report"]
+        events = report["measures"]["subagent_budget"]["events"]
+        assert (events["blocks"], events["corrected"], events["open"]) == (1, 1, 0)
     finally:
         await _cleanup(pool, project_id, admin, member, stranger)

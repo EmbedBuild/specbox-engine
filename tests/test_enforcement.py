@@ -45,21 +45,34 @@ class _Ctx:
 # ── Lo puro ─────────────────────────────────────────────────────────
 
 
+#: Las 11 medidas de EP-20 anteriores a US-157, escritas a mano: un tablero «existing» las tiene en «warn».
+LEGACY_MEASURES = [
+    "context_budget", "spec_in_pr", "spec_quality", "pending_decisions", "closing_evidence", "human_acceptance",
+    "ac_approval", "drift_gate", "impact_radius", "contract_first", "commit_on_main",
+]
+#: US-157: las cuatro que nacen en «block» también en un tablero «existing» (decisión de Jesús, 2026-12-11).
+BORN_BLOCKING = ["subagent_budget", "subagent_commands", "subagent_launch", "ci_rounds"]
+
+
 def test_a_board_without_policy_is_an_existing_one_with_everything_in_warn():
-    """AC-02: un tablero que ya existía no amanece bloqueado."""
+    """AC-02: un tablero que ya existía no amanece bloqueado, salvo las cuatro de US-157."""
     policy = pol.effective_policy(None, backend_type="native")
     assert policy["origin"] == "existing"
     assert set(policy["measures"]) == set(pol.MEASURES)
-    assert {m["mode"] for m in policy["measures"].values()} == {"warn"}
+    assert {k for k, m in policy["measures"].items() if m["mode"] == "block"} == set(BORN_BLOCKING)
+    assert {k for k, m in policy["measures"].items() if m["mode"] == "warn"} == set(pol.MEASURES) - set(BORN_BLOCKING)
     assert all(m["source"] == "default" for m in policy["measures"].values())
-    assert "ninguna pasa a «block» sin que una persona lo cambie" in policy["notice"]
+    assert "ninguna otra pasa a «block» sin que una persona lo cambie" in policy["notice"]
+    for key in BORN_BLOCKING:
+        assert key in policy["notice"]
 
 
 def test_a_new_board_takes_the_new_project_mode_of_each_measure(monkeypatch):
-    """AC-02: «block» solo si la medida superó la prueba (su new_default); hoy todas en «warn»."""
-    assert {m.new_default for m in pol.MEASURES.values()} == {"warn"}
+    """AC-02: «block» solo si la medida superó la prueba (su new_default) o lo decidió una persona (US-157)."""
+    assert {k for k, m in pol.MEASURES.items() if m.new_default == "block"} == set(BORN_BLOCKING)
     policy = pol.effective_policy(pol.new_policy(), backend_type="native")
-    assert policy["origin"] == "new" and {m["mode"] for m in policy["measures"].values()} == {"warn"}
+    assert policy["origin"] == "new"
+    assert {k for k, m in policy["measures"].items() if m["mode"] == "block"} == set(BORN_BLOCKING)
 
     hardened = dict(pol.MEASURES)
     hardened["spec_quality"] = pol.Measure("spec_quality", "calidad", "US-123", new_default="block")
@@ -68,6 +81,102 @@ def test_a_new_board_takes_the_new_project_mode_of_each_measure(monkeypatch):
     existente = pol.effective_policy(None, backend_type="native")
     assert nuevo["measures"]["spec_quality"]["mode"] == "block"
     assert existente["measures"]["spec_quality"]["mode"] == "warn"
+
+
+# ── US-157: las medidas de los subagentes y del CI local (UC-15701..15704) ──
+
+
+def test_the_five_measures_of_us157_are_in_the_catalog_with_their_defaults():
+    """UC-15703 AC-06 (Fase 1): clave, etiqueta, UC, versión y modo de partida de cada medida nueva."""
+    expected = {
+        "subagent_budget": ("tope de vida de cada subagente", "UC-15703", "block", "block"),
+        "subagent_commands": ("órdenes del CI local en subagentes", "UC-15702", "block", "block"),
+        "subagent_launch": ("subagente y encargo con una UC activa", "UC-15701", "block", "block"),
+        "ci_rounds": ("CI completos por UC", "UC-15704", "block", "block"),
+        "orchestrator_code": ("código de la sesión principal en /implement", "UC-15704", "warn", "warn"),
+    }
+    for key, (label, uc, new, existing) in expected.items():
+        m = pol.MEASURES[key]
+        assert (m.label, m.uc, m.new_default, m.existing_default, m.since) == (label, uc, new, existing, "6.58.0")
+    assert list(pol.MEASURES) == LEGACY_MEASURES + list(expected)
+    assert all(pol.MEASURES[k].existing_default == "warn" for k in LEGACY_MEASURES)
+
+
+@pytest.mark.parametrize("origin", ["existing", "new"])
+def test_in_an_existing_board_only_the_four_new_ones_block_and_a_person_wins(origin):
+    """Regresión de US-157: las 11 de siempre en «warn»; las cuatro nuevas en «block»; lo puesto por una persona manda."""
+    raw = None if origin == "existing" else pol.new_policy()
+    policy = pol.effective_policy(raw, backend_type="native")
+    assert policy["origin"] == origin
+    for key in LEGACY_MEASURES:
+        assert policy["measures"][key]["mode"] == "warn", key
+    for key in BORN_BLOCKING:
+        assert policy["measures"][key] == {**policy["measures"][key], "mode": "block", "source": "default"}
+    assert policy["measures"]["orchestrator_code"]["mode"] == "warn"
+
+    # Una persona baja una nueva y sube una antigua: gana a los dos valores por defecto.
+    stored, previous = pol.with_mode(raw, "subagent_budget", "off", by="ana", at=AT, backend_type="native")
+    assert previous == "block"
+    stored, _ = pol.with_mode(stored, "ci_rounds", "warn", by="ana", at=AT, backend_type="native")
+    stored, previous = pol.with_mode(stored, "spec_quality", "block", by="ana", at=AT, backend_type="native")
+    assert previous == "warn"
+    after = pol.effective_policy(stored, backend_type="native")
+    assert after["origin"] == origin
+    assert (after["measures"]["subagent_budget"]["mode"], after["measures"]["subagent_budget"]["source"]) == ("off", "set")
+    assert after["measures"]["ci_rounds"]["mode"] == "warn"
+    assert (after["measures"]["spec_quality"]["mode"], after["measures"]["spec_quality"]["source"]) == ("block", "set")
+    assert after["measures"]["subagent_commands"]["mode"] == "block"  # las demás, sin tocar
+
+
+@pytest.mark.parametrize("backend", ["trello", "plane"])
+def test_the_new_measures_stay_in_warn_at_most_with_trello_and_plane(backend):
+    policy = pol.effective_policy(None, backend_type=backend)
+    for key in BORN_BLOCKING:
+        assert policy["measures"][key]["mode"] == "warn" and policy["measures"][key]["capped"] is True
+
+
+def test_ci_rounds_is_skipped_only_by_a_person_and_the_new_ones_cannot_be_measured_from_the_board():
+    """UC-15704: el salto de ci_rounds es de una persona y lo gasta un hook; las cinco dependen de la sesión."""
+    assert {"impact_radius", "ci_rounds"} <= pol.PERSON_ONLY_SKIPS
+    assert {"impact_radius", "ci_rounds"} <= pol.CLIENT_SPENT_SKIPS
+    new = BORN_BLOCKING + ["orchestrator_code"]
+    for key in new:
+        assert key not in pol.IMPACT_EVALUATORS and pol.NOT_MEASURABLE[key].endswith("no del tablero.")
+    report = pol.impact_report(None, [_uc("UC-1")], backend_type="native", now=NOW)
+    for key in new:
+        item = report["measures"][key]
+        assert item["measurable"] is False and item["why_not"] == pol.NOT_MEASURABLE[key]
+
+
+async def test_a_subagent_cannot_skip_ci_rounds():
+    motivo = "Tres rojos por un servicio caído ajeno."
+    out = await skip_enforcement(None, "ci_rounds", "UC-15704", motivo, policy_content="",
+                                 client_session_id="s-1", client_agent_id="a-1", client_agent_type="specbox-fase")
+    assert out["code"] == "SUBAGENT_CANNOT_APPROVE"
+    sin_contexto = await skip_enforcement(None, "ci_rounds", "UC-15704", motivo, policy_content="")
+    assert sin_contexto["code"] == "PERSON_REQUIRED"
+    persona = await skip_enforcement(None, "ci_rounds", "UC-15704", motivo, policy_content="", client_session_id="s-1")
+    assert persona["success"] and persona["skip"]["session_id"] == "s-1"  # en «block» por defecto: hay qué saltar
+
+
+async def test_a_hook_spends_the_ci_rounds_skip_once_per_attempt():
+    """UC-15704 (Fase 7): ci-rounds-guard gasta el permiso con use_enforcement_skip en un intento concreto."""
+    from server.tools.enforcement import use_enforcement_skip
+
+    motivo = "Tres rojos por un servicio caído ajeno."
+    skipped = await skip_enforcement(None, "ci_rounds", "UC-15704", motivo, policy_content="", client_session_id="s-1")
+    head, fingerprint = "a" * 40, "b" * 64
+    used = await use_enforcement_skip(None, "ci_rounds", "UC-15704", head, fingerprint,
+                                      policy_content=skipped["policy_content"])
+    assert used["success"] and used["used"] is True and used["reused"] is False and used["skip"]["reason"] == motivo
+    again = await use_enforcement_skip(None, "ci_rounds", "UC-15704", head, fingerprint,
+                                       policy_content=used["policy_content"])
+    assert again["used"] is True and again["reused"] is True
+    other = await use_enforcement_skip(None, "ci_rounds", "UC-15704", head, "c" * 64,
+                                       policy_content=used["policy_content"])
+    assert other["used"] is False  # otro intento necesita otro permiso
+    nope = await use_enforcement_skip(None, "subagent_budget", "UC-15703", head, fingerprint, policy_content="")
+    assert nope["code"] == "NOT_CLIENT_SPENT"
 
 
 def test_a_person_changes_a_mode_and_it_is_recorded():
@@ -189,12 +298,15 @@ def test_a_damaged_policy_reads_as_an_existing_board():
 
 
 def test_the_hooks_know_the_same_measures_with_the_same_new_project_mode():
-    """AC-04: el catálogo de los hooks es el del servidor."""
+    """AC-04: el catálogo de los hooks es el del servidor: claves, orden, etiquetas y modos de partida (US-157)."""
     source = (ENGINE / ".claude" / "hooks" / "lib" / "enforcement-policy.mjs").read_text(encoding="utf-8")
-    block = re.search(r"export const MEASURES = \{(.*?)\};", source, re.S).group(1)
-    js = dict(re.findall(r"(\w+): '(\w+)'", block))
-    assert list(js) == list(pol.MEASURES)
-    assert js == {k: m.new_default for k, m in pol.MEASURES.items()}
+    block = re.search(r"export const CATALOG = \{\n(.*?)\n\};", source, re.S).group(1)
+    rows = re.findall(r"^  (\w+): \{ label: '([^']*)', nuevo: '(\w+)', existente: '(\w+)' \},$", block, re.M)
+    assert len(rows) == len(block.splitlines())  # una entrada por línea, ninguna sin leer
+    assert [r[0] for r in rows] == list(pol.MEASURES)
+    assert {k: (label, new, existing) for k, label, new, existing in rows} == {
+        k: (m.label, m.new_default, m.existing_default) for k, m in pol.MEASURES.items()
+    }
 
 
 # ── FreeForm ────────────────────────────────────────────────────────
@@ -474,10 +586,13 @@ def test_a_measure_is_a_block_by_default_candidate_only_with_14_days_20_blocks_a
 
 
 def test_no_measure_is_born_in_block_without_its_14_day_proof():
-    """AC-05: un new_default «block» exige el fichero de doc/enforcement/readiness con la regla cumplida."""
+    """AC-05: un «block» de partida exige el fichero de doc/enforcement/readiness con la regla cumplida, salvo
+    decisión de una persona escrita en BLOCK_BY_DECISION (US-157: solo sus cuatro medidas)."""
+    assert set(pol.BLOCK_BY_DECISION) == set(BORN_BLOCKING)
+    assert all("2026-12-11" in why and "US-157" in why for why in pol.BLOCK_BY_DECISION.values())
     folder = ENGINE / "doc" / "enforcement" / "readiness"
     for key, measure in pol.MEASURES.items():
-        if measure.new_default != "block":
+        if "block" not in (measure.new_default, measure.existing_default) or key in pol.BLOCK_BY_DECISION:
             continue
         proof = folder / f"{key}.json"
         assert proof.exists(), f"{key} nace en «block» sin {proof.relative_to(ENGINE)}"
@@ -540,3 +655,93 @@ async def test_freeform_impact_and_events_travel_as_content(tmp_path):
 async def test_trello_has_no_impact_to_measure():
     out = await get_enforcement_impact(_Ctx({"backend_type": "trello"}))
     assert out["success"] and out["report"] is None and "warn" in out["notice"]
+
+
+# ══ US-157 · UC-15703 AC-06 — avisos y detalles de los eventos ══
+
+DETAILS = {"agent_type": "specbox-fase", "step": "aviso", "calls": 80, "minutes": 30.5, "context_tokens": 120000}
+
+
+async def test_a_warning_is_recorded_with_its_details_and_without_them_the_line_is_as_before():
+    out = await record_enforcement_event(None, "subagent_budget", "UC-15703", "warned", policy_content="",
+                                         actor="Ana", details=DETAILS)
+    assert out["success"] and out["recorded"]
+    line = json.loads(out["event_line"])
+    assert line == out["event"] and line["outcome"] == "warned"
+    assert {k: line[k] for k in DETAILS} == DETAILS
+    plain = await record_enforcement_event(None, "spec_quality", "UC-7", "blocked", policy_content="", actor="Ana")
+    assert set(json.loads(plain["event_line"])) == {"measure", "uc_id", "outcome", "at", "by"}
+    command = await record_enforcement_event(None, "subagent_commands", "UC-15702", "blocked", policy_content="",
+                                             details={"agent_type": "specbox-fase", "command_class": "mutacion"})
+    assert json.loads(command["event_line"])["command_class"] == "mutacion"
+
+
+@pytest.mark.parametrize("details", [
+    {"nota": "el subagente dijo que lo lanzaba"},
+    {"agent_type": "specbox fase con espacios"},
+    {"agent_type": "a" * 65},
+    {"agent_type": ""},
+    {"agent_type": "specbox-fase\n"},
+    {"step": "pausa"},
+    {"step": ["aviso"]},
+    {"command_class": "lint"},
+    {"calls": -1},
+    {"calls": True},
+    {"calls": 3.5},
+    {"calls": "80"},
+    {"calls": 10**400},
+    {"context_tokens": 10**9},
+    {"minutes": float("nan")},
+    {"minutes": float("inf")},
+    {"minutes": -0.1},
+    ["agent_type", "specbox-fase"],
+    "agent_type=specbox-fase",
+])
+async def test_details_with_an_unknown_key_free_text_or_out_of_range_record_nothing(tmp_path, details):
+    ctx = _Ctx({"backend_type": "freeform", "root_path": str(tmp_path)})
+    out = await record_enforcement_event(ctx, "subagent_budget", "UC-15703", "warned", details=details)
+    assert out["success"] is False and out["code"] == "INVALID_DETAILS"
+    assert "No se registró nada" in out["error"]
+    assert not (tmp_path / "enforcement_events.jsonl").exists()
+    trello = await record_enforcement_event(_Ctx({"backend_type": "trello"}), "subagent_budget", "UC-15703",
+                                            "warned", details=details)
+    assert trello["code"] == "INVALID_DETAILS"  # se rechaza antes de mirar el tablero
+
+
+def test_the_details_error_never_repeats_the_value():
+    with pytest.raises(pol.PolicyError) as e:
+        pol.validate_event_details({"agent_type": "frase secreta del usuario"})
+    assert "frase secreta" not in str(e.value)
+    with pytest.raises(pol.PolicyError) as e:
+        pol.validate_event_details({"frase secreta del usuario": 1})
+    assert "frase secreta" not in str(e.value) and "(1)" in str(e.value)
+    assert pol.validate_event_details(None) == {} and pol.validate_event_details({}) == {}
+    zeros = {"minutes": 0, "calls": 0, "context_tokens": 0}
+    assert pol.validate_event_details(zeros) == zeros
+
+
+def test_a_warning_counts_neither_as_a_block_nor_as_its_correction():
+    """event_stats: blocked → warned → passed corrige; blocked → warned queda abierto; solo warned, nada."""
+    corrected = [_ev("blocked", "UC-1", 10, "subagent_budget"), _ev("warned", "UC-1", 9, "subagent_budget"),
+                 _ev("passed", "UC-1", 5, "subagent_budget")]
+    stats = pol.event_stats(corrected, "subagent_budget", now=NOW)
+    assert (stats["blocks"], stats["corrected"], stats["open"]) == (1, 1, 0)
+    pending = pol.event_stats(corrected[:2], "subagent_budget", now=NOW)
+    assert (pending["blocks"], pending["corrected"], pending["open"]) == (1, 0, 1)
+    only = pol.event_stats([_ev("warned", "UC-1", 3, "subagent_budget")], "subagent_budget", now=NOW)
+    assert (only["blocks"], only["corrected"], only["skips"], only["first_block_at"]) == (0, 0, 0, None)
+    ready = pol.readiness([_ev("warned", f"UC-{i}", i) for i in range(30)], now=NOW)["spec_quality"]
+    assert (ready["blocks"], ready["candidate"]) == (0, False)
+
+
+async def test_freeform_on_disk_reads_warnings_but_does_not_count_them(tmp_path):
+    ctx = _Ctx({"backend_type": "freeform", "root_path": str(tmp_path)})
+    await record_enforcement_event(ctx, "subagent_budget", "UC-15703", "blocked", details={**DETAILS, "step": "corte"})
+    await record_enforcement_event(ctx, "subagent_budget", "UC-15703", "warned", details=DETAILS)
+    lines = [json.loads(x) for x in (tmp_path / "enforcement_events.jsonl").read_text().splitlines()]
+    assert [x["outcome"] for x in lines] == ["blocked", "warned"] and lines[1]["calls"] == 80
+    events = (await get_enforcement_impact(ctx))["report"]["measures"]["subagent_budget"]["events"]
+    assert (events["blocks"], events["corrected"], events["open"]) == (1, 0, 1)
+    await record_enforcement_event(ctx, "subagent_budget", "UC-15703", "passed")
+    events = (await get_enforcement_impact(ctx))["report"]["measures"]["subagent_budget"]["events"]
+    assert (events["blocks"], events["corrected"], events["open"]) == (1, 1, 0)

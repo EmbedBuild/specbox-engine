@@ -47,6 +47,8 @@ const DESCRIPTIONS = {
   'app-docs-sync-guard': 'Canonical docs drift on commit',
   'session-heartbeat': 'Session heartbeat to the board, in the background (UC-9901)',
   'ci-local-pr-guard': 'No PR without the local CI green and complete on the current commit (UC-14803)',
+  'subagent-guard': 'Life cap of each subagent: note, summary request, stop; protects its call count (UC-15703)',
+  'subagent-start': 'Records when each subagent starts (UC-15703)',
 };
 
 /** Ayudantes que no se registran en settings.json: los llama /implement. */
@@ -69,7 +71,10 @@ export function requiredHooks(engineRoot) {
   ];
 }
 
-/** Los módulos de lib/ que importan esos hooks, también los que se importan entre sí. */
+/**
+ * Los módulos de lib/ que importan esos hooks, también los que se importan entre sí. Cuentan los
+ * `import … from` y los `import()` dinámicos (subagent-guard carga su lib solo dentro de un subagente).
+ */
 export function requiredLibFiles(engineRoot, hooks = requiredHooks(engineRoot)) {
   const hooksDir = join(engineRoot, '.claude', 'hooks');
   const libs = new Set();
@@ -79,13 +84,13 @@ export function requiredLibFiles(engineRoot, hooks = requiredHooks(engineRoot)) 
     return [...readFileSync(path, 'utf8').matchAll(pattern)].map((m) => m[1]);
   };
   for (const hook of hooks) {
-    pending.push(...imports(join(hooksDir, hook.file), /from\s+['"]\.\/lib\/([a-z0-9-]+\.mjs)['"]/g));
+    pending.push(...imports(join(hooksDir, hook.file), /(?:from\s+|import\(\s*)['"]\.\/lib\/([a-z0-9-]+\.mjs)['"]/g));
   }
   while (pending.length) {
     const lib = pending.pop();
     if (libs.has(lib)) continue;
     libs.add(lib);
-    pending.push(...imports(join(hooksDir, 'lib', lib), /from\s+['"]\.\/([a-z0-9-]+\.mjs)['"]/g));
+    pending.push(...imports(join(hooksDir, 'lib', lib), /(?:from\s+|import\(\s*)['"]\.\/([a-z0-9-]+\.mjs)['"]/g));
   }
   return [...libs].sort();
 }

@@ -3,7 +3,9 @@
  *
  * native: `record_enforcement_event` con la identidad del dispositivo (2,5 s); FreeForm: una línea en
  * doc/tracking/enforcement_events.jsonl. Un `passed` tras un `blocked` de la misma medida y UC cuenta
- * como corregido. Nunca lanza.
+ * como corregido; un `warned` (US-157) no corrige ni deshace el bloqueo pendiente. `details` (claves
+ * cerradas: agent_type, step, calls, minutes, context_tokens, command_class) va tal cual a la tool, que
+ * lo valida, y en FreeForm a la misma línea. Nunca lanza.
  */
 
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,19 +30,45 @@ function writeState(root, state) {
   } catch { /* sin estado, la corrección no se registra */ }
 }
 
-/** Registra `blocked` o `passed` de `measure` en `ucId`. `config` = getProjectConfig(). */
-export async function recordEnforcementEvent({ root = process.cwd(), config, measure, ucId, outcome, by, env = process.env }) {
+/** Las claves de la línea de un evento: unos `details` no las pisan. */
+const BASE_KEYS = new Set(['measure', 'uc_id', 'outcome', 'at', 'by', 'reason']);
+
+function conDetalles(evento, details) {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return evento;
+  return { ...evento, ...Object.fromEntries(Object.entries(details).filter(([k]) => !BASE_KEYS.has(k))) };
+}
+
+/**
+ * Registra `blocked`, `passed` o `warned` de `measure` en `ucId`. `config` = getProjectConfig().
+ * `details` (opcional) va tal cual a la tool; sin él, la llamada es la de siempre.
+ */
+export async function recordEnforcementEvent({
+  root = process.cwd(),
+  config,
+  measure,
+  ucId,
+  outcome,
+  by,
+  details,
+  env = process.env,
+  fetchImpl = fetch,
+  cabeceras: cabecerasDadas,
+}) {
   if (!ucId || !config) return false;
-  const state = readState(root);
-  if (outcome === 'blocked') state[measure] = ucId;
-  else delete state[measure];
-  writeState(root, state);
+  // Solo un bloqueo o un paso cambian el bloqueo pendiente: un aviso no lo corrige ni lo deshace.
+  if (outcome === 'blocked' || outcome === 'passed') {
+    const state = readState(root);
+    if (outcome === 'blocked') state[measure] = ucId;
+    else delete state[measure];
+    writeState(root, state);
+  }
   const at = new Date().toISOString();
   if (config.backendType === 'freeform') {
     try {
       const dir = config.freeformRoot && isAbsolute(config.freeformRoot) ? config.freeformRoot : join(root, 'doc', 'tracking');
       mkdirSync(dir, { recursive: true });
-      appendFileSync(join(dir, 'enforcement_events.jsonl'), `${JSON.stringify({ measure, uc_id: ucId, outcome, at, by })}\n`);
+      const evento = conDetalles({ measure, uc_id: ucId, outcome, at, by }, details);
+      appendFileSync(join(dir, 'enforcement_events.jsonl'), `${JSON.stringify(evento)}\n`);
       return true;
     } catch {
       return false;
@@ -49,14 +77,15 @@ export async function recordEnforcementEvent({ root = process.cwd(), config, mea
   if (config.backendType !== 'native' || !config.boardId || env.SPECBOX_ENFORCEMENT_POLICY === 'off') return false;
   try {
     const url = env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
-    const cabeceras = await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url });
+    const cabeceras = cabecerasDadas ?? (await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url }));
     if (!cabeceras.Authorization) return false;
     const r = await llamarTool({
       url,
       cabeceras,
       nombre: 'record_enforcement_event',
-      args: { measure, uc_id: ucId, outcome, board_id: config.boardId },
+      args: { measure, uc_id: ucId, outcome, board_id: config.boardId, ...(details !== undefined ? { details } : {}) },
       topeMs: 2500,
+      fetchImpl,
     });
     return !!r?.success;
   } catch {

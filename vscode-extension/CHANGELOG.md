@@ -8,6 +8,14 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.58.0] — "Reparto"
+
+- **Installs SpecBox's two Claude Code agents** in the project's `.claude/agents/` together with the hooks:
+  `specbox-fase`, which /implement uses for each phase, and `specbox-riesgo`, for the story risk review. The project
+  hooks view warns when one is missing (`specbox hooks update`).
+- The new hooks (`subagent-guard`, `subagent-start`, `subagent-launch-guard`, `ci-rounds-guard`) come with the same
+  update.
+
 ## [6.57.1] — "Mediana"
 
 - `specbox ritmo`, the CLI's weekly pace from this computer's logs, shows the median of calls per UC across

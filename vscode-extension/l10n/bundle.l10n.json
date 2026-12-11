@@ -221,5 +221,7 @@
   ".claude/settings.json: {0} hook paths will switch to the project path (your changes stay)": ".claude/settings.json: {0} hook paths will switch to the project path (your changes stay)",
   ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)": ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)",
   "{0} paths updated to the project path; your changes stay.": "{0} paths updated to the project path; your changes stay.",
-  "{0} registrations of /implement scripts removed.": "{0} registrations of /implement scripts removed."
+  "{0} registrations of /implement scripts removed.": "{0} registrations of /implement scripts removed.",
+  "Warning: the agent {0} is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.": "Warning: the agent {0} is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.",
+  "{0} SpecBox agents written to .claude/agents.": "{0} SpecBox agents written to .claude/agents."
 }

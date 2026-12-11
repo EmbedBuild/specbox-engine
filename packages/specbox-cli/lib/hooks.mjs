@@ -21,6 +21,11 @@
  *
  * `--global` (`globalStatus` / `cleanGlobal`) quita del `~/.claude/settings.json` los registros de
  * hooks de SpecBox, con copia antes: los hooks se registran en cada proyecto.
+ *
+ * UC-15701: los agentes de Claude Code que /implement lanza (el agente de fase,
+ * `.claude/agents/specbox-fase.md`) viajan con los hooks (`<paquete>/agents`, agents-manifest.json) y se
+ * instalan en `<proyecto>/.claude/agents/` con las mismas reglas; su huella queda en la clave `agents`
+ * del mismo registro. El estado avisa si falta uno (`agents_missing`).
  */
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -29,6 +34,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const REGISTRY = ".specbox-hooks.json";
+export const AGENTS_MANIFEST = "agents-manifest.json";
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 
 function sha256(content) {
@@ -50,16 +56,21 @@ function writeAtomic(path, content) {
   renameSync(tmp, path);
 }
 
-/** Los hooks que trae este paquete (o null si se ejecuta desde un clon sin empaquetar). */
-export function loadPackaged(dir = join(LIB_DIR, "..", "hooks")) {
+/**
+ * Los hooks que trae este paquete (o null si se ejecuta desde un clon sin empaquetar), con sus
+ * agentes (`agents`, null si el paquete no los trae).
+ */
+export function loadPackaged(dir = join(LIB_DIR, "..", "hooks"), agentsDir = join(dir, "..", "agents")) {
   const manifest = readJson(join(dir, "hooks-manifest.json"));
   if (!manifest?.files) return null;
+  const agents = readJson(join(agentsDir, AGENTS_MANIFEST));
   return {
     dir,
     version: manifest.version,
     files: manifest.files,
     history: readJson(join(dir, "hooks-history.json"), {}),
     settingsHooks: readJson(join(dir, "settings-hooks.json"), {}),
+    agents: agents?.files ? { dir: agentsDir, files: agents.files, history: agents.history ?? {} } : null,
   };
 }
 
@@ -150,26 +161,40 @@ export function settingsChanges(settings, known, { apply = false } = {}) {
   return apply ? { rewrite, remove, hooks } : { rewrite, remove };
 }
 
-/** El estado de cada hook del proyecto frente a los publicados (AC-01). */
-export function hooksStatus({ projectRoot, packaged }) {
-  const hooksDir = join(projectRoot, ".claude", "hooks");
-  const registry = readJson(join(hooksDir, REGISTRY), {});
-  const hooks = [];
-  for (const [path, published] of Object.entries(packaged.files)) {
-    const local = join(hooksDir, path);
+/**
+ * El estado de cada fichero de `dir` frente a los publicados (`files`): igual, sin retocar (la huella
+ * de lo instalado, `installed`, o de una versión publicada, `history`), retocado, falta o retirado
+ * (lo instaló una versión anterior y ya no se publica, y sigue en disco).
+ */
+function fileStates({ dir, files, history, installed }) {
+  const out = [];
+  for (const [path, published] of Object.entries(files)) {
+    const local = join(dir, path);
     if (!existsSync(local)) {
-      hooks.push({ path, state: "missing" });
+      out.push({ path, state: "missing" });
       continue;
     }
     const hash = sha256(readFileSync(local));
     let state = "modified";
     if (hash === published) state = "current";
-    else if (hash === registry.files?.[path] || (packaged.history[path] ?? []).includes(hash)) state = "updatable";
-    hooks.push({ path, state });
+    else if (hash === installed?.[path] || (history[path] ?? []).includes(hash)) state = "updatable";
+    out.push({ path, state });
   }
-  for (const path of Object.keys(registry.files ?? {})) {
-    if (!(path in packaged.files) && existsSync(join(hooksDir, path))) hooks.push({ path, state: "retired" });
+  for (const path of Object.keys(installed ?? {})) {
+    if (!(path in files) && existsSync(join(dir, path))) out.push({ path, state: "retired" });
   }
+  return out;
+}
+
+/** El estado de cada hook del proyecto frente a los publicados (AC-01), y el de cada agente (UC-15701). */
+export function hooksStatus({ projectRoot, packaged }) {
+  const hooksDir = join(projectRoot, ".claude", "hooks");
+  const registry = readJson(join(hooksDir, REGISTRY), {});
+  const hooks = fileStates({ dir: hooksDir, files: packaged.files, history: packaged.history, installed: registry.files });
+  // A package without agents leaves them alone: no state, no warning, the registry keeps them.
+  const agents = packaged.agents
+    ? fileStates({ dir: join(projectRoot, ".claude", "agents"), files: packaged.agents.files, history: packaged.agents.history ?? {}, installed: registry.agents })
+    : [];
   const settings = readJson(join(projectRoot, ".claude", "settings.json"), {});
   const settingsMissing = missingRegistrations(settings, packaged.settingsHooks).map((r) => ({
     event: r.event,
@@ -181,14 +206,25 @@ export function hooksStatus({ projectRoot, packaged }) {
     version: packaged.version,
     installed_version: registry.version ?? null,
     hooks,
+    agents,
+    agents_missing: agents.filter((a) => a.state === "missing").map((a) => a.path),
     settings_missing: settingsMissing,
     settings_rewrite: rewrite,
     settings_remove: remove,
-    differs: hooks.some((h) => h.state !== "current") || settingsMissing.length > 0 || rewrite.length > 0 || remove.length > 0,
+    differs:
+      hooks.some((h) => h.state !== "current") ||
+      agents.some((a) => a.state !== "current") ||
+      settingsMissing.length > 0 ||
+      rewrite.length > 0 ||
+      remove.length > 0,
   };
 }
 
 const matches = (path, wanted) => wanted.some((w) => w === path || w === path.replace(/\.mjs$/, "") || `lib/${w}` === path || `lib/${w}.mjs` === path);
+
+/** Un agente pedido en `overwrite`: por su nombre (con o sin .md) o su ruta en el proyecto. */
+const matchesAgent = (path, wanted) =>
+  wanted.some((w) => w === path || w === path.replace(/\.md$/, "") || w === `.claude/agents/${path}` || w === `agents/${path}`);
 
 /**
  * Aplica la actualización (AC-02/AC-03). `overwrite`: hooks retocados que sí se
@@ -202,6 +238,9 @@ export function updateHooks({ projectRoot, packaged, overwrite = [], now = () =>
     written: [],
     kept: [],
     retired: [],
+    agents_written: [],
+    agents_kept: [],
+    agents_retired: [],
     settings_added: 0,
     settings_rewritten: 0,
     settings_removed: 0,
@@ -220,11 +259,33 @@ export function updateHooks({ projectRoot, packaged, overwrite = [], now = () =>
       result.retired.push(path);
     }
   }
-  // A retired hook stays in the registry while it is on disk, so it keeps being listed.
-  const previous = readJson(join(hooksDir, REGISTRY), {}).files ?? {};
+  // UC-15701: the agents, with the same rules, in .claude/agents/.
+  const agentsDir = join(projectRoot, ".claude", "agents");
+  for (const { path, state } of status.agents) {
+    const local = join(agentsDir, path);
+    if (state === "missing" || state === "updatable" || (state === "modified" && matchesAgent(path, overwrite))) {
+      writeAtomic(local, readFileSync(join(packaged.agents.dir, path)));
+      result.agents_written.push(path);
+    } else if (state === "modified") {
+      writeAtomic(`${local}.new`, readFileSync(join(packaged.agents.dir, path)));
+      result.agents_kept.push({ path, new: `.claude/agents/${path}.new` });
+    } else if (state === "retired") {
+      result.agents_retired.push(path);
+    }
+  }
+  // A retired hook (or agent) stays in the registry while it is on disk, so it keeps being listed.
+  const previousRegistry = readJson(join(hooksDir, REGISTRY), {});
+  const previous = previousRegistry.files ?? {};
   const files = { ...packaged.files };
   for (const path of result.retired) files[path] = previous[path];
-  writeAtomic(join(hooksDir, REGISTRY), `${JSON.stringify({ version: packaged.version, updated_at: now(), files }, null, 2)}\n`);
+  let agents = previousRegistry.agents;
+  if (packaged.agents) {
+    agents = { ...packaged.agents.files };
+    for (const path of result.agents_retired) agents[path] = previousRegistry.agents?.[path];
+  }
+  const registry = { version: packaged.version, updated_at: now(), files };
+  if (agents && Object.keys(agents).length) registry.agents = agents;
+  writeAtomic(join(hooksDir, REGISTRY), `${JSON.stringify(registry, null, 2)}\n`);
 
   const settingsPath = join(projectRoot, ".claude", "settings.json");
   if (status.settings_missing.length || status.settings_rewrite.length || status.settings_remove.length) {

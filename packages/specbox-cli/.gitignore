@@ -2,3 +2,5 @@
 hooks/
 # UC-14801: los sensores de la e2e, también generados por scripts/pack-hooks.mjs
 /e2e/
+# UC-15701: los agentes de Claude Code (.claude/agents), también generados por scripts/pack-hooks.mjs
+/agents/

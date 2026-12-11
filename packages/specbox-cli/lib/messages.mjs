@@ -328,6 +328,17 @@ export function messages(lang) {
       ];
       const differ = status.hooks.filter((h) => h.state !== "current");
       for (const h of differ) lines.push(`  ${h.path.padEnd(36)} ${label[h.state]}`);
+      // UC-15701: the agents /implement launches; a missing one gets its own warning instead of a list line.
+      for (const a of status.agents ?? []) {
+        const path = `.claude/agents/${a.path}`;
+        if (a.state === "missing") {
+          lines.push(
+            es
+              ? `  Aviso: falta el agente ${path}; /implement lanza sus fases con él. Se instala con specbox hooks update.`
+              : `  Warning: the agent ${path} is missing; /implement runs its phases with it. Install it with specbox hooks update.`,
+          );
+        } else if (a.state !== "current") lines.push(`  ${path.padEnd(36)} ${label[a.state]}`);
+      }
       if (status.settings_missing.length) {
         lines.push(es ? `  .claude/settings.json: faltan ${status.settings_missing.length} registros de hooks (se añaden)` : `  .claude/settings.json: ${status.settings_missing.length} hook registrations missing (will be added)`);
       }
@@ -350,6 +361,17 @@ export function messages(lang) {
           es
             ? `  ${k.path}: lo cambiaste tú; la versión nueva está en ${k.new}. Compáralas y quédate con la tuya o pasa a la nueva con --overwrite ${k.path.replace(/\.mjs$/, "")}.`
             : `  ${k.path}: you changed it; the new version is in ${k.new}. Compare them and keep yours or switch with --overwrite ${k.path.replace(/\.mjs$/, "")}.`,
+        );
+      }
+      const agentsWritten = r.agents_written ?? [];
+      if (agentsWritten.length) {
+        lines.push(es ? `  .claude/agents: ${agentsWritten.length} agentes escritos (${agentsWritten.join(", ")}).` : `  .claude/agents: ${agentsWritten.length} agents written (${agentsWritten.join(", ")}).`);
+      }
+      for (const k of r.agents_kept ?? []) {
+        lines.push(
+          es
+            ? `  .claude/agents/${k.path}: lo cambiaste tú; la versión nueva está en ${k.new}. Compáralas y quédate con la tuya o pasa a la nueva con --overwrite ${k.path.replace(/\.md$/, "")}.`
+            : `  .claude/agents/${k.path}: you changed it; the new version is in ${k.new}. Compare them and keep yours or switch with --overwrite ${k.path.replace(/\.md$/, "")}.`,
         );
       }
       if (r.settings_added) {

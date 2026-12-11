@@ -72,3 +72,31 @@ test('UC-14805 AC-03: the summary says «N paths updated» and the scripts remov
 		'Project hooks updated to SpecBox 6.53.0: 0 written. 2 paths updated to the project path; your changes stay. 1 registrations of /implement scripts removed.',
 	);
 });
+
+// UC-15701 — the /implement phase agent travels with the hooks: the update installs it in
+// .claude/agents/ and the list warns when it is missing.
+test('AC-06: the list warns when the phase agent is missing and names the agents that differ', () => {
+	const status = {
+		...STATUS,
+		hooks: [{ path: 'spec-guard.mjs', state: 'current' }],
+		settings_missing: [],
+		agents: [{ path: 'specbox-fase.md', state: 'missing' }, { path: 'otro.md', state: 'modified' }],
+		agents_missing: ['specbox-fase.md'],
+	};
+	assert.deepEqual(describeStatus(status, t), [
+		'Warning: the agent .claude/agents/specbox-fase.md is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.',
+		'.claude/agents/otro.md — changed locally: left as is',
+	]);
+	assert.deepEqual(modifiedHooks({ ...STATUS, agents: status.agents }), ['pre-commit-lint.mjs', '.claude/agents/otro.md']);
+});
+
+test('AC-06: the summary counts the agents written and where the new version of a kept one is', () => {
+	const text = summarizeUpdate(
+		{ ok: true, version: '6.58.0', written: ['spec-guard.mjs'], kept: [], retired: [], settings_added: 0, settings_backup: null, agents_written: ['specbox-fase.md'], agents_kept: [{ path: 'otro.md', new: '.claude/agents/otro.md.new' }] },
+		t,
+	);
+	assert.equal(
+		text,
+		'Project hooks updated to SpecBox 6.58.0: 1 written. Kept your version of .claude/agents/otro.md; the new one is next to it as .new. 1 SpecBox agents written to .claude/agents.',
+	);
+});

@@ -49,6 +49,7 @@ const DESCRIPTIONS = {
   'ci-local-pr-guard': 'No PR without the local CI green and complete on the current commit (UC-14803)',
   'subagent-guard': 'Life cap of each subagent: note, summary request, stop; protects its call count (UC-15703)',
   'subagent-start': 'Records when each subagent starts (UC-15703)',
+  'subagent-launch-guard': 'With an active UC, phase work goes to the phase agent and its brief does not launch the local CI tests (UC-15701)',
 };
 
 /** Ayudantes que no se registran en settings.json: los llama /implement. */

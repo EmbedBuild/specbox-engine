@@ -279,6 +279,20 @@ const SCENARIOS = {
     ['regla «probar es del CI local» al arrancar', 'note', (p) => run('subagent-start', p.dir, 'SubagentStart', undefined, undefined, { CLAUDE_PROJECT_DIR: p.dir },
       { agent_id: 'a1', agent_type: 'specbox-fase', session_id: 's1' })],
   ],
+  // UC-15701: con una UC activa, un subagente genérico no se lanza (exit 2) si el proyecto tiene el agente de fase;
+  // sin él, se lanza con el aviso de instalarlo. La medida subagent_launch nace en «block» (repo native sin política).
+  'subagent-launch-guard': [
+    ['genérico con UC activa y el agente de fase instalado', 'block', (p) => {
+      p.write('.quality/active_uc.json', JSON.stringify({ uc_id: 'UC-1', feature: 'demo' }));
+      p.write('.claude/agents/specbox-fase.md', '---\nname: specbox-fase\n---\n');
+      return run('subagent-launch-guard', p.dir, 'PreToolUse', 'Agent', { subagent_type: 'general-purpose', prompt: 'Implementa la fase 2.' }, { CLAUDE_PROJECT_DIR: p.dir });
+    }],
+    ['genérico sin el agente de fase: aviso con specbox hooks update', 'note', (p) => {
+      p.write('.quality/active_uc.json', JSON.stringify({ uc_id: 'UC-1', feature: 'demo' }));
+      return run('subagent-launch-guard', p.dir, 'PreToolUse', 'Agent', { subagent_type: 'general-purpose', prompt: 'Implementa la fase 2.' }, { CLAUDE_PROJECT_DIR: p.dir });
+    }],
+    ['sin UC activa', 'silent', (p) => run('subagent-launch-guard', p.dir, 'PreToolUse', 'Agent', { subagent_type: 'general-purpose', prompt: 'Lanza la mutación.' }, { CLAUDE_PROJECT_DIR: p.dir })],
+  ],
 };
 
 /** Una llamada de un subagente con su transcripción y los umbrales `tope` en settings.local.json (UC-15703). */

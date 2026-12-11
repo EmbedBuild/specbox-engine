@@ -10,11 +10,15 @@
  * mark_ac_batch (criterios cumplidos y no cumplidos) y uc_moved_to_review.json tras move_uc a
  * revisión; el marcador guarda los criterios de la UC para saber cuáles faltan.
  *
+ * UC-15704: `complete_uc` de una UC borra también su cuenta de CI completos (.quality/ci_rondas/<uc>.jsonl, la de
+ * ci-rounds-guard): una UC reabierta empieza de cero. `release_uc` no la toca (la UC sigue abierta).
+ *
  * Nunca bloquea ni escribe al agente: si no puede, se calla.
  */
 
 import { parseToolName } from './lib/freeform-fragment.mjs';
 import { acIdsFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, writeMarker } from './lib/uc-state.mjs';
+import { borrarCuenta } from './lib/ci-rounds.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
 
@@ -38,7 +42,10 @@ try {
   } else if (parsed.tool === 'move_uc') {
     if (!isError(response) && toolInput.uc_id) recordMove(root, toolInput.uc_id, toolInput.target);
   } else if (parsed.tool === 'complete_uc' || parsed.tool === 'release_uc') {
-    if (!isError(response)) clearMarker(root, toolInput.uc_id);
+    if (!isError(response)) {
+      clearMarker(root, toolInput.uc_id);
+      if (parsed.tool === 'complete_uc') borrarCuenta(root, toolInput.uc_id);
+    }
   }
 } catch {
   // el marcador es una ayuda para los hooks: nunca la razón de que falle una tool

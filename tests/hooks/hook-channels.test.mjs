@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -292,6 +292,25 @@ const SCENARIOS = {
       return run('subagent-launch-guard', p.dir, 'PreToolUse', 'Agent', { subagent_type: 'general-purpose', prompt: 'Implementa la fase 2.' }, { CLAUDE_PROJECT_DIR: p.dir });
     }],
     ['sin UC activa', 'silent', (p) => run('subagent-launch-guard', p.dir, 'PreToolUse', 'Agent', { subagent_type: 'general-purpose', prompt: 'Lanza la mutación.' }, { CLAUDE_PROJECT_DIR: p.dir })],
+  ],
+  // UC-15704: con tres CI completos seguidos en rojo de la UC activa, el cuarto no arranca (exit 2). La medida
+  // ci_rounds nace en «block» (repo native sin política); sin UC activa, el hook no dice nada.
+  'ci-rounds-guard': [
+    ['cuarto CI completo tras tres rojos', 'block', (p) => {
+      p.write('scripts/ci-local/lib.sh', 'CI_LIB_VERSION="1.3.0"\n');
+      p.write('.quality/active_uc.json', JSON.stringify({ uc_id: 'UC-1', feature: 'demo' }));
+      const repo = realpathSync(p.dir);
+      const rojas = [1, 2, 3].map((n) => JSON.stringify({ tipo: 'ronda', uc_id: 'UC-1', repo, id: String(1000 + n), commit: 'abc1234', completo: true, resultado: 'rojo', fallidos: [{ bloque: 'hooks', estado: 'fallo', motivo: '' }], motivo: '', lanzamiento: n }));
+      p.write('.quality/ci_rondas/UC-1.jsonl', `${rojas.join('\n')}\n`);
+      const base = mkdtempSync(join(tmpdir(), 'hook-channel-ci-'));
+      try {
+        return run('ci-rounds-guard', p.dir, 'PreToolUse', 'Bash', { command: 'bash scripts/ci-local.sh' }, { CLAUDE_PROJECT_DIR: p.dir, CI_LOCAL_BASE: base, CI_LOCAL_LOGS: '' });
+      } finally { rmSync(base, { recursive: true, force: true }); }
+    }],
+    ['sin UC activa', 'silent', (p) => {
+      p.write('scripts/ci-local/lib.sh', 'CI_LIB_VERSION="1.3.0"\n');
+      return run('ci-rounds-guard', p.dir, 'PreToolUse', 'Bash', { command: 'bash scripts/ci-local.sh' }, { CLAUDE_PROJECT_DIR: p.dir });
+    }],
   ],
 };
 

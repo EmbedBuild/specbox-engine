@@ -88,7 +88,8 @@ test('la tabla de agentes nombra cada agente una vez, sin IDs repetidos', () => 
 });
 
 test('el árbol del repositorio lista cada agente', () => {
-  const tree = treeBetween('├── agents/', '├── agent-teams/')
+  // Al principio de línea: `.claude/agents/` (US-157) también contiene «├── agents/».
+  const tree = treeBetween('\n├── agents/', '├── agent-teams/')
     .map((l) => l.match(/── ([a-z0-9-]+\.md)/)?.[1])
     .filter(Boolean);
   assert.deepEqual(sorted(tree), agentFiles);

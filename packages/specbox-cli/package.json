@@ -11,6 +11,7 @@
     "lib",
     "hooks",
     "e2e",
+    "agents",
     "README.md"
   ],
   "engines": {

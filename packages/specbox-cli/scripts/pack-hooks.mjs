@@ -14,10 +14,15 @@
  * templates/e2e/specbox/*.mjs y el módulo de medida de /design-review verify
  * (.claude/skills/design-review/scripts/lib/medidas.mjs), una sola fuente, con e2e-manifest.json.
  *
+ * UC-15701: también los agentes de Claude Code que /implement lanza (`packAgents`, en `<paquete>/agents`):
+ * .claude/agents/*.md, con agents-manifest.json (versión, sha256 de cada uno y las huellas de las
+ * etiquetas vX.Y.Z, como hooks-history.json). `specbox hooks update` los instala junto a los hooks.
+ *
  * `npm pack` / `npm publish` lo ejecutan (prepack) y la extensión, al copiar la
  * CLI (copy-cli.mjs). La salida es generada: no se edita ni se versiona.
  *
- *   node scripts/pack-hooks.mjs [destino]   (por defecto <paquete>/hooks; los sensores, en <paquete>/e2e)
+ *   node scripts/pack-hooks.mjs [destino]   (por defecto <paquete>/hooks; los sensores, en <paquete>/e2e,
+ *                                            y los agentes, en <paquete>/agents)
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -57,8 +62,11 @@ function git(engineRoot, args) {
   return execFileSync("git", ["-C", engineRoot, ...args], { encoding: "buffer", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** {ruta: [sha256 publicados]} desde HISTORY_SINCE; {} si no hay etiquetas. */
-export function hookHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE) {
+/**
+ * {ruta relativa: [sha256 publicados]} de los ficheros de `folder` en las etiquetas desde `since`;
+ * {} si no hay etiquetas. `relOf(path)` da la ruta relativa de un fichero que cuenta, o null.
+ */
+function publishedHistory(engineRoot, folder, relOf, since) {
   const floor = semver(`v${since}`);
   let tags = [];
   try {
@@ -70,20 +78,29 @@ export function hookHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE) {
   for (const tag of tags) {
     let paths = [];
     try {
-      paths = git(engineRoot, ["ls-tree", "-r", "--name-only", tag, ".claude/hooks"]).toString().split("\n");
+      paths = git(engineRoot, ["ls-tree", "-r", "--name-only", tag, folder]).toString().split("\n");
     } catch {
       continue;
     }
     for (const path of paths) {
-      const rel = path.replace(/^\.claude\/hooks\//, "");
-      const name = rel.split("/").pop();
-      if (!path.startsWith(".claude/hooks/") || !isHookFile(name) || (rel.includes("/") && !rel.startsWith("lib/"))) continue;
+      const rel = relOf(path);
+      if (!rel) continue;
       const hash = sha256(git(engineRoot, ["show", `${tag}:${path}`]));
       history[rel] ??= [];
       if (!history[rel].includes(hash)) history[rel].push(hash);
     }
   }
   return history;
+}
+
+/** {ruta: [sha256 publicados]} desde HISTORY_SINCE; {} si no hay etiquetas. */
+export function hookHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE) {
+  return publishedHistory(engineRoot, ".claude/hooks", (path) => {
+    const rel = path.replace(/^\.claude\/hooks\//, "");
+    const name = rel.split("/").pop();
+    if (!path.startsWith(".claude/hooks/") || !isHookFile(name) || (rel.includes("/") && !rel.startsWith("lib/"))) return null;
+    return rel;
+  }, since);
 }
 
 export function packHooks(target = join(PACKAGE_DIR, "hooks"), { engineRoot = ENGINE_ROOT, version } = {}) {
@@ -133,9 +150,49 @@ export function packE2e(target = join(PACKAGE_DIR, "e2e"), { engineRoot = ENGINE
   return { target, files: Object.keys(files).length };
 }
 
+// ── UC-15701: los agentes de Claude Code que reciben los proyectos ────────────────────────────────
+
+export const AGENTS_MANIFEST = "agents-manifest.json";
+const isAgentFile = (name) => name.endsWith(".md");
+
+/** Los agentes (nombres de .claude/agents/*.md) que reciben los proyectos; [] si no hay carpeta. */
+export function agentFiles(engineRoot = ENGINE_ROOT) {
+  const base = join(engineRoot, ".claude", "agents");
+  if (!existsSync(base)) return [];
+  return readdirSync(base).filter(isAgentFile).sort();
+}
+
+/** {nombre: [sha256 publicados]} de los agentes desde HISTORY_SINCE; {} si no hay etiquetas. */
+export function agentHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE) {
+  return publishedHistory(engineRoot, ".claude/agents", (path) => {
+    const rel = path.replace(/^\.claude\/agents\//, "");
+    return path.startsWith(".claude/agents/") && !rel.includes("/") && isAgentFile(rel) ? rel : null;
+  }, since);
+}
+
+export function packAgents(target = join(PACKAGE_DIR, "agents"), { engineRoot = ENGINE_ROOT, version } = {}) {
+  const pkgVersion = version ?? JSON.parse(readFileSync(join(PACKAGE_DIR, "package.json"), "utf8")).version;
+  const files = {};
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  for (const name of agentFiles(engineRoot)) {
+    const content = readFileSync(join(engineRoot, ".claude", "agents", name));
+    writeFileSync(join(target, name), content);
+    files[name] = sha256(content);
+  }
+  const history = agentHistory(engineRoot);
+  for (const [name, hash] of Object.entries(files)) {
+    history[name] ??= [];
+    if (!history[name].includes(hash)) history[name].push(hash);
+  }
+  writeFileSync(join(target, AGENTS_MANIFEST), `${JSON.stringify({ version: pkgVersion, files, history }, null, 2)}\n`);
+  return { target, files: Object.keys(files).length };
+}
+
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const result = packHooks(process.argv[2] ? resolve(process.argv[2]) : undefined);
   const sensors = packE2e(process.argv[2] ? join(dirname(resolve(process.argv[2])), "e2e") : undefined);
+  const agents = packAgents(process.argv[2] ? join(dirname(resolve(process.argv[2])), "agents") : undefined);
   // stderr: as prepack, stdout belongs to `npm pack --json` (the publish workflow parses it).
-  process.stderr.write(`pack-hooks: ${result.files} hooks → ${result.target}; ${sensors.files} sensores → ${sensors.target}\n`);
+  process.stderr.write(`pack-hooks: ${result.files} hooks → ${result.target}; ${sensors.files} sensores → ${sensors.target}; ${agents.files} agentes → ${agents.target}\n`);
 }

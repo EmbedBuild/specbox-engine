@@ -144,6 +144,31 @@ hecho. Lo que debe impedir algo va en PreToolUse.
 `tests/hooks/hook-channels.test.mjs` comprueba hook a hook que todo lo registrado usa estos canales:
 un hook nuevo necesita su escenario ahí (o una exención con motivo).
 
+## Hooks de subagente (US-157)
+
+Comprobado en Claude Code 2.1.322 (2026-12-11, carpeta desechable). Son los de `subagent-guard.mjs`,
+`subagent-start.mjs` y `subagent-launch-guard.mjs`; la regla que imponen está en
+`rules/GLOBAL_RULES.md`, «Quién prueba qué».
+
+- **Cómo sabe un hook que corre en un subagente.** Dentro de un subagente, la entrada de cada hook trae
+  `agent_id` y `agent_type`; en la sesión principal no vienen. `subagent-guard.mjs` (PreToolUse de
+  todas las herramientas) sale al momento sin `agent_id`. SubagentStart recibe los dos al arrancar el
+  subagente y admite `additionalContext`, sin bloqueo: `subagent-start.mjs` apunta la hora y le pone la
+  regla «probar es del CI local».
+- **Que responda en texto.** En PreToolUse, `{"hookSpecificOutput": {"hookEventName": "PreToolUse",
+  "permissionDecision": "deny", "permissionDecisionReason": "…"}}` deniega esa herramienta y le da el
+  motivo; el subagente sigue y puede contestar con texto (las órdenes vetadas y el «responde ya con tu
+  resumen» del tope de vida).
+- **Parar solo al subagente.** `deny` con `"continue": false` (y `stopReason`) lo detiene a él, sin
+  salida, y la sesión principal sigue. `maxTurns` en la definición del agente hace lo mismo al llegar a
+  ese número de turnos.
+- **Su transcripción.** `transcript_path` apunta a la de la sesión principal; la del subagente es
+  `<dirname(transcript_path)>/<session_id>/subagents/agent-<agent_id>.jsonl` (`transcriptDe` en
+  `lib/uc-usage.mjs`). El tope de vida lee de ahí el contexto, solo por la cola (los últimos 256 KB).
+- **Antes de lanzarlo.** `subagent-launch-guard.mjs` corre en la sesión principal (PreToolUse de
+  `Agent|Task`): lee `tool_input.subagent_type` y `tool_input.prompt`, y bloquea como cualquier
+  PreToolUse, con `exit 2` y el motivo por stderr.
+
 ## Cómo se prueba un hook
 
 1. **El script**, con la entrada real (`tool_input`, rutas absolutas) y su código de salida. Ejemplos:

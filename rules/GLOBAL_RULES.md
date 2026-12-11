@@ -235,6 +235,8 @@ El HTML Evidence Report se genera automaticamente con screenshots embebidos base
 3. Una prueba que falla: maximo 2 intentos de correccion, luego PARAR
 4. Si sigue fallando: el criterio se marca con `passed: false` y se informa al humano
 5. No se lanza ningun subagente de revision: lo determinista lo comprueba el CI local (UC-14903)
+6. Las pruebas de aceptación, las e2e, la mutación y el CI local los lanza la sesión principal, nunca un
+   subagente (US-157; lo imponen `subagent-launch-guard` y `subagent-guard`, ver «Quién prueba qué»)
 
 ### Healing budget
 
@@ -467,7 +469,8 @@ npm run test && npm run lint && npm run push
 
 Su unica funcion es:
 1. **Planificar**: Parsear el plan, determinar fases y dependencias.
-2. **Delegar**: Lanzar un sub-agente (Task) limpio por cada fase, pasandole SOLO el contexto minimo.
+2. **Delegar**: Lanzar un sub-agente limpio por cada fase con el agente de fase (herramienta `Agent`,
+   `subagent_type: "specbox-fase"`), pasandole SOLO el contexto minimo.
 3. **Consolidar**: Recibir el reporte estructurado del sub-agente, guardar resumen en Engram, y decidir si continuar o activar self-healing.
 4. **Reportar**: Generar el resumen final y crear la PR.
 
@@ -476,8 +479,8 @@ Su unica funcion es:
 El orquestador debe mantenerse **por debajo del 15% de consumo de tokens** de la ventana de contexto.
 Esto se logra mediante:
 
-- **Delegacion total**: Toda lectura de archivos fuente, escritura de codigo, ejecucion de lint/tests
-  y generacion de diseños se ejecuta dentro de sub-agentes con contextos limpios.
+- **Delegacion total**: Toda lectura de archivos fuente, escritura de codigo y ejecucion del lint y de
+  las pruebas de lo que toca cada fase se ejecuta dentro de sub-agentes con contextos limpios.
 - **Resumenes compactos**: El orquestador solo retiene del sub-agente un resumen de max 5 lineas
   (archivos creados/modificados, status lint, errores si los hay).
 - **Persistencia externa**: El estado detallado se guarda en checkpoints y Engram, no en el contexto.
@@ -490,14 +493,37 @@ Esto se logra mediante:
 |--------|:---------:|---------------|
 | Leer archivos fuente del proyecto | NO | Sub-agente de la fase |
 | Escribir/editar codigo | NO | Sub-agente de la fase |
-| Ejecutar lint, tests, build | NO | Sub-agente de la fase |
-| Generar diseños Stitch | NO | Sub-agente Design (AG-06) |
+| Ejecutar el lint, la compilación y las pruebas de lo que toca una fase | NO | Agente de fase (`specbox-fase`) |
+| Lanzar el CI local, la mutación, las e2e y la aceptación | SI | Orquestador (Pasos 7.1-7.7 de /implement); nunca un sub-agente |
+| Generar diseños Stitch | SI | Orquestador (Paso 3 de /implement: necesita el MCP, que el agente de fase no tiene) |
 | Leer el plan completo | SI (una vez) | Orquestador en Paso 0 |
 | Parsear fases y extraer contexto | SI | Orquestador |
 | Crear rama y commits | SI | Orquestador |
 | Crear PR | SI | Orquestador |
 | Guardar en Engram | SI | Orquestador |
 | Decidir self-healing | SI | Orquestador (delega fix al sub-agente) |
+
+### Quién prueba qué: los subagentes implementan, el CI local prueba (US-157)
+
+- **Un subagente implementa y prueba lo que toca**: el lint, la compilación y las pruebas de los
+  ficheros que cambia, una a una (`node --test <fichero>`, `pytest <fichero>`, `phpunit --filter …`).
+- **El CI local, la mutación, las e2e y la aceptación son de la sesión principal** (Pasos 7.1-7.7 de
+  /implement), cuando terminan las fases. Ningún subagente se encarga de ellos aunque el encargo lo
+  diga, ni instala mutadores ni espera en bucle.
+- **Con una UC activa, cada fase se lanza con el agente de fase**: herramienta `Agent` y
+  `subagent_type: "specbox-fase"` (`.claude/agents/specbox-fase.md`: Read, Edit, Write, Bash, Grep y
+  Glob, sin el CLAUDE.md del proyecto, 150 turnos como mucho). Para leer o buscar, uno de solo lectura
+  (Explore, Plan); la revisión por riesgo de la historia, `specbox-riesgo`. Nunca uno genérico
+  (`general-purpose`, `claude`), sin tipo o `fork`. `specbox hooks update` instala los dos agentes.
+
+Quién impone cada parte (las tres medidas empiezan en «block», también en tableros que ya existían):
+
+| Parte | Hook | Medida | Qué hace |
+|---|---|---|---|
+| El tipo del subagente y su encargo | `subagent-launch-guard` (PreToolUse de Agent o Task) | `subagent_launch` | Con una UC activa, no lanza un subagente sin tipo, genérico o `fork`, ni un encargo que pida las pruebas del CI local, la mutación, las e2e o la aceptación |
+| Las órdenes dentro del subagente | `subagent-guard` (PreToolUse de todas las herramientas) | `subagent_commands` | Deniega en Bash el CI local, la mutación, las e2e, instalar un mutador y las esperas en bucle |
+| El tope de vida del subagente | `subagent-guard` | `subagent_budget` | Aviso, «responde ya con tu resumen» y corte, por llamadas, minutos o contexto |
+| La regla en el contexto de cada subagente | `subagent-start` (SubagentStart) | — | Le añade «probar es del CI local» al arrancar; no bloquea |
 
 ### Flujo de delegacion
 
@@ -594,11 +620,14 @@ Cada feature implementada genera evidencia auditable en `.quality/evidence/{feat
 ### Gates entre fases de /implement
 
 ```
-Después de CADA fase:
+Después de CADA fase (el agente de fase, solo sobre lo que toca):
   1. Lint (0/0/0) → BLOQUEANTE
   2. Compilación → BLOQUEANTE
-  3. Tests existentes pasan → BLOQUEANTE
-  4. Coverage ≥ baseline → WARNING entre fases, BLOQUEANTE al final
+  3. Las pruebas de lo que toca la fase pasan → BLOQUEANTE
+
+Al terminar las fases (la sesión principal, Pasos 7.1-7.7):
+  4. CI local entero en verde: batería, cobertura ≥ baseline, mutación de lo cambiado → BLOQUEANTE
+  5. Las e2e y las pruebas de aceptación de la UC → BLOQUEANTE
 ```
 
 ### AG-08 Quality Auditor (independiente de AG-04)

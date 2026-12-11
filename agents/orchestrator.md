@@ -107,7 +107,7 @@ Entrada: PRD o /plan de {feature}
 4. SIEMPRE ejecutar AG-09a antes de AG-08 (acceptance tests antes de quality audit)
 5. SIEMPRE ejecutar AG-09b despues de AG-08 (validacion funcional como ultimo gate antes de PR)
 6. AG-09b REQUIERE PRD con AC-XX. Si no hay PRD → saltar con WARNING (no bloquear)
-7. SIEMPRE ejecutar QUALITY GATE entre cada fase (lint 0/0/0 + compile + tests pass)
+7. SIEMPRE pasar el QUALITY GATE entre cada fase: lint 0/0/0, compilación y las pruebas de lo que toca, en el agente de fase (`subagent_type: "specbox-fase"`). El CI local, la mutación, las e2e y la aceptación son de la sesión principal al terminar (US-157)
 6. Si lint no es 0/0/0 despues de una fase → PARAR, fix, re-check
 7. Si un agente falla, detener la ejecucion y reportar el error
 8. SIEMPRE generar evidence en .quality/evidence/{feature}/ para cada gate

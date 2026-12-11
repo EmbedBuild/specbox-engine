@@ -653,17 +653,26 @@ git branch --show-current
 
 ### 2.1 Mapeo de fases a sub-agentes
 
-Cada fase del plan se ejecuta en un **sub-agente (Task) con contexto limpio e independiente**.
+Cada fase del plan se ejecuta en un **sub-agente (`Agent`, `subagent_type: "specbox-fase"`) con contexto limpio e independiente**.
 
 | Fase del plan | Sub-agente | Contexto que recibe |
 |---------------|------------|---------------------|
 | Preparacion DB | AG-03 DB Specialist | Schema del plan + patrones infra/{db}/ |
-| Diseño UI | AG-06 Design Specialist | Pantallas del plan + config Stitch |
+| Diseño UI | AG-06 Design Specialist (en la sesión principal, Paso 3: usa el MCP) | Pantallas del plan + config Stitch |
 | Design-to-code | AG-02 UI/UX Designer | HTMLs generados + patrones del stack |
 | Feature Structure | AG-01 Feature Generator | Seccion de la fase + arquitectura del stack |
 | Apps Script | AG-07 Apps Script | Seccion de la fase + patrones GAS |
 | n8n / Workflows | AG-05 n8n Specialist | Seccion de la fase + patrones n8n |
 | QA / Tests | AG-04 QA Validation | Archivos creados en fases previas (paths) |
+
+> **Con qué se lanza cada fase (US-157 · UC-15701).** AG-XX es el **rol**: va en el encargo y en
+> `.quality/active_agent.json` (file ownership). El subagente se lanza siempre con la herramienta `Agent` y
+> `subagent_type: "specbox-fase"`, el agente de fase (`.claude/agents/specbox-fase.md`: lee, edita y prueba
+> solo lo que toca, sin el CLAUDE.md del proyecto ni herramientas MCP, 150 turnos como mucho). Con la UC
+> activa, el hook `subagent-launch-guard` no deja lanzar una fase sin tipo, con un genérico
+> (`general-purpose`, `claude`) o con `fork`. Lo que necesita herramientas MCP (los diseños con Stitch del
+> Paso 3) lo hace la sesión principal. Si el proyecto no tiene la definición, `specbox hooks update` la
+> instala.
 
 > **Sin revisiones en cadena (UC-14903, 6.53.0).** /implement ya no lanza AG-08 (Quality Audit),
 > AG-09a (Acceptance Tests), AG-09b (Acceptance Gate) ni un evaluador aislado: la calidad la mide el
@@ -679,7 +688,7 @@ Cada fase del plan se ejecuta en un **sub-agente (Task) con contexto limpio e in
 Orquestador: Parsea plan → Extrae fases → Persiste plan en Engram
   |
   ├─ Task(AG-03): DB/Infra → reporte → mem_save → checkpoint
-  ├─ Task(AG-06): Diseño Stitch (si aplica) → reporte → checkpoint
+  ├─ Orquestador: Diseño Stitch (Paso 3, si aplica; usa el MCP) → checkpoint
   ├─ Task(AG-02): Design-to-code (si aplica) → reporte → checkpoint
   ├─ Task(AG-01): Feature → reporte → mem_save → checkpoint
   ├─ Task(AG-07): Apps Script (si aplica) → reporte → checkpoint
@@ -690,6 +699,8 @@ Orquestador: Parsea plan → Extrae fases → Persiste plan en Engram
   |
   └─ Orquestador: Consolida → Push → PR → mem_session_summary
 ```
+
+Cada `Task(AG-XX)` es un subagente lanzado con `Agent` y `subagent_type: "specbox-fase"` (2.1).
 
 ### 2.3 Protocolo de delegacion por fase
 
@@ -702,13 +713,15 @@ Para cada fase, el orquestador ejecuta:
    - Listar archivos que la fase va a modificar (paths, no contenido)
    - Incluir checkpoint de la fase anterior
 
-2. LANZAR sub-agente (Task tool):
-   - Contexto limpio e independiente
-   - Acceso completo a Read/Write/Edit/Bash
-   - Ejecuta lint, build, tests dentro de su contexto
+2. LANZAR sub-agente (herramienta Agent, subagent_type: "specbox-fase"):
+   - Contexto limpio e independiente, sin el CLAUDE.md del proyecto
+   - Read/Edit/Write/Bash/Grep/Glob
+   - Prueba solo lo que toca: lint, compilación y las pruebas de lo que toca (los ficheros de la fase)
+   - El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Pasos 7.1-7.7):
+     el encargo no los pide
 
 3. RECIBIR reporte estructurado:
-   - files_created, files_modified, lint_result, phase_status, errors
+   - files_created, files_modified, lint_result, tests_result, phase_status, errors
 
 4. CONSOLIDAR:
    - mem_save con tags "phase,{N},{feature}"
@@ -1175,7 +1188,8 @@ Each spawned Task has a context budget. The main agent MUST control what goes in
 
 ### Phase Task Template
 
-Para cada fase, el main agent spawnea un Task con exactamente este formato:
+Para cada fase, el main agent lanza un subagente con la herramienta `Agent`,
+`subagent_type: "specbox-fase"` (el agente de fase, US-157) y exactamente este encargo:
 
 ```
 Execute Phase {N}: {phase_name}
@@ -1188,7 +1202,8 @@ CONTEXT:
 - Ownership: Only modify files in {ownership_paths}
 
 RULES:
-- Run lint after implementation: {stack_lint_command}
+- Prueba solo lo que tocas: lint, compilación y las pruebas de lo que toca ({stack_lint_command} y las pruebas de los ficheros de esta fase, una a una).
+- El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
 - Save checkpoint: node .claude/hooks/implement-checkpoint.mjs {feature} {N} {phase_name}
 - If lint fails, apply self-healing (Level 1 first, then Level 2)
 
@@ -1196,6 +1211,7 @@ RETURN FORMAT:
 - files_created: [list of paths]
 - files_modified: [list of paths]
 - lint_result: pass|fail (N errors, N warnings)
+- tests_result: pass|fail (las pruebas de lo que toca)
 - errors: [brief description if any, max 3 lines]
 - phase_status: complete|failed|needs_healing
 ```
@@ -1235,7 +1251,8 @@ If the result exceeds 30% of context window → split the phase into sub-phases.
 >   Claude Code: `Agent`, o `Task` en versiones anteriores)
 >
 > `Task(AG-XX)` en esta skill nombra el paso de delegacion, no la herramienta:
-> el subagente se lanza con la herramienta `Agent`.
+> el subagente se lanza con la herramienta `Agent` y `subagent_type: "specbox-fase"`
+> (US-157 · UC-15701). AG-XX es el rol del encargo y de `active_agent.json`, no el tipo.
 > - validacion mecanica de file ownership por agente
 >   (`file-ownership-guard.mjs` lee `.quality/active_agent.json`)
 > - delta estructurado por fase escrito a `phase_outputs.jsonl` por el
@@ -1272,7 +1289,8 @@ OWNERSHIP (enforced by file-ownership-guard.mjs):
   outside your ownership, report it as a pending dependency in your delta.
 
 QUALITY RULES:
-  - Lint 0/0/0 BLOCKING; compile BLOCKING; tests pass BLOCKING.
+  - Prueba solo lo que tocas: lint, compilación y las pruebas de lo que toca (los ficheros de esta fase, una a una). Lint 0/0/0.
+  - El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
   - If lint fails, apply self-healing (Level 1 first, then Level 2).
   - Healing budget: max 8 attempts per feature (healing-budget-guard.mjs).
 
@@ -1291,8 +1309,12 @@ RETURN FORMAT (besides the JSONL append):
   - errors: [brief, max 3 lines if any]
 ```
 
-**Spawnear** `Task(AG-XX, prompt)` — el harness de Claude Code se encarga
-del aislamiento real del contexto.
+**Lanzar** el subagente con la herramienta `Agent`: `subagent_type: "specbox-fase"`, `description` (la
+fase en 3-5 palabras) y `prompt` (el encargo de arriba). El harness de Claude Code se encarga del
+aislamiento real del contexto. Con la UC activa, `subagent-launch-guard` (medida `subagent_launch`) no
+deja lanzar una fase sin tipo, con `general-purpose`, `claude` o `fork`, ni un encargo que pida las
+pruebas del CI local; dentro del subagente, `subagent-guard` deniega esas órdenes y `subagent-start` le
+recuerda la regla.
 
 **Despues** del retorno del Task:
 
@@ -1307,7 +1329,8 @@ sin `agent` y el guard no supone ningún agente activo.
 
 ### 5.1 Para cada fase del plan
 
-El orquestador lanza un Task por fase con el Phase Task Template:
+El orquestador lanza un subagente por fase con la herramienta `Agent`, `subagent_type: "specbox-fase"`
+y el Phase Task Template:
 
 ```
 Execute Phase {N}: {phase_name}
@@ -1322,7 +1345,8 @@ CONTEXT:
 
 RULES:
 - Run lint after implementation: {stack_lint_command}
-- Quality gate: lint 0/0/0 (BLOQUEANTE), compile (BLOQUEANTE), tests pass (BLOQUEANTE)
+- Quality gate: lint 0/0/0, compilación y las pruebas de lo que toca (los ficheros de esta fase, una a una).
+- El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
 - Save checkpoint: node .claude/hooks/implement-checkpoint.mjs {feature} {N} {phase_name}
 - If lint fails, apply self-healing (Level 1 first, then Level 2)
 
@@ -1330,7 +1354,7 @@ RETURN FORMAT (OBLIGATORIO):
 - files_created: [list of paths]
 - files_modified: [list of paths]
 - lint_result: pass|fail (N errors, N warnings)
-- gate_result: {lint, compile, tests} each pass|fail
+- gate_result: {lint, compile, tests de lo que toca} each pass|fail
 - errors: [brief description if any, max 3 lines]
 - phase_status: complete|failed|needs_healing
 ```
@@ -1340,7 +1364,7 @@ RETURN FORMAT (OBLIGATORIO):
 ```
 ¿phase_status?
 ├── complete → Commit parcial + mem_save resumen + siguiente fase
-├── needs_healing → Lanzar nuevo Task de healing (ver Self-Healing Protocol)
+├── needs_healing → Lanzar otra vez el agente de fase (subagent_type: "specbox-fase") con el encargo de healing (ver Self-Healing Protocol)
 └── failed → Guardar checkpoint failed + escalar a humano
 ```
 
@@ -1677,6 +1701,11 @@ git commit -m "design({feature}): verificación de pantallas"
 ---
 
 ## Paso 7: QA y Validacion
+
+> **Es de la sesión principal (US-157).** La batería entera, la cobertura, el CI local (7.6), la
+> mutación, las e2e y la aceptación (7.5) las lanza la sesión principal cuando terminan las fases.
+> Un subagente (AG-04 incluido) solo prueba lo que toca; `subagent-guard` le deniega el CI local, la
+> mutación y las e2e.
 
 ### 7.1 Ejecutar tests
 
@@ -2018,8 +2047,9 @@ printf '{"tested_commit":"%s","repo":"%s","branch":"%s"}\n' "$TESTED_COMMIT" "$R
 > exclusiones, capas, convenciones, código muerto) lo mide el CI local del proyecto, que es
 > determinista y no gasta llamadas. `agents/quality-auditor.md` sigue para `/audit`.
 
-1. `bash scripts/ci-local.sh` (o el `ci:local` del proyecto). Todo en verde; si un bloque falla, se
-   corrige en esta sesión y se vuelve a pasar ese bloque. Máximo 2 intentos antes de parar e informar.
+1. `bash scripts/ci-local.sh` (o el `ci:local` del proyecto), en la sesión principal: nunca en un
+   subagente ni en el encargo de una fase (US-157). Todo en verde; si un bloque falla, se corrige en
+   esta sesión y se vuelve a pasar ese bloque. Máximo 2 intentos antes de parar e informar.
 2. Si `veg_images_pending == true`, el resumen de la PR lo dice (Paso 3.5.4).
 3. El resumen del CI (bloques y resultado) va a la PR, en «Test Plan».
 
@@ -2446,8 +2476,13 @@ Antes del merge, escribir el Implementation Status en el PRD:
        <files>` de cada commit de `sources`, con los `files` de la regla: sin pruebas ni
        documentación, que no cuentan y multiplican el tamaño) y sus criterios en `criterios.md`
        (`get_uc` de cada UC). Después lanza **un**
-       subagente (Agent, contexto limpio) que lee solo esos tres ficheros y el encargo
-       `.claude/skills/implement/reference/encargo-riesgo.md`, limitado a seguridad y datos.
+       subagente con la herramienta `Agent` y `subagent_type: "specbox-riesgo"`
+       (`.claude/agents/specbox-riesgo.md`: solo lee, contexto limpio, sin el CLAUDE.md del proyecto,
+       80 turnos como mucho). El encargo, corto: la carpeta `.quality/evidence/{feature}/riesgo/` y
+       el encargo `.claude/skills/implement/reference/encargo-riesgo.md`, limitado a seguridad y
+       datos; lee solo esos tres ficheros. Con la UC activa, `subagent-launch-guard` no deja lanzarlo
+       sin tipo ni con uno genérico. Si el proyecto no tiene `.claude/agents/specbox-riesgo.md`,
+       `specbox hooks update` lo instala.
      - Cada hallazgo se convierte en una prueba nueva **en la sesión principal**. Escríbela,
        comprueba que falla, arregla el código y comprueba que pasa. Su recibo va al criterio que
        protege, con `mark_ac`: `type: "test"`, `label` que empiece por «Hallazgo de la revisión por

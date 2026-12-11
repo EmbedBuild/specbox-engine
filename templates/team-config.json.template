@@ -11,7 +11,7 @@
     "maxContextBudget": "15%",
     "responsibilities": [
       "Parsear planes y extraer fases",
-      "Delegar cada fase a un sub-agente limpio via Task tool",
+      "Delegar cada fase a un sub-agente limpio con la herramienta Agent y subagent_type: specbox-fase",
       "Recibir reportes estructurados de sub-agentes",
       "Consolidar resumenes en Engram (mem_save)",
       "Guardar checkpoints entre fases",
@@ -124,7 +124,7 @@
   },
   "communication": {
     "patterns": {
-      "delegate": "Orchestrator → Task(Specialist): contexto minimo + Phase Task Template",
+      "delegate": "Orchestrator → Agent(subagent_type: specbox-fase, rol Specialist): contexto minimo + Phase Task Template (lint, compilación y las pruebas de lo que toca; el CI local, la mutación, las e2e y la aceptación son de la sesión principal)",
       "report": "Task(Specialist) → Orchestrator: reporte estructurado (files, lint, status, errors)",
       "persist": "Orchestrator → Engram: mem_save con resumen de fase",
       "heal": "Orchestrator → Task(Specialist): healing prompt si phase_status == failed"

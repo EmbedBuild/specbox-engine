@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { run } from "../bin/specbox.mjs";
 import { REGISTRY, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { runInternal } from "../lib/internal.mjs";
-import { ENGINE_ROOT, hookFiles, packHooks } from "../scripts/pack-hooks.mjs";
+import { AGENTS_MANIFEST, ENGINE_ROOT, agentFiles, hookFiles, packAgents, packHooks } from "../scripts/pack-hooks.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -411,5 +411,188 @@ test("UC-14805: hooks update --global quita del fichero global los registros de 
   } finally {
     rmSync(engine, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// ── UC-15701: el agente de fase viaja con los hooks ──────────────────────────────────────────────
+
+const AGENT_V1 = "---\nname: specbox-fase\n---\nv1\n";
+const AGENT_V2 = "---\nname: specbox-fase\n---\nv2\n";
+const AGENT_PATH = ".claude/agents/specbox-fase.md";
+
+/** Un engine de juguete con el agente de fase en la v6.20.0 (v1) y en la versión actual (v2). */
+function packagedWithAgent() {
+  const engine = mkdtempSync(join(tmpdir(), "specbox-engine-"));
+  const git = (...a) => execFileSync("git", ["-C", engine, ...a], { stdio: "ignore" });
+  git("init", "-q");
+  git("config", "user.email", "t@t");
+  git("config", "user.name", "t");
+  write(engine, ".claude/hooks/a.mjs", "// a\n");
+  write(engine, ".claude/hooks/lib/x.mjs", "// x\n");
+  write(engine, ".claude/agents/specbox-fase.md", AGENT_V1);
+  write(engine, ".claude/agents/README.txt", "no es un agente\n");
+  write(engine, "templates/settings.json.template", JSON.stringify({ hooks: {} }));
+  git("add", "-A");
+  git("commit", "-qm", "6.20.0");
+  git("tag", "v6.20.0");
+  write(engine, ".claude/agents/specbox-fase.md", AGENT_V2);
+  const pkg = join(engine, "pkg");
+  packHooks(join(pkg, "hooks"), { engineRoot: engine, version: "6.58.0" });
+  packAgents(join(pkg, "agents"), { engineRoot: engine, version: "6.58.0" });
+  return { engine, pkg, packaged: loadPackaged(join(pkg, "hooks")) };
+}
+
+const readAgent = (root) => readFileSync(join(root, AGENT_PATH), "utf8");
+
+test("AC-06: el paquete trae el agente de fase con su manifiesto (versión, huella e historial) y npm lo publica", () => {
+  const { engine, pkg, packaged } = packagedWithAgent();
+  const out = mkdtempSync(join(tmpdir(), "specbox-pack-"));
+  try {
+    const manifest = JSON.parse(readFileSync(join(pkg, "agents", AGENTS_MANIFEST), "utf8"));
+    assert.equal(manifest.version, "6.58.0");
+    assert.deepEqual(manifest.files, { "specbox-fase.md": sha(AGENT_V2) });
+    assert.deepEqual(manifest.history["specbox-fase.md"], [sha(AGENT_V1), sha(AGENT_V2)]);
+    assert.equal(readFileSync(join(pkg, "agents", "specbox-fase.md"), "utf8"), AGENT_V2);
+    assert.deepEqual(packaged.agents.files, manifest.files);
+    assert.equal(packaged.agents.dir, join(pkg, "agents"));
+
+    // El empaquetado real: el agente del engine, byte a byte, también desde la orden de prepack.
+    assert.ok(agentFiles(ENGINE_ROOT).includes("specbox-fase.md"));
+    // GIT_DIR to nowhere: no tags, so no history to rebuild (the hooks' one takes ~20 s and has its own test).
+    execFileSync(process.execPath, [join(HERE, "..", "scripts", "pack-hooks.mjs"), join(out, "hooks")], { stdio: "ignore", env: { ...process.env, GIT_DIR: join(out, "sin-git") } });
+    const real = loadPackaged(join(out, "hooks"));
+    assert.equal(real.agents.files["specbox-fase.md"], sha(readFileSync(join(ENGINE_ROOT, AGENT_PATH))));
+    assert.ok(real.agents.history["specbox-fase.md"].includes(real.agents.files["specbox-fase.md"]));
+    // El de la revisión por riesgo (Paso 8.5.1d de /implement) viaja igual, sin tocar el empaquetado.
+    assert.equal(real.agents.files["specbox-riesgo.md"], sha(readFileSync(join(ENGINE_ROOT, ".claude/agents/specbox-riesgo.md"))));
+
+    // npm publica la carpeta, git no la versiona y la extensión la lleva en su copia de la CLI.
+    const cliDir = join(HERE, "..");
+    assert.ok(JSON.parse(readFileSync(join(cliDir, "package.json"), "utf8")).files.includes("agents"));
+    assert.match(readFileSync(join(cliDir, ".gitignore"), "utf8"), /^\/agents\/$/m);
+    assert.match(readFileSync(join(ENGINE_ROOT, "vscode-extension", "copy-cli.mjs"), "utf8"), /packAgents\(join\(target, 'agents'\)\)/);
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("AC-06: hooks update instala el agente de fase junto a los hooks y lo registra", async () => {
+  const { engine, packaged } = packagedWithAgent();
+  const root = mkdtempSync(join(tmpdir(), "specbox-empty-"));
+  const out = [];
+  try {
+    const status = hooksStatus({ projectRoot: root, packaged });
+    assert.deepEqual(status.agents, [{ path: "specbox-fase.md", state: "missing" }]);
+    assert.deepEqual(status.agents_missing, ["specbox-fase.md"]);
+    assert.equal(status.differs, true);
+
+    const deps = { env: { LANG: "es_ES.UTF-8" }, print: (l) => out.push(l), printErr: (l) => out.push(l), loadPackaged: () => packaged, cwd: root };
+    assert.equal(await run(["hooks", "update"], deps), 0);
+    assert.match(out.at(-1), /Hooks actualizados a 6\.58\.0: 2 escritos/);
+    assert.match(out.at(-1), /\.claude\/agents: 1 agentes escritos \(specbox-fase\.md\)/);
+    assert.equal(readAgent(root), AGENT_V2);
+    assert.ok(existsSync(join(root, ".claude/hooks/a.mjs")), "junto a los hooks");
+    const registry = JSON.parse(readFileSync(join(root, ".claude/hooks", REGISTRY), "utf8"));
+    assert.deepEqual(registry.agents, { "specbox-fase.md": sha(AGENT_V2) });
+
+    const again = hooksStatus({ projectRoot: root, packaged });
+    assert.deepEqual(again.agents, [{ path: "specbox-fase.md", state: "current" }]);
+    assert.deepEqual(again.agents_missing, []);
+    assert.equal(again.differs, false);
+
+    // Con los hooks al día, solo el agente que falta basta para que hooks update lo reponga.
+    rmSync(join(root, AGENT_PATH));
+    const onlyAgent = hooksStatus({ projectRoot: root, packaged });
+    assert.ok(onlyAgent.hooks.every((h) => h.state === "current"));
+    assert.equal(onlyAgent.differs, true);
+    out.length = 0;
+    assert.equal(await run(["hooks", "update"], deps), 0);
+    assert.match(out.at(-1), /Hooks actualizados a 6\.58\.0: 0 escritos[\s\S]*1 agentes escritos/);
+    assert.equal(readAgent(root), AGENT_V2);
+
+    // Un paquete sin agentes no los toca, no avisa y conserva su registro.
+    const noAgents = { ...packaged, agents: null };
+    const plain = hooksStatus({ projectRoot: root, packaged: noAgents });
+    assert.deepEqual(plain.agents, []);
+    assert.equal(plain.differs, false);
+    updateHooks({ projectRoot: root, packaged: noAgents });
+    assert.deepEqual(JSON.parse(readFileSync(join(root, ".claude/hooks", REGISTRY), "utf8")).agents, { "specbox-fase.md": sha(AGENT_V2) });
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("AC-06: un agente retocado no se pisa (la versión nueva queda en .new, --overwrite lo sustituye) y uno antiguo sin retocar se actualiza", () => {
+  const { engine, packaged } = packagedWithAgent();
+  const root = mkdtempSync(join(tmpdir(), "specbox-project-"));
+  const other = mkdtempSync(join(tmpdir(), "specbox-project-"));
+  try {
+    updateHooks({ projectRoot: root, packaged });
+    write(root, AGENT_PATH, `${AGENT_V2}mi regla\n`);
+    write(root, ".claude/agents/viejo.md", "retirado\n");
+    const registry = JSON.parse(readFileSync(join(root, ".claude/hooks", REGISTRY), "utf8"));
+    registry.agents["viejo.md"] = sha("retirado\n");
+    write(root, `.claude/hooks/${REGISTRY}`, JSON.stringify(registry));
+
+    const status = hooksStatus({ projectRoot: root, packaged });
+    assert.deepEqual(status.agents, [{ path: "specbox-fase.md", state: "modified" }, { path: "viejo.md", state: "retired" }]);
+    const result = updateHooks({ projectRoot: root, packaged });
+    assert.equal(readAgent(root), `${AGENT_V2}mi regla\n`);
+    assert.equal(readFileSync(join(root, `${AGENT_PATH}.new`), "utf8"), AGENT_V2);
+    assert.deepEqual(result.agents_kept, [{ path: "specbox-fase.md", new: `${AGENT_PATH}.new` }]);
+    assert.deepEqual(result.agents_retired, ["viejo.md"]);
+    assert.ok(existsSync(join(root, ".claude/agents/viejo.md")), "un retirado no se borra");
+
+    // La extensión ofrece la ruta del proyecto; la CLI acepta también el nombre sin .md.
+    for (const name of [AGENT_PATH, "specbox-fase"]) {
+      write(root, AGENT_PATH, "retocado\n");
+      updateHooks({ projectRoot: root, packaged, overwrite: [name] });
+      assert.equal(readAgent(root), AGENT_V2, `--overwrite ${name}`);
+    }
+
+    // Sin registro, la huella de una versión publicada (v1 en la 6.20.0) cuenta como sin retocar.
+    write(other, AGENT_PATH, AGENT_V1);
+    assert.deepEqual(hooksStatus({ projectRoot: other, packaged }).agents, [{ path: "specbox-fase.md", state: "updatable" }]);
+    assert.deepEqual(updateHooks({ projectRoot: other, packaged }).agents_written, ["specbox-fase.md"]);
+    assert.equal(readAgent(other), AGENT_V2);
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+    rmSync(other, { recursive: true, force: true });
+  }
+});
+
+test("AC-06: el diagnóstico de hooks avisa si falta el agente de fase y nombra specbox hooks update (CLI y extensión)", async () => {
+  const { engine, packaged } = packagedWithAgent();
+  const root = mkdtempSync(join(tmpdir(), "specbox-empty-"));
+  try {
+    const status = async (lang) => {
+      const out = [];
+      const deps = { env: { LANG: lang }, print: (l) => out.push(l), printErr: (l) => out.push(l), loadPackaged: () => packaged, cwd: root };
+      assert.equal(await run(["hooks", "status"], deps), 0);
+      return out.join("\n");
+    };
+    const es = await status("es_ES.UTF-8");
+    assert.match(es, /Aviso: falta el agente \.claude\/agents\/specbox-fase\.md; \/implement lanza sus fases con él\. Se instala con specbox hooks update\./);
+    assert.match(await status("en_US.UTF-8"), /Warning: the agent \.claude\/agents\/specbox-fase\.md is missing.*specbox hooks update/);
+    assert.ok(!existsSync(join(root, AGENT_PATH)), "status no instala nada");
+
+    // Las órdenes internas que usa la extensión dan el aviso y lo instalan.
+    const call = async (command, input) => {
+      let value;
+      await runInternal(command, { config: {}, store: {}, account: "", home: root, readInput: async () => input, out: (v) => { value = v; }, deps: { loadPackaged: () => packaged } });
+      return value;
+    };
+    const st = await call("_hooks_status", { project_root: root });
+    assert.deepEqual(st.agents_missing, ["specbox-fase.md"]);
+    const update = await call("_hooks_update", { project_root: root, overwrite: [] });
+    assert.deepEqual(update.agents_written, ["specbox-fase.md"]);
+    assert.equal(readAgent(root), AGENT_V2);
+    assert.doesNotMatch(await status("es_ES.UTF-8"), /falta el agente/);
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });

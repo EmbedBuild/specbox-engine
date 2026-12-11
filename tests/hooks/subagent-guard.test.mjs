@@ -13,6 +13,9 @@
  * - AC-07: menos de 100 ms por comprobación con una transcripción de 50 MB.
  * - AC-08: un subagente no puede borrar ni editar su cuenta.
  *
+ * UC-15702 (US-157): las órdenes vetadas dentro de un subagente (mismo hook, en Bash) y la regla «probar es
+ * del CI local» al arrancar (subagent-start). Sus pruebas llevan «(UC-15702)» tras el id del criterio.
+ *
  * Ejecutar: node --test tests/hooks/subagent-guard.test.mjs
  */
 
@@ -47,15 +50,17 @@ const SESION = '7f3c2a10-0000-4000-8000-000000000001';
  * Un proyecto temporal y la carpeta de transcripciones de Claude Code al lado.
  * `ruta` permite una carpeta del proyecto con tildes o espacios; `local` es settings.local.json.
  */
-function proyecto({ ruta = 'proyecto', local = null, policy = null, uc = false } = {}) {
+function proyecto({ ruta = 'proyecto', local = null, policy = null, ordenes = null, uc = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'subagent-guard-')));
   const root = join(base, ruta);
   mkdirSync(join(root, 'src', 'deep'), { recursive: true });
   writeFileSync(join(root, 'README.md'), 'x\n');
-  if (policy) {
-    // FreeForm: el modo de la medida sale de doc/tracking/policy.json y los eventos van a enforcement_events.jsonl.
+  if (policy || ordenes) {
+    // FreeForm: el modo de cada medida sale de doc/tracking/policy.json y los eventos van a enforcement_events.jsonl.
+    // `policy` es el de subagent_budget y `ordenes` el de subagent_commands (UC-15702); la que no se da, por defecto.
+    const measures = { ...(policy ? { subagent_budget: { mode: policy } } : {}), ...(ordenes ? { subagent_commands: { mode: ordenes } } : {}) };
     writeFileSync(join(mkdirP(root, '.claude'), 'settings.local.json'), JSON.stringify({ ...(local ?? {}), specbox: { ...(local?.specbox ?? {}), backend_type: 'freeform' } }));
-    writeFileSync(join(mkdirP(root, 'doc/tracking'), 'policy.json'), JSON.stringify({ schema: 1, origin: 'new', skips: [], measures: { subagent_budget: { mode: policy } } }));
+    writeFileSync(join(mkdirP(root, 'doc/tracking'), 'policy.json'), JSON.stringify({ schema: 1, origin: 'new', skips: [], measures }));
   } else {
     writeFileSync(join(mkdirP(root, '.claude'), 'project-config.json'), JSON.stringify({ boardId: 'EmbedBuild/demo', backend_type: 'native' }));
     if (local) writeFileSync(join(root, '.claude/settings.local.json'), JSON.stringify(local));
@@ -160,6 +165,15 @@ const motivo = (r) => r.out?.hookSpecificOutput?.permissionDecisionReason ?? '';
 function silenciosa(r, label) {
   assert.equal(r.code, 0, `${label}: ${r.stderr}`);
   assert.equal(`${r.stdout}${r.stderr}`.trim(), '', `${label}: no tenía que decir nada`);
+}
+
+/** subagent-start solo dice la regla «probar es del CI local» (UC-15702), por additionalContext. */
+function arrancaConLaRegla(r, label) {
+  assert.equal(r.code, 0, `${label}: ${r.stderr}`);
+  assert.equal(r.stderr.trim(), '', label);
+  assert.equal(r.out?.hookSpecificOutput?.hookEventName, 'SubagentStart', label);
+  assert.match(r.out?.hookSpecificOutput?.additionalContext ?? '', /Probar es del CI local/, label);
+  assert.deepEqual(Object.keys(r.out), ['hookSpecificOutput'], `${label}: no bloquea ni detiene`);
 }
 
 function avisa(r, label, patron = /tope de vida/i) {
@@ -469,7 +483,7 @@ test('minutos desde el arranque del subagente', () => {
   try {
     p.transcripcion();
     // subagent-start apunta la hora de arranque, en silencio, en la raíz del proyecto.
-    silenciosa(start(p), 'subagent-start');
+    arrancaConLaRegla(start(p), 'subagent-start');
     const inicio = join(p.root, '.quality', 'subagentes', 'a1.inicio');
     const leido = JSON.parse(readFileSync(inicio, 'utf8'));
     assert.ok(Math.abs(leido.t - Date.now()) < 60_000, 'la hora de arranque es la de ahora');
@@ -479,7 +493,7 @@ test('minutos desde el arranque del subagente', () => {
     const q = proyecto();
     try {
       q.transcripcion();
-      silenciosa(start(q), 'subagent-start');
+      arrancaConLaRegla(start(q), 'subagent-start');
       const ruta = join(q.root, '.quality', 'subagentes', 'a1.inicio');
       writeFileSync(ruta, JSON.stringify({ ...JSON.parse(readFileSync(ruta, 'utf8')), t: Date.now() - 31 * MIN }));
       const r = guard(q);
@@ -487,7 +501,7 @@ test('minutos desde el arranque del subagente', () => {
       assert.match(nota(r), /31 min/);
       // Un segundo SubagentStart (al reanudarlo) no pisa la hora de arranque.
       const antes = readFileSync(ruta, 'utf8');
-      silenciosa(start(q), 'subagent-start otra vez');
+      arrancaConLaRegla(start(q), 'subagent-start otra vez');
       assert.equal(readFileSync(ruta, 'utf8'), antes);
     } finally {
       q.done();
@@ -516,7 +530,7 @@ test('con la carpeta de la sesión en una subcarpeta, la cuenta va a la raíz de
   try {
     p.transcripcion();
     const sub = join(p.root, 'src', 'deep');
-    silenciosa(start(p, { cwd: sub }), 'subagent-start desde una subcarpeta');
+    arrancaConLaRegla(start(p, { cwd: sub }), 'subagent-start desde una subcarpeta');
     silenciosa(guard(p, { cwd: sub }), 'llamada desde una subcarpeta');
     assert.equal(p.llamadas(), 1);
     assert.ok(existsSync(join(p.root, '.quality', 'subagentes', 'a1.inicio')));
@@ -618,14 +632,14 @@ test('la carpeta de las cuentas queda fuera de git y un agent_id que no vale no 
   const p = proyecto();
   try {
     p.transcripcion();
-    silenciosa(start(p), 'subagent-start');
+    arrancaConLaRegla(start(p), 'subagent-start');
     silenciosa(guard(p), 'guard');
     const ignorados = readFileSync(join(p.root, '.quality/.gitignore'), 'utf8').split('\n');
     assert.ok(ignorados.includes('subagentes/'));
     assert.ok(ignorados.includes('logs/subagentes.jsonl'));
     // Un id que podría salirse de la carpeta: no se escribe nada con él.
     silenciosa(guard(p, { agentId: '../fuera' }), 'agent_id con ..');
-    silenciosa(start(p, { agentId: '../fuera' }), 'subagent-start con ..');
+    arrancaConLaRegla(start(p, { agentId: '../fuera' }), 'subagent-start con ..');
     assert.deepEqual(readdirSync(join(p.root, '.quality/subagentes')).sort(), ['a1.inicio', 'a1.jsonl']);
     assert.equal(existsSync(join(p.root, '.quality/fuera.jsonl')), false);
   } finally {
@@ -642,6 +656,224 @@ test('un error en la configuración nunca deniega: cuenta con los umbrales por d
     writeFileSync(join(p.root, '.quality/subagentes/a1.inicio'), 'roto');
     silenciosa(guard(p), 'hora de arranque rota: cuenta desde la primera llamada');
     assert.equal(p.llamadas(), 2);
+  } finally {
+    p.done();
+  }
+});
+
+// ── UC-15702: órdenes vetadas y regla al arrancar ──────────────────
+
+/** La orden quedó denegada por subagent_commands, con su motivo, sin detener al subagente. */
+function vetaOrden(r, label, patron = /CI local de la sesión principal/) {
+  assert.equal(r.code, 0, `${label}: ${r.stderr}`);
+  assert.equal(r.stderr.trim(), '', label);
+  assert.ok(denegada(r), `${label}: tenía que denegar`);
+  assert.notEqual(r.out?.continue, false, `${label}: denegar una orden no detiene al subagente`);
+  assert.match(motivo(r), /subagent_commands/, label);
+  assert.match(motivo(r), patron, label);
+}
+
+const bash = (command, extra = {}) => ({ tool: 'Bash', input: { command, ...extra } });
+
+test('AC-01: (UC-15702) dentro de un subagente, el CI local, la mutación o las e2e quedan denegados antes de ejecutarse, con el motivo y qué hacer', () => {
+  const p = proyecto();
+  try {
+    p.transcripcion();
+    const ordenes = [
+      'bash scripts/ci-local.sh',
+      'pnpm ci:local',
+      'docker compose exec -T app php vendor/bin/infection --threads=4',
+      'cd frontend && npx playwright test',
+      'npx stryker run',
+      'specbox e2e afectadas --uc UC-1',
+    ];
+    for (const command of ordenes) {
+      const r = guard(p, bash(command));
+      vetaOrden(r, command);
+      assert.match(motivo(r), /responde con tu resumen/, `${command}: dice que responda`);
+      assert.match(motivo(r), /lint, la compilación y las pruebas de lo que tocas/, command);
+    }
+    assert.equal(p.llamadas(), ordenes.length, 'cada orden denegada cuenta en el tope');
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-02: (UC-15702) instalar Stryker, Infection o mutmut queda denegado con el mismo motivo', () => {
+  const p = proyecto();
+  try {
+    p.transcripcion();
+    for (const command of ['npm i -D @stryker-mutator/core', 'pnpm add -D @stryker-mutator/core', 'yarn add -D @stryker-mutator/core', 'composer require --dev infection/infection', 'pip install mutmut']) {
+      vetaOrden(guard(p, bash(command)), command);
+    }
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-03: (UC-15702) un sleep en un bucle while/until o de 10 s o más queda denegado, y el motivo dice que la sesión principal recibe un aviso', () => {
+  const p = proyecto();
+  try {
+    p.transcripcion();
+    for (const command of ['while true; do sleep 1; done', 'until curl -s localhost:3000; do sleep 2; done', 'sleep 10', 'sleep 1m']) {
+      vetaOrden(guard(p, bash(command)), command, /la sesión principal recibe un aviso cuando termina un proceso en segundo plano/);
+    }
+    silenciosa(guard(p, bash('sleep 2')), 'sleep 2');
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-04: (UC-15702) el lint, la compilación y las pruebas de un fichero se ejecutan sin aviso ni bloqueo', () => {
+  const p = proyecto();
+  try {
+    p.transcripcion();
+    for (const command of [
+      'ruff check src/x.py',
+      'npx eslint src/x.ts',
+      'pnpm exec tsc --noEmit',
+      'pytest tests/x.py',
+      'node --test tests/x.test.mjs',
+      'vendor/bin/phpunit --filter UserTest',
+      'dart analyze lib/',
+      'grep -rn infection src',
+      'git commit -m "playwright test"',
+    ]) {
+      silenciosa(guard(p, bash(command)), command);
+    }
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-05: (UC-15702) desde la sesión principal (sin agent_id) las órdenes vetadas pasan sin aviso ni bloqueo', () => {
+  const p = proyecto({ uc: true });
+  try {
+    for (const command of ['bash scripts/ci-local.sh', 'npx playwright test', 'vendor/bin/infection', 'npm i -D @stryker-mutator/core', 'while true; do sleep 1; done', 'sleep 60']) {
+      silenciosa(guard(p, { agentId: null, ...bash(command) }), command);
+    }
+    assert.equal(existsSync(join(p.root, '.quality', 'subagentes')), false, 'nada que contar');
+    assert.equal(existsSync(join(p.root, '.quality', 'logs')), false, 'nada que registrar');
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-06: (UC-15702) al arrancar cualquier subagente, subagent-start añade la regla «probar es del CI local», que manda aunque el encargo diga otra cosa', () => {
+  const p = proyecto();
+  try {
+    for (const agentType of ['specbox-fase', 'general-purpose', 'Explore']) {
+      const r = start(p, { agentId: `s-${agentType}`, agentType });
+      arrancaConLaRegla(r, agentType);
+      const regla = r.out.hookSpecificOutput.additionalContext;
+      const palabras = regla.split(/\s+/).filter(Boolean).length;
+      assert.ok(palabras <= 120, `${agentType}: ${palabras} palabras (≤ 120)`);
+      for (const patron of [/lint/, /compilación/, /pruebas de lo que tocas/, /CI local/, /mutación/, /e2e/, /aceptación/, /instal\w* mutadores/, /bucle/, /aunque el encargo diga otra cosa/]) {
+        assert.match(regla, patron, `${agentType}: ${patron}`);
+      }
+    }
+  } finally {
+    p.done();
+  }
+});
+
+test('AC-07: (UC-15702) specbox.subagentes.ordenes añade y quita patrones; con la medida en «off» nada se bloquea y en «warn» es un aviso', () => {
+  // anadir y quitar, desde settings.local.json y desde settings.json.
+  const p = proyecto({ local: { specbox: { subagentes: { ordenes: { anadir: ['artisan dusk'], quitar: ['playwright test'] } } } } });
+  try {
+    p.transcripcion();
+    vetaOrden(guard(p, bash('php artisan dusk')), 'anadir artisan dusk');
+    silenciosa(guard(p, bash('npx playwright test')), 'quitar playwright test');
+    vetaOrden(guard(p, bash('maestro test .maestro/')), 'las demás siguen');
+    writeFileSync(join(p.root, '.claude/settings.json'), JSON.stringify({ specbox: { subagentes: { ordenes: { quitar: ['sleep'] } } } }));
+    silenciosa(guard(p, bash('sleep 60')), 'quitar sleep desde settings.json');
+  } finally {
+    p.done();
+  }
+  // off: ninguna orden queda bloqueada.
+  const q = proyecto({ ordenes: 'off' });
+  try {
+    q.transcripcion();
+    for (const command of ['bash scripts/ci-local.sh', 'npx playwright test', 'sleep 60']) silenciosa(guard(q, bash(command)), `off: ${command}`);
+  } finally {
+    q.done();
+  }
+  // warn: un aviso, y la orden se ejecuta.
+  const w = proyecto({ ordenes: 'warn' });
+  try {
+    w.transcripcion();
+    const r = guard(w, bash('npx playwright test'));
+    avisa(r, 'warn', /Aviso de SpecBox por la medida subagent_commands/);
+    assert.match(nota(r), /«warn»: la orden se ejecuta/);
+  } finally {
+    w.done();
+  }
+  // Cada medida por su lado: el tope en «off» no apaga el veto, y el veto en «off» no apaga el tope.
+  const cruce = proyecto({ policy: 'off', ordenes: 'block' });
+  try {
+    cruce.transcripcion();
+    vetaOrden(guard(cruce, bash('pnpm ci:local')), 'tope en off, órdenes en block');
+  } finally {
+    cruce.done();
+  }
+  const otro = proyecto({ policy: 'block', ordenes: 'off', local: { specbox: { subagentes: { tope: { aviso: { llamadas: 1 }, resumen: { llamadas: 1 } } } } } });
+  try {
+    otro.transcripcion();
+    const r = guard(otro, bash('pnpm ci:local'));
+    pideResumen(r, 'órdenes en off, el resumen sigue');
+    assert.doesNotMatch(motivo(r), /subagent_commands/);
+  } finally {
+    otro.done();
+  }
+});
+
+test('AC-08: (UC-15702) cada bloqueo va al tablero con la UC, outcome blocked y {agent_type, command_class}, sin el texto de la orden; sin UC, una línea en .quality/logs/subagentes.jsonl', () => {
+  const p = proyecto({ ordenes: 'block', uc: true });
+  try {
+    p.transcripcion();
+    guard(p, bash('cd "/Users/Jesús/app" && bash scripts/ci-local.sh hooks'));
+    guard(p, bash('npx playwright test tests/secreto.spec.ts'));
+    guard(p, bash('sleep 90'));
+    guard(p, bash('ruff check src/x.py'));
+    const crudo = readFileSync(join(p.root, 'doc/tracking/enforcement_events.jsonl'), 'utf8');
+    const eventos = crudo.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.deepEqual(eventos.map((e) => [e.measure, e.uc_id, e.outcome, e.command_class, e.agent_type, e.by]), [
+      ['subagent_commands', 'UC-1', 'blocked', 'ci', 'specbox-fase', 'subagent-guard'],
+      ['subagent_commands', 'UC-1', 'blocked', 'e2e', 'specbox-fase', 'subagent-guard'],
+      ['subagent_commands', 'UC-1', 'blocked', 'espera', 'specbox-fase', 'subagent-guard'],
+    ]);
+    for (const texto of ['ci-local', 'playwright', 'secreto', 'Jesús', 'sleep', 'hooks']) assert.ok(!crudo.includes(texto), `el tablero no lleva «${texto}»`);
+  } finally {
+    p.done();
+  }
+  const q = proyecto({ ordenes: 'block' });
+  try {
+    q.transcripcion();
+    guard(q, bash('vendor/bin/infection --threads=4'));
+    assert.equal(existsSync(join(q.root, 'doc/tracking/enforcement_events.jsonl')), false, 'sin UC no va al tablero');
+    const crudo = readFileSync(join(q.root, '.quality/logs/subagentes.jsonl'), 'utf8');
+    const log = crudo.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.equal(log.length, 1);
+    assert.deepEqual([log[0].measure, log[0].command_class, log[0].outcome, log[0].agent_id, log[0].agent_type], ['subagent_commands', 'mutacion', 'blocked', 'a1', 'specbox-fase']);
+    assert.ok(!crudo.includes('infection') && !crudo.includes('threads'), 'sin el texto de la orden');
+  } finally {
+    q.done();
+  }
+});
+
+test('subagente en segundo plano tiene las mismas reglas', () => {
+  const p = proyecto();
+  try {
+    p.transcripcion();
+    // Un subagente lanzado en segundo plano trae su agent_id igual; una orden suya en segundo plano, también.
+    vetaOrden(guard(p, { ...bash('pnpm ci:local'), extra: { run_in_background: true } }), 'subagente en segundo plano');
+    vetaOrden(guard(p, bash('npx playwright test', { run_in_background: true })), 'orden en segundo plano');
+    vetaOrden(
+      guard(p, { agentId: 'bg-7', agentType: 'general-purpose', ...bash('vendor/bin/infection', { run_in_background: true }), extra: { run_in_background: true } }),
+      'los dos, con otro tipo de subagente',
+    );
+    assert.equal(p.llamadas(), 2);
+    assert.equal(p.llamadas('bg-7'), 1);
   } finally {
     p.done();
   }

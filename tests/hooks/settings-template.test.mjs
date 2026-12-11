@@ -73,6 +73,15 @@ test('los siete hooks que faltaban (US-72) están en la plantilla', () => {
   }
 });
 
+test('el tope de vida de los subagentes (UC-15703): subagent-guard en cada herramienta y subagent-start al arrancar', () => {
+  for (const regs of [engine, template]) {
+    const keys = regs.map((r) => r.key);
+    assert.ok(keys.includes('PreToolUse | .* |  | subagent-guard | 5'), 'subagent-guard en PreToolUse de cualquier herramienta (matcher «.*»)');
+    assert.ok(keys.includes('SubagentStart | * |  | subagent-start | 3'), 'subagent-start en SubagentStart');
+    assert.equal(regs.filter((r) => r.name === 'subagent-guard').length, 1, 'un solo registro: corre en cada llamada');
+  }
+});
+
 test('cada hook registrado existe en .claude/hooks', () => {
   for (const name of new Set([...names(engine), ...names(template)])) {
     assert.ok(existsSync(join(hooksDir, `${name}.mjs`)), `${name}.mjs`);

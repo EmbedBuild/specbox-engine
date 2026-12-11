@@ -45,3 +45,12 @@ test('cada hook y cada módulo de lib/ exigidos existen en el engine', () => {
   assert.ok(libs.includes('utils.mjs') && libs.includes('output.mjs'));
   for (const l of libs) assert.ok(existsSync(join(repoRoot, '.claude/hooks/lib', l)), `lib/${l}`);
 });
+
+test('también exige lo que los hooks cargan con import() dinámico (UC-15703)', () => {
+  assert.ok(files.includes('subagent-guard.mjs') && files.includes('subagent-start.mjs'));
+  const libs = requiredLibFiles(repoRoot);
+  // subagent-guard solo carga su lib dentro de un subagente; la lib, a su vez, sus dependencias estáticas.
+  for (const l of ['subagent-budget.mjs', 'shell-segments.mjs', 'uc-usage.mjs', 'project-root.mjs', 'enforcement-policy.mjs']) {
+    assert.ok(libs.includes(l), `lib/${l}`);
+  }
+});

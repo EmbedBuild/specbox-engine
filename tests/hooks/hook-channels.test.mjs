@@ -20,6 +20,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnWithStdin } from './_spawn-stdin.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const hooksDir = join(repoRoot, '.claude/hooks');
@@ -33,6 +34,7 @@ const EXEMPT = {
   'uc-state-marker': 'PostToolUse de las tools de SpecBox (UC-12216): solo escribe o borra .quality/active_uc.json, en silencio',
   'uc-usage': 'Stop, SubagentStop y antes de complete_uc (UC-12403): manda los tokens de la UC al board en segundo plano; nunca habla ni bloquea',
   'app-docs-fragment': 'PostToolUse de las tools de SpecBox (UC-12203): escribe la zona roadmap de app_prd.md y solo quita el cuerpo de la respuesta',
+  'subagent-start': 'SubagentStart (UC-15703): solo apunta la hora de arranque del subagente en .quality/subagentes/, en silencio; no puede bloquear',
 };
 
 function registered() {
@@ -67,11 +69,17 @@ function repo({ branch = 'feature/UC-1', specDriven = true, activeUC = false, fi
 
 function run(hook, dir, event, tool, toolInput, env = {}, extra = {}) {
   const payload = { hook_event_name: event, tool_name: tool, tool_input: toolInput, cwd: dir, ...extra };
-  const res = spawnSync(process.execPath, [join(hooksDir, `${hook}.mjs`)], {
+  const input = JSON.stringify(payload);
+  const options = {
     // Sin preguntar al tablero (UC-12215, UC-12217): las pruebas no salen de la máquina ni usan su credencial.
-    cwd: dir, input: JSON.stringify(payload), encoding: 'utf8', timeout: 60000,
+    cwd: dir, encoding: 'utf8', timeout: 60000,
     env: { ...process.env, SPECBOX_ENFORCEMENT_POLICY: 'off', SPECBOX_RESERVATION_CHECK: 'off', ...env },
-  });
+  };
+  // Una entrada de decenas de KB por tubería a veces no llega a su fin y el hook se queda leyendo
+  // (tests/hooks/_spawn-stdin.mjs): las grandes van desde un fichero, que siempre termina.
+  const res = input.length > 16 * 1024
+    ? spawnWithStdin(process.execPath, [join(hooksDir, `${hook}.mjs`)], input, { ...options, timeout: 30000 })
+    : spawnSync(process.execPath, [join(hooksDir, `${hook}.mjs`)], { ...options, input });
   return { code: res.status, stdout: res.stdout || '', stderr: res.stderr || '' };
 }
 
@@ -256,7 +264,29 @@ const SCENARIOS = {
     ['criterio sin demostrar en modo bloqueante', 'block', () => closingMerge('block')],
     ['sin UC activa', 'silent', (p) => run('merge-guard', p.dir, 'PreToolUse', 'Bash', { command: 'gh pr merge 12 --squash' })],
   ],
+  // UC-15703: el tope de vida de cada subagente. El resumen y el corte no salen con exit 2: `deny` deja al
+  // subagente contestar con texto, y `deny` + `continue: false` lo detiene a él solo.
+  'subagent-guard': [
+    ['aviso del tope de vida', 'note', (p) => subagentCall(p, { aviso: { llamadas: 1 } })],
+    ['resumen: deny con el motivo', 'deny', (p) => subagentCall(p, { aviso: { llamadas: 1 }, resumen: { llamadas: 1 } })],
+    ['corte: deny + continue: false', 'stop', (p) => subagentCall(p, { aviso: { llamadas: 1 }, resumen: { llamadas: 1 }, corte: { llamadas: 1 } })],
+    ['sesión principal (sin agent_id)', 'silent', (p) => run('subagent-guard', p.dir, 'PreToolUse', 'Read', { file_path: join(p.dir, 'README.md') }, { CLAUDE_PROJECT_DIR: p.dir })],
+  ],
 };
+
+/** Una llamada de un subagente con su transcripción y los umbrales `tope` en settings.local.json (UC-15703). */
+function subagentCall(p, tope) {
+  p.write('.claude/settings.local.json', JSON.stringify({ specbox: { subagentes: { tope } } }));
+  const sesiones = mkdtempSync(join(tmpdir(), 'hook-channel-sesion-'));
+  try {
+    mkdirSync(join(sesiones, 's1', 'subagents'), { recursive: true });
+    writeFileSync(join(sesiones, 's1', 'subagents', 'agent-a1.jsonl'), `${JSON.stringify({ message: { id: 'm1', usage: { input_tokens: 6000 } } })}\n`);
+    return run('subagent-guard', p.dir, 'PreToolUse', 'Read', { file_path: join(p.dir, 'README.md') }, { CLAUDE_PROJECT_DIR: p.dir },
+      { agent_id: 'a1', agent_type: 'specbox-fase', session_id: 's1', transcript_path: join(sesiones, 's1.jsonl') });
+  } finally {
+    rmSync(sesiones, { recursive: true, force: true });
+  }
+}
 
 /** `gh pr merge` de la UC activa con un criterio sin marcar (UC-12401, medida closing_evidence). */
 function closingMerge(mode) {
@@ -361,6 +391,17 @@ for (const [hook, cases] of Object.entries(SCENARIOS)) {
         } else if (expect === 'decision') {
           assert.equal(r.code, 0);
           assert.ok(JSON.parse(r.stdout).hookSpecificOutput, `${hook}: ${label}`);
+        } else if (expect === 'deny' || expect === 'stop') {
+          // PreToolUse con permissionDecision «deny» (exit 0 + JSON): la herramienta no corre y el agente
+          // recibe el motivo; con continue: false, además, ese agente se detiene (UC-15703).
+          assert.equal(r.code, 0, `${hook}: ${label}: ${r.stderr}`);
+          assert.equal(r.stderr.trim(), '', `${hook}: ${label}: stderr con exit 0 no lo ve nadie`);
+          const out = JSON.parse(r.stdout);
+          assert.equal(out.hookSpecificOutput?.hookEventName, 'PreToolUse', `${hook}: ${label}`);
+          assert.equal(out.hookSpecificOutput?.permissionDecision, 'deny', `${hook}: ${label}`);
+          assert.match(out.hookSpecificOutput?.permissionDecisionReason ?? '', /\S/, `${hook}: ${label}: deniega sin decir por qué`);
+          if (expect === 'stop') assert.equal(out.continue, false, `${hook}: ${label}: tenía que detener al agente`);
+          else assert.notEqual(out.continue, false, `${hook}: ${label}: deniega sin detener`);
         } else {
           assertReaches(r, `${hook}: ${label}`, expect);
         }

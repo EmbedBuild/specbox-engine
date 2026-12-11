@@ -1,0 +1,2 @@
+{"at":"2026-12-11T13:00:15.847Z","agent_id":"ae2203bf8e914e999","agent_type":"general-purpose","step":"aviso","calls":3,"minutes":0.1,"context_tokens":78892,"outcome":"warned","mode":"block"}
+{"at":"2026-12-11T13:00:20.926Z","agent_id":"ae2203bf8e914e999","agent_type":"general-purpose","step":"resumen","calls":5,"minutes":0.2,"context_tokens":79536,"outcome":"blocked","mode":"block"}

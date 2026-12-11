@@ -1,0 +1,3 @@
+{"at":"2026-12-11T13:00:54.482Z","agent_id":"a6506f7150bae854a","agent_type":"general-purpose","step":"aviso","calls":3,"minutes":0.1,"context_tokens":78870,"outcome":"warned","mode":"block"}
+{"at":"2026-12-11T13:00:58.757Z","agent_id":"a6506f7150bae854a","agent_type":"general-purpose","step":"resumen","calls":5,"minutes":0.2,"context_tokens":79428,"outcome":"blocked","mode":"block"}
+{"at":"2026-12-11T13:01:13.444Z","agent_id":"a6506f7150bae854a","agent_type":"general-purpose","step":"corte","calls":7,"minutes":0.4,"context_tokens":79704,"outcome":"blocked","mode":"block"}

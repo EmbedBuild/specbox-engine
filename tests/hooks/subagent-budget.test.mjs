@@ -77,6 +77,55 @@ test('contexto de la última respuesta contando cada una una vez', () => {
   assert.equal(contextoDe([]), null);
 });
 
+test('una respuesta con llamada al advisor da el contexto de su última inferencia, no la suma', () => {
+  // Cifras reales (A-plica, 2026-12-11): con el advisor, el usage de la respuesta suma dos inferencias del
+  // subagente (antes y después del advisor) y trae el desglose en usage.iterations; el advisor va aparte.
+  // El contexto es el de la última iteración «message»: 2 + 137.993 + 1.621, no 277.611.
+  const conAdvisor = JSON.stringify({
+    type: 'assistant',
+    message: {
+      id: 'msg_advisor',
+      role: 'assistant',
+      content: [{ type: 'server_tool_use', name: 'advisor', id: 'srvtoolu_1', input: {} }],
+      usage: {
+        input_tokens: 4,
+        cache_read_input_tokens: 274_905,
+        cache_creation_input_tokens: 2_702,
+        output_tokens: 629,
+        iterations: [
+          { type: 'message', input_tokens: 2, cache_read_input_tokens: 136_912, cache_creation_input_tokens: 1_081, output_tokens: 88 },
+          { type: 'advisor_message', model: 'otro', input_tokens: 133_634, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 14_240 },
+          { type: 'message', input_tokens: 2, cache_read_input_tokens: 137_993, cache_creation_input_tokens: 1_621, output_tokens: 541 },
+        ],
+      },
+    },
+  });
+  const antes = respuesta('msg_antes', { input: 2, read: 133_584, creation: 3_328 });
+  assert.deepEqual(contextoDe([antes, conAdvisor]), { tokens: 2 + 137_993 + 1_621, respuestas: 2 });
+  // Con una sola iteración, la de siempre: el desglose y el total coinciden.
+  const una = JSON.stringify({
+    type: 'assistant',
+    message: {
+      id: 'msg_una',
+      usage: {
+        input_tokens: 2,
+        cache_read_input_tokens: 133_584,
+        cache_creation_input_tokens: 3_328,
+        iterations: [{ type: 'message', input_tokens: 2, cache_read_input_tokens: 133_584, cache_creation_input_tokens: 3_328 }],
+      },
+    },
+  });
+  assert.deepEqual(contextoDe([una]), { tokens: 2 + 133_584 + 3_328, respuestas: 1 });
+  // Un desglose sin ninguna iteración «message» (o roto) no se adivina: se usa el total.
+  const sinMensaje = JSON.stringify({
+    type: 'assistant',
+    message: { id: 'msg_raro', usage: { input_tokens: 1, cache_read_input_tokens: 10, iterations: [{ type: 'advisor_message', input_tokens: 999 }] } },
+  });
+  assert.deepEqual(contextoDe([sinMensaje]), { tokens: 11, respuestas: 1 });
+  const roto = JSON.stringify({ type: 'assistant', message: { id: 'msg_roto', usage: { input_tokens: 3, iterations: 'no' } } });
+  assert.deepEqual(contextoDe([roto]), { tokens: 3, respuestas: 1 });
+});
+
 test('el contexto no cuenta la salida ni valores que no son enteros', () => {
   const ctx = contextoDe([respuesta('a', { input: 5, read: 10, creation: -3, output: 1_000_000 })]);
   assert.deepEqual(ctx, { tokens: 15, respuestas: 1 });

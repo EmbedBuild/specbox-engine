@@ -16,7 +16,8 @@
  *   el arranque y la primera llamada cuenta entero: un subagente que piensa mucho también gasta).
  * - Contexto: el de la última respuesta del subagente con `usage` (entrada + caché leída + caché escrita),
  *   cada `message.id` una vez, leyendo solo la cola de su transcripción (256 KB; si ahí no hay una respuesta
- *   entera, 4 MB). La transcripción es la del propio subagente (`transcriptDe`), nunca la de la sesión.
+ *   entera, 4 MB). La transcripción es la del propio subagente (`transcriptDe`), nunca la de la sesión. Si
+ *   la respuesta llamó al advisor, el de su última inferencia (`usage.iterations`, UC-15706).
  *
  * Puro salvo las funciones que leen o escriben ficheros (`registrarLlamada`, `estadoDe`, `marcar`,
  * `contextoDeTranscripcion`, `asegurarIgnorados`). Nunca lanza hacia el hook.
@@ -142,8 +143,24 @@ export function minutosActivos({ inicio = null, tiempos = [], pausaMs = PAUSA_MS
 const entero = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
 
 /**
+ * La parte del `usage` que es el contexto de la última inferencia del subagente (UC-15706). Una respuesta
+ * que llama al advisor suma en su total dos inferencias del subagente (antes y después del advisor) y trae
+ * el desglose en `usage.iterations`: las del subagente con `type: "message"`, la del advisor aparte. Se toma
+ * la última «message»; sin desglose, o sin ninguna «message», el total de siempre.
+ */
+function usoDeLaUltimaInferencia(uso) {
+  const its = Array.isArray(uso.iterations) ? uso.iterations : [];
+  for (let i = its.length - 1; i >= 0; i -= 1) {
+    const it = its[i];
+    if (it && typeof it === 'object' && it.type === 'message') return it;
+  }
+  return uso;
+}
+
+/**
  * El contexto de la última respuesta de `lineas` (de una transcripción): entrada + caché leída + caché
- * escrita de su último `usage`; `respuestas` = cuántas distintas hay. null si no hay ninguna con consumo.
+ * escrita de su último `usage` (de su última inferencia si trae desglose); `respuestas` = cuántas distintas
+ * hay. null si no hay ninguna con consumo.
  */
 export function contextoDe(lineas) {
   const ultimos = new Map();
@@ -163,7 +180,7 @@ export function contextoDe(lineas) {
     ultimos.set(m.id, uso);
   }
   if (!ultimos.size) return null;
-  const uso = [...ultimos.values()].pop();
+  const uso = usoDeLaUltimaInferencia([...ultimos.values()].pop());
   return {
     tokens: entero(uso.input_tokens) + entero(uso.cache_read_input_tokens) + entero(uso.cache_creation_input_tokens),
     respuestas: ultimos.size,

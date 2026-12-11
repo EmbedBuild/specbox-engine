@@ -8,6 +8,11 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.58.1] — "Desglose"
+
+- The bundled `subagent-guard` measures a subagent's context from its last inference: after asking the advisor, a
+  subagent is no longer stopped for a context counted twice.
+
 ## [6.58.0] — "Reparto"
 
 - **Installs SpecBox's two Claude Code agents** in the project's `.claude/agents/` together with the hooks:

@@ -1,5 +1,5 @@
-version: 6.58.0
-codename: "Reparto"
+version: 6.58.1
+codename: "Desglose"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-11
@@ -743,7 +743,15 @@ features:
   - ci-rounds-per-uc
   - orchestrator-code-notice
 
+  # New (v6.58.1) — Desglose
+  - subagent-life-cap-advisor-context
+
 changelog:
+  6.58.1:
+    date: 2026-12-11
+    codename: "Desglose"
+    changes:
+      - "fix: the subagent life cap (subagent_budget) takes the context of the subagent's last inference from usage.iterations: a response that calls the advisor adds up two inferences of the subagent in its total, so the cap read 277,611 and 194,934 tokens where the context was 139,616 and 98,469 and stopped a phase twice; without the breakdown, the total as before (UC-15706, #477)"
   6.58.0:
     date: 2026-12-11
     codename: "Reparto"

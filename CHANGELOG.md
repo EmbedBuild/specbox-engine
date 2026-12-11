@@ -2,6 +2,38 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.58.1] - 2026-12-11 — "Desglose"
+
+La primera tanda medida con la 6.58.0 (A-plica, Tanda B de US-07) se cortó dos veces en la fase 6 por el tope de
+vida de los subagentes, con 277.611 y 194.934 tokens de contexto, cuando el real era 139.616 y 98.469. Los dos
+subagentes habían consultado al advisor (UC-15706, #477).
+
+### Fixed
+
+- **El tope de vida mide el contexto de la última inferencia del subagente**: una respuesta que llama al advisor
+  suma en su `usage` dos inferencias del propio subagente (antes y después del advisor), con el desglose en
+  `usage.iterations` (`type: "message"` las del subagente, `"advisor_message"` la del advisor). `contextoDe`
+  (`.claude/hooks/lib/subagent-budget.mjs`) toma la última iteración `message`; sin desglose, o sin ninguna
+  `message`, el total de siempre.
+
+### Security
+
+- **El tope de vida sigue sin leer la conversación** — del `usage` de cada respuesta toma solo cifras (ahora
+  también las de `usage.iterations`), y al tablero llegan las mismas cifras y el escalón, nunca texto. Los
+  «tokens» de esta versión son los de contexto del modelo, no credenciales.
+
+### Compatibility
+
+- Una respuesta sin advisor da el mismo contexto que antes. El hook nuevo llega a cada proyecto con
+  `specbox hooks update` (o la extensión) y vale en la sesión abierta sin reiniciarla: los hooks leen sus
+  ficheros en cada llamada.
+
+### Tests
+
+- `tests/hooks/subagent-budget.test.mjs`: una prueba nueva con las cifras reales (falla antes del arreglo con
+  277.611 y pasa después con 139.616); subagent-budget 16/16, subagent-guard 27/27, hook-channels 62/62.
+- CI local del engine en verde (11 bloques).
+
 ## [6.58.0] - 2026-12-11 — "Reparto"
 
 Un subagente lanzaba la mutación, el CI local o las e2e, y lo que las reglas decían en texto no lo paraba

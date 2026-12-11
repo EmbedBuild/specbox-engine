@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.58.0 — "Reparto" (sobre v6.57 "Mediana")<br/>
+  v 6.58.1 — "Desglose" (sobre v6.58 "Reparto")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -27,6 +27,9 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 ---
 
 ## Lo nuevo en v6.58
+
+**v6.58.1 — "Desglose"** arregla el tope de vida de los subagentes: cuando un subagente consultaba al advisor, contaba
+dos veces su contexto y podía cortarlo antes de tiempo. Ahora mide el de su última inferencia.
 
 **v6.58.0 — "Reparto"** reparte el trabajo: los subagentes implementan y prueban lo que tocan, y el CI local de la
 sesión principal prueba el resto. Lo imponen hooks, no reglas de texto:
@@ -1316,7 +1319,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.58.0 — "Reparto" (over v6.57 "Mediana")
+> v 6.58.1 — "Desglose" (over v6.58 "Reparto")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1332,6 +1335,9 @@ A system that turns Claude Code into a serious teammate:
 > The LLM provides speed. SpecBox provides quality and traceability.
 
 ## What's new in v6.58
+
+**v6.58.1 — "Desglose"** fixes the subagent life cap: when a subagent asked the advisor, its context was counted
+twice and the subagent could be stopped too early. It now measures the context of its last inference.
 
 **v6.58.0 — "Reparto"** splits the work: subagents implement and test what they touch, and the main session's local
 CI tests the rest. Hooks enforce it, not written rules:

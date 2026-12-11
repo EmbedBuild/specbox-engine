@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.57.1 — "Mediana" (sobre v6.57 "Constancia")<br/>
+  v 6.58.0 — "Reparto" (sobre v6.57 "Mediana")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,24 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.58
+
+**v6.58.0 — "Reparto"** reparte el trabajo: los subagentes implementan y prueban lo que tocan, y el CI local de la
+sesión principal prueba el resto. Lo imponen hooks, no reglas de texto:
+
+- **Agente de fase** `specbox-fase`: herramientas justas, sin el CLAUDE.md y 150 turnos como mucho. Arranca con
+  6.900 tokens frente a 70.002 del agente genérico. La revisión por riesgo usa `specbox-riesgo`, de solo lectura.
+- **Control del lanzamiento**: con una UC activa no se lanza un subagente genérico, sin tipo o una bifurcación, ni un
+  encargo que pida el CI local, la mutación o las e2e.
+- **Tope de vida**: aviso a las 80 llamadas, «responde ya con tu resumen» a las 120 y corte 10 después.
+- **Órdenes vetadas**: dentro de un subagente, el CI local, la mutación, las e2e y las esperas en bucle no arrancan.
+- **CI contados**: tras tres CI completos en rojo de una UC, el cuarto espera el permiso de una persona.
+
+`specbox hooks update` instala los hooks y los dos agentes. Las cuatro medidas que bloquean empiezan en «block» también
+en los tableros que ya existían; se bajan con `set_enforcement_mode`.
 
 ---
 
@@ -1298,7 +1316,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.57.1 — "Mediana" (over v6.57 "Constancia")
+> v 6.58.0 — "Reparto" (over v6.57 "Mediana")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1312,6 +1330,24 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.58
+
+**v6.58.0 — "Reparto"** splits the work: subagents implement and test what they touch, and the main session's local
+CI tests the rest. Hooks enforce it, not written rules:
+
+- **Phase agent** `specbox-fase`: only the tools it needs, no CLAUDE.md and at most 150 turns. It starts with 6,900
+  tokens against 70,002 for the generic agent. The risk review uses the read-only `specbox-riesgo`.
+- **Launch control**: with an active UC, a generic, untyped or forked subagent is not launched, nor a brief that asks
+  for the local CI, mutation or e2e.
+- **Life cap**: a note at 80 calls, «answer now with your summary» at 120 and a stop 10 calls later.
+- **Vetoed commands**: inside a subagent, the local CI, mutation, e2e and sleep loops do not start.
+- **Counted CI runs**: after three full red local CI runs of a UC, the fourth waits for a person's approval.
+
+`specbox hooks update` installs the hooks and both agents. The four blocking measures start in «block» on existing
+boards too; `set_enforcement_mode` lowers them.
+
+---
 
 ## What's new in v6.57
 

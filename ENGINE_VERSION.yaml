@@ -1,8 +1,8 @@
-version: 6.57.1
-codename: "Mediana"
+version: 6.58.0
+codename: "Reparto"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-10
+release_date: 2026-12-11
 min_claude_code: "1.0.0"
 
 stacks:
@@ -736,7 +736,22 @@ features:
   # New (v6.57.1) — Mediana
   - ritmo-median-per-project
 
+  # New (v6.58.0) — Reparto
+  - subagent-life-cap
+  - subagent-vetoed-commands
+  - phase-agent-launch-guard
+  - ci-rounds-per-uc
+  - orchestrator-code-notice
+
 changelog:
+  6.58.0:
+    date: 2026-12-11
+    codename: "Reparto"
+    changes:
+      - "feat: each subagent has a life cap (subagent-guard, measure subagent_budget, block): a note at 80 calls, 30 min or 120,000 context tokens; at 120, 45 min or 180,000 every tool is denied with «responde ya con tu resumen»; 10 calls later it is stopped (deny + continue:false) and the main session goes on; thresholds in specbox.subagentes.tope (UC-15703, #472)"
+      - "feat: inside a subagent the local CI, mutation, e2e, installing a mutator and sleep loops are denied before they run, also behind cd/bash -c/docker compose exec/npx/npm run, and subagent-start injects the rule «probar es del CI local» (measure subagent_commands, block; specbox.subagentes.ordenes) (UC-15702, #473)"
+      - "feat: phase agent specbox-fase (Read, Edit, Write, Bash, Grep, Glob; omitClaudeMd; maxTurns 150) and specbox-riesgo for the story risk review; specbox hooks update installs them; first call 6,900 tokens against 70,002 of general-purpose; with an active UC subagent-launch-guard (measure subagent_launch, block) denies a generic, untyped or fork subagent and a brief that asks to run the local CI, mutation or e2e (UC-15701, #474)"
+      - "feat: ci-rounds-guard counts the full local CI runs of a UC per repository and stops the fourth after three red ones until a person approves it with skip_enforcement (measure ci_rounds, block); file-ownership-guard notes when the main session writes code during /implement (measure orchestrator_code, warn) (UC-15704, #475)"
   6.57.1:
     date: 2026-12-10
     codename: "Mediana"

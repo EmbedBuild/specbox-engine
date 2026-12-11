@@ -2,12 +2,12 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
-## [Unreleased]
+## [6.58.0] - 2026-12-11 — "Reparto"
 
 Un subagente lanzaba la mutación, el CI local o las e2e, y lo que las reglas decían en texto no lo paraba
 nadie. Desde esta versión los subagentes implementan y prueban lo que tocan, y el CI local de la sesión
-principal prueba el resto (US-157). Lo imponen hooks, con tres medidas nuevas que empiezan en «block», también en
-los tableros que ya existían.
+principal prueba el resto (US-157). Lo imponen hooks, con cinco medidas nuevas: cuatro empiezan en «block», también en
+los tableros que ya existían, y la del código de la sesión principal solo avisa.
 
 ### Added
 
@@ -24,6 +24,16 @@ los tableros que ya existían.
   `subagent-launch-guard` no deja lanzar un subagente sin tipo, genérico (`general-purpose`, `claude`) o `fork`, ni
   un encargo que pida las pruebas del CI local, la mutación, las e2e o la aceptación. `specbox hooks update`
   instala los dos agentes en `.claude/agents/` y avisa si falta alguno.
+- **Los CI locales completos de una UC se cuentan** (UC-15704, medida `ci_rounds`, hook `ci-rounds-guard`): antes de
+  cada CI local con una UC activa se apunta el resultado del anterior de ese repositorio. Tras tres completos en rojo
+  sin uno en verde entre medias, el cuarto no arranca: enseña los tres y cómo pedir el permiso de una persona
+  (`skip_enforcement(measure="ci_rounds", …)` desde la sesión principal; el de un subagente lo rechaza el tablero).
+  Un CI parcial, en marcha o interrumpido no cuenta; uno cortado por su límite de tiempo es rojo. Al cerrar la UC
+  la cuenta se borra.
+- **Aviso cuando la sesión principal escribe código durante /implement** (UC-15704, medida `orchestrator_code`, en
+  `file-ownership-guard`): una nota que pide el agente de fase; la escritura se hace. El código se reconoce por su
+  extensión en cualquier carpeta (también `app/` de Laravel y `server/`), sin pruebas, documentación ni
+  configuración.
 
 ### Changed
 
@@ -38,11 +48,49 @@ los tableros que ya existían.
 
 ### Compatibility
 
-- Las tres medidas nuevas empiezan en «block» también en los tableros que ya existían (decisión de Jesús del
+- Las cuatro medidas que bloquean (`subagent_budget`, `subagent_commands`, `subagent_launch` y `ci_rounds`)
+  empiezan en «block» también en los tableros que ya existían (decisión de Jesús del
   2026-12-11, escrita en el PRD). Se bajan con `set_enforcement_mode` a «warn» (nota) u «off».
 - Un proyecto sin el agente de fase instalado no se queda parado: con una UC activa, el subagente genérico se lanza
   con un aviso para instalarlo (`specbox hooks update`).
 - Sin una UC activa, el control del lanzamiento no dice nada.
+
+### Security
+
+- Un subagente ya no puede borrar ni reescribir su propia cuenta de llamadas para alargar su vida, ni dar el permiso
+  que deja arrancar un CI tras tres en rojo: ese permiso solo lo da una persona desde la sesión principal, y el
+  tablero rechaza el de un subagente.
+- Los eventos de estas medidas llevan solo claves cerradas (tipo de subagente, escalón, cifras y clase de orden),
+  nunca el texto de una orden ni de un encargo.
+
+### Decisions
+
+- Jesús aceptó el 2026-12-11 la recomendación entera del informe de A-plica: cinco controles, los cuatro primeros y
+  `ci_rounds` en «block» desde el principio, también en los tableros existentes, y `orchestrator_code` en «warn».
+- Medido (UC-15701 AC-01, `doc/research/agente-de-fase/`): en un proyecto con los hooks, la primera llamada de
+  `specbox-fase` lleva 6.900 tokens y la de `general-purpose`, 70.002.
+- La revisión por riesgo se lanza con un agente propio, `specbox-riesgo`, porque con la UC activa el control del
+  lanzamiento habría parado al genérico.
+
+### Para los proyectos que ya existían
+
+- `subagent_budget`, `subagent_commands`, `subagent_launch` y `ci_rounds` empiezan en «block» también en los
+  tableros que ya existían: no hace falta pasarlas a «block». Quien administra el proyecto las baja con
+  `set_enforcement_mode(measure="<clave>", mode="warn")` (nota) u `"off"`.
+- `orchestrator_code` empieza en «warn» y nunca bloquea: `set_enforcement_mode(measure="orchestrator_code",
+  mode="block")` la deja igual que «warn».
+- Los hooks y los dos agentes llegan con `specbox hooks update` (o la extensión). Hasta entonces, un proyecto sin el
+  agente de fase lanza el subagente genérico con un aviso para instalarlo.
+
+### Tests
+
+- Pruebas nuevas, todas verdes en el CI local: `subagent-budget` y `subagent-guard` (tope y órdenes),
+  `subagent-commands`, `agente-fase`, `subagent-launch-guard`, `encargo-pruebas`, `ci-rounds-guard`, y casos nuevos
+  en `file-ownership-guard`, `uc-state-marker`, `hook-channels`, `settings-template`, `settings-if-syntax`,
+  `enforcement-policy` (paridad JS/Python), `tests/test_enforcement.py` y `tests/test_enforcement_native.py`, y en
+  `packages/specbox-cli/test/hooks.test.mjs` y `vscode-extension/tests/project-hooks.test.mjs`.
+- Prueba real (`doc/research/tope-de-vida-subagentes/`): con umbrales de 3, 5 y 7 llamadas, el subagente recibe el
+  aviso, después el «responde ya con tu resumen» y, si insiste, el corte; la sesión principal sigue.
 
 ## [6.57.1] - 2026-12-10 — "Mediana"
 

@@ -10,9 +10,11 @@
  *   copia, «warn».
  * - Trello y Plane: «warn» como máximo, como en el servidor.
  *
- * Un tablero sin política es uno que ya existía: todo en «warn». El catálogo es el de
- * server/coordination/enforcement.py; tests/test_enforcement.py comprueba que coinciden.
- * Nunca lanza: una política que no se puede leer se trata como «warn».
+ * Un tablero sin política es uno que ya existía: cada medida en su modo de proyecto existente
+ * («warn», salvo las cuatro de US-157, que nacen en «block» también ahí). El catálogo es el de
+ * server/coordination/enforcement.py; tests/test_enforcement.py y tests/hooks/enforcement-policy.test.mjs
+ * comprueban que coinciden. Nunca lanza: una política que no se puede leer se trata como un tablero que
+ * ya existía.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,20 +27,39 @@ export const CAPPED_BACKENDS = new Set(['trello', 'plane']);
 export const CACHE_MS = 10 * 60 * 1000;
 export const CACHE_FILE = join('.quality', 'enforcement_policy.json');
 
-/** Clave → modo de un proyecto nuevo. Mismo orden y valores que MEASURES en el servidor. */
-export const MEASURES = {
-  context_budget: 'warn',
-  spec_in_pr: 'warn',
-  spec_quality: 'warn',
-  pending_decisions: 'warn',
-  closing_evidence: 'warn',
-  human_acceptance: 'warn',
-  ac_approval: 'warn',
-  drift_gate: 'warn',
-  impact_radius: 'warn',
-  contract_first: 'warn',
-  commit_on_main: 'warn',
+/**
+ * Clave → etiqueta, modo de un proyecto nuevo (`nuevo`, new_default) y de uno que ya existía (`existente`,
+ * existing_default). Mismo orden, etiquetas y valores que MEASURES en el servidor; una entrada por línea.
+ */
+export const CATALOG = {
+  context_budget: { label: 'presupuesto de contexto por subagente', nuevo: 'warn', existente: 'warn' },
+  spec_in_pr: { label: 'el PRD cambia en la misma PR que el código', nuevo: 'warn', existente: 'warn' },
+  spec_quality: { label: 'calidad de la spec al empezar una UC', nuevo: 'warn', existente: 'warn' },
+  pending_decisions: { label: 'marcas «por decidir» al empezar una UC', nuevo: 'warn', existente: 'warn' },
+  closing_evidence: { label: 'evidencia que pasa al cerrar una UC', nuevo: 'warn', existente: 'warn' },
+  human_acceptance: { label: 'aceptación de una persona antes de fusionar', nuevo: 'warn', existente: 'warn' },
+  ac_approval: { label: 'criterios aprobados al empezar una UC', nuevo: 'warn', existente: 'warn' },
+  drift_gate: { label: 'puerta de desviación en el CI local', nuevo: 'warn', existente: 'warn' },
+  impact_radius: { label: 'radio de impacto del cambio', nuevo: 'warn', existente: 'warn' },
+  contract_first: { label: 'contrato antes de las pruebas', nuevo: 'warn', existente: 'warn' },
+  commit_on_main: { label: 'commit en main o master', nuevo: 'warn', existente: 'warn' },
+  subagent_budget: { label: 'tope de vida de cada subagente', nuevo: 'block', existente: 'block' },
+  subagent_commands: { label: 'órdenes del CI local en subagentes', nuevo: 'block', existente: 'block' },
+  subagent_launch: { label: 'subagente y encargo con una UC activa', nuevo: 'block', existente: 'block' },
+  ci_rounds: { label: 'CI completos por UC', nuevo: 'block', existente: 'block' },
+  orchestrator_code: { label: 'código de la sesión principal en /implement', nuevo: 'warn', existente: 'warn' },
 };
+
+/** Clave → modo de un proyecto nuevo (la forma de siempre de este catálogo). */
+export const MEASURES = Object.fromEntries(Object.entries(CATALOG).map(([clave, m]) => [clave, m.nuevo]));
+/** Clave → modo de un proyecto que ya existía (US-157). */
+export const EXISTING_DEFAULTS = Object.fromEntries(Object.entries(CATALOG).map(([clave, m]) => [clave, m.existente]));
+
+/** El modo de partida de una medida conocida según el origen del tablero, con el tope de Trello y Plane. */
+function porDefecto(clave, origin, backendType) {
+  const modo = origin === 'new' ? MEASURES[clave] : EXISTING_DEFAULTS[clave];
+  return CAPPED_BACKENDS.has(backendType) && modo === 'block' ? 'warn' : modo;
+}
 
 /**
  * Medidas retiradas → la que las sustituye (UC-14903). Lo guardado con la clave antigua se lee como la
@@ -57,10 +78,11 @@ export function modosDe(raw, backendType) {
   const modos = {};
   const explicitas = [];
   const bloqueaDesde = {};
-  for (const [clave, nuevo] of Object.entries(MEASURES)) {
+  for (const clave of Object.keys(MEASURES)) {
     const entrada = guardadas[clave];
     const guardada = !!entrada && MODES.includes(entrada.mode);
-    let modo = guardada ? entrada.mode : origin === 'new' ? nuevo : 'warn';
+    // Sin modo guardado (o de un servidor que aún no conoce la medida): el de partida según el origen.
+    let modo = guardada ? entrada.mode : porDefecto(clave, origin, backendType);
     if (CAPPED_BACKENDS.has(backendType) && modo === 'block') modo = 'warn';
     modos[clave] = modo;
     // UC-12215: la puso una persona (no es el valor por defecto del tablero).
@@ -71,10 +93,15 @@ export function modosDe(raw, backendType) {
   return { origin, backendType, modos, explicitas, bloqueaDesde };
 }
 
-/** El modo de una medida en una política leída con leerPolitica («warn» si no la conoce). */
+/**
+ * El modo de una medida en una política leída con leerPolitica. Sin política o sin esa clave, el de partida
+ * de la medida según el origen (sin política, un tablero que ya existía); «warn» si no la conoce.
+ */
 export function modoDe(politica, medida) {
   const modo = politica?.modos?.[medida];
-  return MODES.includes(modo) ? modo : 'warn';
+  if (MODES.includes(modo)) return modo;
+  if (!Object.hasOwn(MEASURES, medida)) return 'warn';
+  return porDefecto(medida, politica?.origin === 'new' ? 'new' : 'existing', politica?.backendType);
 }
 
 function leerJson(ruta) {

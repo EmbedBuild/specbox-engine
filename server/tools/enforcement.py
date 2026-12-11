@@ -236,7 +236,14 @@ def _save_disk(target: _Target, stored: dict) -> None:
 # ── UC abiertas y bloqueos de un tablero (UC-12213) ─────────────────
 
 EVENTS_FILE = "enforcement_events.jsonl"
-_EVENT_OPS = {"enforcement_block": "blocked", "enforcement_pass": "passed", OP_ENFORCEMENT_SKIP: "skipped"}
+# US-157: «enforcement_warn» guarda los avisos (audit_log.operation es texto libre, sin CHECK: 0006).
+_EVENT_OPS = {
+    "enforcement_block": "blocked",
+    "enforcement_pass": "passed",
+    OP_ENFORCEMENT_SKIP: "skipped",
+    "enforcement_warn": "warned",
+}
+_OUTCOME_OPS = {"blocked": "enforcement_block", "passed": "enforcement_pass", "warned": "enforcement_warn"}
 _EVENT_LOOKBACK_DAYS = 60
 
 
@@ -330,7 +337,8 @@ def _parse_events(content: str) -> list[dict[str, Any]]:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if isinstance(event, dict) and event.get("outcome") in ("blocked", "passed", "skipped"):
+        # «warned» se lee como en native; event_stats no lo cuenta ni como bloqueo ni como corrección.
+        if isinstance(event, dict) and event.get("outcome") in ("blocked", "passed", "skipped", "warned"):
             events.append(event)
     return events
 
@@ -360,6 +368,8 @@ async def _native_events(project_ids: list[str] | None, *, like: str | None = No
             "uc_id": meta.get("uc_id"),
             "outcome": _EVENT_OPS[r["operation"]],
             "at": r["occurred_at"].isoformat(),
+            # US-157: los detalles del evento, como en la línea de FreeForm.
+            **{k: meta[k] for k in policy_mod.EVENT_DETAIL_KEYS if k in meta},
         })
     return events
 
@@ -385,10 +395,14 @@ async def _board_data(target: _Target, board_content: str | None, events_content
     return [], []
 
 
-def _event_line(measure: str, uc_id: str, outcome: str, at: str, by: str, reason: str = "") -> str:
+def _event_line(
+    measure: str, uc_id: str, outcome: str, at: str, by: str, reason: str = "", details: dict | None = None
+) -> str:
+    """La línea de doc/tracking/enforcement_events.jsonl; ``details`` (ya validados) van en la misma línea."""
     event = {"measure": measure, "uc_id": uc_id, "outcome": outcome, "at": at, "by": by}
     if reason:
         event["reason"] = reason
+    event.update(details or {})
     return json.dumps(event, ensure_ascii=False)
 
 
@@ -413,7 +427,8 @@ async def get_enforcement_policy(
     Cada medida dice su modo, si sale del valor por defecto o lo puso una persona (``source``,
     ``set_by``, ``set_at``), desde cuándo bloquea (``block_since``) y si ya comprueba algo
     (``active``). ``origin`` = «new» (tablero creado con estas medidas) o «existing» (ya existía:
-    todo empieza en «warn»). Trello y Plane: «warn» como máximo.
+    todo empieza en «warn», salvo las medidas que nacen en «block» por decisión de una persona, como
+    las cuatro de US-157). Trello y Plane: «warn» como máximo.
     """
     try:
         target, error = await _resolve_target(ctx, board_id, policy_content, dev_token, "")
@@ -440,8 +455,10 @@ async def set_enforcement_mode(
 ) -> dict[str, Any]:
     """Cambia el modo de una medida en este tablero: «off», «warn» o «block».
 
-    Ninguna medida pasa a «block» sola: lo cambia una persona (en native, quien tiene
-    ``project_admin``; la plantilla de permisos pide confirmación). Queda quién y cuándo.
+    Fuera de las que nacen en «block» por decisión de una persona (``BLOCK_BY_DECISION``), ninguna
+    medida pasa a «block» sola: lo cambia una persona (en native, quien tiene ``project_admin``; la
+    plantilla de permisos pide confirmación). Queda quién y cuándo. Lo puesto aquí manda sobre el
+    modo de partida, también para bajar una de las que nacen en «block».
 
     Pasar a «block» va en dos pasos (UC-12213): la primera llamada no cambia nada y devuelve el
     informe de impacto de la medida y un código ``confirm``; la segunda, con ese código, la aplica.
@@ -605,7 +622,8 @@ async def use_enforcement_skip(
 ) -> dict[str, Any]:
     """Gasta el salto pendiente de una medida que comprueba un hook en el equipo (UC-12606).
 
-    Hoy, ``impact_radius``: el hook impact-radius-guard la llama antes de un commit de contrato de API
+    Hoy, ``impact_radius`` y ``ci_rounds`` (ci-rounds-guard, UC-15704, antes del cuarto CI completo tras
+    tres rojos). impact-radius-guard la llama antes de un commit de contrato de API
     o de migración de datos con la medida en «block», con ``head`` (el commit sobre el que se hace) y
     ``fingerprint`` (la huella sha256 del contenido que decidió la clase). El salto se gasta en ese
     intento; si el commit falla y se repite con el mismo ``head`` y el mismo contenido, devuelve el
@@ -685,18 +703,34 @@ async def record_enforcement_event(
     policy_content: str | None = None,
     dev_token: str = "",
     actor: str = "",
+    details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Registra que una medida detuvo una UC (``blocked``) o que la dejó pasar (``passed``).
+    """Registra que una medida detuvo una UC (``blocked``), la dejó pasar (``passed``) o avisó (``warned``).
 
-    La llaman las medidas que aplican los hooks (contexto, PR, CI, diff). Con un ``passed`` en las
-    24 h siguientes a un ``blocked`` de la misma medida y UC, el bloqueo cuenta como corregido; los
-    saltos los registra ``skip_enforcement`` con su motivo. Native: ``audit_log``. FreeForm:
-    ``doc/tracking/enforcement_events.jsonl`` (con el MCP remoto, el hook añade ``event_line``).
+    La llaman las medidas que aplican los hooks (contexto, PR, CI, diff, subagentes). Con un ``passed``
+    en las 24 h siguientes a un ``blocked`` de la misma medida y UC, el bloqueo cuenta como corregido;
+    un ``warned`` no cuenta ni como bloqueo ni como corrección. Los saltos los registra
+    ``skip_enforcement`` con su motivo.
+
+    ``details`` (opcional, US-157 · UC-15703 AC-06): datos del evento con claves cerradas, sin texto de
+    la conversación: ``agent_type`` (tipo del subagente, ≤64 de ``[A-Za-z0-9_.:-]``), ``step`` (aviso,
+    resumen o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0) y
+    ``command_class`` (ci, mutacion, e2e, instalacion o espera). Una clave desconocida, un texto libre o
+    un valor fuera de rango devuelve ``INVALID_DETAILS`` sin registrar nada. Sin ``details`` todo queda
+    como antes (los hooks 6.57.x no lo mandan).
+
+    Native: una fila de ``audit_log`` (``enforcement_block``, ``enforcement_pass`` o ``enforcement_warn``)
+    con los detalles en ``metadata``, junto a ``measure`` y ``uc_id``. FreeForm:
+    ``doc/tracking/enforcement_events.jsonl``, con los detalles en la misma línea (con el MCP remoto, el
+    hook añade ``event_line``).
     """
-    if outcome not in ("blocked", "passed"):
+    if outcome not in policy_mod.EVENT_OUTCOMES:
         return {"success": False, "code": "INVALID_OUTCOME", "measure": measure,
-                "error": "outcome tiene que ser «blocked» o «passed»; los saltos los registra skip_enforcement."}
+                "error": "outcome tiene que ser «blocked», «passed» o «warned»; los saltos los registra "
+                         "skip_enforcement."}
     try:
+        # Antes de tocar ningún tablero: un detalle que no vale no deja nada registrado.
+        clean_details = policy_mod.validate_event_details(details)
         if measure not in policy_mod.MEASURES:
             raise PolicyError("UNKNOWN_MEASURE", f"No hay ninguna medida {measure!r}.")
         if not policy_mod.UC_ID.match(uc_id or ""):
@@ -707,7 +741,7 @@ async def record_enforcement_event(
         if target.kind == "capped":
             return _out(target, {"recorded": False, "notice": "Trello y Plane no guardan bloqueos: solo avisan."})
         at = _now()
-        line = _event_line(measure, uc_id, outcome, at, target.actor)
+        line = _event_line(measure, uc_id, outcome, at, target.actor, details=clean_details)
         if target.kind == "native":
             from ..coordination.audit import record_destructive
             from ..db.pool import get_pool
@@ -718,9 +752,9 @@ async def record_enforcement_event(
                     conn,
                     developer_id=target.developer_id,
                     project_id=target.project_id,
-                    operation="enforcement_block" if outcome == "blocked" else "enforcement_pass",
+                    operation=_OUTCOME_OPS[outcome],
                     target_id=uc_id,
-                    metadata={"measure": measure, "uc_id": uc_id},
+                    metadata={"measure": measure, "uc_id": uc_id, **clean_details},
                 )
         elif target.kind == "freeform_disk":
             _append_disk_event(target, line)
@@ -792,8 +826,11 @@ def register_enforcement_tools(mcp_instance) -> None:
     )(get_enforcement_impact)
     mcp_instance.tool(
         description=(
-            "Registra que una medida de EP-20 detuvo una UC (blocked) o la dejó pasar (passed). La usan "
-            "las medidas de los hooks; un passed en 24 h tras un blocked cuenta como corregido."
+            "Registra que una medida de EP-20 detuvo una UC (blocked), la dejó pasar (passed) o avisó "
+            "(warned). La usan las medidas de los hooks; un passed en 24 h tras un blocked cuenta como "
+            "corregido y un warned no cuenta como ninguno. details (opcional): agent_type, step (aviso, "
+            "resumen, corte), calls, minutes, context_tokens y command_class (ci, mutacion, e2e, "
+            "instalacion, espera); nada de texto libre (INVALID_DETAILS)."
         )
     )(record_enforcement_event)
     mcp_instance.tool(
@@ -814,7 +851,8 @@ def register_enforcement_tools(mcp_instance) -> None:
     mcp_instance.tool(
         description=(
             "Gasta el salto pendiente de una medida que comprueba un hook en el equipo (hoy "
-            "impact_radius, que llama el hook impact-radius-guard antes del commit) en un intento "
+            "impact_radius, que llama impact-radius-guard antes del commit, y ci_rounds, que llama "
+            "ci-rounds-guard antes del cuarto CI completo tras tres rojos) en un intento "
             "concreto: head (el commit) y fingerprint (sha256 del contenido). Repetir el mismo intento "
             "devuelve el mismo salto (reused); otro contenido u otro commit gasta uno nuevo. Devuelve "
             "used y el salto (quién, cuándo y por qué), o used=false si no hay ninguno."

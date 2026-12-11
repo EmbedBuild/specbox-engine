@@ -15,10 +15,13 @@ La política vive con el tablero, porque el MCP es remoto y no lee el disco del 
 * FreeForm: ``doc/tracking/policy.json``, junto a ``items.json``;
 * Trello y Plane: nada que guardar; «warn» como máximo, y la respuesta lo dice (D20).
 
-Un tablero sin política es un tablero que ya existía: todas sus medidas en «warn». Un tablero
-nuevo toma el modo de proyecto nuevo de cada medida, que nace en «warn» y solo pasa a «block» en
-una versión del engine cuando supera la prueba de UC-12213 (≤10 % de saltos en 14 días con al menos
-20 bloqueos). Ninguna medida pasa a «block» en un proyecto sin que una persona lo cambie.
+Un tablero sin política es un tablero que ya existía: cada medida en su modo de proyecto existente
+(``existing_default``, «warn» salvo las de ``BLOCK_BY_DECISION``). Un tablero nuevo toma el modo de
+proyecto nuevo de cada medida, que nace en «warn» y solo pasa a «block» en una versión del engine
+cuando supera la prueba de UC-12213 (≤10 % de saltos en 14 días con al menos 20 bloqueos), o cuando
+lo decide una persona y queda escrito en ``BLOCK_BY_DECISION`` (las cuatro de US-157, que nacen en
+«block» también en los tableros que ya existían). Fuera de esas, ninguna medida pasa a «block» en un
+proyecto sin que una persona lo cambie, y una persona puede bajar cualquiera.
 
 Este módulo es puro: lo usan las tools (``server/tools/enforcement.py``), las medidas cuando se
 implementen y sus pruebas. Los hooks tienen su copia del catálogo en
@@ -58,11 +61,14 @@ class Measure:
     label: str
     uc: str
     # Modo de un proyecto nuevo. Cambia a «block» solo con la prueba de UC-12213 y en una
-    # versión del engine con su codename; un proyecto que ya existía siempre empieza en «warn».
+    # versión del engine con su codename, o por decisión de una persona (BLOCK_BY_DECISION).
     new_default: str = "warn"
     # Versión del engine en la que la medida empieza a comprobar algo. None = declarada, aún sin
     # implementar: su modo se guarda, pero todavía no detiene ni avisa de nada.
     since: str | None = None
+    # Modo de un proyecto que ya existía (US-157). «warn» salvo decisión de una persona escrita en
+    # BLOCK_BY_DECISION; un modo puesto con set_enforcement_mode manda sobre él.
+    existing_default: str = "warn"
 
 
 MEASURES: dict[str, Measure] = {
@@ -90,8 +96,31 @@ MEASURES: dict[str, Measure] = {
         # UC-12215: hoy ya bloquea en los proyectos que se reconocían por su configuración de
         # siempre; los que se reconocen por primera vez (solo el bloque `specbox`) empiezan en «warn».
         Measure("commit_on_main", "commit en main o master", "UC-12215", since="6.37.0"),
+        # US-157: los subagentes implementan y el CI local prueba. Las cuatro primeras nacen en «block»
+        # también en los tableros que ya existían (BLOCK_BY_DECISION); la del código de la sesión
+        # principal empieza como aviso.
+        Measure("subagent_budget", "tope de vida de cada subagente", "UC-15703", since="6.58.0",
+                new_default="block", existing_default="block"),
+        Measure("subagent_commands", "órdenes del CI local en subagentes", "UC-15702", since="6.58.0",
+                new_default="block", existing_default="block"),
+        Measure("subagent_launch", "subagente y encargo con una UC activa", "UC-15701", since="6.58.0",
+                new_default="block", existing_default="block"),
+        Measure("ci_rounds", "CI completos por UC", "UC-15704", since="6.58.0",
+                new_default="block", existing_default="block"),
+        Measure("orchestrator_code", "código de la sesión principal en /implement", "UC-15704", since="6.58.0"),
     )
 }
+
+
+#: Medidas que nacen en «block» sin la prueba de 14 días de UC-12213 porque lo decidió una persona, y dónde
+#: consta. Una prueba comprueba que ninguna otra nace en «block» sin su fichero de doc/enforcement/readiness.
+_US157_DECISION = (
+    "Jesús, 2026-12-11: PRD de US-157 «Los subagentes implementan, el CI local prueba», "
+    "restricciones de implementación (también en los proyectos que ya existían)."
+)
+BLOCK_BY_DECISION: dict[str, str] = dict.fromkeys(
+    ("subagent_budget", "subagent_commands", "subagent_launch", "ci_rounds"), _US157_DECISION
+)
 
 
 #: Medidas retiradas → (la que la sustituye, versión en que se retiró). Lo guardado con la clave antigua se
@@ -156,7 +185,7 @@ def effective_policy(raw: Any, *, backend_type: str) -> dict[str, Any]:
         if entry:
             mode, source = entry["mode"], "set"
         else:
-            mode = measure.new_default if stored["origin"] == "new" else "warn"
+            mode = measure.new_default if stored["origin"] == "new" else measure.existing_default
             source = "default"
         capped = capped_backend and mode == "block"
         if capped:
@@ -193,9 +222,15 @@ def effective_policy(raw: Any, *, backend_type: str) -> dict[str, Any]:
             "estar en native o en FreeForm."
         )
     elif stored["origin"] == "existing":
+        born = [key for key, m in MEASURES.items() if m.existing_default == "block"]
+        except_these = (
+            f", salvo {', '.join(born)}, que nacen en «block» también aquí por decisión de una persona "
+            "(una persona puede bajarlas con set_enforcement_mode);"
+            if born else " y"
+        )
         policy["notice"] = (
-            "Este tablero ya existía antes de las medidas de EP-20: todas empiezan en «warn» y "
-            "ninguna pasa a «block» sin que una persona lo cambie con set_enforcement_mode."
+            f"Este tablero ya existía antes de las medidas de EP-20: empiezan en «warn»{except_these} "
+            "ninguna otra pasa a «block» sin que una persona lo cambie con set_enforcement_mode."
         )
     return policy
 
@@ -345,10 +380,12 @@ def with_skip(
     return stored, skip
 
 
-#: Medidas cuyo salto es la aprobación de una persona: un subagente no puede pedirlo (UC-12606).
-PERSON_ONLY_SKIPS = frozenset({"impact_radius"})
-#: Medidas que comprueba un hook en el equipo y cuyo salto gasta ese hook con use_enforcement_skip.
-CLIENT_SPENT_SKIPS = frozenset({"impact_radius"})
+#: Medidas cuyo salto es la aprobación de una persona: un subagente no puede pedirlo (UC-12606; ci_rounds,
+#: UC-15704: el cuarto CI completo tras tres rojos).
+PERSON_ONLY_SKIPS = frozenset({"impact_radius", "ci_rounds"})
+#: Medidas que comprueba un hook en el equipo y cuyo salto gasta ese hook con use_enforcement_skip
+#: (ci_rounds: ci-rounds-guard, UC-15704, con fingerprint = sha256 de los tres ids en rojo).
+CLIENT_SPENT_SKIPS = frozenset({"impact_radius", "ci_rounds"})
 
 
 _HEAD_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
@@ -484,6 +521,64 @@ def attach_warnings(response: dict[str, Any], warnings: list[dict]) -> dict[str,
 
 OPEN_EXCLUDED_STATES = frozenset({"done", "archived"})
 OUTCOMES = ("blocked", "passed", "skipped")
+#: Lo que admite record_enforcement_event en ``outcome`` (US-157 añade «warned»; los saltos los registra
+#: skip_enforcement). Un «warned» no cuenta ni como bloqueo ni como corrección (event_stats lo ignora).
+EVENT_OUTCOMES = ("blocked", "passed", "warned")
+
+# ── Detalles de un evento (US-157 · UC-15703 AC-06) ─────────────────
+#: Claves cerradas: solo valores cortos o numéricos, nunca texto de la conversación.
+EVENT_DETAIL_KEYS = ("agent_type", "step", "calls", "minutes", "context_tokens", "command_class")
+DETAIL_STEPS = ("aviso", "resumen", "corte")
+DETAIL_COMMAND_CLASSES = ("ci", "mutacion", "e2e", "instalacion", "espera")
+_DETAIL_AGENT_TYPE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+_DETAIL_KEY_NAME = re.compile(r"\w{1,40}")
+#: Topes de los valores numéricos: por encima, el dato está roto y no se guarda.
+DETAIL_MAX = {"calls": 1_000_000, "minutes": 100_000, "context_tokens": 100_000_000}
+
+
+def _details_error(message: str) -> PolicyError:
+    return PolicyError("INVALID_DETAILS", f"{message} No se registró nada.")
+
+
+def validate_event_details(details: Any) -> dict[str, Any]:
+    """Los ``details`` de un evento, comprobados, o PolicyError ``INVALID_DETAILS`` (US-157 · UC-15703 AC-06).
+
+    Claves cerradas: ``agent_type`` (1 a 64 caracteres de ``[A-Za-z0-9_.:-]``), ``step`` (aviso, resumen
+    o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0) y ``command_class``
+    (ci, mutacion, e2e, instalacion o espera). Una clave desconocida, un texto libre o un valor fuera de
+    rango rechaza el evento entero. El mensaje nunca repite el valor recibido. None = sin detalles.
+    """
+    if details is None:
+        return {}
+    if not isinstance(details, dict):
+        raise _details_error(f"details tiene que ser un objeto con las claves {', '.join(EVENT_DETAIL_KEYS)}.")
+    unknown = [k for k in details if k not in EVENT_DETAIL_KEYS]
+    if unknown:
+        named = [str(k) for k in unknown if isinstance(k, str) and _DETAIL_KEY_NAME.fullmatch(k)]
+        which = f": {', '.join(named)}" if len(named) == len(unknown) else f" ({len(unknown)})"
+        raise _details_error(f"details solo admite {', '.join(EVENT_DETAIL_KEYS)}; sobran claves{which}.")
+    clean: dict[str, Any] = {}
+    for key in EVENT_DETAIL_KEYS:
+        if key not in details:
+            continue
+        value = details[key]
+        if key == "agent_type":
+            if not isinstance(value, str) or not _DETAIL_AGENT_TYPE.fullmatch(value):
+                raise _details_error("agent_type tiene que ser el tipo del subagente: de 1 a 64 letras, números, «_», «.», «:» o «-».")
+        elif key in ("step", "command_class"):
+            allowed = DETAIL_STEPS if key == "step" else DETAIL_COMMAND_CLASSES
+            if not isinstance(value, str) or value not in allowed:
+                raise _details_error(f"{key} tiene que ser uno de: {', '.join(allowed)}.")
+        else:
+            number = isinstance(value, (int, float)) and not isinstance(value, bool)
+            if key != "minutes":
+                number = number and isinstance(value, int)
+            # La comparación ya rechaza NaN e infinitos, y no desborda con un entero enorme (10**400).
+            if not number or not 0 <= value <= DETAIL_MAX[key]:
+                kind = "un número" if key == "minutes" else "un entero"
+                raise _details_error(f"{key} tiene que ser {kind} entre 0 y {DETAIL_MAX[key]}.")
+        clean[key] = value
+    return clean
 WINDOW_DAYS = 14
 READINESS_MIN_BLOCKS = 20
 READINESS_MAX_SKIP_RATE = 0.10
@@ -761,6 +856,12 @@ NOT_MEASURABLE = {
     "impact_radius": "Depende del diff del repositorio, no del tablero.",
     "contract_first": "Depende del orden de los cambios en el repositorio, no del tablero.",
     "commit_on_main": "Depende de la rama del commit, no del tablero.",
+    # US-157: las cinco las comprueban hooks en la sesión de Claude Code o en el repositorio.
+    "subagent_budget": "Depende de las llamadas, los minutos y el contexto de cada subagente en la sesión, no del tablero.",
+    "subagent_commands": "Depende de las órdenes que lanza cada subagente en la sesión, no del tablero.",
+    "subagent_launch": "Depende del tipo y del encargo de cada subagente al lanzarlo en la sesión, no del tablero.",
+    "ci_rounds": "Depende de los CI locales lanzados en el repositorio durante la UC, no del tablero.",
+    "orchestrator_code": "Depende de los ficheros que escribe la sesión principal durante /implement, no del tablero.",
 }
 
 
@@ -779,7 +880,8 @@ def event_stats(events: list[dict[str, Any]], measure: str, *, now: datetime, da
     Eventos ``{measure, uc_id, outcome, at, reason?}`` con ``outcome`` = blocked, passed o skipped.
     Un bloqueo termina «corregido» si la misma medida pasa en la misma UC en las 24 h siguientes sin
     un salto de por medio, y «saltado» si hay un salto con motivo en esa UC después del bloqueo.
-    El porcentaje de saltos es saltos / bloqueos de la ventana.
+    El porcentaje de saltos es saltos / bloqueos de la ventana. Un ``warned`` (US-157) no cuenta ni
+    como bloqueo ni como corrección: un aviso entre un bloqueo y su paso no cambia nada.
     """
     since = now - timedelta(days=days)
     own = sorted(

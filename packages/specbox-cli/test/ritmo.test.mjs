@@ -159,6 +159,38 @@ test("UC-15002 AC-03: la orden enseña la mediana junto a la de la semana anteri
   assert.match(text, /Mediana\/UC/);
 });
 
+/**
+ * Semana 2026-S50. Dos tableros con su UC-101 cada uno (alfa y beta) y una UC-201 del tablero «orq»
+ * que una carpeta pasa a revisión y otra (un satélite del mismo tablero) cierra.
+ */
+function sameIdDir() {
+  const root = mkdtempSync(join(tmpdir(), "ritmo-tableros-"));
+  const uc = (folder, id, board, ucId) =>
+    writeLines(join(root, folder, `${id}.jsonl`), [
+      assistant("2026-12-08T10:00:00Z", `${id}-1`),
+      assistant("2026-12-08T10:01:00Z", `${id}-2`, { tool: { name: "mcp__SpecBox-MCP__complete_uc", input: { board_id: board, uc_id: ucId } } }),
+    ]);
+  uc("-Users-x-alfa", "a", "EmbedBuild/alfa", "UC-101");
+  uc("-Users-x-beta", "b", "EmbedBuild/beta", "UC-101");
+  writeLines(join(root, "-Users-x-orq", "o.jsonl"), [
+    assistant("2026-12-09T10:00:00Z", "o-1", { tool: { name: "mcp__SpecBox-MCP__move_uc", input: { board_id: "EmbedBuild/orq", uc_id: "UC-201", target: "review" } } }),
+  ]);
+  uc("-Users-x-sat", "s", "EmbedBuild/orq", "UC-201");
+  return root;
+}
+
+test("las UC se cuentan por tablero: dos UC-101 de tableros distintos son dos, y la misma UC de un tablero es una", async () => {
+  const dir = sameIdDir();
+  for (const workers of [0, 2]) {
+    const res = await measureRitmo({ dir, workers, byProject: true });
+    const s50 = res.weeks.find((w) => w.week === "2026-S50");
+    assert.equal(s50.ucs, 3, `con ${workers} hilos`); // UC-101 de alfa, UC-101 de beta y UC-201 de orq
+    assert.equal(s50.calls_per_uc, 2.3); // 7 llamadas / 3 UC
+    const perProject = Object.fromEntries(res.projects.map((p) => [p.label, p.weeks.find((w) => w.week === "2026-S50").ucs]));
+    assert.deepEqual(perProject, { "-Users-x-alfa": 1, "-Users-x-beta": 1, "-Users-x-orq": 1, "-Users-x-sat": 1 });
+  }
+});
+
 test("la semana ISO sale de la hora UTC: lunes a domingo", () => {
   assert.equal(weekOf("2026-11-09T00:00:00Z"), "2026-S46");
   assert.equal(weekOf("2026-11-15T23:59:59Z"), "2026-S46");

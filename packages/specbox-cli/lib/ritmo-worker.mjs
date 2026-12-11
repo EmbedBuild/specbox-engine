@@ -7,8 +7,8 @@
  * orquestador):
  * - **llamada**: una respuesta del asistente con su `usage`, una vez por `message.id` y fichero
  *   (Claude Code escribe una línea por bloque de contenido con el mismo id);
- * - **UC entregada**: un `complete_uc`, o un `move_uc` a `review`, de las tools de SpecBox, por UC y
- *   semana ISO;
+ * - **UC entregada**: un `complete_uc`, o un `move_uc` a `review`, de las tools de SpecBox, por
+ *   tablero (`board_id`; sin él, la carpeta del proyecto), UC y semana ISO (UC-12916);
  * - **subagente**: una llamada a `Agent` (o `Task`); de revisión, si lo dice `isReviewSubagent`;
  * - **contexto**: input + escritura de caché + lectura de caché, de la sesión principal.
  * - **error de hook** (UC-14805): un `hook_non_blocking_error` que Claude Code apunta cuando un hook
@@ -175,8 +175,12 @@ export function scanFiles(files, { since = null, until = null } = {}) {
         const tool = UC_TOOL.exec(c.name);
         if (!tool || typeof input.uc_id !== "string" || !input.uc_id) continue;
         if (tool[1] === "complete_uc" || input.target === "review") {
-          (ucs[w] ??= new Set()).add(input.uc_id);
-          (proj.ucs[w] ??= new Set()).add(input.uc_id);
+          // Una UC es de su tablero: dos UC-101 de tableros distintos son dos (UC-12916). Sin
+          // tablero en la llamada, hace de tablero la carpeta del proyecto.
+          const board = typeof input.board_id === "string" && input.board_id ? input.board_id : `carpeta:${f.project}`;
+          const key = `${board}\u0000${input.uc_id}`;
+          (ucs[w] ??= new Set()).add(key);
+          (proj.ucs[w] ??= new Set()).add(key);
         }
       }
     });

@@ -97,7 +97,7 @@ Buscar en este orden:
 
 ## Template de Prompt
 
-**REGLA CRITICA: SIEMPRE generar en LIGHT MODE. NUNCA dark mode.**
+Se genera en Light Mode: el modo oscuro se hace en el código, con los tokens.
 
 ```
 Design a {screen_description} for {project}.
@@ -218,7 +218,7 @@ doc/
 
 ## Prohibiciones
 
-- NUNCA generar en dark mode (SIEMPRE Light Mode)
+- Generar en Light Mode, no en dark mode
 - NO generar multiples pantallas simultaneamente
 - NO omitir el registro de prompts en el archivo de trazabilidad
 - NO generar pantallas sin haber consultado el PRD o plan previo

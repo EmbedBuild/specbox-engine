@@ -172,7 +172,7 @@ Si el feedback tenia `invalidates_acceptance: true` y AC-XX fue INVALIDATED por 
 - Cambiar status del AC-XX de "INVALIDATED" a "NEEDS_REVALIDATION"
 - Esto indica que la prueba de cada criterio afectado debe repetirse para confirmar
 
-**IMPORTANTE**: NEEDS_REVALIDATION no es PASS. El merge sigue bloqueado hasta que la prueba del criterio pase y se vuelva a marcar.
+NEEDS_REVALIDATION no es PASS. El merge sigue bloqueado hasta que la prueba del criterio pase y se vuelva a marcar.
 
 ### Paso R.5: Actualizar feedback-summary.json
 

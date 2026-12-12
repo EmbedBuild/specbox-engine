@@ -1,8 +1,8 @@
 # /implement · Preparación: estado, Paso 0.0, Paso 0 y Paso 1
 
 > Referencia de `/implement` (US-158 · UC-15802). Se lee al empezar, antes de crear la rama. Las puertas de
-> diseño del Paso 0 (0.5c.vs, 0.5d y 0.5d.1) están en la referencia de diseño. Texto de la versión 6.58.2,
-> movido sin cambios.
+> diseño del Paso 0 (0.5c.vs, 0.5d y 0.5d.1) están en la referencia de diseño. Movido del núcleo en la 6.58.2;
+> `correspondencia.md` dice dónde estaba cada paso.
 
 ## Working set (v5.32.0)
 
@@ -42,7 +42,7 @@ Before starting, check for existing checkpoint:
 
 **ANTES de cualquier otro paso**, llama a la tool MCP `get_inheritable_values_tool(project_path=".")` para conocer el `autopilot_level` del proyecto y los valores heredables desde `app_*.md`.
 
-Antes de cada gate o pregunta, llama a `evaluateDecision(decision_key, context)` desde `.claude/hooks/lib/autopilot.mjs`. Si retorna `auto`, aplica el default + log; si `ask`, pregunta como en v5.28; si `block`, bloquea con el mensaje del helper.
+Antes de cada gate o pregunta, llama a `evaluateDecision(decision_key, context)` desde `.claude/hooks/lib/autopilot.mjs`. Si retorna `auto`, aplica el default + log; si `ask`, pregunta; si `block`, bloquea con el mensaje del helper.
 
 **Decisiones aplazadas (US-99 · UC-9902).** Con `autopilot.queue_enabled` y un `defaultOption` en el contexto, una
 decisión que se preguntaría vuelve como `queue` (nunca las inviolables ni las que fijó la persona con
@@ -251,8 +251,7 @@ Escribir el estado inicial:
 }
 ```
 
-**IMPORTANTE**: Este archivo es OBLIGATORIO. Sin el, `pipeline-phase-guard.mjs` permite todo
-(modo permisivo). Con el, enforce mecánico del orden de fases.
+Escríbelo siempre: sin él, `pipeline-phase-guard` no comprueba el orden de las fases.
 
 ### 0.4b Inicializar Execution Context (v5.32.0)
 
@@ -401,7 +400,7 @@ git fetch origin
 
 ### 0.5b Guardia anti-implementacion-en-main (BLOQUEANTE)
 
-> **REGLA INNEGOCIABLE**: Nunca se puede implementar directamente en main/master.
+> El código nunca va en main o master: spec-guard y commit-spec-guard lo detienen.
 
 Esta validacion se ejecuta ANTES del Paso 1 y se RE-VERIFICA antes de cada Paso 5 (implementacion de fases).
 
@@ -415,7 +414,7 @@ current_branch = git branch --show-current
 │      Esto viola el protocolo de ramas del engine.
 │      El Paso 1 debio crear una rama feature/ antes de llegar aqui.
 │      ACCION: Parar inmediatamente. NO escribir codigo en main."
-│   → PARAR el pipeline. No continuar bajo ninguna circunstancia.
+│   → Para aquí.
 └── NO: OK — continuar normalmente
 ```
 

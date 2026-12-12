@@ -50,7 +50,7 @@ fi
 
 ---
 
-## Paso 1: Gate de Lint (BLOQUEANTE)
+## Paso 1: Gate de Lint (bloqueante)
 
 **Política: Zero-tolerance** — 0 errors, 0 warnings.
 
@@ -81,7 +81,7 @@ npm run lint 2>&1
 
 ---
 
-## Paso 2: Gate de Tests (BLOQUEANTE)
+## Paso 2: Gate de Tests (bloqueante)
 
 **Política: No-regression** — Todos los tests existentes deben pasar.
 
@@ -104,7 +104,7 @@ pytest --cov --cov-report=term-missing 2>&1
 
 ---
 
-## Paso 3: Gate de Coverage (BLOQUEANTE)
+## Paso 3: Gate de Coverage (bloqueante)
 
 **Política: Ratchet** — Coverage nunca puede bajar del baseline.
 

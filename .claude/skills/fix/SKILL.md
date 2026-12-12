@@ -1,14 +1,10 @@
 ---
 name: fix
 description: >
-  Arregla un bug pequeño sin PRD ni plan, pero con su UC y su criterio en el tablero: prueba que
-  reproduce el bug y falla, UC en la historia indicada o en la de bugs del proyecto, criterio
-  aprobado, rama fix/, arreglo que deja la prueba en verde, recibo, aceptación de una persona (fuera de
-  «agresivo») y cierre.
-  Para y propone /prd si el arreglo toca más de 5 ficheros, un contrato de API o una migración de
-  datos, y propone /feedback si el bug no se puede reproducir con una prueba. Use when the user
-  says "fix", "arregla este bug", "corrige el bug", "quick fix", "arreglo rápido", or when
-  /manual-test finds a bug in the code of a project with a board.
+  Arregla un bug pequeño sin PRD ni plan, con su UC, su criterio aprobado y una prueba que falla antes y pasa
+  después. Propone /prd si toca más de 5 ficheros, un contrato de API o una migración, y /feedback si no se
+  reproduce con una prueba. Use when the user says "fix", "arregla este bug", "corrige el bug", "quick fix",
+  "arreglo rápido", or when /manual-test finds a bug in a project with a board.
 context: direct
 ---
 

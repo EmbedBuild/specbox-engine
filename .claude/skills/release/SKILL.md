@@ -44,23 +44,23 @@ paso, lee su sección en la referencia antes de actuar; tras una compactación, 
 | Paso 2 | Recolectar Cambios para Changelog | `reference/version-y-auditoria.md` |
 | Paso 3 | Actualizar ENGINE_VERSION.yaml | `reference/ficheros-de-version.md` |
 | Paso 4 | Actualizar CLAUDE.md y las guias del engine | `reference/ficheros-de-version.md` |
-| Paso 4.5 | Actualizar README.md (OBLIGATORIO — v5.32.1+) | `reference/ficheros-de-version.md` |
+| Paso 4.5 | Actualizar README.md | `reference/ficheros-de-version.md` |
 | Paso 5 | Actualizar pyproject.toml | `reference/ficheros-de-version.md` |
-| Paso 5.5 | Actualizar CHANGELOG.md (OBLIGATORIO — v5.32.1+) | `reference/ficheros-de-version.md` |
+| Paso 5.5 | Actualizar CHANGELOG.md | `reference/ficheros-de-version.md` |
 | Paso 6 | Commit y Push | `reference/publicar.md` |
 | Paso 6.5 | Publicar estado del engine al site (US-16 + US-20 — v6.11.0+) | `reference/publicar.md` |
 | Paso 6.6 | La CLI `specbox` se publica sola en npm (v6.14.2+) | `reference/publicar.md` |
 | Paso 6.7 | Los dos nombres del MCP responden igual (UC-5101, v6.18.0+) | `reference/publicar.md` |
-| Paso 7 | Pre-commit Consistency Check (BLOQUEANTE — v5.32.1+) | `reference/publicar.md` |
+| Paso 7 | Pre-commit Consistency Check (bloqueante) | `reference/publicar.md` |
 <!-- /orden-de-pasos -->
 
 El Paso 7 (comprobación de versiones) va antes del commit del Paso 6.
 
 ## Reglas de Seguridad
 
-1. **NUNCA** hacer release si hay tests fallando (verificar con `pytest` o equivalente si hay tests)
-2. **NUNCA** eliminar codigo sin confirmar con el usuario
-3. **NUNCA** modificar archivos de `server/tools/` o `server/backends/` durante release — solo docs y config
-4. Si la auditoria encuentra problemas criticos → **BLOQUEAR** release y reportar
+1. No hay release con pruebas en rojo (compruébalo con `pytest` o equivalente si hay pruebas).
+2. No se elimina código sin confirmarlo con el usuario.
+3. La release no toca `server/tools/` ni `server/backends/`: solo docs y config.
+4. Si la auditoría encuentra problemas críticos, la release se para y se informa.
 5. El codename es obligatorio — si no se proporciona, preguntar
 6. Siempre mostrar diff completo antes de commitear para que el usuario revise

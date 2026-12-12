@@ -174,7 +174,7 @@ Del feature pipeline (si existe):
 
 ### 4.2 File Ownership Matrix
 
-**CRÍTICO para Agent Teams** — Dos agentes editando el mismo archivo = conflictos.
+**En Agent Teams**, dos agentes que editan el mismo archivo entran en conflicto.
 
 Para cada agente/rol:
 1. Extraer los archivos/directorios que modifica (de su definición o por convención del stack)

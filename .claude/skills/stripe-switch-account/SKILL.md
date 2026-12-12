@@ -1,14 +1,10 @@
 ---
 name: stripe-switch-account
 description: >
-  Rotates the active Stripe account of a SpecBox project safely. Wraps the
-  switch_stripe_account MCP tool with a UX layer: shows current alias store,
-  asks for from/to, runs dry-run, formats the plan in Markdown, asks for
-  literal confirmation, executes, and surfaces the rollback runbook if
-  something fails. Supports both account_mode='standard' (SaaS, e-commerce)
-  and 'connect' (marketplace). Use when the user says "switch stripe
-  account", "rotar cuenta stripe", "cambiar cuenta stripe", "cambiar de cuenta
-  de stripe", "rotate stripe account", "stripe credentials rotation".
+  Rotates the active Stripe account of a SpecBox project safely: dry-run, plan, literal confirmation and
+  rollback runbook, for 'standard' and 'connect' accounts. Use when the user says "switch stripe account",
+  "rotar cuenta stripe", "cambiar cuenta stripe", "cambiar de cuenta de stripe", "rotate stripe account" or
+  "stripe credentials rotation".
 context: direct
 allowed-tools: Read, Grep, Glob, Bash(*), Write, Edit, mcp__specbox-stripe__*, mcp__specbox-supabase__*
 ---

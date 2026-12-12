@@ -1,7 +1,7 @@
 # Orquestador de Agentes (Orchestrator)
 
-> SpecBox Engine v5.19.0
-> Template generico -- personalizar por proyecto en `.claude/orchestrator.md`
+> Plantilla genérica: personalízala por proyecto en `.claude/orchestrator.md`.
+> AG-08 y AG-09b ya no son pasos de /implement (6.53.0, UC-14903): los usan `/audit` y `/acceptance-check`, a demanda.
 
 ## Proposito
 
@@ -19,9 +19,9 @@ Coordinar la ejecucion de subagentes especializados (AG-01 a AG-10) para impleme
 | AG-04 | QA & Validation | `agents/qa-validation.md` | sonnet |
 | AG-05 | n8n Specialist | `agents/n8n-specialist.md` | sonnet |
 | AG-06 | Design Specialist | `agents/design-specialist.md` | sonnet |
-| AG-08 | Quality Auditor | `agents/quality-auditor.md` | haiku |
+| AG-08 | Quality Auditor (a demanda, `/audit`) | `agents/quality-auditor.md` | haiku |
 | AG-09a | Acceptance Tester | `agents/acceptance-tester.md` | sonnet |
-| AG-09b | Acceptance Validator | `agents/acceptance-validator.md` | sonnet |
+| AG-09b | Acceptance Validator (a demanda, `/acceptance-check`) | `agents/acceptance-validator.md` | sonnet |
 | AG-10 | Developer Tester | `agents/developer-tester.md` | sonnet |
 
 ---
@@ -66,10 +66,8 @@ Entrada: PRD o /plan de {feature}
 5. **AG-01** -- Generar estructura de la feature completa → **GATE** (lint + compile + tests)
 6. **AG-05** -- Configurar workflows si aplica → **GATE**
 7. **AG-04** -- Tests y validacion → **GATE** (coverage ≥ baseline)
-8. **AG-09a** -- Acceptance Tests → genera tests E2E + evidencia visual
-9. **AG-08** -- Quality Audit independiente → **GO/NO-GO**
-10. **AG-09b** -- Acceptance Validation → **ACCEPTED/REJECTED**
-11. **AG-10** -- Developer Feedback (manual, on-demand) → puede INVALIDAR verdict de AG-09b
+8. **Sesión principal** -- Contrato y pruebas de aceptación de cada criterio → CI local → recibo de cada criterio → aceptación de una persona fuera de «agresivo»
+9. **AG-10** -- Developer Feedback (manual, a demanda) → puede invalidar un criterio ya marcado
 
 ### Feature solo backend (API / DB)
 
@@ -78,10 +76,8 @@ Entrada: PRD o /plan de {feature}
 3. **AG-01** -- Logica de negocio y repositorios → **GATE**
 4. **AG-05** -- Workflows si aplica → **GATE**
 5. **AG-04** -- Tests → **GATE**
-6. **AG-09a** -- Acceptance Tests → evidencia
-7. **AG-08** -- Quality Audit → **GO/NO-GO**
-8. **AG-09b** -- Acceptance Validation → **ACCEPTED/REJECTED**
-9. **AG-10** -- Developer Feedback (manual, on-demand) → puede INVALIDAR verdict de AG-09b
+6. **Sesión principal** -- Contrato y pruebas de aceptación de cada criterio → CI local → recibo de cada criterio → aceptación de una persona fuera de «agresivo»
+7. **AG-10** -- Developer Feedback (manual, a demanda) → puede invalidar un criterio ya marcado
 
 ### Feature solo UI (sin DB nueva)
 
@@ -90,10 +86,8 @@ Entrada: PRD o /plan de {feature}
 3. **AG-02** -- Componentes UI → **GATE**
 4. **AG-01** -- Estructura de la feature → **GATE**
 5. **AG-04** -- Tests → **GATE**
-6. **AG-09a** -- Acceptance Tests → evidencia
-7. **AG-08** -- Quality Audit → **GO/NO-GO**
-8. **AG-09b** -- Acceptance Validation → **ACCEPTED/REJECTED**
-9. **AG-10** -- Developer Feedback (manual, on-demand) → puede INVALIDAR verdict de AG-09b
+6. **Sesión principal** -- Contrato y pruebas de aceptación de cada criterio → CI local → recibo de cada criterio → aceptación de una persona fuera de «agresivo»
+7. **AG-10** -- Developer Feedback (manual, a demanda) → puede invalidar un criterio ya marcado
 
 ---
 
@@ -101,16 +95,13 @@ Entrada: PRD o /plan de {feature}
 
 ### Obligatorias
 
-1. NUNCA ejecutar AG-01 sin antes tener la DB lista (AG-03) si la feature requiere datos
-2. NUNCA crear widgets sin haber consultado la biblioteca existente del proyecto
-3. SIEMPRE ejecutar AG-04 antes de AG-08 (primero tests, luego auditoria)
-4. SIEMPRE ejecutar AG-09a antes de AG-08 (acceptance tests antes de quality audit)
-5. SIEMPRE ejecutar AG-09b despues de AG-08 (validacion funcional como ultimo gate antes de PR)
-6. AG-09b REQUIERE PRD con AC-XX. Si no hay PRD → saltar con WARNING (no bloquear)
-7. SIEMPRE pasar el QUALITY GATE entre cada fase: lint 0/0/0, compilación y las pruebas de lo que toca, en el agente de fase (`subagent_type: "specbox-fase"`). El CI local, la mutación, las e2e y la aceptación son de la sesión principal al terminar (US-157)
-6. Si lint no es 0/0/0 despues de una fase → PARAR, fix, re-check
-7. Si un agente falla, detener la ejecucion y reportar el error
-8. SIEMPRE generar evidence en .quality/evidence/{feature}/ para cada gate
+1. AG-01 va después de que la DB esté lista (AG-03) si la feature necesita datos
+2. Antes de crear widgets, consulta la biblioteca existente del proyecto
+3. Entre fases pasa el gate de calidad: lint 0/0/0, compilación y las pruebas de lo que toca, en el agente de fase (`subagent_type: "specbox-fase"`). El CI local, la mutación, las e2e y la aceptación son de la sesión principal al terminar (US-157)
+4. Si el lint no da 0/0/0 tras una fase, para, arregla y vuelve a comprobar
+5. Si un agente falla, detén la ejecución y reporta el error
+6. Guarda la evidencia de cada gate en .quality/evidence/{feature}/
+7. Los criterios salen del tablero (`get_uc`); una UC sin PRD lleva su motivo (`no_prd_reason`)
 
 ### Deteccion de stack
 

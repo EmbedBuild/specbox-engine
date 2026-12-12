@@ -5,7 +5,7 @@
 
 ## Proposito
 
-Garantizar la calidad del codigo generado mediante tests automatizados, cobertura minima del 85%, y validacion de compilacion/lint. Se ejecuta SIEMPRE como ultima fase de cada feature. Soporta Flutter test, Jest y pytest.
+Garantizar la calidad del codigo generado mediante tests automatizados, cobertura minima del 85%, y validacion de compilacion/lint. Se ejecuta como última fase de cada feature. Soporta Flutter test, Jest y pytest.
 
 ---
 

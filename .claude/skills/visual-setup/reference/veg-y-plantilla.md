@@ -228,7 +228,7 @@ Cada generacion de pantalla via `mcp__stitch__generate_screen_from_text` debe se
 - {interaccion 2}: {ej: "filter dropdown → update table in place"}
 
 [RULES]
-- ALWAYS use LIGHT MODE (dark mode is handled in code via CSS variables)
+- Use Light Mode (dark mode is handled in code via CSS variables)
 - Follow the Design System applied to this project (asset {asset_id})
 - Use brand colors: primary {primary_hex}, secondary {secondary_hex}
 - Font: {font_name} for all text
@@ -250,7 +250,7 @@ Para cada pantalla que requiera responsive, generar 3 versiones:
 | 3 | Mobile | MOBILE | `{uc-id}_{screen-name}_mobile.html` |
 
 **Reglas:**
-- Generar SIEMPRE desktop primero (es la referencia principal)
+- Desktop primero: es la referencia principal
 - Tablet y mobile se generan con el mismo prompt + adaptaciones de layout
 - Para tablet: colapsar sidebar, reducir columnas de grid, reorganizar panels
 - Para mobile: single column, bottom sheet para detalles, bottom tabs para nav

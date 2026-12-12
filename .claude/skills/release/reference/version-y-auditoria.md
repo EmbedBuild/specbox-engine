@@ -41,9 +41,9 @@ git branch --show-current
 > el workflow de npm (Paso 6.6) falla si no coincide con la etiqueta. Bumpéala en el mismo commit.
 
 
-> Gate INVIOLABLE introducido por US-VSCODE-MARKETPLACE (UC-635).
+> Gate introducido por US-VSCODE-MARKETPLACE (UC-635).
 > Si `vscode-extension/package.json:version` no coincide con `ENGINE_VERSION.yaml:version`,
-> el publish CI fallará con drift. NO se permite tagear con drift.
+> el publish CI fallará con drift, así que no se etiqueta con drift.
 
 Ejecutar:
 

@@ -151,7 +151,7 @@ test('AC-03: el tipo «claude» (el comodín con todas las herramientas) cuenta 
 test('AC-07: los encargos de fase de la skill /implement, lanzados con el agente de fase, pasan sin aviso', () => {
   const skill = skillText('implement');
   const plantillas = [...skill.matchAll(/^```\n((?:Execute Phase|You are AG-01)[\s\S]*?)^```/gm)].map((m) => m[1]);
-  assert.equal(plantillas.length, 3, 'Phase Task Template, 5.0 y 5.1');
+  assert.equal(plantillas.length, 1, 'un solo encargo de fase, el del 5.0 (UC-15805, I-01)');
   const p = proyecto();
   try {
     for (const prompt of plantillas) silencio(lanzar(p, { subagent_type: 'specbox-fase', prompt }), prompt.split('\n')[0]);

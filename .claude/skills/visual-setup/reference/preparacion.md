@@ -303,6 +303,6 @@ Antes de generar cualquier artefacto, mostrar resumen completo:
 ¿Confirmas estos tokens? (si / ajustar campo)
 ```
 
-**IMPORTANTE**: No avanzar al Paso 2 sin confirmacion explicita del usuario.
+No se avanza al Paso 2 sin la confirmación explícita del usuario.
 
 ---

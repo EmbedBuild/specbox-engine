@@ -143,7 +143,7 @@ Empty state → Ilustración + CTA
 - [ ] Costes de imagenes advertidos al usuario en preview
 - [ ] VEGs guardados en `doc/veg/{feature}/` con los 3 pilares
 - [ ] Resumen VEG compacto (<400 tokens) incluido en el plan
-- [ ] Stitch config verificada (Paso 6.0a — si hay pantallas, NUNCA saltar silenciosamente)
+- [ ] Stitch config verificada (Paso 6.0a; con pantallas, sin saltarlo en silencio)
 - [ ] Campo `stitch_designs` incluido en el plan (GENERATED/PENDING/MANUAL/N/A)
 - [ ] Pantallas Stitch generadas via MCP (si aplica UI)
 - [ ] Prompts Stitch enriquecidos con VEG (si aplica)

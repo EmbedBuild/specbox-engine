@@ -82,14 +82,14 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
 
 ---
 
-## Paso 6: Generar Diseños en Google Stitch (OBLIGATORIO via MCP)
+## Paso 6: Generar Diseños en Google Stitch (vía MCP)
 
 > Esta sección genera diseños HTML automáticamente usando el MCP de Stitch.
-> **NO se copia/pega manualmente** — Claude ejecuta la generación directamente.
-> **OBLIGATORIO**: Si el UC/plan tiene pantallas, los diseños DEBEN generarse aquí.
+> No se copia ni se pega a mano: Claude ejecuta la generación.
+> Si la UC o el plan tiene pantallas, los diseños se generan aquí.
 > /implement bloqueará la implementación si no existen diseños (Paso 0.5d).
 
-### 6.0a Stitch Config Gate (OBLIGATORIO si hay pantallas)
+### 6.0a Stitch Config Gate (si hay pantallas)
 
 ```
 ¿El plan tiene pantallas/screens definidos?
@@ -98,7 +98,7 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
     │
     ¿Existe stitch.projectId en configuración?
     ├── SI → Continuar con 6.0 (detección normal)
-    └── NO → PREGUNTAR al usuario (NUNCA saltar silenciosamente):
+    └── NO → preguntar al usuario, sin saltarse el paso en silencio:
         "El plan requiere {N} pantallas pero no hay config Stitch.
          Opciones:
          a) Configurar Stitch ahora (necesito projectId)
@@ -235,7 +235,7 @@ Para cada pantalla, definir:
 
 ### 6.2 Construir prompts por pantalla
 
-> ⚠️ **IMPORTANTE:** SIEMPRE generar prompts en **LIGHT MODE**. NO usar dark mode.
+> Los prompts van en Light Mode: el modo oscuro se hace en el código, con los tokens.
 
 **El prompt sale del brief y de la dirección (US-90):**
 - La descripción funcional, los datos reales y los estados salen del brief.

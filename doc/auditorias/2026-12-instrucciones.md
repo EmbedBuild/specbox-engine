@@ -2,7 +2,8 @@
 
 > US-158 «SpecBox cabe en su contexto» · EP-23. Hecha el 2026-12-12 con la guía `prompt-audit` de la skill
 > `claude-api` de Claude Code, sobre `origin/main` en el commit `e8964d7`. Cada hallazgo lleva la recomendación de quien
-> audita y una columna «Decisión». Ninguno se aplica sin la decisión de Jesús, y el diff del final es una propuesta.
+> audita y una columna «Decisión». Jesús decidió todos el 2026-12-12, y el diff del final era la propuesta que se aplicó
+> con esas decisiones.
 
 ## Supuestos
 
@@ -91,23 +92,23 @@ Las acciones siguen la guía:
 
 | ID | Hallazgo | Grupo | Confianza | Acción | Recomendación | Decisión |
 |---|---|---|---|---|---|---|
-| I-01 | Tres encargos distintos para el agente de fase | 2 | Alta | rewrite | Uno solo, el del 5.0, con los ficheros y funciones de `encargo-fase.mjs` | pendiente |
-| I-02 | Presupuesto del encargo: 20.000 en el texto, 16.000 en el hook | 2 + 1d | Alta | flag | Quitar la tabla de 20.000 y remitir al hook | pendiente |
-| I-03 | AG-08 y AG-09b siguen como pasos de /implement | 2 | Alta | flag | Reescribir: son de `/audit` y `/acceptance-check`, a demanda | pendiente |
-| I-04 | La topología lista un fichero que ya no existe | 2 | Alta | remove | Quitar la fila | pendiente |
-| I-05 | Modelos retirados fijados en el texto | 1d | Alta | rewrite | Sin nombre de modelo; la firma, la del harness | pendiente |
-| I-06 | Punteros «ver abajo» que el reparto rompió | 2 | Alta | rewrite | Nombrar el fichero de referencia | pendiente |
-| I-07 | «Sin PRD»: tres reglas distintas | 2 | Alta | flag | Los criterios salen del tablero; sin PRD no se para si hay `no_prd_reason` | pendiente |
-| I-08 | «El agente NUNCA mueve a Done» frente a `complete_uc` | 2 | Alta | flag | Reescribir al flujo real: `complete_uc` tras fusionar | pendiente |
-| I-09 | «El orquestador nunca escribe código» frente al Paso 7.5 | 2 | Alta | flag | Acotar la regla a las fases del plan | pendiente |
-| I-10 | Presión y motivo fósil del aislamiento («context saturation») | 1d + 1a | Media | rewrite | Quitar la presión y el motivo de 2025; la regla se queda | pendiente |
-| I-11 | Mandato permanente de delegar cada fase | 1d | Media | flag | No tocarlo hasta medir UC-15705 | pendiente |
-| I-12 | Repeticiones y mayúsculas sobre puertas que ya imponen los hooks | 1c + 1a | Media | rewrite | Una vez, con su motivo; ninguna puerta se quita | pendiente |
-| I-13 | Reglas globales que dicen `fork` donde las skills son `direct` | 2 | Media | rewrite | Reescribir la tabla de presupuestos y el principio 4 | pendiente |
-| I-14 | Historia dentro de las instrucciones (399 líneas) y 38 preámbulos «movido sin cambios» | 2 | Media | flag | Conservar los ids de UC; quitar las etiquetas de versión; ajustar los preámbulos que se editen | pendiente |
-| I-15 | Descripciones de las skills: `CRITICAL` y el presupuesto del listado | 3 | Media | rewrite + flag | Quitar `CRITICAL`; acortar las cinco más largas | pendiente |
-| I-16 | «IMPORTANTE: Este archivo es OBLIGATORIO» | 1a | Baja | rewrite | Decirlo sin mayúsculas; el motivo ya está | pendiente |
-| I-17 | Mayúsculas de presión en otros 37 ficheros de skills y agentes | 1a | Media | rewrite | La restricción en una frase con su motivo; ninguna comprobación cambia | pendiente |
+| I-01 | Tres encargos distintos para el agente de fase | 2 | Alta | rewrite | Uno solo, el del 5.0, con los ficheros y funciones de `encargo-fase.mjs` | sí |
+| I-02 | Presupuesto del encargo: 20.000 en el texto, 16.000 en el hook | 2 + 1d | Alta | flag | Quitar la tabla de 20.000 y remitir al hook | sí |
+| I-03 | AG-08 y AG-09b siguen como pasos de /implement | 2 | Alta | flag | Reescribir: son de `/audit` y `/acceptance-check`, a demanda | sí |
+| I-04 | La topología lista un fichero que ya no existe | 2 | Alta | remove | Quitar la fila | sí |
+| I-05 | Modelos retirados fijados en el texto | 1d | Alta | rewrite | Sin nombre de modelo; la firma, la del harness | sí |
+| I-06 | Punteros «ver abajo» que el reparto rompió | 2 | Alta | rewrite | Nombrar el fichero de referencia | sí |
+| I-07 | «Sin PRD»: tres reglas distintas | 2 | Alta | flag | Los criterios salen del tablero; sin PRD no se para si hay `no_prd_reason` | sí |
+| I-08 | «El agente NUNCA mueve a Done» frente a `complete_uc` | 2 | Alta | flag | Reescribir al flujo real: `complete_uc` tras fusionar | sí |
+| I-09 | «El orquestador nunca escribe código» frente al Paso 7.5 | 2 | Alta | flag | Acotar la regla a las fases del plan | sí |
+| I-10 | Presión y motivo fósil del aislamiento («context saturation») | 1d + 1a | Media | rewrite | Quitar la presión y el motivo de 2025; la regla se queda | sí |
+| I-11 | Mandato permanente de delegar cada fase | 1d | Media | flag | No tocarlo hasta medir UC-15705 | no, hasta medir UC-15705 |
+| I-12 | Repeticiones y mayúsculas sobre puertas que ya imponen los hooks | 1c + 1a | Media | rewrite | Una vez, con su motivo; ninguna puerta se quita | sí |
+| I-13 | Reglas globales que dicen `fork` donde las skills son `direct` | 2 | Media | rewrite | Reescribir la tabla de presupuestos y el principio 4 | sí |
+| I-14 | Historia dentro de las instrucciones (399 líneas) y 38 preámbulos «movido sin cambios» | 2 | Media | flag | Conservar los ids de UC; quitar las etiquetas de versión; ajustar los preámbulos que se editen | sí, opción a |
+| I-15 | Descripciones de las skills: `CRITICAL` y el presupuesto del listado | 3 | Media | rewrite + flag | Quitar `CRITICAL`; acortar las cinco más largas | sí: sin CRITICAL y las cinco a unos 300 caracteres |
+| I-16 | «IMPORTANTE: Este archivo es OBLIGATORIO» | 1a | Baja | rewrite | Decirlo sin mayúsculas; el motivo ya está | sí |
+| I-17 | Mayúsculas de presión en otros 37 ficheros de skills y agentes | 1a | Media | rewrite | La restricción en una frase con su motivo; ninguna comprobación cambia | sí |
 
 ## Hallazgos
 
@@ -512,6 +513,10 @@ Las acciones siguen la guía:
 
   Es un cambio de comportamiento: se mide con el resto en la semana siguiente.
 - **Recomendación:** aceptar para las skills y los agentes, y dejar `correspondencia.md` y `versiones.md` como están.
+- **Aplicado (UC-15805):** 79 cambios en 30 ficheros; de las 122 quedan 24, todas a propósito:
+  - los encabezados de `/implement` (8), porque la prueba de correspondencia exige los nombres de la 6.58.2;
+  - `CRITICAL` y `CRÍTICO` como nivel de gravedad de un hallazgo (14), que no es énfasis;
+  - el aviso que `stripe-switch-account` enseña al usuario y la plantilla de escenarios de `stripe-connect` (2).
 
 ### Sin hallazgos
 

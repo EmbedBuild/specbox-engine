@@ -1,18 +1,10 @@
 ---
 name: stripe-standard
 description: >
-  Scaffolds a Stripe **Standard account** integration (no Connect) in
-  Supabase + React/Flutter projects. Generates US-STRIPE-CHECKOUT with up to
-  12 UCs covering the 4 canonical billing modalities (single subscription,
-  tiered subscriptions, metered billing, one-shot checkout) in the project's
-  spec backend, backend Edge Functions + SQL migrations with RLS, frontend
-  templates with Payment Element/Sheet + Apple/Google Pay + Express Checkout,
-  Stitch designs (if VEG configured), reuses the stripe-safety-guard hook,
-  events catalog, and wires the official Stripe MCP. Use when the user says
-  "stripe standard", "stripe sin connect", "subscriptions saas",
-  "checkout one-shot", "billing saas", "monta pagos saas", "monta pagos
-  e-commerce". v1 scope: Supabase only, the 4 modalities are flags so the
-  user opts in.
+  Scaffolds a Stripe Standard account integration (no Connect) in Supabase + React/Flutter projects: up to 12
+  UCs for subscriptions, tiers, metered billing and one-shot checkout, Edge Functions, migrations with RLS and
+  frontend templates. Use when the user says "stripe standard", "stripe sin connect", "subscriptions saas",
+  "billing saas", "monta pagos saas" or "monta pagos e-commerce".
 context: direct
 allowed-tools: Read, Grep, Glob, Bash(*), Write, Edit, mcp__specbox-engine__*, mcp__stitch__*
 ---

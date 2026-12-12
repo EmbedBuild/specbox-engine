@@ -463,36 +463,31 @@ npm run test && npm run lint && npm run push
 
 ## Aislamiento Estricto del Orquestador
 
-### Regla Absoluta
+### Quién implementa cada fase
 
-**El Orquestador (hilo principal de Claude) NUNCA debe escribir ni implementar codigo directamente.**
+**Las fases del plan las implementa el agente de fase (`specbox-fase`), no la sesión principal.** La sesión principal
+escribe el contrato y las pruebas de aceptación (Paso 7.5) y los arreglos que pide el CI local.
 
-Su unica funcion es:
-1. **Planificar**: Parsear el plan, determinar fases y dependencias.
-2. **Delegar**: Lanzar un sub-agente limpio por cada fase con el agente de fase (herramienta `Agent`,
-   `subagent_type: "specbox-fase"`), pasandole SOLO el contexto minimo.
+Además, la sesión principal:
+1. **Planifica**: parsea el plan y determina fases y dependencias.
+2. **Delega**: lanza un subagente por fase con el agente de fase (herramienta `Agent`,
+   `subagent_type: "specbox-fase"`) y el contexto mínimo.
 3. **Consolidar**: Recibir el reporte estructurado del sub-agente, guardar resumen en Engram, y decidir si continuar o activar self-healing.
 4. **Reportar**: Generar el resumen final y crear la PR.
 
-### Presupuesto de tokens del Orquestador
+### Lo que guarda la sesión principal
 
-El orquestador debe mantenerse **por debajo del 15% de consumo de tokens** de la ventana de contexto.
-Esto se logra mediante:
-
-- **Delegacion total**: Toda lectura de archivos fuente, escritura de codigo y ejecucion del lint y de
-  las pruebas de lo que toca cada fase se ejecuta dentro de sub-agentes con contextos limpios.
-- **Resumenes compactos**: El orquestador solo retiene del sub-agente un resumen de max 5 lineas
-  (archivos creados/modificados, status lint, errores si los hay).
-- **Persistencia externa**: El estado detallado se guarda en checkpoints y Engram, no en el contexto.
-- **Poda agresiva**: Tras cada fase, el orquestador descarta todo el contexto del sub-agente
-  excepto el resumen y el checkpoint.
+- El código de cada fase lo leen y lo escriben los agentes de fase, que prueban lo que tocan (lint, compilación y las
+  pruebas de sus ficheros).
+- De cada fase, la sesión principal guarda su delta (`phase_outputs.jsonl`) y el checkpoint. El estado detallado vive
+  en los checkpoints y en Engram, no en la conversación.
 
 ### Prohibiciones del Orquestador
 
 | Accion | Permitido | Quien la hace |
 |--------|:---------:|---------------|
-| Leer archivos fuente del proyecto | NO | Sub-agente de la fase |
-| Escribir/editar codigo | NO | Sub-agente de la fase |
+| Leer y escribir el código de las fases del plan | NO | Agente de fase (`specbox-fase`) |
+| Escribir el contrato, las pruebas de aceptación y los arreglos que pide el CI local | SI | Sesión principal (Pasos 7.5 y 7.6 de /implement) |
 | Ejecutar el lint, la compilación y las pruebas de lo que toca una fase | NO | Agente de fase (`specbox-fase`) |
 | Lanzar el CI local, la mutación, las e2e y la aceptación | SI | Orquestador (Pasos 7.1-7.7 de /implement); nunca un sub-agente |
 | Generar diseños Stitch | SI | Orquestador (Paso 3 de /implement: necesita el MCP, que el agente de fase no tiene) |
@@ -546,18 +541,17 @@ Orquestador: Lee plan → Extrae fases
 1. **Budget antes de cargar**: Antes de leer archivos en una tarea, estimar el coste en tokens. Usar `.quality/scripts/context-budget.sh` si hay duda.
 2. **Mínimo necesario**: Cada tarea recibe SOLO el contexto que necesita. No cargar archivos "por si acaso".
 3. **Poda al devolver**: Las tareas devuelven resúmenes compactos, no contenido completo de archivos.
-4. **Fork por defecto**: Skills de lectura (explore, optimize-agents, adapt-ui) siempre corren en fork aislado.
-5. **Task Isolation obligatorio**: Las fases de /implement se ejecutan en Tasks aislados con presupuesto controlado.
+4. **Las skills que solo leen corren en fork** (`context: fork` con `agent: Explore`): explore, optimize-agents y
+   adapt-ui.
+5. **Las fases de /implement van en el agente de fase**, con el tope de encargo de `context-budget-guard`.
 
 ### Presupuestos por tipo de operación
 
-| Operación | Budget máximo | Contexto típico |
-|-----------|--------------|-----------------|
-| Fase de /implement | ~20,000 tokens | Plan section + architecture overview + source files (v5.24.0: expandido de 8,700 para Opus 4.7) |
-| /explore (fork) | ~15,000 tokens | Project scan + file analysis |
-| /plan (fork) | ~12,000 tokens | PRD + architecture + existing code analysis |
-| /prd (fork) | ~5,000 tokens | Feature description + project context |
-| /quality-gate | ~10,000 tokens | Source files + baseline + lint output |
+| Operación | Tope | Qué lleva |
+|-----------|------|-----------|
+| Encargo de una fase de /implement | El de `context-budget-guard` (16.000 tokens por defecto, `task_isolation.task_budget_tokens`) | La sección de la fase del plan, y sus ficheros y funciones con su línea (`encargo-fase.mjs`), no su contenido |
+
+Solo esta fila la mide un hook; el resto de las operaciones no tiene un tope propio.
 
 ### Reglas de poda
 
@@ -615,7 +609,7 @@ Cada feature implementada genera evidencia auditable en `.quality/evidence/{feat
 - `pre-gate.json` — Estado antes de empezar
 - `phase-N-gate.json` — Estado después de cada fase
 - `final-gate.json` — Estado final
-- `report.md` — Report legible con veredicto AG-08
+- `report.md` — informe legible de la UC
 
 ### Gates entre fases de /implement
 
@@ -630,16 +624,15 @@ Al terminar las fases (la sesión principal, Pasos 7.1-7.7):
   5. Las e2e y las pruebas de aceptación de la UC → BLOQUEANTE
 ```
 
-### AG-08 Quality Auditor (independiente de AG-04)
+### AG-08 Quality Auditor (a demanda, con /audit)
 
-AG-04 genera tests. AG-08 verifica que:
+/implement no lo lanza desde la 6.53.0 (UC-14903): la calidad de cada UC la mide el CI local. `/audit` lo usa para
+verificar que:
 - Los tests son reales (no triviales)
 - El coverage es legítimo (sin exclusiones tramposas)
 - La arquitectura se respeta (sin violaciones de capas)
 - Las convenciones se cumplen
 - No hay código muerto nuevo
-
-AG-08 emite veredicto GO/NO-GO antes de crear PR.
 
 ### Design Compliance (v4.2.0)
 
@@ -683,7 +676,8 @@ recibo de su criterio. Desde la 6.53.0 (UC-14903) no hay Acceptance Validator (A
 | Python | pytest + httpx | Response JSON logs | tests/acceptance/ |
 
 Los acceptance tests son ADICIONALES a los unit tests de AG-04. No los reemplazan.
-Si no hay PRD con AC-XX disponible, el gate se salta con WARNING (no bloquea).
+Los criterios salen del tablero (`get_uc`); el PRD, cuando existe, da el contexto. Una UC sin PRD lleva su motivo
+(`no_prd_reason`).
 
 ### Definition Quality Gate (en /prd)
 

@@ -3,15 +3,15 @@
 > Referencia de `/plan` (US-158 · UC-15803). Al analizar los componentes de UI, el VEG y los agentes. Texto movido sin cambios desde el
 > `SKILL.md`; el orden de los pasos está en el núcleo.
 
-## Paso 2: Análisis de Componentes UI (OBLIGATORIO)
+## Paso 2: Análisis de Componentes UI
 
-> Esta fase se ejecuta SIEMPRE, independiente del origen
+> Esta fase se ejecuta con cualquier origen
 
 ### 2.1 Leer skill de decisiones UI
 
 ```
 Consultar: .claude/skills/adapt-ui/SKILL.md (seccion de criterios UI)
-Si no existe: Usar criterios embebidos (ver Anexo A)
+Si no existe: Usar los criterios embebidos (`reference/cierre.md`, «Anexo A»)
 ```
 
 ### 2.2 Extraer requisitos UI del PRD
@@ -124,7 +124,7 @@ Para cada VEG a generar:
 
 ### 2.5b.3 Preview y confirmacion del VEG
 
-**OBLIGATORIO**: Presentar al usuario un resumen del VEG derivado antes de continuar.
+Antes de continuar, presenta al usuario un resumen del VEG derivado.
 
 ```
 📋 VEG Preview — {feature}

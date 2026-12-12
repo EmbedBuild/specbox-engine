@@ -430,10 +430,12 @@ function textosActualizar(es) {
     ? {
       copia: "Copia del engine", extension: "Extensión de VSCode", cli: "CLI instalada", proyecto: "Hooks del proyecto",
       skills: "Skills", hooks: "Hooks", e2e: "Sensores e2e", cambiados: "Ficheros cambiados",
+      changelog: "Changelog", informe: "Informe",
     }
     : {
       copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks",
       skills: "Skills", hooks: "Hooks", e2e: "E2E sensors", cambiados: "Changed files",
+      changelog: "Changelog", informe: "Report",
     };
   const fila = (clave, texto) => `  ${etiqueta[clave].padEnd(ancho)} ${texto}`;
   const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
@@ -533,6 +535,15 @@ function textosActualizar(es) {
       lista(s.fallos.map((f) => f.nombre), "no se pudo", "failed");
       return partes.join(" · ");
     },
+    /** UC-16004 — los nombres de las skills añadidas, cambiadas y retiradas (para el .md). */
+    skillsNombres: (c) =>
+      [
+        [c.anadidas, es ? "añadidas" : "added"],
+        [c.cambiadas, es ? "cambiadas" : "changed"],
+        [c.retiradas, es ? "retiradas" : "retired"],
+      ]
+        .filter(([lista]) => lista?.length)
+        .map(([lista, nombre]) => `- ${nombre}: ${lista.join(", ")}`),
     sinSkills: (copia) =>
       copia?.accion === "no_gestionada"
         ? es ? "la copia no es la gestionada: las skills no se tocan" : "not the managed copy: skills are not touched"
@@ -555,6 +566,8 @@ function textosActualizar(es) {
       const s = h.settings;
       const ajustes = s.anadir + s.reescribir + s.quitar + s.realinear;
       if (ajustes) partes.push(es ? `${ajustes} registros de settings.json` : `${ajustes} settings.json registrations`);
+      if (h.resultado?.settings_backup)
+        partes.push(es ? `copia de la configuración en ${h.resultado.settings_backup}` : `settings backup in ${h.resultado.settings_backup}`);
       return partes.join(" · ");
     },
     /** UC-16003 — los sensores de pantalla de la e2e. */
@@ -568,7 +581,64 @@ function textosActualizar(es) {
           : n(e.conservar.length, condicional ? "changed sensor would be kept" : "changed sensor kept", condicional ? "changed sensors would be kept" : "changed sensors kept") + " (.new)");
       return partes.join(" · ");
     },
-    cambiados: (lista) => (lista.length ? lista.join(", ") : es ? "ninguno" : "none"),
+    cambiados: (lista, max = Infinity) => {
+      if (!lista.length) return es ? "ninguno" : "none";
+      const resto = lista.length - Math.min(max, lista.length);
+      return `${lista.slice(0, max).join(", ")}${resto ? (es ? ` y ${resto} más` : ` and ${resto} more`) : ""}`;
+    },
+    /** UC-16004 — los títulos del changelog entre las dos versiones. */
+    changelog(c, max = Infinity) {
+      if (!c.disponible) return this.changelogNoDisponible;
+      if (!c.titulos.length) return es ? `sin títulos entre ${c.desde} y ${c.hasta}` : `no titles between ${c.desde} and ${c.hasta}`;
+      const resto = c.titulos.length - Math.min(max, c.titulos.length);
+      const vistos = c.titulos.slice(0, max).map((x) => `${x.version}${x.nombre ? ` «${x.nombre}»` : ""}`).join(" · ");
+      return `${vistos}${resto ? (es ? ` y ${resto} más` : ` and ${resto} more`) : ""}`;
+    },
+    changelogNoDisponible: es ? "changelog no disponible" : "changelog not available",
+    /** UC-16004 — lo que queda en manos de la persona. */
+    pendiente: (p) => {
+      switch (p.tipo) {
+        case "recargar_skills":
+          return es
+            ? "Ejecuta /reload-skills en las sesiones abiertas de Claude Code, o abre una sesión nueva si una skill o un hook no aparece."
+            : "Run /reload-skills in open Claude Code sessions, or open a new session if a skill or hook does not show up.";
+        case "recargar_vscode":
+          return es ? "Recarga VSCode (Developer: Reload Window) para usar la extensión nueva." : "Reload VSCode (Developer: Reload Window) to use the new extension.";
+        case "extension_en_vscode":
+          return es ? "VSCode pone al día la extensión: recarga la ventana cuando te lo pida." : "VSCode updates the extension: reload the window when it asks.";
+        case "instalar_extension":
+          return es ? `Instala la extensión: ${p.orden}` : `Install the extension: ${p.orden}`;
+        case "instalar_cli":
+          return es ? `Instala la CLI: ${p.orden}` : `Install the CLI: ${p.orden}`;
+        case "copia_con_cambios":
+          return es
+            ? `La copia del engine tiene cambios locales: deshazlos o guárdalos (git -C "${p.ruta}" stash) y vuelve a lanzar specbox actualizar.`
+            : `The engine copy has local changes: undo or save them (git -C "${p.ruta}" stash) and run specbox update again.`;
+        case "copia_error":
+          return es
+            ? `La copia del engine no se pudo mover: mira git -C "${p.ruta}" status y vuelve a lanzar specbox actualizar.`
+            : `The engine copy could not be moved: check git -C "${p.ruta}" status and run specbox update again.`;
+        case "settings_invalido":
+          return es
+            ? "Arregla .claude/settings.json (no es JSON válido) y vuelve a lanzar specbox actualizar."
+            : "Fix .claude/settings.json (it is not valid JSON) and run specbox update again.";
+        case "abrir_pr":
+          return es
+            ? `Abre una PR en ${p.proyecto} con los ficheros cambiados (la orden no hace commits).`
+            : `Open a PR in ${p.proyecto} with the changed files (the command makes no commits).`;
+        default:
+          return p.tipo;
+      }
+    },
+    teQueda: es ? "Te queda:" : "Left to you:",
+    teQuedaNada: es ? "Te queda: nada, todo al día." : "Left to you: nothing, all up to date.",
+    mdTitulo: (inf) => `SpecBox ${inf.de ?? "—"} → ${inf.a}${inf.modo === "comprobar" ? (es ? " (comprobación)" : " (check)") : ""}`,
+    mdSubtitulo: (inf) =>
+      es
+        ? `${inf.fecha} · orden ${inf.orden_version}${inf.relanzada_desde ? ` (relanzada desde ${inf.relanzada_desde})` : ""}`
+        : `${inf.fecha} · command ${inf.orden_version}${inf.relanzada_desde ? ` (relaunched from ${inf.relanzada_desde})` : ""}`,
+    mdPiezas: es ? "Piezas" : "Pieces",
+    mdColumnas: es ? ["Pieza", "Antes", "Después", "Resultado"] : ["Piece", "Before", "After", "Result"],
     pieComprobar: es ? "Comprobación: no se ha tocado nada." : "Check only: nothing was touched.",
     enMarcha: es
       ? "SpecBox: ya hay una actualización en marcha. Espera a que acabe (su cerrojo caduca a los 10 minutos). No se ha tocado nada."

@@ -95,8 +95,9 @@ export function harness({
   copiaEn = "v6.59.1", sinCambiarPlan = false, env: extraEnv = {}, red = true, base,
   cliInstala = "ok", extInstala = "ok", enlaces = ["plan", "prd", "vieja"], envolver = (r) => r,
   completo = false, e2e = false, git = false, root: rootDado = null,
+  changelogLargo = false, changelogRemoto = null, ahora = null, lang = "es",
 } = {}) {
-  const repo = engineRepo({ sinCopia, copiaEn, sinCambiarPlan });
+  const repo = engineRepo({ sinCopia, copiaEn, sinCambiarPlan, changelogLargo });
   const claude = mkdtempSync(join(tmpdir(), "claude-config-"));
   const skills = join(claude, "skills");
   write(skills, ".keep", "");
@@ -131,10 +132,11 @@ export function harness({
     return realRun(cmd, args, o);
   };
   const deps = {
-    env: { LANG: "es_ES.UTF-8", SPECBOX_HOME: repo.home, CLAUDE_CONFIG_DIR: claude, ...extraEnv },
+    env: { LANG: lang === "es" ? "es_ES.UTF-8" : "en_US.UTF-8", SPECBOX_HOME: repo.home, CLAUDE_CONFIG_DIR: claude, ...extraEnv },
     print: (l) => out.push(l),
     printErr: (l) => out.push(`ERR ${l}`),
-    t: messages("es"),
+    t: messages(lang),
+    ahora: ahora ? () => new Date(ahora) : undefined,
     version,
     packaged: packaged(join(mkdtempSync(join(tmpdir(), "paquete-")), "hooks"), { completo }),
     packagedE2e: e2e ? packagedE2e(mkdtempSync(join(tmpdir(), "paquete-e2e-"))) : null,
@@ -142,6 +144,9 @@ export function harness({
     fetchImpl: async (url) => {
       calls.push(["fetch", url]);
       if (!red) throw new Error("sin red");
+      if (url.includes("raw.githubusercontent.com")) {
+        return changelogRemoto ? { ok: true, status: 200, text: async () => changelogRemoto } : { ok: false, status: 404 };
+      }
       return { ok: true, status: 200, json: async () => ({ version: npmLatest }) };
     },
     run: envolver(simulado),

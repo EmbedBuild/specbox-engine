@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specbox.build/schemas/actualizar-informe.schema.json",
+  "title": "Informe de specbox actualizar (US-160)",
+  "description": "Lo que saca `specbox actualizar --json` y lo que guarda en ~/.specbox/actualizaciones/. Sin textos de idioma: códigos y datos.",
+  "type": "object",
+  "required": [
+    "esquema", "modo", "fecha", "orden_version", "relanzada_desde", "ultima", "de", "a", "piezas",
+    "skills", "hooks", "e2e", "operaciones", "hay_cambios", "changelog", "pendientes", "fichero"
+  ],
+  "properties": {
+    "esquema": { "type": "integer", "enum": [1] },
+    "modo": { "enum": ["comprobar", "actualizar"] },
+    "fecha": { "type": "string" },
+    "orden_version": { "type": "string" },
+    "relanzada_desde": { "type": ["string", "null"] },
+    "ultima": {
+      "type": "object",
+      "required": ["version", "npm", "etiqueta"],
+      "properties": {
+        "version": { "type": "string" },
+        "npm": { "type": ["string", "null"] },
+        "etiqueta": { "type": ["string", "null"] }
+      }
+    },
+    "de": { "type": ["string", "null"] },
+    "a": { "type": "string" },
+    "piezas": {
+      "type": "object",
+      "required": ["copia", "extension", "cli", "proyecto"],
+      "properties": {
+        "copia": { "$ref": "#/$defs/pieza" },
+        "extension": { "$ref": "#/$defs/pieza" },
+        "cli": { "$ref": "#/$defs/pieza" },
+        "proyecto": {
+          "$ref": "#/$defs/pieza",
+          "properties": { "cambiados": { "type": "array", "items": { "type": "string" } } }
+        }
+      }
+    },
+    "skills": { "type": ["object", "null"] },
+    "hooks": { "type": ["object", "null"] },
+    "e2e": { "type": ["object", "null"] },
+    "operaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pieza", "tipo"],
+        "properties": {
+          "pieza": { "enum": ["copia", "skills", "extension", "cli", "proyecto", "e2e"] },
+          "tipo": { "type": "string" },
+          "nombre": { "type": "string" },
+          "de": { "type": ["string", "null"] },
+          "a": { "type": ["string", "null"] },
+          "cantidad": { "type": "integer" },
+          "orden": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "hay_cambios": { "type": "boolean" },
+    "changelog": {
+      "type": "object",
+      "required": ["desde", "hasta", "disponible", "titulos"],
+      "properties": {
+        "desde": { "type": ["string", "null"] },
+        "hasta": { "type": "string" },
+        "disponible": { "type": "boolean" },
+        "titulos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["version", "nombre", "titulo"],
+            "properties": {
+              "version": { "type": "string" },
+              "nombre": { "type": ["string", "null"] },
+              "titulo": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "pendientes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tipo"],
+        "properties": {
+          "tipo": {
+            "enum": [
+              "recargar_skills", "recargar_vscode", "extension_en_vscode", "instalar_extension", "instalar_cli",
+              "copia_con_cambios", "copia_error", "settings_invalido", "abrir_pr"
+            ]
+          }
+        }
+      }
+    },
+    "fichero": {
+      "type": ["object", "null"],
+      "required": ["json", "md"],
+      "properties": { "json": { "type": "string" }, "md": { "type": "string" } }
+    }
+  },
+  "$defs": {
+    "pieza": {
+      "type": "object",
+      "required": ["antes", "despues", "accion"],
+      "properties": {
+        "antes": { "type": ["string", "null"] },
+        "despues": { "type": ["string", "null"] },
+        "accion": { "type": "string" },
+        "estado": { "type": "string" }
+      }
+    }
+  }
+}

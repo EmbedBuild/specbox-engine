@@ -26,6 +26,9 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import {
+  construirInforme, guardarInforme, mdDelInforme, textoDelInforme, titulosDelChangelog, versionDeAntes,
+} from "./actualizar-informe.mjs";
 import { specboxHome } from "./config.mjs";
 import {
   aplicarSkills, asegurarEtiqueta, cambiosDeSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, moverCopia,
@@ -341,34 +344,10 @@ export function aplicarActualizacion({
 export const hayErrores = (hecho) =>
   Object.values(hecho.piezas).some((p) => p.estado === "error") || (hecho.skills?.fallos?.length ?? 0) > 0;
 
-/** El texto de `--comprobar`. */
-export function textoComprobar({ ultima, orden, desde, plan, t }) {
-  const a = t.actualizar;
-  const lineas = [a.cabecera({ version: ultima.version, npm: ultima.npm, etiqueta: ultima.etiqueta, orden, desde })];
-  for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.estado(plan.piezas[clave], clave)));
-  lineas.push(a.fila("skills", plan.skills ? a.skills(plan.skills, plan.skills) : a.sinSkills(plan.piezas.copia)));
-  if (plan.hooks) lineas.push(a.fila("hooks", a.hooks(plan.hooks, true)));
-  if (plan.e2e) lineas.push(a.fila("e2e", a.e2e(plan.e2e, true)));
-  lineas.push(a.pieComprobar);
-  return lineas.join("\n");
-}
-
-/** El texto de lo que se ha hecho (UC-16004 le añade el changelog, lo pendiente y el fichero). */
-export function textoActualizado({ ultima, orden, desde, hecho, t }) {
-  const a = t.actualizar;
-  const lineas = [a.cabecera({ version: ultima.version, npm: ultima.npm, etiqueta: ultima.etiqueta, orden, desde })];
-  for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.resultado(hecho.piezas[clave], clave)));
-  lineas.push(a.fila("skills", hecho.skills ? a.skillsHechas(hecho.skills) : a.sinSkills(hecho.piezas.copia)));
-  if (hecho.hooks) lineas.push(a.fila("hooks", a.hooks(hecho.hooks, false)));
-  if (hecho.e2e) lineas.push(a.fila("e2e", a.e2e(hecho.e2e, false)));
-  if (hecho.piezas.proyecto.cambiados) lineas.push(a.fila("cambiados", a.cambiados(hecho.piezas.proyecto.cambiados)));
-  return lineas.join("\n");
-}
-
 /**
  * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, input }.
  * deps (inyectables): env, print, printErr, t, fetchImpl, run, relanzar, version, packaged,
- * engineRepoUrl, symlink.
+ * engineRepoUrl, symlink, ahora (la fecha del informe).
  */
 export async function runActualizar(opts, deps) {
   const env = deps.env ?? process.env;
@@ -397,10 +376,20 @@ export async function runActualizar(opts, deps) {
   const packaged = deps.packaged === undefined ? loadPackaged() : deps.packaged;
   const packagedE2e = deps.packagedE2e === undefined ? loadPackagedE2e() : deps.packagedE2e;
 
+  // UC-16004: el informe, el mismo en texto, en --json y en el fichero guardado.
+  const informe = async (modo, datos) =>
+    construirInforme({
+      modo, ultima, orden, relanzadaDesde: desde, datos, ahora: deps.ahora?.() ?? new Date(),
+      changelog: await titulosDelChangelog({
+        copia: datos.piezas.copia.accion === "no_gestionada" ? null : copiaGestionada(env),
+        desde: versionDeAntes(datos.piezas), hasta: ultima.version, run, fetchImpl: deps.fetchImpl,
+      }),
+    });
+
   if (opts.comprobar) {
     const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [] });
-    if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...plan }));
-    else deps.print(textoComprobar({ ultima, orden, desde, plan, t }));
+    const inf = await informe("comprobar", plan);
+    deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return 0;
   }
 
@@ -416,8 +405,9 @@ export async function runActualizar(opts, deps) {
       ultima, plan, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite,
       desdeExtension: Boolean(opts.desdeExtension), symlink: deps.symlink,
     });
-    if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...hecho }));
-    else deps.print(textoActualizado({ ultima, orden, desde, hecho, t }));
+    const inf = await informe("actualizar", hecho);
+    guardarInforme({ inf, env, md: (i) => mdDelInforme(i, t) });
+    deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return hayErrores(hecho) ? 1 : 0;
   } finally {
     cerrojo.soltar();

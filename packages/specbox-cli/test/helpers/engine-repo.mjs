@@ -22,7 +22,7 @@ const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { stdio:
  * con `sinCambiarPlan`, plan sigue igual y la versión solo añade una y retira otra).
  * Devuelve { origin, home, copia } con la copia gestionada en `<home>/specbox-engine` en v6.59.1.
  */
-export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false, sinCambiarPlan = false } = {}) {
+export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false, sinCambiarPlan = false, changelogLargo = false } = {}) {
   const origin = mkdtempSync(join(tmpdir(), "specbox-origen-"));
   git(origin, "init", "-q");
   git(origin, "config", "user.email", "t@t");
@@ -37,7 +37,7 @@ export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false, sinCambiarPl
   git(origin, "commit", "-qm", "6.59.1");
   git(origin, "tag", "v6.59.1");
   write(origin, "ENGINE_VERSION.yaml", "version: 6.59.2\ncodename: \"Dos\"\n");
-  write(origin, "CHANGELOG.md", "# Changelog\n\n## [6.59.2] — Dos\n\n## [6.59.1] — Uno\n");
+  write(origin, "CHANGELOG.md", changelogLargo ? CHANGELOG_LARGO : "# Changelog\n\n## [6.59.2] — Dos\n\n## [6.59.1] — Uno\n");
   if (!sinCambiarPlan) write(origin, ".claude/skills/plan/SKILL.md", "plan v2\n");
   write(origin, ".claude/skills/nueva/SKILL.md", "nueva\n");
   git(origin, "rm", "-rq", ".claude/skills/vieja");
@@ -54,6 +54,10 @@ export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false, sinCambiarPl
   }
   return { origin, home, copia };
 }
+
+/** Un CHANGELOG con trece versiones, de la 6.59.2 a la 6.49.0, con el formato del engine. */
+export const VERSIONES_LARGAS = ["6.59.2", "6.59.1", "6.59.0", "6.58.0", "6.57.0", "6.56.0", "6.55.0", "6.54.0", "6.53.0", "6.52.0", "6.51.0", "6.50.0", "6.49.0"];
+const CHANGELOG_LARGO = `# Changelog\n\n${VERSIONES_LARGAS.map((v, i) => `## [${v}] - 2026-12-${String(12 - Math.min(i, 11)).padStart(2, "0")} — "Nombre${i}"\n\n- algo\n`).join("\n")}`;
 
 /** Huella de una carpeta: cada fichero con su sha y cada enlace con su destino (sin `.git`). */
 export function huella(dir) {

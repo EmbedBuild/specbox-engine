@@ -56,7 +56,7 @@ export function parseArgs(argv) {
     base: null, json: false, summary: null,
     dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
     uc: null, listOnly: false, coverage: null,
-    comprobar: false, satelites: false, todos: false, rama: false,
+    comprobar: false, satelites: false, todos: false, rama: false, desdeExtension: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -72,6 +72,7 @@ export function parseArgs(argv) {
     else if (arg === "--satelites" || arg === "--satellites") opts.satelites = true;
     else if (arg === "--todos" || arg === "--all") opts.todos = true;
     else if (arg === "--rama" || arg === "--branch") opts.rama = true;
+    else if (arg === "--desde-extension" || arg === "--from-extension") opts.desdeExtension = true;
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
     else if (arg === "--uc") opts.uc = String(argv[(i += 1)] ?? "").toUpperCase() || null;
     else if (arg === "--listar" || arg === "--list") opts.listOnly = true;
@@ -317,6 +318,7 @@ export async function run(argv, deps = {}) {
           comprobar: opts.comprobar,
           json: opts.json,
           overwrite: opts.overwrite,
+          desdeExtension: opts.desdeExtension,
           projectRoot: projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd())),
           argv,
         },

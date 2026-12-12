@@ -9,7 +9,8 @@ name: Extension on Windows
 
 # US-121 (UC-12101): manual only. Windows is the one platform the local CI cannot
 # reproduce: launch it by hand when a PR touches vscode-extension/src/{util,install,health,
-# constants}.ts or vscode-extension/tests/skills-*.test.mjs:
+# constants}.ts, vscode-extension/tests/skills-*.test.mjs or how `specbox actualizar` links
+# skills (packages/specbox-cli/lib/copia-gestionada.mjs):
 # gh workflow run extension-windows.yml -R EmbedBuild/specbox-engine --ref <branch>
 on:
   workflow_dispatch:
@@ -38,3 +39,8 @@ jobs:
         working-directory: vscode-extension
         shell: bash
         run: node --test tests/skills-*.test.mjs
+      # US-160 (UC-16002): `specbox actualizar` enlaza, renueva y quita skills con junctions de verdad.
+      - name: specbox actualizar tests
+        working-directory: packages/specbox-cli
+        shell: bash
+        run: node --test test/actualizar-*.test.mjs

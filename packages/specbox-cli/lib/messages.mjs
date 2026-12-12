@@ -431,6 +431,8 @@ function textosActualizar(es) {
     : { copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks", skills: "Skills", hooks: "Hooks" };
   const fila = (clave, texto) => `  ${etiqueta[clave].padEnd(ancho)} ${texto}`;
   const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  // «+N ~N −N»: lo cambiado solo si hay algo, para que «añade una y retira otra» diga «+1 −1».
+  const resumen = (c) => `+${c.anadidas.length}${c.cambiadas.length ? ` ~${c.cambiadas.length}` : ""} −${c.retiradas.length}`;
   return {
     etiqueta,
     fila,
@@ -456,14 +458,47 @@ function textosActualizar(es) {
             : es ? `${p.despues} (al día)` : `${p.despues} (up to date)`;
         case "mas_nueva":
           return es ? `${p.antes} (más nueva que la publicada: no se baja)` : `${p.antes} (newer than the published one: never downgraded)`;
+        case "no_gestionada":
+          return es
+            ? "es un enlace a otra carpeta: no es la copia gestionada y no se toca"
+            : "is a link to another folder: not the managed copy, left alone";
         case "no_specbox":
           return es ? "no es un proyecto SpecBox" : "not a SpecBox project";
         default:
           return es ? "no instalada" : "not installed";
       }
     },
+    /** UC-16002 — lo que se hizo con cada pieza. */
+    resultado(p, clave) {
+      const orden = p.orden ? (es ? `; ejecuta ${p.orden}` : `; run ${p.orden}`) : "";
+      switch (p.estado) {
+        case "movida":
+        case "actualizada":
+          return `${p.antes ?? "—"} → ${p.despues}`;
+        case "bloqueada":
+          return es
+            ? `${p.antes}: no se mueve, tiene cambios locales en: ${p.ficheros.join(", ")}`
+            : `${p.antes}: not moved, it has local changes in: ${p.ficheros.join(", ")}`;
+        case "sin_permisos":
+          return es ? `${p.antes}: sin permisos para instalar${orden}` : `${p.antes}: no permission to install${orden}`;
+        case "orden":
+          return es ? `${p.antes ?? "—"}: no se pudo instalar${orden}` : `${p.antes ?? "—"}: could not install${orden}`;
+        case "desde_extension":
+          return es ? `${p.antes} → ${p.objetivo}: la pone al día VSCode` : `${p.antes} → ${p.objetivo}: VSCode updates it`;
+        case "error": {
+          const motivo = {
+            no_cambio: es ? ` tras moverla a ${p.objetivo}` : ` after moving it to ${p.objetivo}`,
+            sin_etiqueta: es ? ` (no se encuentra la etiqueta v${p.objetivo})` : ` (tag v${p.objetivo} not found)`,
+            git: es ? " (git no responde)" : " (git does not answer)",
+          }[p.motivo] ?? (p.detalle ? ` (${p.detalle})` : "");
+          return `error: ${es ? "sigue en" : "still on"} ${p.despues ?? p.antes ?? "—"}${motivo}${orden}`;
+        }
+        default:
+          return this.estado({ ...p, despues: p.objetivo ?? p.despues }, clave);
+      }
+    },
     skills: (c, plan) => {
-      const partes = [`+${c.anadidas.length} ~${c.cambiadas.length} −${c.retiradas.length}`];
+      const partes = [resumen(c)];
       if (c.anadidas.length) partes.push(`${es ? "añadir" : "add"}: ${c.anadidas.join(", ")}`);
       if (c.cambiadas.length) partes.push(`${es ? "cambiar" : "change"}: ${c.cambiadas.join(", ")}`);
       if (c.retiradas.length) partes.push(`${es ? "retirar" : "retire"}: ${c.retiradas.join(", ")}`);
@@ -472,7 +507,22 @@ function textosActualizar(es) {
       if (plan.ocupadas.length) partes.push(`${es ? "nombre ocupado, no se toca" : "name taken, left alone"}: ${plan.ocupadas.join(", ")}`);
       return partes.join(" · ");
     },
-    sinCopia: es ? "sin copia gestionada: las skills no se tocan" : "no managed copy: skills are not touched",
+    /** UC-16002 — lo que se hizo en la carpeta de skills. */
+    skillsHechas: (s) => {
+      const partes = [resumen(s)];
+      const lista = (nombres, esTxt, enTxt) => nombres.length && partes.push(`${es ? esTxt : enTxt}: ${nombres.join(", ")}`);
+      lista(s.enlazadas, "enlazadas", "linked");
+      lista(s.copiadas, "copiadas", "copied");
+      lista(s.renovadas, "renovadas", "renewed");
+      lista(s.quitadas, "quitadas", "removed");
+      lista(s.ocupadas, "nombre ocupado, no se toca", "name taken, left alone");
+      lista(s.fallos.map((f) => f.nombre), "no se pudo", "failed");
+      return partes.join(" · ");
+    },
+    sinSkills: (copia) =>
+      copia?.accion === "no_gestionada"
+        ? es ? "la copia no es la gestionada: las skills no se tocan" : "not the managed copy: skills are not touched"
+        : es ? "sin copia gestionada: las skills no se tocan" : "no managed copy: skills are not touched",
     hooks: (h, condicional) => {
       const partes = [];
       partes.push(es ? `${h.escribir.length} ${condicional ? "se escribirían" : "escritos"}` : `${h.escribir.length} ${condicional ? "would be written" : "written"}`);
@@ -490,8 +540,8 @@ function textosActualizar(es) {
       return partes.join(" · ");
     },
     pieComprobar: es ? "Comprobación: no se ha tocado nada." : "Check only: nothing was touched.",
-    soloComprobar: es
-      ? "specbox actualizar todavía solo comprueba: añade --comprobar."
-      : "specbox update only checks for now: add --check.",
+    enMarcha: es
+      ? "SpecBox: ya hay una actualización en marcha. Espera a que acabe (su cerrojo caduca a los 10 minutos). No se ha tocado nada."
+      : "SpecBox: an update is already running. Wait for it to finish (its lock expires after 10 minutes). Nothing was touched.",
   };
 }

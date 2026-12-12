@@ -79,6 +79,7 @@ test("parseArgs entiende la orden y las opciones", () => {
     satelites: false,
     todos: false,
     rama: false,
+    desdeExtension: false,
   });
   assert.equal(parseArgs(["--version"]).command, "version");
   // UC-15401: phpunit afectadas con su UC, la carpeta de la cobertura y --list.

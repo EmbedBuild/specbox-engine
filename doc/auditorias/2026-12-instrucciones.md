@@ -7,9 +7,9 @@
 ## Supuestos
 
 - **Raíz del proyecto:** la raíz de este repositorio.
-- **Alcance:** las instrucciones que lee el modelo, 102 ficheros en total, empezando por /implement:
-  - las 27 skills (`SKILL.md` y `reference/`);
-  - `CLAUDE.md` y `.claude/rules/`;
+- **Alcance:** las instrucciones que lee el modelo, 105 ficheros en total, empezando por /implement:
+  - las 27 skills (sus 27 `SKILL.md` y los 52 ficheros de `reference/`);
+  - `CLAUDE.md` y las 5 reglas de `.claude/rules/`;
   - `rules/GLOBAL_RULES.md`, que sirve la tool `get_global_rules` y cita la plantilla de CLAUDE.md de los proyectos;
   - `agents/` y `.claude/agents/`;
   - las guías de `doc/guides/engine/`;
@@ -34,6 +34,11 @@
 
   De ellas solo se usa la longitud de las descripciones (I-15). Todo lo demás sale de búsquedas y de lectura.
 - **Búsquedas:** grep sobre la lista de ficheros del alcance. El grep del shell salta lo que lista `.gitignore`.
+- **Hasta dónde se leyó:**
+  - enteros: /implement (núcleo y referencias), `rules/GLOBAL_RULES.md`, `agents/orchestrator.md`, `CLAUDE.md`, las
+    reglas de `.claude/rules/` y las descripciones de las 27 skills;
+  - del resto: las búsquedas de cada grupo de la guía y la lectura de cada coincidencia con su contexto. Un hallazgo que
+    no deje rastro en esas búsquedas puede no estar aquí.
 - **Cifras de uso:** las de proyectos concretos no van en este repositorio público. Están en el PRD y en la línea base
   de US-158, en el repositorio del orquestador (`doc/prd/specbox-cabe-en-su-contexto/prd.md` y
   `doc/research/eficacia-y-eficiencia/linea-base-US-158.md`).
@@ -66,7 +71,7 @@ con veredictos GO/NO-GO y ACCEPTED/REJECTED antes de la PR. La 6.53.0 (UC-14903)
 
 | Grupo | Hallazgos |
 |---|---|
-| 1a · lenguaje de presión | 1 (I-16) |
+| 1a · lenguaje de presión | 2 (I-16, I-17) |
 | 1b · andamios de razonamiento | ninguno |
 | 1c · exceso de especificación | 1 (I-12) |
 | 1d · fósiles | 3 (I-05, I-10, I-11) |
@@ -102,6 +107,7 @@ Las acciones siguen la guía:
 | I-14 | Historia dentro de las instrucciones (399 líneas) y 38 preámbulos «movido sin cambios» | 2 | Media | flag | Conservar los ids de UC; quitar las etiquetas de versión; ajustar los preámbulos que se editen | pendiente |
 | I-15 | Descripciones de las skills: `CRITICAL` y el presupuesto del listado | 3 | Media | rewrite + flag | Quitar `CRITICAL`; acortar las cinco más largas | pendiente |
 | I-16 | «IMPORTANTE: Este archivo es OBLIGATORIO» | 1a | Baja | rewrite | Decirlo sin mayúsculas; el motivo ya está | pendiente |
+| I-17 | Mayúsculas de presión en otros 37 ficheros de skills y agentes | 1a | Media | rewrite | La restricción en una frase con su motivo; ninguna comprobación cambia | pendiente |
 
 ## Hallazgos
 
@@ -465,9 +471,47 @@ Las acciones siguen la guía:
 - **Patrón:** grupo 1a, mayúsculas. El motivo ya está en la frase.
 - **Por qué ya no sirve:** el motivo basta para que el modelo lo escriba, y las mayúsculas no añaden nada.
 - **Confianza:** baja.
-- **Acción:** rewrite: «Escríbelo siempre: sin él, `pipeline-phase-guard` no comprueba el orden de las fases.» Si los
-  nombres de las fases coinciden con los del hook se comprueba en UC-15806.
+- **Acción:** rewrite: «Escríbelo siempre: sin él, `pipeline-phase-guard` no comprueba el orden de las fases.» Los nombres
+  de las fases coinciden con los del hook: se comprobó en UC-15806 (K-01 de [2026-12-hooks.md](2026-12-hooks.md)).
 - **Recomendación:** aceptar.
+
+### I-17 · Mayúsculas de presión en otros 37 ficheros de skills y agentes
+
+- **Ubicación:** la búsqueda en mayúsculas, como palabra, de `CRITICAL|MUST|NEVER|ALWAYS|IMPORTANT` y de sus
+  equivalentes en español (`IMPORTANTE`, `OBLIGATORIO`, `NUNCA`, `SIEMPRE`, `BLOQUEANTE`, `INNEGOCIABLE`, `INVIOLABLE`,
+  `CRÍTICO`, `PROHIBIDO`, `JAMÁS`) sobre los 105 ficheros del alcance.
+- **Evidencia:**
+  - 201 apariciones en 42 ficheros.
+  - Cinco ficheros ya tienen su hallazgo o se quedan como están:
+    - `rules/GLOBAL_RULES.md` (50), con I-10 e I-12;
+    - `implement/reference/fases.md` (8), con I-10;
+    - `agents/orchestrator.md` (7), con I-03;
+    - `implement/reference/correspondencia.md` (8), que repite los encabezados de la 6.58.2, y su prueba lo exige;
+    - `doc/guides/engine/versiones.md` (6), que es historia.
+  - Las otras 122 están en 37 ficheros:
+
+    | Fichero | Veces |
+    |---|---|
+    | `.claude/skills/switch-backend/SKILL.md` | 13 |
+    | `agents/acceptance-tester.md` | 13 |
+    | `.claude/skills/implement/reference/diseno.md` | 12 |
+    | `implement/reference/aceptacion-y-ci.md`, `implement/reference/preparacion.md` (dos son de I-16), `plan/reference/disenos.md`, `release/SKILL.md`, `agents/quality-auditor.md` | 6 cada uno |
+    | `compliance/SKILL.md` | 5 |
+    | `optimize-agents/reference/salida.md`, `agents/design-specialist.md` | 4 cada uno |
+    | 26 ficheros más (uno es la descripción de `handoff`, ya en I-15) | de 1 a 3 |
+
+- **Patrón:** grupo 1a. La guía pide decir la restricción real una vez, en voz normal y con su motivo.
+- **Por qué ya no sirve:** con los modelos actuales, el énfasis inflado hace que una regla se aplique de más: más
+  llamadas y más texto de lo que pide la tarea.
+- **Confianza:** media. Muchas apariciones nombran una restricción real (no subir a main, no borrar datos de
+  producción, no publicar sin el visto bueno). Lo que cambia es el volumen, no la regla.
+- **Acción:** rewrite, fichero a fichero:
+  - cada restricción real se queda en una frase, con su motivo y sin mayúsculas;
+  - se quitan las que no nombran ninguna acción concreta;
+  - ninguna comprobación cambia, y las puertas siguen donde están.
+
+  Es un cambio de comportamiento: se mide con el resto en la semana siguiente.
+- **Recomendación:** aceptar para las skills y los agentes, y dejar `correspondencia.md` y `versiones.md` como están.
 
 ### Sin hallazgos
 
@@ -786,4 +830,14 @@ se acortan a unos 300 caracteres cada una: qué hacen y cuándo se usan.
 -**IMPORTANTE**: Este archivo es OBLIGATORIO. Sin el, `pipeline-phase-guard.mjs` permite todo
 -(modo permisivo). Con el, enforce mecánico del orden de fases.
 +Escríbelo siempre: sin él, `pipeline-phase-guard` no comprueba el orden de las fases.
+```
+
+### H-17 · La restricción, una vez y en voz normal (I-17)
+
+Un ejemplo del cambio, en `.claude/skills/switch-backend/SKILL.md`; el resto de los 37 ficheros sigue el mismo criterio:
+
+```diff
+-- **NUNCA** ejecutes `switch_project_backend(dry_run=False)` sin preview + confirmación del conteo.
++- Ejecuta `switch_project_backend(dry_run=False)` solo tras el preview y la confirmación del conteo: la migración real
++  no se deshace.
 ```

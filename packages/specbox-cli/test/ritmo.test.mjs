@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { run } from "../bin/specbox.mjs";
 import { measureRitmo, runRitmo, weekOf } from "../lib/ritmo.mjs";
 import { isReviewSubagent } from "../lib/subagentes.mjs";
+import { HOOK_WARNINGS, hookBlockName, isCodeRead } from "../lib/ritmo-worker.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -302,4 +303,168 @@ test("la orden `specbox ritmo` enseña la tabla por semana, y --json las cifras"
   const jl = [];
   assert.equal(await run(["ritmo", "--dir", dir, "--workers", "0", "--json"], { print: (l) => jl.push(l), env: {} }), 0);
   assert.equal(JSON.parse(jl.join("\n")).weeks.length, 2);
+});
+
+// UC-15801 — bloqueos de hooks, compactaciones, contexto de hooks y lecturas de código. La fixture es
+// sintética (2026-S48, del 23 al 29 de noviembre de 2026): ver test/fixtures/ritmo-bloqueos.jsonl.
+const FIXTURE = join(HERE, "fixtures", "ritmo-bloqueos.jsonl");
+
+/**
+ * La fixture repartida en dos proyectos: el primero hasta la línea repetida (mismo uuid que un bloqueo
+ * del primero); el segundo, esa línea, una compactación de la S49 y una llamada.
+ */
+function bloqueosDir() {
+  const root = mkdtempSync(join(tmpdir(), "ritmo-bloqueos-"));
+  const lines = readFileSync(FIXTURE, "utf8").trim().split("\n");
+  const cut = lines.findLastIndex((l) => l.includes('"uuid":"demo-u-block-2"'));
+  writeLines(join(root, "-Users-demo-Proyectos-con-n-app", "s1.jsonl"), lines.slice(0, cut));
+  writeLines(join(root, "-Users-demo-otro", "s2.jsonl"), lines.slice(cut));
+  return root;
+}
+
+const fixtureLines = () => readFileSync(FIXTURE, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+test("AC-01: con 3 bloqueos de un hook y 2 compactaciones en una semana muestra 3 y 2", async () => {
+  const dir = bloqueosDir();
+  for (const workers of [0, 2]) {
+    const jl = [];
+    assert.equal(await run(["ritmo", "--dir", dir, "--workers", String(workers), "--json", "--by-project"], { print: (l) => jl.push(l), env: {} }), 0);
+    const res = JSON.parse(jl.join("\n"));
+    const s48 = res.weeks.find((w) => w.week === "2026-S48");
+    assert.equal(s48.hook_blocks_by_name["quality-first-guard"], 3, `con ${workers} hilos`);
+    assert.equal(s48.compactions, 2);
+    assert.equal(s48.ucs, 1);
+    assert.equal(s48.hook_blocks, 5); // 3 de quality-first-guard, 1 por JSON y 1 adjunto
+    assert.equal(s48.hook_blocks_per_uc, 5);
+    assert.equal(s48.compactions_per_uc, 2);
+    // Por proyecto: el primero lleva todo lo de la S48; la línea repetida del segundo no cuenta.
+    const app = res.projects.find((p) => p.project === "-Users-demo-Proyectos-con-n-app");
+    const a48 = app.weeks.find((w) => w.week === "2026-S48");
+    assert.deepEqual([a48.hook_blocks_by_name["quality-first-guard"], a48.compactions], [3, 2]);
+    const otro = res.projects.find((p) => p.project === "-Users-demo-otro");
+    assert.equal(otro.weeks.find((w) => w.week === "2026-S48"), undefined);
+  }
+  const lines = [];
+  assert.equal(await run(["ritmo", "--dir", dir, "--workers", "0", "--por-proyecto"], { print: (l) => lines.push(l), env: { LANG: "es_ES.UTF-8" } }), 0);
+  const text = lines.join("\n");
+  const rows = text.split("\n");
+  assert.match(rows[0], /bloqueos\/UC\s+compactaciones\/UC/);
+  const cells = rows.find((l) => l.startsWith("2026-S48")).trim().split(/\s+/);
+  assert.deepEqual(cells.slice(-2), ["5", "2"]); // bloqueos/UC y compactaciones/UC, con 1 UC
+  assert.match(text, /Bloqueos por hook/);
+  assert.match(text, /^2026-S48\s+quality-first-guard\s+3$/m);
+  assert.match(text, /^2026-S49\s+.*—\s+—$/m); // sin UC esa semana
+});
+
+test("dos bloqueos seguidos de la misma llamada cuentan dos", async () => {
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const s48 = res.weeks.find((w) => w.week === "2026-S48");
+  // demo-u-block-1 y demo-u-block-2: el modelo repite la llamada y el hook vuelve a bloquear.
+  assert.equal(s48.hook_blocks_by_name["quality-first-guard"], 3);
+});
+
+test("la línea repetida al reanudar (mismo uuid) cuenta una vez, también en otro fichero y otro hilo", async () => {
+  const dir = bloqueosDir();
+  const inline = await measureRitmo({ dir, workers: 0, byProject: true });
+  const threads = await measureRitmo({ dir, workers: 2, byProject: true });
+  assert.deepEqual(threads.weeks, inline.weeks);
+  assert.deepEqual(threads.projects, inline.projects);
+  assert.equal(inline.weeks.find((w) => w.week === "2026-S48").hook_blocks, 5);
+});
+
+test("un bloqueo sin orden cuenta con el nombre del evento", async () => {
+  assert.equal(hookBlockName("[command hook 6]: ", "PostToolUse:Write"), "PostToolUse:Write");
+  assert.equal(hookBlockName("PreToolUse:WebFetch hook error: "), "PreToolUse:WebFetch");
+  assert.equal(hookBlockName("[command hook 6]: PUERTA DE DISEÑO (demo)", "PostToolUse:Write"), "design-gate");
+  assert.equal(hookBlockName("PreToolUse:Edit hook error: [command hook 2]: \n=====\n  QUALITY FIRST: Read before you write\n====="), "quality-first-guard");
+  assert.equal(hookBlockName("PreToolUse:Bash hook error: [command hook 3]: \n==\nAlgo que nadie conoce y que es bastante largo para cortarlo a sesenta caracteres"), "PreToolUse:Bash · Algo que nadie conoce y que es bastante largo para cortarlo ");
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const by = res.weeks.find((w) => w.week === "2026-S48").hook_blocks_by_name;
+  assert.deepEqual(by, { "quality-first-guard": 3, "design-gate": 1, "medida subagent_budget": 1 });
+  assert.deepEqual(Object.keys(by)[0], "quality-first-guard"); // de más a menos
+});
+
+test("la semana sale de la hora UTC del registro", async () => {
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const by = Object.fromEntries(res.weeks.map((w) => [w.week, w]));
+  // 2026-11-29T23:30:00Z es lunes 00:30 en Madrid, pero domingo en UTC: S48.
+  assert.equal(by["2026-S48"].compactions, 2);
+  assert.equal(by["2026-S49"].compactions, 1);
+  assert.equal(by["2026-S49"].compactions_per_uc, null);
+  assert.equal(by["2026-S49"].hook_blocks_per_uc, null);
+});
+
+test("un bloqueo por JSON cuenta como bloqueo", async () => {
+  assert.equal(hookBlockName("PreToolUse:WebFetch hook error: SpecBox detuvo la operación por la medida subagent_budget."), "medida subagent_budget");
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  assert.equal(res.weeks.find((w) => w.week === "2026-S48").hook_blocks_by_name["medida subagent_budget"], 1);
+});
+
+test("una orden con espacios da el nombre del fichero", () => {
+  assert.equal(hookBlockName('PreToolUse:Edit hook error: [node "/Users/x/Proyectos con ñ/.claude/hooks/a.mjs"]: \n===='), "a");
+  assert.equal(hookBlockName('PreToolUse:Edit hook error: [node "$CLAUDE_PROJECT_DIR/.claude/hooks/quality-first-guard.mjs"]: x'), "quality-first-guard");
+  assert.equal(hookBlockName("PreToolUse:Bash hook error: [node lento.mjs]: x"), "lento");
+  assert.equal(hookBlockName("Stop hook error: [node 'C:\\Users\\x\\hooks\\fin.mjs']: x"), "fin");
+});
+
+test("el señuelo de Bash, el rechazo de un plugin y el hook que se pasó de tiempo no son bloqueos", async () => {
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const s48 = res.weeks.find((w) => w.week === "2026-S48");
+  assert.equal(s48.hook_blocks, 5);
+  assert.equal(Object.values(s48.hook_blocks_by_name).reduce((a, b) => a + b, 0), 5);
+  assert.equal(s48.hook_blocks_by_name["PreToolUse:Bash"], undefined); // el hook_cancelled
+});
+
+test("hook_context_bytes suma los bytes UTF-8 del texto que añaden los hooks", async () => {
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const s48 = res.weeks.find((w) => w.week === "2026-S48");
+  const by = Object.fromEntries(fixtureLines().map((d) => [d.uuid, d]));
+  const bytes = (s) => Buffer.byteLength(s, "utf8");
+  const blocks = ["demo-u-block-1", "demo-u-block-2", "demo-u-block-3", "demo-u-block-json"].map((u) => bytes(by[u].message.content[0].content));
+  const expected =
+    blocks.reduce((a, b) => a + b, 0) +
+    bytes(by["demo-u-block-att"].attachment.blockingError.blockingError) +
+    by["demo-u-ctx-1"].attachment.content.reduce((a, t) => a + bytes(t), 0) +
+    bytes(by["demo-u-msg-1"].attachment.content);
+  assert.equal(s48.hook_context_bytes, expected);
+  assert.equal(s48.hook_context_bytes_per_uc, expected);
+});
+
+test("code_reads_pct: Read, Grep, Glob y Bash que lee o busca código, sobre todas las herramientas", async () => {
+  assert.equal(isCodeRead("Read", {}), true);
+  assert.equal(isCodeRead("Grep", {}), true);
+  assert.equal(isCodeRead("Glob", {}), true);
+  assert.equal(isCodeRead("Edit", {}), false);
+  assert.equal(isCodeRead("Bash", { command: 'cd "/Users/demo/Proyectos con ñ/app" && grep -n x a.mjs' }), true);
+  assert.equal(isCodeRead("Bash", { command: "cd a && cd b && rg foo" }), true);
+  assert.equal(isCodeRead("Bash", { command: "sed -n '1,20p' a.mjs" }), true);
+  assert.equal(isCodeRead("Bash", { command: "sed -i '' 's/a/b/' a.mjs" }), false);
+  assert.equal(isCodeRead("Bash", { command: "/usr/bin/tail -5 log.txt" }), true);
+  assert.equal(isCodeRead("Bash", { command: "node --test x.mjs | grep ok" }), false);
+  assert.equal(isCodeRead("Bash", {}), false);
+  const res = await measureRitmo({ dir: bloqueosDir(), workers: 0 });
+  const by = Object.fromEntries(res.weeks.map((w) => [w.week, w]));
+  // S48: Read, Bash grep tras cd, Edit, Edit, Bash sed -n y complete_uc → 3 de 6.
+  assert.deepEqual([by["2026-S48"].tools_total, by["2026-S48"].tools_read_code, by["2026-S48"].code_reads_pct], [6, 3, 50]);
+  assert.deepEqual([by["2026-S49"].tools_total, by["2026-S49"].tools_read_code, by["2026-S49"].code_reads_pct], [1, 1, null]); // sin UC
+});
+
+test("la ayuda de `specbox ritmo` nombra las métricas nuevas", async () => {
+  const lines = [];
+  assert.equal(await run(["ritmo", "--help"], { print: (l) => lines.push(l), env: { LANG: "es_ES.UTF-8" } }), 0);
+  const text = lines.join("\n");
+  for (const k of ["hook_blocks", "hook_blocks_by_name", "compactions", "hook_context_bytes", "code_reads_pct"]) assert.match(text, new RegExp(k));
+});
+
+test("cada aviso que da nombre a un hook sigue en el fichero de ese hook", () => {
+  const files = {
+    "quality-first-guard": "quality-first-guard.mjs", "ci-local-pr-guard": "lib/ci-local-state.mjs", "commit-spec-guard": "commit-spec-guard.mjs",
+    "pipeline-phase-guard": "pipeline-phase-guard.mjs", "pre-commit-lint": "pre-commit-lint.mjs", "file-ownership-guard": "file-ownership-guard.mjs",
+    "no-bypass-guard": "no-bypass-guard.mjs", "design-gate": "design-gate.mjs", "design-system-gate": "design-system-gate.mjs",
+    "spec-guard": "spec-guard.mjs", "prd-sync-guard": "prd-sync-guard.mjs", "merge-guard": "merge-guard.mjs",
+  };
+  for (const [prefix, hook] of HOOK_WARNINGS) {
+    const src = readFileSync(join(HERE, "..", "..", "..", ".claude", "hooks", files[hook]), "utf8");
+    assert.ok(src.includes(prefix), `«${prefix}» ya no está en ${files[hook]}: el recuento de ${hook} se perdería`);
+  }
 });

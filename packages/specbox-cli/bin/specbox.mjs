@@ -12,7 +12,9 @@
  *   specbox drift    la puerta de desviación del CI local (UC-12602): cada fichero de la
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
- *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red
+ *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red. UC-15801:
+ *                    bloqueos de cada hook, compactaciones, contexto de hooks y lecturas de código
+ *                    (`specbox ritmo --help`)
  *   specbox e2e [estado|instalar|actualizar]   los sensores de pantalla en la e2e del proyecto
  *                    (UC-14801), con las reglas de los hooks: no pisa los retocados
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
@@ -77,7 +79,11 @@ export function parseArgs(argv) {
     } else if (arg === "--por-proyecto" || arg === "--by-project") opts.byProject = true;
     else if (arg === "--overwrite") opts.overwrite.push(...String(argv[(i += 1)] ?? "").split(",").filter(Boolean));
     else if (arg === "--version" || arg === "-v") opts.command = "version";
-    else if (arg === "--help" || arg === "-h") opts.command = "help";
+    else if (arg === "--help" || arg === "-h") {
+      // UC-15801: `specbox ritmo --help` da la ayuda de la orden; las demás, la general.
+      if (opts.command === "ritmo") opts.help = true;
+      else opts.command = "help";
+    }
     else if (!opts.command) opts.command = arg;
     else opts.args.push(arg);
   }
@@ -106,6 +112,42 @@ function openInBrowser(url) {
     // sin navegador: la persona tiene el enlace en pantalla
   }
 }
+
+/** La ayuda de `specbox ritmo` (UC-15001, UC-15002, UC-15801). */
+const RITMO_HELP = {
+  es: [
+    "Uso: specbox ritmo [--semanas N] [--desde <fecha>] [--hasta <fecha>] [--proyecto <nombre>[,<nombre>]] [--por-proyecto] [--json] [--dir <carpeta>] [--workers N]",
+    "",
+    "El ritmo por semana ISO (UTC), leído de los registros de Claude Code de esta máquina, sin red:",
+    "  UC entregadas, llamadas por UC (y la mediana de los proyectos), subagentes por UC, contexto medio,",
+    "  hooks perdidos, bloqueos/UC (llamadas que detuvo un hook) y compactaciones/UC; debajo, los",
+    "  bloqueos por hook de cada semana, de más a menos.",
+    "",
+    "Con --json, por semana (y por proyecto con --por-proyecto), además de lo anterior:",
+    "  hook_blocks                bloqueos de hooks (salida 2, denegación por JSON o PostToolUse/Stop)",
+    "  hook_blocks_by_name        { nombre del hook: bloqueos }; sin fichero .mjs, el evento («PreToolUse:WebFetch»)",
+    "  compactions                compactaciones de la conversación",
+    "  hook_context_bytes         bytes UTF-8 del texto que añaden los hooks (contexto, mensajes y bloqueos)",
+    "  tools_total, tools_read_code   herramientas llamadas y las que leen o buscan código",
+    "  hook_blocks_per_uc, compactions_per_uc, hook_context_bytes_per_uc, code_reads_pct (null sin UC o sin herramientas)",
+  ].join("\n"),
+  en: [
+    "Usage: specbox ritmo [--weeks N] [--since <date>] [--until <date>] [--project-name <name>[,<name>]] [--by-project] [--json] [--dir <folder>] [--workers N]",
+    "",
+    "Weekly pace per ISO week (UTC), read from this computer's Claude Code logs, offline:",
+    "  UCs delivered, calls per UC (and the median across projects), subagents per UC, average context,",
+    "  lost hooks, hook blocks/UC (calls a hook stopped) and compactions/UC; below, each week's blocks",
+    "  by hook, most first.",
+    "",
+    "With --json, per week (and per project with --by-project), besides the above:",
+    "  hook_blocks                hook blocks (exit 2, JSON deny or PostToolUse/Stop)",
+    "  hook_blocks_by_name        { hook name: blocks }; without a .mjs file, the event («PreToolUse:WebFetch»)",
+    "  compactions                conversation compactions",
+    "  hook_context_bytes         UTF-8 bytes of the text hooks add (context, messages and blocks)",
+    "  tools_total, tools_read_code   tools called and the ones that read or search code",
+    "  hook_blocks_per_uc, compactions_per_uc, hook_context_bytes_per_uc, code_reads_pct (null without UCs or tools)",
+  ].join("\n"),
+};
 
 export async function run(argv, deps = {}) {
   const env = deps.env ?? process.env;
@@ -336,6 +378,10 @@ export async function run(argv, deps = {}) {
     }
     case "ritmo": {
       // UC-15001: solo lee los registros de esta máquina; no abre conexiones.
+      if (opts.help) {
+        print(RITMO_HELP[pickLang(env)]);
+        return 0;
+      }
       return runRitmo(
         {
           dir: opts.dir, workers: opts.workers ?? undefined, weeks: opts.weeks, since: opts.since,

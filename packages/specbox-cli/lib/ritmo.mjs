@@ -11,6 +11,9 @@
  * en la fila de encima; `--proyecto a,b` (o repetido) acota la medida a esos proyectos y
  * `--por-proyecto` desglosa cada uno, con el nombre de su carpeta de trabajo.
  *
+ * UC-15801: por semana (y por proyecto), los bloqueos de cada hook por su nombre, las compactaciones,
+ * los bytes de contexto que añaden los hooks y qué parte de las herramientas lee o busca código.
+ *
  * Los registros son conversaciones privadas: esta orden no abre ninguna conexión ni escribe nada.
  * El recorrido se reparte en hilos, tantos como núcleos (`--workers` lo cambia; 0, en el mismo
  * proceso), y cada hilo filtra por texto antes de leer JSON.
@@ -95,7 +98,13 @@ function inWorker(files, options) {
 const round1 = (x) => Math.round(x * 10) / 10;
 
 /** Junta lo contado por los hilos y calcula los cocientes de cada semana. */
-const emptyRow = () => ({ calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0, hook_not_found: 0, hook_missing_args: 0, hook_other: 0 });
+const emptyRow = () => ({
+  calls: 0, calls_main: 0, calls_sub: 0, ctx_main: 0, subagents: 0, review_subagents: 0, hook_not_found: 0, hook_missing_args: 0, hook_other: 0,
+  hook_blocks: 0, compactions: 0, hook_context_bytes: 0, tools_total: 0, tools_read_code: 0,
+});
+
+/** Un acumulado vacío: semanas (números), UC por semana y bloqueos por nombre y semana (UC-15801). */
+const emptyAcc = () => ({ weeks: {}, ucs: {}, blocksByName: {} });
 
 /** Suma las semanas y las UC de un trozo (`src`) en el acumulado (`acc`). */
 function addInto(acc, src) {
@@ -103,14 +112,36 @@ function addInto(acc, src) {
     const into = (acc.weeks[w] ??= emptyRow());
     for (const k of Object.keys(into)) into[k] += row[k] ?? 0;
   }
+  // Los bloqueos por nombre son un mapa (nombre → n): se suman aparte.
+  for (const [w, names] of Object.entries(src.blocksByName ?? {})) {
+    const into = (acc.blocksByName[w] ??= {});
+    for (const [name, n] of Object.entries(names)) into[name] = (into[name] ?? 0) + n;
+  }
   for (const [w, list] of Object.entries(src.ucs ?? {})) {
     const set = (acc.ucs[w] ??= new Set());
     for (const uc of list) set.add(uc);
   }
 }
 
+/** Suma un suceso (bloqueo, compactación o contexto de hooks, UC-15801) en un acumulado. */
+function addEvent(acc, ev) {
+  const row = (acc.weeks[ev.week] ??= emptyRow());
+  row.hook_context_bytes += ev.bytes ?? 0;
+  if (ev.kind === "compact") row.compactions += 1;
+  else if (ev.kind === "block") {
+    row.hook_blocks += 1;
+    const names = (acc.blocksByName[ev.week] ??= {});
+    names[ev.name] = (names[ev.name] ?? 0) + 1;
+  }
+}
+
+/** Los bloqueos por nombre de una semana, de más a menos (y por nombre si empatan). */
+function sortedNames(names = {}) {
+  return Object.fromEntries(Object.entries(names).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
+}
+
 /** Las filas por semana de unas semanas y sus UC, con sus cocientes. */
-function toRows({ weeks, ucs }) {
+function toRows({ weeks, ucs, blocksByName = {} }) {
   return Object.keys({ ...weeks, ...ucs })
     .sort()
     .map((week) => {
@@ -130,6 +161,16 @@ function toRows({ weeks, ucs }) {
         hook_not_found: r.hook_not_found,
         hook_missing_args: r.hook_missing_args,
         hook_other: r.hook_other,
+        hook_blocks: r.hook_blocks,
+        hook_blocks_by_name: sortedNames(blocksByName[week]),
+        compactions: r.compactions,
+        hook_context_bytes: r.hook_context_bytes,
+        tools_total: r.tools_total,
+        tools_read_code: r.tools_read_code,
+        hook_blocks_per_uc: n ? round1(r.hook_blocks / n) : null,
+        compactions_per_uc: n ? round1(r.compactions / n) : null,
+        hook_context_bytes_per_uc: n ? Math.round(r.hook_context_bytes / n) : null,
+        code_reads_pct: n && r.tools_total ? round1((100 * r.tools_read_code) / r.tools_total) : null,
       };
     });
 }
@@ -151,16 +192,28 @@ function labelOf(name, cwd) {
 /**
  * Junta lo contado por los hilos. Cada semana del total lleva, además, cuántos proyectos entregaron
  * alguna UC y la mediana de sus llamadas por UC (UC-15002); los que no entregaron ninguna no cuentan.
+ * UC-15801: los sucesos de los hilos (bloqueos, compactaciones y contexto de hooks) se cuentan una vez
+ * por clave (el uuid de su línea) en todo el recorrido, en el total y en su proyecto.
  */
 function merge(parts) {
-  const total = { weeks: {}, ucs: {} };
+  const total = emptyAcc();
   const byProject = {};
+  const newProject = () => ({ ...emptyAcc(), firstMs: null, cwd: null });
+  const seenKeys = new Set();
   let bytes = 0;
   for (const p of parts) {
     bytes += p.bytes;
     addInto(total, p);
+    for (const ev of p.events ?? []) {
+      if (ev.key !== null && ev.key !== undefined) {
+        if (seenKeys.has(ev.key)) continue;
+        seenKeys.add(ev.key);
+      }
+      addEvent(total, ev);
+      addEvent((byProject[ev.project] ??= newProject()), ev);
+    }
     for (const [name, src] of Object.entries(p.projects ?? {})) {
-      const acc = (byProject[name] ??= { weeks: {}, ucs: {}, firstMs: null, cwd: null });
+      const acc = (byProject[name] ??= newProject());
       addInto(acc, src);
       if (src.firstMs !== null && src.firstMs !== undefined && (acc.firstMs === null || src.firstMs < acc.firstMs)) {
         acc.firstMs = src.firstMs;
@@ -238,8 +291,8 @@ function align(head, body, left = 1) {
 export function ritmoTable(res, lang = "es") {
   const es = lang === "es";
   const head = es
-    ? ["semana", "UC", "llamadas", "llamadas/UC", "mediana/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio", "hook perdido"]
-    : ["week", "UCs", "calls", "calls/UC", "median/UC", "main", "subagents", "subag./UC", "review", "avg context", "hook lost"];
+    ? ["semana", "UC", "llamadas", "llamadas/UC", "mediana/UC", "principal", "subagentes", "subag./UC", "de revisión", "contexto medio", "hook perdido", "bloqueos/UC", "compactaciones/UC"]
+    : ["week", "UCs", "calls", "calls/UC", "median/UC", "main", "subagents", "subag./UC", "review", "avg context", "hook lost", "hook blocks/UC", "compactions/UC"];
   const body = res.weeks.map((w) => [
     w.week,
     fmt(w.ucs, lang),
@@ -252,16 +305,22 @@ export function ritmoTable(res, lang = "es") {
     fmt(w.review_subagents, lang),
     w.avg_context_main === null ? "—" : `${fmt(Math.round(w.avg_context_main / 1000), lang)}k`,
     fmt((w.hook_not_found ?? 0) + (w.hook_missing_args ?? 0), lang),
+    fmt(w.hook_blocks_per_uc, lang),
+    fmt(w.compactions_per_uc, lang),
   ]);
   const gb = (res.bytes / 1e9).toFixed(1);
   const foot = es
     ? `${fmt(res.files, lang)} registros · ${gb.replace(".", ",")} GB · ${String(res.seconds).replace(".", ",")} s · leído en esta máquina, sin conexiones`
     : `${fmt(res.files, lang)} logs · ${gb} GB · ${res.seconds} s · read on this machine, no connections`;
   const note = es
-    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal.\nMediana/UC: la mediana de las llamadas por UC de los proyectos que entregaron alguna UC esa semana (--por-proyecto da cada uno; --proyecto a,b la acota a esos).\nHook perdido: hooks que no se encontraron (ruta relativa desde otra carpeta) o scripts de /implement registrados como hook; --json los da por separado."
-    : "UCs: closed or moved to review that week. Average context: the main session's.\nMedian/UC: the median of calls per UC of the projects that delivered a UC that week (--by-project shows each one; --project-name a,b limits it to those).\nHook lost: hooks not found (relative path from another folder) or /implement scripts registered as hooks; --json splits them.";
+    ? "UC: las que se cerraron o pasaron a revisión esa semana. Contexto medio: el de la sesión principal.\nMediana/UC: la mediana de las llamadas por UC de los proyectos que entregaron alguna UC esa semana (--por-proyecto da cada uno; --proyecto a,b la acota a esos).\nHook perdido: hooks que no se encontraron (ruta relativa desde otra carpeta) o scripts de /implement registrados como hook; --json los da por separado.\nBloqueos/UC: llamadas que detuvo un hook, por UC; compactaciones/UC, las compactaciones de la conversación. --json da también hook_blocks_by_name, hook_context_bytes y code_reads_pct."
+    : "UCs: closed or moved to review that week. Average context: the main session's.\nMedian/UC: the median of calls per UC of the projects that delivered a UC that week (--by-project shows each one; --project-name a,b limits it to those).\nHook lost: hooks not found (relative path from another folder) or /implement scripts registered as hooks; --json splits them.\nHook blocks/UC: calls a hook stopped, per UC; compactions/UC, the conversation's compactions. --json also gives hook_blocks_by_name, hook_context_bytes and code_reads_pct.";
   if (body.length === 0) return [es ? `Sin registros en ${res.dir}` : `No logs in ${res.dir}`, foot].join("\n");
   const out = [...align(head, body)];
+  // UC-15801: por semana, cada hook con sus bloqueos, de más a menos.
+  const bbody = [];
+  for (const w of res.weeks) for (const [name, n] of Object.entries(w.hook_blocks_by_name ?? {})) bbody.push([w.week, name, fmt(n, lang)]);
+  if (bbody.length > 0) out.push("", es ? "Bloqueos por hook" : "Blocks by hook", ...align(es ? ["semana", "hook", "bloqueos"] : ["week", "hook", "blocks"], bbody, 2));
   if (Array.isArray(res.projects)) {
     const phead = es
       ? ["semana", "proyecto", "UC", "llamadas", "llamadas/UC", "subagentes", "de revisión"]

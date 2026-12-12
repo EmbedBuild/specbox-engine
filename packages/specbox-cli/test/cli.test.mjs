@@ -74,6 +74,11 @@ test("parseArgs entiende la orden y las opciones", () => {
     uc: null,
     listOnly: false,
     coverage: null,
+    // US-160: las opciones de `specbox actualizar`.
+    comprobar: false,
+    satelites: false,
+    todos: false,
+    rama: false,
   });
   assert.equal(parseArgs(["--version"]).command, "version");
   // UC-15401: phpunit afectadas con su UC, la carpeta de la cobertura y --list.

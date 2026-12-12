@@ -78,8 +78,12 @@ export function esProyectoSpecbox(root) {
   }
 }
 
+// Los mismos nombres que aceptan updateHooks y updateE2e, también el que da el JSON del informe
+// (`agents/specbox-fase.md`), para que el plan diga lo mismo que luego se hace (UC-16006).
 const enOverwrite = (path, overwrite) =>
-  overwrite.some((w) => w === path || w === path.replace(/\.(mjs|md)$/, "") || `lib/${w}` === path || `lib/${w}.mjs` === path);
+  overwrite.some((w) =>
+    w === path || w === path.replace(/\.(mjs|md)$/, "") || `lib/${w}` === path || `lib/${w}.mjs` === path ||
+    w === `agents/${path}` || w === `.claude/agents/${path}`);
 
 /**
  * Las operaciones del proyecto (solo lee). escribir: hooks y agentes que faltan, se pueden sustituir o

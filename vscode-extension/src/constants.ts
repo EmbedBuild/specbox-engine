@@ -27,7 +27,7 @@ export function howToConnectUrl(language: string | undefined): string {
 // via skill-loader.ts — this array is NOT the source of truth for what the
 // TreeView displays.
 export const KNOWN_SKILLS = [
-	'acceptance-check', 'adapt-ui', 'app-init', 'app-sync', 'audit',
+	'acceptance-check', 'actualizar', 'adapt-ui', 'app-init', 'app-sync', 'audit',
 	'check-designs', 'compliance', 'design-review', 'discovery', 'explore', 'feedback', 'fix',
 	'handoff', 'implement', 'manual-test', 'optimize-agents', 'plan',
 	'prd', 'quality-gate', 'queue-review', 'quickstart', 'release',

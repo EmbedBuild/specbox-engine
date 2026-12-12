@@ -11,7 +11,7 @@ Click the **SpecBox** icon on the activity bar (the left rail) to expand the sid
 - **Visual** — `/visual-setup`, `/adapt-ui`, `/check-designs`
 - **Tracking** — `/switch-backend`, `/app-init`, `/app-sync`, `/queue-review`
 - **Stripe** — `/stripe-connect`, `/stripe-standard`, `/stripe-switch-account`
-- **Lifecycle** — `/release`, `/handoff`, `/discovery`, `/quickstart`, `/manual-test`, `/optimize-agents`, `/explore`
+- **Lifecycle** — `/actualizar`, `/release`, `/handoff`, `/discovery`, `/quickstart`, `/manual-test`, `/optimize-agents`, `/explore`
 - **Other** — any skill installed from a third-party source
 
 ### Click any skill to learn more

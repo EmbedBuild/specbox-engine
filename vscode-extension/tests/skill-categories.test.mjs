@@ -28,7 +28,7 @@ const CANONICAL_SKILLS = {
 	visual: ['visual-setup', 'adapt-ui', 'check-designs', 'design-review'],
 	tracking: ['switch-backend', 'app-init', 'app-sync', 'queue-review'],
 	stripe: ['stripe-connect', 'stripe-standard', 'stripe-switch-account'],
-	lifecycle: ['release', 'handoff', 'discovery', 'quickstart', 'manual-test', 'optimize-agents', 'explore'],
+	lifecycle: ['actualizar', 'release', 'handoff', 'discovery', 'quickstart', 'manual-test', 'optimize-agents', 'explore'],
 };
 
 test('AC-05: CATEGORY_ORDER is the 7 canonical categories in the fixed order', () => {

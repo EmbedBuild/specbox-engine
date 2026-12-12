@@ -18,17 +18,19 @@ a los satélites, que se arreglaron a mano (UC-12917, #489).
   - Una condición que está en esa historia pasa a la de la plantilla.
   - Una que el proyecto retocó se queda, como el `Write(**/src/**)` de `spec-guard`.
   - Si para ese evento, hook y matcher hay más de una candidata libre, no se toca.
-  - `hooks status` la lista en `settings_realign` y la cuenta como diferencia. La extensión dice cuántas condiciones
-    cambia.
+  - El estado de los hooks la lista en `settings_realign` y la cuenta como diferencia, y la extensión dice cuántas
+    condiciones cambia. La salida de texto de `specbox hooks status` y `hooks update` todavía no la enseña.
   - Ficheros: `packages/specbox-cli/lib/hooks.mjs`, `packages/specbox-cli/scripts/pack-hooks.mjs`.
-- La misma pasada cambia también las condiciones con expresión regular de antes de la 6.20
-  (`Bash(.*git push.*)`, `Write(src/.*)`), que Claude Code no reconocía y no saltaban nunca.
+- Una condición con expresión regular de las plantillas de la 6.23 y anteriores, que Claude Code no reconocía y no
+  saltaba nunca, también cambia si la plantilla actual solo tiene una que le pueda corresponder: es el caso de
+  `Bash(.*git push.*)` en `uc-lifecycle-guard`. Las de `spec-guard` (`Write(src/.*)` y `Write(lib/.*)`, y las de
+  `Edit`) no cambian, porque cada matcher tiene dos: se cambian a mano por `Write(src/**)` y `Write(lib/**)`.
 
 ### Compatibility
 
 - Un proyecto con los registros de la plantilla actual no cambia. Uno con condiciones de una versión anterior recibe
-  las actuales en el siguiente `specbox hooks update`, con copia en `.claude/settings.json.bak`. Las condiciones
-  retocadas a mano no se tocan.
+  las actuales que no dejan duda en el siguiente `specbox hooks update`, con copia en `.claude/settings.json.bak`. Las
+  condiciones retocadas a mano no se tocan.
 - El registro cambiado vale en las sesiones que se abran después, porque Claude Code lee `settings.json` al arrancar.
 - La CLI nueva llega por npm (`specbox@6.59.1`) y la extensión, por el Marketplace.
 

@@ -26,6 +26,7 @@ from server.tools import _mutation_helpers as mh
 from server.tools.spec_driven import get_us, import_spec
 from server.tools.spec_mutations import update_us
 from tests.test_spec_gate_start_uc import CTX, _cleanup, _native_board, pg
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,7 +64,7 @@ def test_exclusions_are_a_list_of_texts():
 
 def test_the_prd_templates_have_edge_cases():
     """AC-01: las tres plantillas, con cada caso y su comportamiento esperado."""
-    skill = (ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
+    skill = skill_text("prd")
     assert skill.count("### Casos límite") == 3
     assert skill.count("| Caso | Comportamiento esperado |") == 3
     assert '"exclusions": [' in skill and "update_us(exclusions=[...])" in skill

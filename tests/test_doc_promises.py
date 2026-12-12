@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tests._skill_text import skill_text
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -124,7 +125,7 @@ def test_uc_12301_a_doc_that_says_the_gate_blocks_says_where_and_when():
 
 
 def test_uc_12301_the_prd_skill_says_start_uc_enforces_the_gate():
-    prd = (REPO_ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
+    prd = skill_text("prd")
     step = prd.split("## Paso 2.5:", 1)[1].split("\n## ", 1)[0]
     assert "(se impone en start_uc)" in step.splitlines()[0]
     assert "La medida es `validate_ac_quality`" in step
@@ -146,7 +147,7 @@ def test_uc_12301_the_uc_12201_note_is_gone():
 
 @pytest.mark.parametrize("claim", ["BLOQUEANTE", "NO se crea hasta que este gate pase"])
 def test_uc_12201_old_claims_are_gone_from_the_prd_skill(claim):
-    assert claim not in (REPO_ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
+    assert claim not in skill_text("prd")
 
 
 # UC-12202 ─ spec-guard avisa después de escribir; solo bloquea en main o master.

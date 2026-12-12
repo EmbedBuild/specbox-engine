@@ -8,9 +8,10 @@
 """
 
 from pathlib import Path
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-PLAN = (ENGINE_ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
+PLAN = skill_text("plan")
 RUBRIC = ENGINE_ROOT / ".claude" / "skills" / "design-review" / "reference" / "rubric.md"
 
 

@@ -115,7 +115,7 @@ export function revisarNucleo(dir) {
   for (const r of refs) {
     if (!orden.bloque.includes(`reference/${r}`)) problemas.push(`el orden de pasos no nombra reference/${r}`);
     for (const h of encabezados(readFileSync(join(dir, 'reference', r), 'utf8'))) {
-      const m = h.nivel === 2 && h.texto.match(/^Paso (\d+(?:\.\d+)*)\b/);
+      const m = h.nivel === 2 && h.texto.match(/^Paso (\d+(?:\.\d+)*[a-z]?)\b/);
       if (!m) continue;
       if (!orden.filas.some((f) => f.paso === `Paso ${m[1]}` && f.referencias.includes(r))) {
         problemas.push(`el orden de pasos no lleva a reference/${r} para el Paso ${m[1]}`);
@@ -160,7 +160,39 @@ export function revisarCorrespondencia(dir) {
   return problemas;
 }
 
-const IMPLEMENT = join(repoRoot, '.claude/skills/implement');
+/** La descripción del frontmatter de un SKILL.md (también la de varias líneas, «description: >»), o «». */
+export function descripcion(skillMd) {
+  const fm = skillMd.match(/^---\n([\s\S]*?)\n---/);
+  if (!fm) return '';
+  const lineasFm = fm[1].split('\n');
+  const k = lineasFm.findIndex((l) => /^description:/.test(l));
+  if (k < 0) return '';
+  const resto = lineasFm[k].replace(/^description:\s*/, '');
+  if (!/^[>|][+-]?\s*$/.test(resto)) return resto.replace(/^["']|["']$/g, '').trim();
+  const sigue = [];
+  for (const l of lineasFm.slice(k + 1)) {
+    if (!/^\s+\S/.test(l)) break;
+    sigue.push(l.trim());
+  }
+  return sigue.join(' ').trim();
+}
+
+/** Lo que no cumple cada skill de una carpeta de skills: menos de 500 líneas y su descripción. */
+export function revisarSkills(skillsDir) {
+  const problemas = [];
+  for (const nombre of readdirSync(skillsDir).sort()) {
+    const ruta = join(skillsDir, nombre, 'SKILL.md');
+    if (!existsSync(ruta)) continue;
+    const texto = readFileSync(ruta, 'utf8');
+    const n = lineas(texto);
+    if (n >= MAX_LINEAS) problemas.push(`${nombre}: ${n} líneas; el máximo es ${MAX_LINEAS - 1}`);
+    if (!descripcion(texto)) problemas.push(`${nombre}: sin description: en el frontmatter`);
+  }
+  return problemas;
+}
+
+const SKILLS = join(repoRoot, '.claude/skills');
+const IMPLEMENT = join(SKILLS, 'implement');
 
 /** Una skill de prueba en un directorio temporal. */
 function skillDePrueba(nucleo, referencias = {}) {
@@ -235,6 +267,39 @@ test('una fila de la correspondencia fuera de su fichero o sin su comprobación 
         '«9.9 Otro»: no está en reference/fases.md',
       ]),
   );
+});
+
+test('una skill sin descripción falla con su nombre, y una larga con el suyo y sus líneas', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tamano-skills-'));
+  try {
+    const skill = (nombre, fm, n = 3) => {
+      mkdirSync(join(dir, nombre));
+      writeFileSync(join(dir, nombre, 'SKILL.md'), `---\n${fm}\n---\n` + 'línea\n'.repeat(n));
+    };
+    skill('con-descripcion', 'name: a\ndescription: Hace algo concreto.');
+    skill('en-varias-lineas', 'name: b\ndescription: >\n  Hace algo\n  en varias líneas.');
+    skill('sin-descripcion', 'name: c\nuser-invocable: true');
+    skill('descripcion-vacia', 'name: d\ndescription: >\nuser-invocable: true');
+    skill('larga', 'name: e\ndescription: Larga.', MAX_LINEAS);
+    assert.deepEqual(revisarSkills(dir), [
+      'descripcion-vacia: sin description: en el frontmatter',
+      `larga: ${MAX_LINEAS + 4} líneas; el máximo es ${MAX_LINEAS - 1}`,
+      'sin-descripcion: sin description: en el frontmatter',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test(`cada skill de SpecBox tiene menos de ${MAX_LINEAS} líneas y su descripción`, () => {
+  assert.deepEqual(revisarSkills(SKILLS), []);
+});
+
+test('cada skill con orden de pasos lo tiene antes de 4.500 tokens, con su referencia en cada paso', () => {
+  const conOrden = readdirSync(SKILLS).filter((s) => existsSync(join(SKILLS, s, 'SKILL.md')) && readFileSync(join(SKILLS, s, 'SKILL.md'), 'utf8').includes(INICIO));
+  assert.ok(conOrden.includes('implement'), conOrden.join(', '));
+  const problemas = conOrden.flatMap((s) => revisarNucleo(join(SKILLS, s)).map((p) => `${s}: ${p}`));
+  assert.deepEqual(problemas, []);
 });
 
 test(`el núcleo de /implement tiene menos de ${MAX_LINEAS} líneas`, () => {

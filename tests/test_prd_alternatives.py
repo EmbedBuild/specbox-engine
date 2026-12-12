@@ -14,10 +14,11 @@ from pathlib import Path
 
 from server.tools.prd_format import FORMAT_MARK, check_prd_format_content
 from tests.test_prd_format import TEMPLATES, V2
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
-PRD_SKILL = (ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
-PLAN_SKILL = (ROOT / ".claude/skills/plan/SKILL.md").read_text(encoding="utf-8")
+PRD_SKILL = skill_text("prd")
+PLAN_SKILL = skill_text("plan")
 
 
 def _codes(text: str) -> list[str]:

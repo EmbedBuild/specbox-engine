@@ -32,6 +32,7 @@ from server.tools.board_operations import validate_ac_quality
 from server.tools.spec_driven import get_uc, import_spec
 from server.tools.spec_mutations import add_ac, add_uc, update_ac, update_ac_batch
 from tests.test_spec_gate_start_uc import CTX, UC, US, _cleanup, _native_board, pg
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -217,7 +218,7 @@ async def test_a_backend_without_per_criterion_metadata_says_it_did_not_store_it
 
 def test_prd_fills_the_verification_of_each_criterion():
     """AC-02: /prd decide cómo se comprueba cada criterio y lo siembra con import_spec."""
-    skill = (ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
+    skill = skill_text("prd")
     assert "### 2.5.1b Decidir cómo se comprueba cada criterio (UC-12307)" in skill
     for value in mh.VERIFICATION_METHODS:
         assert f"`{value}`" in skill

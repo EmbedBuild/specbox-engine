@@ -12,9 +12,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-VISUAL_SETUP = (ENGINE_ROOT / ".claude" / "skills" / "visual-setup" / "SKILL.md").read_text(encoding="utf-8")
+VISUAL_SETUP = skill_text("visual-setup")
 GUIDE = (ENGINE_ROOT / "doc" / "guides" / "design-system-tokens.md").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 

@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from server.tools import _mutation_helpers as mh
+from tests._skill_text import skill_text
 
 SKILLS = Path(__file__).resolve().parents[1] / ".claude" / "skills"
 PRD = SKILLS / "prd" / "SKILL.md"
@@ -28,11 +29,11 @@ PLAN = SKILLS / "plan" / "SKILL.md"
 
 
 def _prd() -> str:
-    return PRD.read_text(encoding="utf-8")
+    return skill_text("prd")  # UC-15803: el SKILL.md y sus referencias
 
 
 def _plan() -> str:
-    return PLAN.read_text(encoding="utf-8")
+    return skill_text("plan")
 
 
 # ═══════════════════════════════════════════════════════════════════════

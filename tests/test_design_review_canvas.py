@@ -23,7 +23,7 @@ SKILL_DIR = ENGINE_ROOT / ".claude" / "skills" / "design-review"
 CANVAS = (SKILL_DIR / "scripts" / "canvas.mjs").read_text(encoding="utf-8")
 GATE = (ENGINE_ROOT / ".claude" / "hooks" / "design-gate.mjs").read_text(encoding="utf-8")
 IMPLEMENT = skill_text("implement")
-PLAN = (ENGINE_ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
+PLAN = skill_text("plan")
 NODE = shutil.which("node")
 
 

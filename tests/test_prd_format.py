@@ -32,8 +32,8 @@ from server.tools.prd_format import (
 from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
-PRD_SKILL = (ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
-PLAN_SKILL = (ROOT / ".claude/skills/plan/SKILL.md").read_text(encoding="utf-8")
+PRD_SKILL = skill_text("prd")
+PLAN_SKILL = skill_text("plan")
 IMPLEMENT_SKILL = skill_text("implement")
 
 

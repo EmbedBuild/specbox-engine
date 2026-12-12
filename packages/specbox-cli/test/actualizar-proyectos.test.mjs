@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MAX_LINEAS, mdDelInforme, textoDelInforme } from "../lib/actualizar-informe.mjs";
+import { MAX_LINEAS, mdDelInforme, pendientesDelInforme, textoDelInforme } from "../lib/actualizar-informe.mjs";
 import { REGISTRY } from "../lib/hooks.mjs";
 import { messages } from "../lib/messages.mjs";
 import { actualizar, harness, proyecto } from "./helpers/actualizar-arnes.mjs";
@@ -38,7 +38,7 @@ function conSatelites(h, nombres, { git: conGit = true, completo = false, extra 
 test("AC-01: --satelites actualiza la máquina una vez y después cada satélite, con una línea por proyecto", async () => {
   const h = harness({ git: true });
   const { uno, dos } = conSatelites(h, ["uno", "dos"], { extra: { roto: { path: "repositorios/no-existe" } } });
-  symlinkSync(uno, join(h.root, "repositorios", "enlace-a-uno"), "dir");
+  symlinkSync(uno, join(h.root, "repositorios", "enlace-a-uno"), process.platform === "win32" ? "junction" : "dir");
   write(h.root, ".claude/settings.local.json", JSON.stringify({
     multirepo: { satellites: { ...JSON.parse(leer(h.root, ".claude/settings.local.json")).multirepo.satellites, enlace: { path: "repositorios/enlace-a-uno" } } },
   }));
@@ -54,7 +54,7 @@ test("AC-01: --satelites actualiza la máquina una vez y después cada satélite
   assert.match(text, /uno\s+6\.59\.1 → 6\.59\.2 · 3 ficheros/);
   assert.match(text, /dos\s+6\.59\.1 → 6\.59\.2 · 3 ficheros/);
   assert.match(text, /roto\s+saltado: la carpeta no existe/);
-  assert.match(text, /Proyectos\s+4: 3 actualizados · 1 saltados/, "el orquestador («.») y el enlace a uno cuentan una vez");
+  assert.match(text, /Proyectos\s+4: 3 actualizados · 1 saltado(?!s)/, "el orquestador («.») y el enlace a uno cuentan una vez");
   assert.doesNotMatch(text, /manager\s|enlace\s/);
 });
 
@@ -78,7 +78,7 @@ test("AC-02: --todos busca entre las carpetas de Claude Code las que tienen el r
   const antes = [huella(join(h.root, ".claude")), huella(join(otro, ".claude")), huella(sinSpecbox)];
   await actualizar(h, ["actualizar", "--todos", "--comprobar"]);
   const comprobacion = h.texto();
-  assert.match(comprobacion, /Proyectos\s+2: 2 por actualizar \(de 4 carpetas que conoce Claude Code; 1 ya no existen\)/);
+  assert.match(comprobacion, /Proyectos\s+2: 2 por actualizar \(de 4 carpetas que conoce Claude Code; 1 ya no existe\)/);
   assert.match(comprobacion, new RegExp(`${otro.split(/[\\/]/).pop()}\\s+6\\.59\\.1 → 6\\.59\\.2`));
   assert.deepEqual([huella(join(h.root, ".claude")), huella(join(otro, ".claude")), huella(sinSpecbox)], antes);
 
@@ -142,7 +142,7 @@ test("--rama con la rama ya creada: el proyecto no se toca y se dice", async () 
   await actualizar(h, ["actualizar", "--satelites", "--rama"]);
   assert.equal(leer(uno, ".claude/hooks/a.mjs"), "// a v1\n");
   assert.equal(git(uno, "rev-list", "--count", "main..chore/specbox-6.59.2"), "0");
-  assert.match(h.texto(), /uno\s+saltado: la rama chore\/specbox-6\.59\.2 ya existe/);
+  assert.match(h.texto(), /uno\s+saltado: la rama chore\/specbox-6\.59\.2 ya existe \(fusiónala o bórrala antes\)/);
   assert.equal(git(dos, "rev-list", "--count", "main..chore/specbox-6.59.2"), "1");
 });
 
@@ -198,10 +198,12 @@ test("--json con varios proyectos valida contra el esquema, también con un proy
   assert.deepEqual(validar(ESQUEMA, inf), []);
   const por = Object.fromEntries(inf.proyectos.map((p) => [p.nombre, p]));
   assert.deepEqual([por.uno.estado, por.uno.motivo, por.uno.rama], ["saltado", "rama_existe", { nombre: "chore/specbox-6.59.2", commit: null }]);
+  assert.deepEqual([por.uno.antes, por.uno.despues, por.uno.objetivo], ["6.59.1", "6.59.1", "6.59.2"], "un saltado se queda en su versión");
   assert.equal(por.dos.estado, "actualizado");
   assert.equal(por.dos.rama.nombre, "chore/specbox-6.59.2");
   assert.equal(por.roto.motivo, "no_existe");
-  assert.deepEqual(inf.pendientes.map((p) => p.tipo).filter((t) => ["subir_rama", "proyectos_saltados"].includes(t)), ["subir_rama", "proyectos_saltados"]);
+  const tipos = inf.pendientes.map((p) => p.tipo);
+  assert.deepEqual(tipos.filter((t) => ["subir_rama", "proyectos_saltados"].includes(t)), ["subir_rama", "proyectos_saltados"]);
 });
 
 test("un proyecto saltado con muchos ficheros: el resumen nombra 3 y cuántos más, el .md todos", async () => {
@@ -217,4 +219,37 @@ test("un proyecto saltado con muchos ficheros: el resumen nombra 3 y cuántos m�
   const linea = textoDelInforme(inf, t).split("\n").find((l) => /^\s+uno\s/.test(l));
   assert.match(linea, /saltado: cambios sin commit en f1\.mjs, f2\.mjs, f3\.mjs y 2 más$/, linea);
   assert.match(mdDelInforme(inf, t), /f1\.mjs, f2\.mjs, f3\.mjs, f4\.mjs, f5\.mjs/);
+});
+
+test("con --rama los hooks escritos quedan en su rama: no pide /reload-skills; sin --rama, sí", () => {
+  const piezas = { copia: { estado: "al_dia" }, extension: { estado: "al_dia" }, cli: { estado: "al_dia" }, proyecto: { accion: "varios" } };
+  const proyecto = (rama) => ({ nombre: "uno", estado: "actualizado", cambiados: [".claude/hooks/a.mjs"], rama, hooks: { resultado: { written: ["a.mjs"], agents_written: [] } } });
+  const tipos = (rama) => pendientesDelInforme({ piezas, skills: null, hooks: null, proyectos: [proyecto(rama)] }).map((p) => p.tipo);
+  assert.deepEqual(tipos({ nombre: "chore/specbox-6.59.2", commit: "abc1234" }), ["subir_rama"]);
+  assert.deepEqual(tipos(null), ["recargar_skills", "abrir_pr"]);
+});
+
+test("el repo del propio engine no se toca: sus hooks son la fuente (como satélite y solo)", async () => {
+  const h = harness({ git: true });
+  const { motor } = conSatelites(h, ["motor"]);
+  write(motor, "ENGINE_VERSION.yaml", "version: 6.59.3\n");
+  write(motor, "packages/specbox-cli/package.json", "{}\n");
+  const antes = huella(join(motor, ".claude"));
+  const code = await actualizar(h, ["actualizar", "--satelites"]);
+  const text = h.texto();
+  assert.equal(code, 0, text);
+  assert.equal(huella(join(motor, ".claude")), antes);
+  assert.match(text, /motor\s+saltado: es el repo del engine: sus hooks son la fuente/);
+  assert.doesNotMatch(text, /Se saltaron/);
+
+  const solo = harness();
+  write(solo.root, "ENGINE_VERSION.yaml", "version: 6.59.3\n");
+  write(solo.root, "packages/specbox-cli/package.json", "{}\n");
+  const suyo = huella(join(solo.root, ".claude"));
+  await actualizar(solo, ["actualizar", "--comprobar"]);
+  assert.match(solo.texto(), /Hooks del proyecto\s+es el repo del engine: sus hooks son la fuente y no se tocan/);
+  solo.out.length = 0;
+  await actualizar(solo);
+  assert.match(solo.texto(), /Hooks del proyecto\s+es el repo del engine/);
+  assert.equal(huella(join(solo.root, ".claude")), suyo);
 });

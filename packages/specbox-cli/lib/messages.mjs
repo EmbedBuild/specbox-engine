@@ -476,6 +476,8 @@ function textosActualizar(es) {
             : "is a link to another folder: not the managed copy, left alone";
         case "no_specbox":
           return es ? "no es un proyecto SpecBox" : "not a SpecBox project";
+        case "engine":
+          return es ? "es el repo del engine: sus hooks son la fuente y no se tocan" : "it is the engine repo: its hooks are the source and are left alone";
         case "settings_invalido":
           return es
             ? ".claude/settings.json no es un JSON válido: el proyecto no se toca"
@@ -505,6 +507,8 @@ function textosActualizar(es) {
           return es
             ? "no es un proyecto SpecBox: solo se ha actualizado la máquina"
             : "not a SpecBox project: only the machine was updated";
+        case "engine":
+          return es ? "es el repo del engine: sus hooks son la fuente y no se tocan" : "it is the engine repo: its hooks are the source and are left alone";
         case "error": {
           const motivo = {
             no_cambio: es ? ` tras moverla a ${p.objetivo}` : ` after moving it to ${p.objetivo}`,
@@ -663,8 +667,9 @@ function textosActualizar(es) {
         cambios_ajenos: es
           ? `tiene cambios sin commit (${(p.ficheros ?? []).length}) y --rama necesita la copia limpia`
           : `it has uncommitted changes (${(p.ficheros ?? []).length}) and --branch needs a clean copy`,
-        rama_existe: es ? `la rama ${p.rama?.nombre} ya existe` : `the ${p.rama?.nombre} branch already exists`,
+        rama_existe: es ? `la rama ${p.rama?.nombre} ya existe (fusiónala o bórrala antes)` : `the ${p.rama?.nombre} branch already exists (merge or delete it first)`,
         sin_git: es ? "no es un repo git (--rama lo necesita)" : "not a git repo (--branch needs one)",
+        es_el_engine: es ? "es el repo del engine: sus hooks son la fuente" : "it is the engine repo: its hooks are the source",
         git: es ? `git: ${p.detalle}` : `git: ${p.detalle}`,
       }[p.motivo] ?? p.motivo;
       const objetivo = p.objetivo ?? p.despues;
@@ -693,17 +698,22 @@ function textosActualizar(es) {
     },
     resumenProyectos: (lista, todas, hecho) => {
       const cuenta = (estados) => lista.filter((p) => estados.includes(p.estado)).length;
+      // En español, «1 saltado» y «2 saltados»; en inglés no cambia.
+      const n = (estados, uno, varios) => {
+        const c = cuenta(estados);
+        return [c, es && c !== 1 ? varios : uno];
+      };
       const partes = [
-        [cuenta(["actualizado", "actualizar"]), hecho ? (es ? "actualizados" : "updated") : es ? "por actualizar" : "to update"],
+        hecho ? n(["actualizado", "actualizar"], es ? "actualizado" : "updated", "actualizados") : [cuenta(["actualizado", "actualizar"]), es ? "por actualizar" : "to update"],
         [cuenta(["al_dia"]), es ? "al día" : "up to date"],
-        [cuenta(["saltado"]), hecho ? (es ? "saltados" : "skipped") : es ? "se saltarían" : "would be skipped"],
+        hecho ? n(["saltado"], es ? "saltado" : "skipped", "saltados") : n(["saltado"], es ? "se saltaría" : "would be skipped", "se saltarían"),
         [cuenta(["error"]), es ? "con error" : "with errors"],
         [cuenta(["no_specbox"]), es ? "sin SpecBox" : "without SpecBox"],
       ].filter(([n]) => n > 0).map(([n, txt]) => `${n} ${txt}`);
       const deTodas = todas
         ? es
-          ? ` (de ${todas.conocidas} carpetas que conoce Claude Code${todas.no_existen ? `; ${todas.no_existen} ya no existen` : ""})`
-          : ` (of ${todas.conocidas} folders Claude Code knows${todas.no_existen ? `; ${todas.no_existen} no longer exist` : ""})`
+          ? ` (de ${todas.conocidas} carpetas que conoce Claude Code${todas.no_existen ? `; ${todas.no_existen} ya no existe${todas.no_existen === 1 ? "" : "n"}` : ""})`
+          : ` (of ${todas.conocidas} folders Claude Code knows${todas.no_existen ? `; ${todas.no_existen} no longer exist${todas.no_existen === 1 ? "s" : ""}` : ""})`
         : "";
       return `${lista.length}${partes.length ? `: ${partes.join(" · ")}` : ""}${deTodas}`;
     },

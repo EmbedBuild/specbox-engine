@@ -60,6 +60,13 @@ export function ejecutar(cmd, args, { cwd } = {}) {
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 
+/**
+ * ¿Es el repo del propio engine? Sus `.claude/hooks/` son la fuente de lo que se publica: nunca se
+ * actualizan con la versión publicada, que puede ir por detrás de lo que se está desarrollando.
+ */
+export const esElEngine = (root) =>
+  Boolean(root) && existsSync(join(root, "ENGINE_VERSION.yaml")) && existsSync(join(root, "packages", "specbox-cli", "package.json"));
+
 /** ¿Es un proyecto SpecBox? Su registro de hooks, o un settings.json con hooks en `.claude/hooks/`. */
 export function esProyectoSpecbox(root) {
   if (!root) return false;
@@ -218,13 +225,14 @@ export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = nu
 
 /**
  * El plan de un proyecto (solo lee): { pieza, hooks, e2e }. La pieza lleva su acción: «actualizar»,
- * «al_dia», «no_specbox» o «settings_invalido».
+ * «al_dia», «no_specbox», «settings_invalido» o «engine» (el repo del engine, que no se toca).
  */
 export function planProyecto({ projectRoot, packaged, packagedE2e = null, overwrite = [] }) {
   const pieza = { antes: null, despues: packaged?.version ?? null, accion: "no_specbox", raiz: projectRoot ?? null };
   let hooks = null;
   let e2e = null;
-  if (packaged && esProyectoSpecbox(projectRoot)) {
+  if (esElEngine(projectRoot)) pieza.accion = "engine";
+  else if (packaged && esProyectoSpecbox(projectRoot)) {
     if (settingsInvalido(projectRoot)) pieza.accion = "settings_invalido";
     else {
       const status = hooksStatus({ projectRoot, packaged });
@@ -381,7 +389,8 @@ export function procesarProyecto({ nombre, raiz, comprobar, packaged, packagedE2
   const plan = planProyecto({ projectRoot: raiz, packaged, packagedE2e, overwrite });
   const fila = { nombre, raiz, antes: plan.pieza.antes, despues: plan.pieza.despues, objetivo: plan.pieza.despues, accion: plan.pieza.accion };
   if (fila.accion === "no_specbox") return { ...fila, despues: null, estado: "no_specbox" };
-  if (fila.accion === "settings_invalido") return { ...fila, estado: "saltado", motivo: "settings_invalido" };
+  if (fila.accion === "engine") return { ...fila, despues: null, estado: "saltado", motivo: "es_el_engine" };
+  if (fila.accion === "settings_invalido") return { ...fila, despues: fila.antes, estado: "saltado", motivo: "settings_invalido" };
   // Lo que haría saltar el proyecto, sin tocar nada: --comprobar lo dice igual que la pasada de verdad.
   const bloqueo = () => {
     if (vigilar) {
@@ -399,12 +408,13 @@ export function procesarProyecto({ nombre, raiz, comprobar, packaged, packagedE2
     return comprobar ? alDia : { ...alDia, despues: fila.antes, cambiados: [] };
   }
   const salta = bloqueo();
-  if (comprobar) return { ...fila, estado: salta ? "saltado" : fila.accion, ...salta, hooks: plan.hooks, e2e: plan.e2e };
-  if (salta) return { ...fila, estado: "saltado", ...salta };
+  // Un proyecto saltado se queda en su versión: «despues» es la de antes y «objetivo», la que tendría.
+  if (comprobar) return salta ? { ...fila, despues: fila.antes, estado: "saltado", ...salta, hooks: plan.hooks, e2e: plan.e2e } : { ...fila, estado: fila.accion, hooks: plan.hooks, e2e: plan.e2e };
+  if (salta) return { ...fila, despues: fila.antes, estado: "saltado", ...salta };
   let preparada = null;
   if (rama) {
     preparada = prepararRama({ root: raiz, version, run });
-    if (!preparada.ok) return { ...fila, estado: "saltado", ...sinOk(preparada) };
+    if (!preparada.ok) return { ...fila, despues: fila.antes, estado: "saltado", ...sinOk(preparada) };
   }
   const hecho = aplicarProyecto({ plan, projectRoot: raiz, packaged, packagedE2e, overwrite });
   const out = { ...fila, estado: "actualizado", despues: hecho.pieza.despues, cambiados: hecho.pieza.cambiados, hooks: hecho.hooks, e2e: hecho.e2e, rama: null };

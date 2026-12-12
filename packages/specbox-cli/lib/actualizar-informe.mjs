@@ -150,7 +150,8 @@ export function pendientesDelInforme({ piezas, skills, hooks, proyectos = null }
   const out = [];
   const tocoSkills = skills && ["enlazadas", "copiadas", "renovadas", "quitadas"].some((k) => skills[k]?.length);
   const tocaHooks = (r) => r && (r.written.length || r.agents_written.length || r.settings_added || r.settings_rewritten || r.settings_removed || r.settings_realigned);
-  const tocoHooks = tocaHooks(hooks?.resultado) || (proyectos ?? []).some((p) => tocaHooks(p.hooks?.resultado));
+  // Con --rama los cambios quedan en su rama y la copia de trabajo vuelve a la principal: no hay que recargar.
+  const tocoHooks = tocaHooks(hooks?.resultado) || (proyectos ?? []).some((p) => !p.rama?.commit && tocaHooks(p.hooks?.resultado));
   if (tocoSkills || tocoHooks) out.push({ tipo: "recargar_skills" });
   const { copia, extension, cli, proyecto } = piezas;
   if (extension.estado === "actualizada") out.push({ tipo: "recargar_vscode" });
@@ -165,7 +166,7 @@ export function pendientesDelInforme({ piezas, skills, hooks, proyectos = null }
   const lista = proyectos ?? [];
   const sinRama = lista.filter((p) => p.estado === "actualizado" && !p.rama && p.cambiados?.length).map((p) => p.nombre);
   const conRama = lista.filter((p) => p.estado === "actualizado" && p.rama?.commit);
-  const saltados = lista.filter((p) => p.estado === "saltado" && p.motivo !== "no_existe").map((p) => ({ nombre: p.nombre, motivo: p.motivo }));
+  const saltados = lista.filter((p) => p.estado === "saltado" && !["no_existe", "es_el_engine"].includes(p.motivo)).map((p) => ({ nombre: p.nombre, motivo: p.motivo }));
   const fallidos = lista.filter((p) => p.estado === "error").map((p) => ({ nombre: p.nombre, rama: p.rama?.nombre ?? null }));
   if (sinRama.length) out.push({ tipo: "abrir_pr", proyectos: sinRama });
   if (conRama.length) out.push({ tipo: "subir_rama", rama: conRama[0].rama.nombre, proyectos: conRama.map((p) => p.nombre) });

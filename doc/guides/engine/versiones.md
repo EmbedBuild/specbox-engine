@@ -6,6 +6,7 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 
 ## Índice
 
+- [SpecBox cabe en su contexto (v6.59.0)](#specbox-cabe-en-su-contexto-v6590)
 - [Sensores, e2e locales y mutación (v6.54.0)](#sensores-e2e-locales-y-mutación-v6540)
 - [Laravel como stack (v6.56.0, v6.56.1, v6.57.0)](#laravel-como-stack-v6560-v6561-v6570)
 - [Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)](#proveedor-visual-stitch-y-el-lienzo-de-claude-design-v6550)
@@ -54,6 +55,28 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 - [Cada medida de EP-20 tiene un modo por proyecto (US-122, UC-12212)](#cada-medida-de-ep-20-tiene-un-modo-por-proyecto-us-122-uc-12212)
 - [Smoke Test Followups (v6.0.2)](#smoke-test-followups-v602)
 - [Discovery Module (v6.0.0)](#discovery-module-v600)
+
+## SpecBox cabe en su contexto (v6.59.0)
+
+US-158 (EP-23). Lo que SpecBox carga en cada sesión, y los avisos que obligaban a repetir, recortados con una medida
+antes y otra después:
+
+- **Medida**: `specbox ritmo` cuenta, por UC, los bloqueos de cada hook, las compactaciones y los bytes que añaden
+  los hooks (UC-15801). La línea base está en `doc/research/eficacia-y-eficiencia/`.
+- **Lo que se carga**: el `CLAUDE.md` del engine, por debajo de 200 líneas (`tests/docs/claude-md-tamano.test.mjs`),
+  con las reglas por tema en `.claude/rules/` (UC-15804). Las skills están en núcleo y `reference/`, con menos de 500
+  líneas cada una, el orden de los pasos antes de 4.500 tokens y su descripción
+  (`tests/skills/tamano-skills.test.mjs`, UC-15802 y UC-15803).
+- **Instrucciones** reescritas para los modelos de hoy (UC-15805, `doc/auditorias/2026-12-instrucciones.md`).
+- **Hooks** (UC-15806, `doc/auditorias/2026-12-hooks.md`, sección «Aplicado»):
+  - avisos una vez por sesión (`lib/aviso-una-vez.mjs`);
+  - pruebas antes de cualquier fase;
+  - lecturas por sesión (`lib/lecturas.mjs`);
+  - el aviso de la UC al abrir la PR.
+- **`read_skill`** sirve las referencias por el MCP alojado (UC-15808).
+
+Lo que falta medir: el contexto de los hooks por UC (UC-15806 AC-02) la semana después de publicar, y una tanda de UC
+equivalentes con la 6.59.0 (UC-15807).
 
 ## Sensores, e2e locales y mutación (v6.54.0)
 

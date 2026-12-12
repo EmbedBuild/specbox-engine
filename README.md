@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.58.2 — "Recuento" (sobre v6.58 "Reparto")<br/>
+  v 6.59.0 — "Holgura" (sobre v6.58 "Reparto")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,25 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.59
+
+**v6.59.0 — "Holgura"** hace que SpecBox quepa en el contexto del modelo y deje de obligarle a repetir:
+
+- **CLAUDE.md del engine en 95 líneas** (antes 3.392). El detalle pasa a guías y a reglas cortas que cargan con los
+  ficheros de su tema.
+- **Skills en núcleo y referencias**: /implement cabe en lo que sobrevive a una compactación, y las 26 skills que el
+  modelo puede invocar le llegan con su descripción.
+- **Instrucciones para los modelos de hoy**: un solo encargo de fase, con los ficheros y las funciones que toca, y sin
+  mayúsculas de presión.
+- **Los hooks avisan una vez por sesión**: checkpoint, casos límite, contract first y APP-DOCS-SYNC. Las pruebas no
+  esperan a ninguna fase, y el aviso de la UC sale al abrir la PR.
+- **`read_skill` trae las referencias** de cada skill por el MCP alojado.
+- **`specbox ritmo` cuenta los bloqueos de los hooks y las compactaciones por UC**, para medir el antes y el después.
+
+Las puertas siguen deteniendo lo mismo. Los proyectos reciben los cambios con `specbox hooks update`.
 
 ---
 
@@ -1322,7 +1341,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.58.2 — "Recuento" (over v6.58 "Reparto")
+> v 6.59.0 — "Holgura" (over v6.58 "Reparto")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1336,6 +1355,25 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.59
+
+**v6.59.0 — "Holgura"** makes SpecBox fit in the model's context and stop making it repeat itself:
+
+- **The engine CLAUDE.md in 95 lines** (from 3,392). The detail moves to guides and to short rules that load with the
+  files of their topic.
+- **Skills split into a core and references**: /implement fits in what survives a compaction, and the 26
+  model-invocable skills reach the model with their description.
+- **Instructions for current models**: a single phase brief, with the files and functions it touches, and no
+  pressure capitals.
+- **Hooks warn once per session**: checkpoint, edge cases, contract first and APP-DOCS-SYNC. Tests wait for no
+  phase, and the UC notice comes when the PR opens.
+- **`read_skill` returns each skill's references** through the hosted MCP.
+- **`specbox ritmo` counts hook blocks and compactions per UC**, to measure before and after.
+
+The gates still stop the same things. Projects get the changes with `specbox hooks update`.
+
+---
 
 ## What's new in v6.58
 

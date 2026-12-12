@@ -598,3 +598,68 @@ test("AC-06: el diagnóstico de hooks avisa si falta el agente de fase y nombra 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ── UC-12917: hooks update realinea el `if` de un registro que publicó SpecBox ───────────────────
+
+/** La plantilla con el `if` de uc-lifecycle-guard que se le pasa (el de la 6.58 o el de la 6.59). */
+const lifecycleTemplate = (lifecycleIf) => ({
+  hooks: {
+    PostToolUse: [
+      { matcher: "Bash", hooks: [{ type: "command", if: lifecycleIf, command: NEW("uc-lifecycle-guard"), timeout: 10 }] },
+      { matcher: "Write", hooks: [{ type: "command", if: "Write(src/**)", command: NEW("spec-guard"), timeout: 5 }] },
+    ],
+  },
+});
+
+/** Un engine con la etiqueta v6.58.0 (el aviso al hacer push) y la plantilla actual (al abrir la PR). */
+function packagedLifecycle() {
+  const engine = mkdtempSync(join(tmpdir(), "specbox-engine-"));
+  const git = (...a) => execFileSync("git", ["-C", engine, ...a], { stdio: "ignore" });
+  git("init", "-q");
+  git("config", "user.email", "t@t");
+  git("config", "user.name", "t");
+  for (const name of ["uc-lifecycle-guard", "spec-guard"]) write(engine, `.claude/hooks/${name}.mjs`, `// ${name}\n`);
+  write(engine, ".claude/hooks/lib/x.mjs", "// x\n");
+  write(engine, "templates/settings.json.template", JSON.stringify(lifecycleTemplate("Bash(*git push*)")));
+  git("add", "-A");
+  git("commit", "-qm", "6.58.0");
+  git("tag", "v6.58.0");
+  write(engine, "templates/settings.json.template", JSON.stringify(lifecycleTemplate("Bash(*gh pr create*)")));
+  const out = join(engine, "out");
+  packHooks(out, { engineRoot: engine, version: "6.59.0" });
+  return { engine, packaged: loadPackaged(out) };
+}
+
+test("UC-12917: hooks update cambia el if que publicó una versión anterior y conserva el que se retocó en local", () => {
+  const { engine, packaged } = packagedLifecycle();
+  const root = mkdtempSync(join(tmpdir(), "specbox-project-"));
+  try {
+    for (const name of ["uc-lifecycle-guard", "spec-guard"]) write(root, `.claude/hooks/${name}.mjs`, `// ${name}\n`);
+    write(root, ".claude/hooks/lib/x.mjs", "// x\n");
+    // El proyecto tiene el registro de la 6.58.0 y un `if` de spec-guard más ancho, puesto a propósito.
+    const local = lifecycleTemplate("Bash(*git push*)");
+    local.hooks.PostToolUse[1].hooks[0].if = "Write(**/src/**)";
+    write(root, ".claude/settings.json", JSON.stringify({ permissions: { allow: ["Read"] }, ...local }, null, 2));
+
+    const status = hooksStatus({ projectRoot: root, packaged });
+    updateHooks({ projectRoot: root, packaged });
+    const post = commandsOf(JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8")), "PostToolUse");
+    const lifecycle = post.find((h) => h.command.includes("uc-lifecycle-guard"));
+    assert.equal(lifecycle.if, "Bash(*gh pr create*)", "el aviso de la UC salta al abrir la PR, como en la plantilla");
+    assert.equal(lifecycle.timeout, 10);
+    assert.equal(post.find((h) => h.command.includes("spec-guard")).if, "Write(**/src/**)", "el if retocado en local se queda");
+    assert.equal(post.filter((h) => h.command.includes("uc-lifecycle-guard")).length, 1, "no se duplica el registro");
+
+    assert.equal(status.differs, true, "con los ficheros al día, un if antiguo es una diferencia");
+    assert.deepEqual(status.settings_realign?.map((r) => [r.from, r.to]), [["Bash(*git push*)", "Bash(*gh pr create*)"]]);
+
+    // Una segunda pasada no cambia nada.
+    const before = readFileSync(join(root, ".claude/settings.json"), "utf8");
+    assert.equal(hooksStatus({ projectRoot: root, packaged }).differs, false);
+    updateHooks({ projectRoot: root, packaged });
+    assert.equal(readFileSync(join(root, ".claude/settings.json"), "utf8"), before);
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});

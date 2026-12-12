@@ -13,19 +13,25 @@
  * del sistema y la extensión se instalan en la última o el informe da la orden exacta. Un cerrojo
  * (`~/.specbox/actualizar.lock`) impide dos actualizaciones a la vez.
  *
+ * UC-16003: el proyecto queda en la última versión (hooks, registros de settings.json, agentes y, si ya
+ * los tiene, los sensores de la e2e) con el código de `specbox hooks update` y `specbox e2e actualizar`.
+ * Sin commits ni ramas: el informe lista los ficheros del proyecto que cambiaron, sacados de su huella
+ * antes y después. Un settings.json que no es JSON deja el proyecto sin tocar.
+ *
  * «Hay algo que hacer» en el proyecto (`pendiente`) no es `differs` de `hooksStatus`: un hook retirado
  * (se avisa y se deja) o uno retocado con su `.new` ya al día no piden nada, así que una segunda pasada
  * no reescribe el registro ni deja un cambio para una PR vacía.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { specboxHome } from "./config.mjs";
 import {
   aplicarSkills, asegurarEtiqueta, cambiosDeSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, moverCopia,
   planSkills, versionDeCopia,
 } from "./copia-gestionada.mjs";
+import { E2E_REGISTRY, detectE2eDir, e2eStatus, loadPackagedE2e, updateE2e } from "./e2e.mjs";
 import { REGISTRY, hooksStatus, loadPackaged, updateHooks } from "./hooks.mjs";
 import { packageVersion } from "./install.mjs";
 import { actualizarCliGlobal, actualizarExtension, versionCliGlobal, versionExtension } from "./piezas.mjs";
@@ -67,7 +73,10 @@ const enOverwrite = (path, overwrite) =>
  * publican (se avisan y se dejan); settings: registros por añadir, reescribir, quitar o realinear.
  */
 export function operacionesDeHooks({ status, packaged, projectRoot, overwrite = [] }) {
-  const ops = { escribir: [], conservar: [], conservarAlDia: [], retirados: [], settings: { anadir: 0, reescribir: 0, quitar: 0, realinear: 0 } };
+  const ops = {
+    escribir: [], conservar: [], conservarAlDia: [], newRenovados: [], retirados: [],
+    settings: { anadir: 0, reescribir: 0, quitar: 0, realinear: 0 },
+  };
   const grupos = [
     { lista: status.hooks, carpeta: join(projectRoot, ".claude", "hooks"), publicados: packaged.files, prefijo: "" },
     { lista: status.agents ?? [], carpeta: join(projectRoot, ".claude", "agents"), publicados: packaged.agents?.files ?? {}, prefijo: "agents/" },
@@ -84,6 +93,8 @@ export function operacionesDeHooks({ status, packaged, projectRoot, overwrite = 
           nuevo = null;
         }
         (nuevo === publicados[path] ? ops.conservarAlDia : ops.conservar).push(nombre);
+        // Un .new de una actualización anterior: se sustituye por el de esta versión.
+        if (nuevo && nuevo !== publicados[path]) ops.newRenovados.push(nombre);
       } else if (state === "retired") ops.retirados.push(nombre);
     }
   }
@@ -102,6 +113,67 @@ export function pendiente(ops) {
   return ops.escribir.length > 0 || ops.conservar.length > 0 || s.anadir + s.reescribir + s.quitar + s.realinear > 0;
 }
 
+/** ¿El settings.json del proyecto existe y no es JSON? Entonces el proyecto no se toca. */
+export function settingsInvalido(root) {
+  const ruta = join(root, ".claude", "settings.json");
+  if (!existsSync(ruta)) return false;
+  try {
+    JSON.parse(readFileSync(ruta, "utf8"));
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Los sensores de la e2e (UC-14801), solo si el proyecto ya los tiene (su `.specbox-e2e.json`): la
+ * actualización no instala lo que nunca se pidió. Mismas reglas que los hooks: un retocado se conserva
+ * con su `.new`, y uno con el `.new` ya al día no pide nada.
+ */
+export function planE2e({ projectRoot, packagedE2e, overwrite = [] }) {
+  if (!packagedE2e || !projectRoot) return null;
+  const dir = detectE2eDir(projectRoot);
+  if (!dir || !existsSync(join(dir, E2E_REGISTRY))) return null;
+  const ops = { dir, escribir: [], conservar: [], conservarAlDia: [] };
+  for (const { path, state } of e2eStatus({ dir, packaged: packagedE2e }).files) {
+    const pedido = overwrite.some((w) => w === path || w === path.replace(/\.mjs$/, ""));
+    if (state === "missing" || state === "updatable" || (state === "modified" && pedido)) ops.escribir.push(path);
+    else if (state === "modified") {
+      let nuevo = null;
+      try {
+        nuevo = sha(readFileSync(join(dir, `${path}.new`)));
+      } catch {
+        nuevo = null;
+      }
+      (nuevo === packagedE2e.files[path] ? ops.conservarAlDia : ops.conservar).push(path);
+    }
+  }
+  ops.pendiente = ops.escribir.length + ops.conservar.length > 0;
+  return ops;
+}
+
+/** Huella de lo que SpecBox escribe en el proyecto (ruta → sha), para saber qué cambió. */
+function huellaProyecto(root, e2eDir) {
+  const huella = new Map();
+  const recorrer = (abs) => {
+    let st;
+    try {
+      st = lstatSync(abs);
+    } catch {
+      return;
+    }
+    if (st.isDirectory()) {
+      for (const nombre of readdirSync(abs)) recorrer(join(abs, nombre));
+    } else if (st.isFile()) huella.set(relative(root, abs).split(sep).join("/"), sha(readFileSync(abs)));
+  };
+  for (const rel of [["hooks"], ["agents"], ["settings.json"], ["settings.json.bak"]]) recorrer(join(root, ".claude", ...rel));
+  if (e2eDir) recorrer(e2eDir);
+  return huella;
+}
+
+const cambiadosEntre = (antes, despues) =>
+  [...new Set([...antes.keys(), ...despues.keys()])].filter((k) => antes.get(k) !== despues.get(k)).sort();
+
 /** La acción de una pieza con versión: actualizar, al día, más nueva o no instalada. */
 function accionDe(antes, despues) {
   if (!antes) return "no_instalada";
@@ -110,7 +182,7 @@ function accionDe(antes, despues) {
 }
 
 /** La foto del antes y el plan de operaciones (solo lee; puede traer etiquetas a `.git` de la copia). */
-export function planActualizar({ ultima, projectRoot, packaged, env, run, overwrite = [] }) {
+export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = null, env, run, overwrite = [] }) {
   const copia = copiaGestionada(env);
   const ajena = esEnlace(copia);
   const conCopia = !ajena && hayCopia(copia);
@@ -134,14 +206,19 @@ export function planActualizar({ ultima, projectRoot, packaged, env, run, overwr
   }
 
   let hooks = null;
+  let e2e = null;
   if (packaged && esProyectoSpecbox(projectRoot)) {
-    const status = hooksStatus({ projectRoot, packaged });
-    hooks = operacionesDeHooks({ status, packaged, projectRoot, overwrite });
-    hooks.pendiente = pendiente(hooks);
-    piezas.proyecto.antes = status.installed_version;
-    piezas.proyecto.accion = hooks.pendiente ? "actualizar" : "al_dia";
+    if (settingsInvalido(projectRoot)) piezas.proyecto.accion = "settings_invalido";
+    else {
+      const status = hooksStatus({ projectRoot, packaged });
+      hooks = operacionesDeHooks({ status, packaged, projectRoot, overwrite });
+      hooks.pendiente = pendiente(hooks);
+      e2e = planE2e({ projectRoot, packagedE2e, overwrite });
+      piezas.proyecto.antes = status.installed_version;
+      piezas.proyecto.accion = hooks.pendiente || e2e?.pendiente ? "actualizar" : "al_dia";
+    }
   }
-  return { piezas, skills, hooks };
+  return { piezas, skills, hooks, e2e };
 }
 
 // ── Cerrojo: dos actualizaciones a la vez (la extensión al abrir VSCode y la orden en un terminal) ──
@@ -210,7 +287,9 @@ export function tomarCerrojo(env, ahora = Date.now()) {
  * «actualizada», «al_dia», «mas_nueva», «no_instalada», «no_gestionada», «bloqueada» (cambios locales),
  * «sin_permisos» u «orden» (la orden exacta va al informe), «desde_extension» o «error».
  */
-export function aplicarActualizacion({ ultima, plan, projectRoot, packaged, env, run, overwrite = [], desdeExtension = false, symlink }) {
+export function aplicarActualizacion({
+  ultima, plan, projectRoot, packaged, packagedE2e = null, env, run, overwrite = [], desdeExtension = false, symlink,
+}) {
   const copia = copiaGestionada(env);
   const piezas = Object.fromEntries(Object.entries(plan.piezas).map(([k, p]) => [k, { ...p, objetivo: p.despues, estado: p.accion }]));
 
@@ -242,15 +321,20 @@ export function aplicarActualizacion({ ultima, plan, projectRoot, packaged, env,
   if (pl.accion !== "actualizar") pl.despues = pl.antes;
   else Object.assign(pl, actualizarCliGlobal({ version: ultima.version, run }));
 
-  // El proyecto: solo con algo pendiente (UC-16003 lo completa).
+  // El proyecto (UC-16003): solo con algo pendiente, sin commits, con la lista de lo que cambió.
   const pp = piezas.proyecto;
-  let hooks = plan.hooks;
-  if (hooks?.pendiente && packaged) {
-    hooks = { ...hooks, resultado: updateHooks({ projectRoot, packaged, overwrite }) };
-    Object.assign(pp, { estado: "actualizada", despues: packaged.version });
-  } else pp.despues = pp.antes;
+  let { hooks, e2e } = plan;
+  if (pp.accion === "actualizar") {
+    const antes = huellaProyecto(projectRoot, e2e?.dir);
+    if (hooks?.pendiente) hooks = { ...hooks, resultado: updateHooks({ projectRoot, packaged, overwrite }) };
+    if (e2e?.pendiente) e2e = { ...e2e, resultado: updateE2e({ dir: e2e.dir, packaged: packagedE2e, overwrite }) };
+    Object.assign(pp, { estado: "actualizada", despues: packaged.version, cambiados: cambiadosEntre(antes, huellaProyecto(projectRoot, e2e?.dir)) });
+  } else {
+    pp.despues = pp.antes;
+    if (hooks) pp.cambiados = [];
+  }
 
-  return { piezas, skills, hooks };
+  return { piezas, skills, hooks, e2e };
 }
 
 /** ¿Algo salió mal? Una pieza en error o una skill que no se pudo enlazar ni quitar. */
@@ -264,6 +348,7 @@ export function textoComprobar({ ultima, orden, desde, plan, t }) {
   for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.estado(plan.piezas[clave], clave)));
   lineas.push(a.fila("skills", plan.skills ? a.skills(plan.skills, plan.skills) : a.sinSkills(plan.piezas.copia)));
   if (plan.hooks) lineas.push(a.fila("hooks", a.hooks(plan.hooks, true)));
+  if (plan.e2e) lineas.push(a.fila("e2e", a.e2e(plan.e2e, true)));
   lineas.push(a.pieComprobar);
   return lineas.join("\n");
 }
@@ -275,6 +360,8 @@ export function textoActualizado({ ultima, orden, desde, hecho, t }) {
   for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.resultado(hecho.piezas[clave], clave)));
   lineas.push(a.fila("skills", hecho.skills ? a.skillsHechas(hecho.skills) : a.sinSkills(hecho.piezas.copia)));
   if (hecho.hooks) lineas.push(a.fila("hooks", a.hooks(hecho.hooks, false)));
+  if (hecho.e2e) lineas.push(a.fila("e2e", a.e2e(hecho.e2e, false)));
+  if (hecho.piezas.proyecto.cambiados) lineas.push(a.fila("cambiados", a.cambiados(hecho.piezas.proyecto.cambiados)));
   return lineas.join("\n");
 }
 
@@ -308,9 +395,10 @@ export async function runActualizar(opts, deps) {
   }
   const desde = env[RELANZADA] === "1" && env[DESDE] ? env[DESDE] : null;
   const packaged = deps.packaged === undefined ? loadPackaged() : deps.packaged;
+  const packagedE2e = deps.packagedE2e === undefined ? loadPackagedE2e() : deps.packagedE2e;
 
   if (opts.comprobar) {
-    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, env, run, overwrite: opts.overwrite ?? [] });
+    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [] });
     if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...plan }));
     else deps.print(textoComprobar({ ultima, orden, desde, plan, t }));
     return 0;
@@ -323,9 +411,9 @@ export async function runActualizar(opts, deps) {
   }
   try {
     const overwrite = opts.overwrite ?? [];
-    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, env, run, overwrite });
+    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite });
     const hecho = aplicarActualizacion({
-      ultima, plan, projectRoot: opts.projectRoot, packaged, env, run, overwrite,
+      ultima, plan, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite,
       desdeExtension: Boolean(opts.desdeExtension), symlink: deps.symlink,
     });
     if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...hecho }));

@@ -427,8 +427,14 @@ export function messages(lang) {
 function textosActualizar(es) {
   const ancho = 20;
   const etiqueta = es
-    ? { copia: "Copia del engine", extension: "Extensión de VSCode", cli: "CLI instalada", proyecto: "Hooks del proyecto", skills: "Skills", hooks: "Hooks" }
-    : { copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks", skills: "Skills", hooks: "Hooks" };
+    ? {
+      copia: "Copia del engine", extension: "Extensión de VSCode", cli: "CLI instalada", proyecto: "Hooks del proyecto",
+      skills: "Skills", hooks: "Hooks", e2e: "Sensores e2e", cambiados: "Ficheros cambiados",
+    }
+    : {
+      copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks",
+      skills: "Skills", hooks: "Hooks", e2e: "E2E sensors", cambiados: "Changed files",
+    };
   const fila = (clave, texto) => `  ${etiqueta[clave].padEnd(ancho)} ${texto}`;
   const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
   // «+N ~N −N»: lo cambiado solo si hay algo, para que «añade una y retira otra» diga «+1 −1».
@@ -464,6 +470,10 @@ function textosActualizar(es) {
             : "is a link to another folder: not the managed copy, left alone";
         case "no_specbox":
           return es ? "no es un proyecto SpecBox" : "not a SpecBox project";
+        case "settings_invalido":
+          return es
+            ? ".claude/settings.json no es un JSON válido: el proyecto no se toca"
+            : ".claude/settings.json is not valid JSON: the project is left alone";
         default:
           return es ? "no instalada" : "not installed";
       }
@@ -485,6 +495,10 @@ function textosActualizar(es) {
           return es ? `${p.antes ?? "—"}: no se pudo instalar${orden}` : `${p.antes ?? "—"}: could not install${orden}`;
         case "desde_extension":
           return es ? `${p.antes} → ${p.objetivo}: la pone al día VSCode` : `${p.antes} → ${p.objetivo}: VSCode updates it`;
+        case "no_specbox":
+          return es
+            ? "no es un proyecto SpecBox: solo se ha actualizado la máquina"
+            : "not a SpecBox project: only the machine was updated";
         case "error": {
           const motivo = {
             no_cambio: es ? ` tras moverla a ${p.objetivo}` : ` after moving it to ${p.objetivo}`,
@@ -530,15 +544,31 @@ function textosActualizar(es) {
         partes.push(es
           ? n(h.conservar.length, condicional ? "retocado se conservaría" : "retocado se conserva", condicional ? "retocados se conservarían" : "retocados se conservan") + " (.new)"
           : n(h.conservar.length, condicional ? "changed hook would be kept" : "changed hook kept", condicional ? "changed hooks would be kept" : "changed hooks kept") + " (.new)");
+      if (h.newRenovados?.length)
+        partes.push(es
+          ? `${condicional ? ".new que se renovaría" : ".new renovado"}: ${h.newRenovados.join(", ")}`
+          : `${condicional ? ".new to be renewed" : ".new renewed"}: ${h.newRenovados.join(", ")}`);
       if (h.retirados.length)
         partes.push(es
-          ? `${n(h.retirados.length, "ya no se publica", "ya no se publican")}: no se ha borrado`
-          : `${n(h.retirados.length, "no longer published", "no longer published")}: not deleted`);
+          ? `${n(h.retirados.length, "ya no se publica", "ya no se publican")}: no se ha borrado (${h.retirados.join(", ")})`
+          : `${n(h.retirados.length, "no longer published", "no longer published")}: not deleted (${h.retirados.join(", ")})`);
       const s = h.settings;
       const ajustes = s.anadir + s.reescribir + s.quitar + s.realinear;
       if (ajustes) partes.push(es ? `${ajustes} registros de settings.json` : `${ajustes} settings.json registrations`);
       return partes.join(" · ");
     },
+    /** UC-16003 — los sensores de pantalla de la e2e. */
+    e2e: (e, condicional) => {
+      const partes = [es
+        ? n(e.escribir.length, condicional ? "se escribiría" : "escrito", condicional ? "se escribirían" : "escritos")
+        : n(e.escribir.length, condicional ? "would be written" : "written", condicional ? "would be written" : "written")];
+      if (e.conservar.length)
+        partes.push(es
+          ? n(e.conservar.length, condicional ? "retocado se conservaría" : "retocado se conserva", condicional ? "retocados se conservarían" : "retocados se conservan") + " (.new)"
+          : n(e.conservar.length, condicional ? "changed sensor would be kept" : "changed sensor kept", condicional ? "changed sensors would be kept" : "changed sensors kept") + " (.new)");
+      return partes.join(" · ");
+    },
+    cambiados: (lista) => (lista.length ? lista.join(", ") : es ? "ninguno" : "none"),
     pieComprobar: es ? "Comprobación: no se ha tocado nada." : "Check only: nothing was touched.",
     enMarcha: es
       ? "SpecBox: ya hay una actualización en marcha. Espera a que acabe (su cerrojo caduca a los 10 minutos). No se ha tocado nada."

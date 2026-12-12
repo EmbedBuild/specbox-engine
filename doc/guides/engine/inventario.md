@@ -103,6 +103,7 @@ specbox-engine/
 ├── .claude/
 │   ├── skills/            ← Agent Skills (v5.18)
 │   │   ├── acceptance-check/SKILL.md
+│   │   ├── actualizar/SKILL.md
 │   │   ├── adapt-ui/SKILL.md
 │   │   ├── app-init/SKILL.md
 │   │   ├── app-sync/SKILL.md
@@ -338,6 +339,7 @@ Skills are auto-discoverable. Claude will use them when relevant. You can also i
 | /stripe-connect | "stripe connect", "marketplace billing", "integrar pagos marketplace" | direct | Full | v5.25 — Marketplace Connect (Express + Direct charges + subscriptions embedded) + Supabase + React/Flutter |
 | /stripe-standard | "stripe standard", "stripe sin connect", "subscriptions saas", "billing saas", "monta pagos saas" | direct | Full | v5.27 — Stripe Standard (no Connect) + 4 modalidades (single/tiered/metered/one_shot) + Supabase + React/Flutter |
 | /stripe-switch-account | "switch stripe account", "rotar cuenta stripe", "cambiar cuenta stripe" | direct | Full | v5.27 — Stripe credentials rotation (alias store + switch_stripe_account tool, both Standard and Connect modes, dry-run + automatic rollback) |
+| /actualizar | "actualizar", "actualiza SpecBox", "pon SpecBox al día", "update SpecBox" | direct | Bash (npx)+AskUserQuestion | US-160 — runs `npx -y specbox@latest actualizar --comprobar` (text to show, `--json` to decide), asks only when there are retouched hooks, agents or sensors (keep mine, overwrite all, choose) or files no longer published, then runs `specbox actualizar` with `--satelites`, `--todos`, `--rama` and `--overwrite` and shows its summary as it comes; without npx it says what is missing, with its link |
 | /handoff | "handoff", "save state", "guarda contexto", "voy a hacer compactación" | direct | Read+Bash+Write | v5.30 — Persiste estado fino a `.quality/handoff.md` + Engram structured. **Llamar ANTES de proponer compactación**. |
 | /switch-backend | "switch backend", "cambiar backend", "migrar de FreeForm a Trello/Plane/Native", "mover el tracking a" | direct | Full | v5.35 — Cambio guiado de backend N×N entre los 4 (FreeForm/Trello/Plane/Native). Preview obligatorio + confirmación literal + switch transaccional (3 lugares con rollback) + regenerate_evidence opt-in. Migración aditiva, no destruye origen. |
 | /discovery | "discovery", "framing", "antes de PRD", "definir ICP", "definir JTBD" | direct | Full | v6.0 — Product Discovery ligero antes de /prd: ICP + JTBD + gate → `doc/discovery/<feature>/icp_jtbd.md` |

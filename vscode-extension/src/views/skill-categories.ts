@@ -58,6 +58,7 @@ const SKILL_TO_CATEGORY: Record<string, SkillCategory> = {
 	'stripe-standard': 'stripe',
 	'stripe-switch-account': 'stripe',
 	// Lifecycle
+	actualizar: 'lifecycle',
 	release: 'lifecycle',
 	handoff: 'lifecycle',
 	discovery: 'lifecycle',

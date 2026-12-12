@@ -196,6 +196,15 @@ export const SKILL_DEFAULTS: Record<string, SkillDefaults> = {
 		command: '/stripe-switch-account',
 		example: '/stripe-switch-account',
 	},
+	actualizar: {
+		whatItDoes: 'Brings SpecBox up to the latest published version (engine copy, skills, VSCode extension, CLI and the project hooks) and shows the report: from which version to which and what it did.',
+		whenToUse: [
+			'After a new SpecBox version is published.',
+			'From an orchestrator, to update it and its satellites at once (--satelites).',
+		],
+		command: '/actualizar [--satelites | --todos] [--rama]',
+		example: '/actualizar --satelites',
+	},
 	release: {
 		whatItDoes: 'Audits the codebase for residuals, bumps ENGINE_VERSION.yaml + CHANGELOG + CLAUDE.md, and pushes the release to the remote.',
 		whenToUse: [

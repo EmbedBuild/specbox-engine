@@ -42,6 +42,7 @@ Instala:
 | /app-init | direct | Crea o refresca `doc/app/app_prd.md` y `doc/app/app_spec.md` (canon del proyecto) |
 | /app-sync | direct | Verifica, repara o reconstruye los documentos canónicos (`--check`, `--repair`, `--review`, `--rebuild-from-tracking`) |
 | /queue-review | direct | Revisa y resuelve `doc/app/decisions_queue.md` (decisiones diferidas del autopilot) |
+| /actualizar | direct | Pone SpecBox al día con `specbox actualizar` (máquina, skills, extensión, CLI y proyecto, o con `--satelites`, `--todos` y `--rama`) y enseña su informe; pregunta solo por hooks retocados o ficheros que ya no se publican (US-160) |
 | /handoff | direct | Persiste el estado fino de la sesión en `.quality/handoff.md` y Engram |
 | /manual-test | direct | Pruebas manuales sistemáticas con resolución de bugs en vivo y evidencia |
 

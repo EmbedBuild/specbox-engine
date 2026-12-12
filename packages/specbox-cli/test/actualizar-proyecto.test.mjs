@@ -124,6 +124,23 @@ test("--overwrite sustituye el hook retocado que se pide, sin .new", async () =>
   assert.ok(!existsSync(join(h.root, ".claude/hooks/b.mjs.new")));
 });
 
+test("UC-16006: --overwrite acepta el nombre tal como lo da el JSON (b.mjs, agents/specbox-fase.md), en el plan y al escribir", async () => {
+  const h = harness({ completo: true });
+  write(h.root, ".claude/agents/specbox-fase.md", "fase mía\n");
+  await actualizar(h, ["actualizar", "--comprobar", "--json"]);
+  const conservar = JSON.parse(h.out.at(-1)).operaciones.filter((o) => o.tipo === "conservar").map((o) => o.nombre).sort();
+  assert.deepEqual(conservar, ["agents/specbox-fase.md", "b.mjs"]);
+  h.out.length = 0;
+  await actualizar(h, ["actualizar", "--comprobar", "--json", "--overwrite", conservar.join(",")]);
+  const plan = JSON.parse(h.out.at(-1)).operaciones;
+  assert.deepEqual(plan.filter((o) => o.tipo === "conservar"), []);
+  assert.ok(plan.some((o) => o.tipo === "escribir" && o.nombre === "agents/specbox-fase.md"), JSON.stringify(plan));
+  h.out.length = 0;
+  await actualizar(h, ["actualizar", "--overwrite", conservar.join(",")]);
+  assert.equal(leer(h.root, ".claude/agents/specbox-fase.md"), "fase v2\n");
+  assert.equal(leer(h.root, ".claude/hooks/b.mjs"), "// b v2\n");
+});
+
 test("--comprobar enseña también los sensores de la e2e y no toca nada", async () => {
   const h = harness({ e2e: true });
   const antes = huella(join(h.root, "e2e"));

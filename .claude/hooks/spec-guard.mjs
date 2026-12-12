@@ -61,7 +61,7 @@ if (isAbsolute(filePath)) {
 }
 
 // --- Check if project is spec-driven ---
-const { boardId, backendType, isSpecDriven, recognizedBy, freeformRoot } = getProjectConfig();
+const { boardId, backendType, isSpecDriven, recognizedBy, freeformRoot, orchestratorRoot } = getProjectConfig();
 
 // If no board and no backend configured → not spec-driven, allow
 if (!isSpecDriven) {
@@ -129,10 +129,14 @@ if (activeUC) {
 
 // No active UC (or a stale marker) → a note: the agent should start the UC.
 const staleUC = getStaleUC();
-noteWith('PostToolUse', staleUC ? 'SPEC GUARD: la UC activa lleva más de 24 h sin tocarse' : 'SPEC GUARD: código sin UC activa', [
+// UC-15806 (K-05): in a satellite the UC is often active in another folder (the orchestrator's).
+const satelite = Boolean(orchestratorRoot && orchestratorRoot !== '.');
+noteWith('PostToolUse', staleUC ? 'SPEC GUARD: la UC activa lleva más de 24 h sin tocarse' : `SPEC GUARD: código sin UC activa${satelite ? ' en esta carpeta' : ''}`, [
   `Fichero: ${filePath} · board ${boardId}`,
   staleUC
     ? 'El marcador .quality/active_uc.json tiene más de 24 h: la sesión anterior terminó sin cerrar la UC.'
-    : 'En un proyecto spec-driven todo código va asociado a una UC.',
+    : satelite
+      ? 'Si la UC es de este satélite, llama a start_uc desde aquí: los hooks leen la UC activa de esta carpeta.'
+      : 'En un proyecto spec-driven todo código va asociado a una UC.',
   'Recorrido: find_next_uc → start_uc → implementar → mark_ac_batch → complete_uc (o /implement).',
 ]);

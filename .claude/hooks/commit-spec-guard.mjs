@@ -21,12 +21,14 @@
  * «blocked» commit already existed) and its warnings reach the agent.
  */
 
+import { join } from 'node:path';
 import { readHookInput, gitDirForCommand, git, fileExists, readJsonFile } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
+import { primeraVez } from './lib/aviso-una-vez.mjs';
 
-const { toolInput, cwd } = readHookInput();
+const { toolInput, cwd, payload } = readHookInput();
 const command = String(toolInput.command || '');
 if (command && !/\bgit\b[^;&|]*\bcommit\b/.test(command)) process.exit(0);
 try {
@@ -35,7 +37,8 @@ try {
   process.exit(0);
 }
 
-const { boardId, backendType, isSpecDriven, recognizedBy, freeformRoot } = getProjectConfig();
+const { boardId, backendType, isSpecDriven, recognizedBy, freeformRoot, orchestratorRoot } = getProjectConfig();
+const satelite = Boolean(orchestratorRoot && orchestratorRoot !== '.');
 if (!isSpecDriven) process.exit(0);
 
 const notes = [];
@@ -61,11 +64,22 @@ if (branch === 'main' || branch === 'master') {
 }
 
 const activeUC =fileExists('.quality/active_uc.json') ? readJsonFile('.quality/active_uc.json') : null;
+/** The UC's checkpoint, here or in the orchestrator's folder (a satellite's UC may keep it there, UC-15806). */
+const checkpointDe = (feature) => {
+  const rel = `.quality/evidence/${feature}/checkpoint.json`;
+  return fileExists(rel) || (satelite && fileExists(join(orchestratorRoot, rel)));
+};
 const fixUc = (uc) => typeof uc.no_prd_reason === 'string' && !!uc.no_prd_reason.trim() && branch.startsWith('fix/');
 if (!activeUC) {
-  notes.push(`- No hay UC activa (board ${boardId}): llama a start_uc antes de implementar y a mark_ac_batch al terminar.`);
-} else if (activeUC.feature && !fixUc(activeUC) && !fileExists(`.quality/evidence/${activeUC.feature}/checkpoint.json`)) {
+  // UC-15806 (K-05): en un satélite, la UC suele estar activa en otra carpeta (la del orquestador); el aviso
+  // dice dónde falta y dónde arrancarla, sin dar por hecho que no hay ninguna.
+  notes.push(satelite
+    ? `- No hay UC activa en esta carpeta (board ${boardId}). Si la UC es de este satélite, llama a start_uc desde aquí.`
+    : `- No hay UC activa (board ${boardId}): llama a start_uc antes de implementar y a mark_ac_batch al terminar.`);
+} else if (activeUC.feature && !fixUc(activeUC) && !checkpointDe(activeUC.feature)
+  && primeraVez(payload.session_id, `checkpoint-${activeUC.feature}`)) {
   // Una UC de /fix (sin PRD y en su rama fix/) no tiene fases de /implement que retomar (UC-12701).
+  // UC-15806 (K-03): una vez por UC y sesión, la misma marca que checkpoint-freshness-guard.
   notes.push(`- La feature «${activeUC.feature}» no tiene checkpoint: llama a report_checkpoint para poder retomarla.`);
 }
 const staged = git('diff --cached --name-only').split('\n').filter(Boolean).length;

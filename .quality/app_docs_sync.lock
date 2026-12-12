@@ -1,7 +1,7 @@
 {
   "signatures": {
-    "app_prd": "b18f4a6224c49907f8fdca85cdefbeef5840f4a019c0221415d9d27dca84ced7",
-    "app_spec": "c1adf15e40fc42e656019fbc75747a9f6884ae29f83d193749a34637a15f2845"
+    "app_prd": "25a09738a25018f9dc941550d16841a6f94d11084b1c36a2e2ce103ebb1fd2b8",
+    "app_spec": "3c1f87e20ba215b42b4854b4ce3b1d86e31a569f62c5470fd104f3b7f7a0d0cd"
   },
-  "recorded_at": "2026-05-24T23:48:22.163553+00:00"
+  "recorded_at": "2026-12-12T13:31:30.744791+00:00"
 }

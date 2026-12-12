@@ -2,8 +2,9 @@
  * UC-12206 — uc-lifecycle-guard deja de avisar en falso.
  *
  * Recorrido con los hooks reales y respuestas del MCP remoto: start_uc → mark_ac_batch → move_uc
- * pasan por uc-state-marker, que deja lo que el guard mira; el push de la rama de la UC queda en
+ * pasan por uc-state-marker, que deja lo que el guard mira; abrir la PR de la rama de la UC queda en
  * silencio. Con criterios sin marcar o la UC fuera de revisión, el aviso dice qué falta.
+ * UC-15806 (K-14): el aviso sale al abrir la PR (gh pr create), no en cada git push.
  * Ejecutar: node --test tests/hooks/uc-lifecycle-guard.test.mjs
  */
 import { test } from 'node:test';
@@ -39,8 +40,8 @@ function tool(p, name, input, response) {
   return spawnSync(process.execPath, [MARKER_HOOK], { cwd: p.dir, input: JSON.stringify(payload), encoding: 'utf8' });
 }
 
-function push(p) {
-  const payload = { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git push -u origin feature/UC-12206-x' }, cwd: p.dir };
+function push(p, command = 'gh pr create --fill') {
+  const payload = { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, cwd: p.dir };
   const res = spawnSync(process.execPath, [GUARD], { cwd: p.dir, input: JSON.stringify(payload), encoding: 'utf8' });
   return `${res.stdout}${res.stderr}`;
 }
@@ -115,5 +116,17 @@ test('UC-12701: una rama fix/ de /fix recibe el mismo aviso; otra rama no', () =
     } finally {
       p.done();
     }
+  }
+});
+
+test('UC-15806 (K-14): un git push no avisa; abrir la PR, sí', () => {
+  const p = project();
+  try {
+    tool(p, 'start_uc', { uc_id: 'UC-12206' }, START);
+    assert.equal(push(p, 'git push -u origin feature/UC-12206-x'), '', 'el push de la rama llega antes que los recibos');
+    assert.match(push(p), /Criterios sin marcar/);
+    assert.match(push(p, `cd ${p.dir} && gh pr create --title x --body y`), /Criterios sin marcar/, 'con cd delante');
+  } finally {
+    p.done();
   }
 });

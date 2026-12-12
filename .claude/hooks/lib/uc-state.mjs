@@ -107,7 +107,7 @@ export function clearMarker(root, ucId) {
   return true;
 }
 
-// ── Lo que mira uc-lifecycle-guard al hacer push (UC-12206) ─────────────
+// ── Lo que mira uc-lifecycle-guard al abrir la PR (UC-12206, UC-15806) ──
 
 export const AC_MARKED = 'ac_marked.json';
 export const MOVED_TO_REVIEW = 'uc_moved_to_review.json';

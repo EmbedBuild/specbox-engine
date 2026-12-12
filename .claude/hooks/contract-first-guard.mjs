@@ -26,11 +26,12 @@ import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
+import { huella, primeraVez } from './lib/aviso-una-vez.mjs';
 import {
   ACCEPTANCE_PATH, MEASURE, acceptedEdgeCases, contractProblem, howToFollow, isCodePath, measuredUc, missingScenarios,
 } from './lib/contract-first.mjs';
 
-const { toolInput, cwd } = readHookInput();
+const { toolInput, cwd, payload } = readHookInput();
 const target = String(toolInput.file_path || '');
 if (!target) process.exit(0);
 
@@ -107,12 +108,12 @@ async function edgeCasesBeforeCode(codeRel) {
       ...how.map((h) => `Cómo seguir: ${h}`),
     ]);
   }
+  // UC-15806 (K-06): the notice, once per UC, session and list of missing scenarios, in three lines.
+  if (!primeraVez(payload.session_id, `casos-limite-${marker.uc_id}-${huella(missing.join('\n'))}`, root)) return;
   noteWith('PreToolUse', 'CASOS LÍMITE: los escenarios aceptados van antes del código (aviso)', [
-    predates
-      ? `Medida ${MEASURE} en «block», pero ${marker.uc_id} es anterior a la regla: la escritura sigue. ${reason}:`
-      : `Medida ${MEASURE} en «warn»: la escritura sigue. ${reason}:`,
-    ...missing.map((m) => `- ${m}`),
-    ...how,
+    `${predates ? `Medida ${MEASURE} en «block», pero ${marker.uc_id} es anterior a la regla` : `Medida ${MEASURE} en «warn»`}: la escritura sigue. ${reason}; el primero: ${missing[0]}.`,
+    'La lista está en edge_cases.accepted de plan_contract.json (Paso 0.4d de /implement): escríbelos antes del código, y que fallen antes del arreglo.',
+    'Si un caso ya no aplica, la persona lo rechaza en el plan con su motivo.',
   ]);
 }
 
@@ -141,6 +142,8 @@ if (mode === 'block' && !predates) {
     ...how.map((h) => `Cómo seguir: ${h}`),
   ]);
 }
+// UC-15806 (K-06): once per UC, session and reason.
+if (!primeraVez(payload.session_id, `contract-first-${marker.uc_id}-${huella(reason)}`, root)) process.exit(0);
 noteWith('PreToolUse', 'CONTRACT FIRST: las pruebas de aceptación van después del contrato (aviso)', [
   predates
     ? `Medida ${MEASURE} en «block», pero ${marker.uc_id} es anterior a la regla: la escritura sigue. Motivo: ${reason}`

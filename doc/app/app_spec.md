@@ -1,6 +1,6 @@
 # App Spec — specbox-engine
 
-**Última actualización:** 2026-05-25T00:00:00Z
+**Última actualización:** 2026-12-12T00:00:00Z
 **Versión del documento:** 2
 **Mantenido por:** /app-init (idempotente) y eventos del pipeline
 
@@ -13,20 +13,21 @@
 |------|------------|---------|--------------|
 | Engine / MCP server | Python (FastMCP) | >=3.12 | `pyproject.toml` |
 | Gestor de dependencias | uv | — | `uv.lock` |
-| Engine package | specbox-engine | 6.1.x | `pyproject.toml` / `ENGINE_VERSION.yaml` |
-| Hooks / scripts | Node.js (ESM `.mjs`) | — | `.claude/hooks/*.mjs` |
+| Engine package | specbox-engine | la de `ENGINE_VERSION.yaml` | `pyproject.toml` / `ENGINE_VERSION.yaml` |
+| Hooks / scripts | Node.js (ESM `.mjs`) | >=22 | `.claude/hooks/*.mjs` |
+| CLI `specbox` | Node.js (npm) | la del engine | `packages/specbox-cli/package.json` |
+| Extensión de VSCode | TypeScript | la del engine | `vscode-extension/package.json` |
 | Contenedor | Docker single-stage Python | — | `Dockerfile` / `docker-compose.yml` |
 <!-- @specbox:zone end -->
 
 <!-- @specbox:zone start kind="auto" id="tracking_backend" auto_sync_on="set_auth_token" -->
 ## 2. Tracking backend
 
-- **Tipo:** freeform
-- **Path absoluto** (si freeform): `/Users/jesusperezsanchez/Desktop/Proyectos/0_jps_iautomat/jpsdeveloper/specbox-engine/doc/tracking`
-- **Board id:** `ff-ed0c02f4565a` (board_name: specbox-engine)
+- **Tipo:** native
+- **Native project id:** EmbedBuild/specbox-manager (el tablero del orquestador; el engine es su satélite `engine`)
 - **Reporting externo:** no
 
-> Esta zona la mantiene el engine. Si el usuario cambia el backend, llamar `/app-init --refresh` o esperar al evento set_auth_token.
+> Esta zona la mantiene el engine. Para forzar un refresh, ejecuta `/app-sync --refresh`.
 <!-- @specbox:zone end -->
 
 <!-- @specbox:zone start kind="manual" id="brand_visual" -->
@@ -52,13 +53,13 @@
 <!-- @specbox:zone start kind="auto" id="autopilot" auto_sync_on="autopilot_config_change" -->
 ## 5. Autopilot
 
-- **Level:** equilibrado
+- **Level:** el del orquestador: el engine no tiene nivel propio y lo hereda (UC-12912)
 - **Image budget €/feature:** 5
 - **Auto-confirm overrides:** []
 - **Always-ask overrides:** []
 - **Queue enabled:** false
 
-> Esta zona se sincroniza automáticamente desde `.claude/settings.local.json`. Para cambiar la política, edita ese archivo y `/app-sync --refresh`.
+> Esta zona se sincroniza automáticamente desde `.claude/settings.local.json`; sin nivel propio, manda el del orquestador.
 <!-- @specbox:zone end -->
 
 <!-- @specbox:zone start kind="hybrid" id="canonical_decisions" merge="append_only" -->

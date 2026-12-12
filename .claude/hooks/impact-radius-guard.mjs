@@ -237,6 +237,8 @@ function log(outcome, extra = {}) {
 const line = describe(result);
 if (!result.needs_approval || mode !== 'block') {
   log(result.needs_approval ? 'noted' : 'passed');
+  // UC-15806 (K-07): nothing to approve (internal code, tests, docs) → no notice; the event stays in the log.
+  if (!result.needs_approval) process.exit(0);
   const extra = result.needs_approval
     ? [`La medida impact_radius está en «warn»: el commit sigue. En «block» necesitaría la aprobación de una persona (skip_enforcement(measure="impact_radius", uc_id="${ucId || 'UC-…'}", reason=…)).`]
     : [];

@@ -68,7 +68,7 @@ El coste es ~100 tokens. El ahorro es miles de tokens de iteraciones evitadas.
 | Hook | Evento | Tipo | Que hace |
 |------|--------|------|----------|
 | `quality-first-guard.mjs` | PreToolUse (Write/Edit) | **BLOQUEANTE** | Verifica que el archivo fue leido en la sesion |
-| `read-tracker.mjs` | PostToolUse (Read) | No bloqueante | Registra archivos leidos en `.quality/read_tracker.jsonl` |
+| `read-tracker.mjs` | PostToolUse (Read) | No bloqueante | Registra archivos leidos en `.quality/read_tracker/<sesión>.jsonl` (en un satélite, en la carpeta del orquestador) |
 
 El tracker se limpia automaticamente cada 24 horas (una sesion = un tracker fresco).
 

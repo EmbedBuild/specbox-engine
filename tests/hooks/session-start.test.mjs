@@ -112,13 +112,17 @@ _(none)_
 test('marks handoff as STALE when older than ttl', () => {
   withTempRepo(() => {
     mkdirSync('.quality', { recursive: true });
-    writeFileSync('.quality/handoff.md', '---\nfoo: bar\n---\n# old\n');
+    writeFileSync('.quality/handoff.md', '---\nfoo: bar\n---\n# old\nNext concrete step: old work\n');
     // Set mtime to 2 days ago
     const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     utimesSync('.quality/handoff.md', old, old);
     const r = runHook();
     const out = JSON.parse(r.stdout);
-    assert.match(out.hookSpecificOutput.additionalContext, /\[STALE\]/);
+    const ctx = out.hookSpecificOutput.additionalContext;
+    assert.match(ctx, /\[STALE\]/);
+    // UC-15806 (K-02): a stale handoff is one line with its age and where it is, not its content.
+    assert.match(ctx, /\.quality\/handoff\.md/);
+    assert.doesNotMatch(ctx, /old work/);
   });
 });
 

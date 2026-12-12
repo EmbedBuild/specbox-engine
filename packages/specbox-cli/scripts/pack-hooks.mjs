@@ -40,12 +40,25 @@ export function sha256(content) {
 
 const isHookFile = (name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs") && name !== "test-hooks.mjs";
 
+/**
+ * Ficheros de apoyo que viajan con los hooks sin vivir en .claude/hooks: {ruta en el paquete: ruta en el engine}.
+ * UC-15806 (K-04): el mapa de propiedad de /implement, que file-ownership-guard lee y los proyectos no tenían
+ * (la skill se instala en ~/.claude, no en el proyecto).
+ */
+export const HOOK_EXTRAS = { "file-ownership.md": ".claude/skills/implement/file-ownership.md" };
+
+/** La ruta en el engine de un fichero del paquete de hooks. */
+export function hookSource(rel, engineRoot = ENGINE_ROOT) {
+  return join(engineRoot, HOOK_EXTRAS[rel] ?? join(".claude", "hooks", rel));
+}
+
 /** Las rutas (relativas a .claude/hooks) que reciben los proyectos. */
 export function hookFiles(engineRoot = ENGINE_ROOT) {
   const base = join(engineRoot, ".claude", "hooks");
   const top = readdirSync(base).filter(isHookFile).sort();
   const lib = readdirSync(join(base, "lib")).filter(isHookFile).sort().map((n) => `lib/${n}`);
-  return [...top, ...lib];
+  const extras = Object.keys(HOOK_EXTRAS).filter((rel) => existsSync(hookSource(rel, engineRoot)));
+  return [...top, ...lib, ...extras];
 }
 
 function semver(tag) {
@@ -109,7 +122,7 @@ export function packHooks(target = join(PACKAGE_DIR, "hooks"), { engineRoot = EN
   rmSync(target, { recursive: true, force: true });
   mkdirSync(join(target, "lib"), { recursive: true });
   for (const rel of hookFiles(engineRoot)) {
-    const content = readFileSync(join(engineRoot, ".claude", "hooks", rel));
+    const content = readFileSync(hookSource(rel, engineRoot));
     writeFileSync(join(target, rel), content);
     files[rel] = sha256(content);
   }

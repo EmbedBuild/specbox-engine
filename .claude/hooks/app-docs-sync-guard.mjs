@@ -35,6 +35,10 @@
  * Telemetry: every detection writes a JSONL entry to
  * `.quality/app_docs_drift.jsonl` so the drift detector (PR-15) can
  * surface it to external consumers (specbox_cloud, ad-hoc scripts).
+ *
+ * UC-15806 (K-12): in warning mode the note goes out once per session and drift (the same documents
+ * with the same signatures); the next commits of the session with that drift stay silent. Telemetry
+ * and block_on_drift are unchanged.
  */
 
 import { existsSync, readFileSync } from 'fs';
@@ -44,10 +48,13 @@ import { createHash } from 'crypto';
 import { getActiveUC } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { readHookInput, gitDirForCommand } from './lib/utils.mjs';
+import { huella, primeraVez } from './lib/aviso-una-vez.mjs';
+
+const hookInput = readHookInput();
 
 // The repo the commit goes to (`cd <dir> && git commit`, `git -C <dir> commit`).
 {
-  const { toolInput, cwd } = readHookInput();
+  const { toolInput, cwd } = hookInput;
   const command = String(toolInput.command || '');
   if (command && !/\bgit\b[^;&|]*\bcommit\b/.test(command)) process.exit(0);
   try {
@@ -319,6 +326,10 @@ const message =
 if (blocking) {
   blockWith('APP-DOCS-SYNC: commit bloqueado por deriva de los documentos canónicos', message.split('\n'));
 }
+
+// K-12: once per session and drift.
+const driftKey = huella(drifts.map((d) => `${d.document}:${d.current_signature}`).join('\n'));
+if (!primeraVez(hookInput.payload.session_id, `app-docs-${driftKey}`)) process.exit(0);
 
 noteWith('PreToolUse', 'APP-DOCS-SYNC: el commit sigue, pero los documentos canónicos se han movido', [
   ...message.split('\n'),

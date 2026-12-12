@@ -20,6 +20,8 @@
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
  *   specbox phpunit afectadas --uc UC-XXXXX   solo las pruebas de PHPUnit de la UC y de lo cambiado, con la
  *                    cobertura por prueba de la última batería con pcov (UC-15401)
+ *   specbox actualizar [--comprobar] [--json]   pone SpecBox al día y dice de qué versión a cuál y qué
+ *                    ha hecho (US-160): copia del engine, skills, CLI, extensión y hooks del proyecto
  *   specbox mutar [--base <rama>]   muta solo el código que cambia la rama y dice qué mutantes
  *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python,
  *                    Infection para PHP (UC-15302, PHP en SPECBOX_PHP si va en Docker); el código de un
@@ -39,6 +41,7 @@ import { loadPackagedE2e, runE2e } from "../lib/e2e.mjs";
 import { runAfectadas } from "../lib/e2e-afectadas.mjs";
 import { runMutar } from "../lib/mutar.mjs";
 import { runPhpunitAfectadas } from "../lib/phpunit-afectadas.mjs";
+import { runActualizar } from "../lib/actualizar.mjs";
 import { cleanGlobal, globalSettingsPath, globalStatus, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
@@ -53,6 +56,7 @@ export function parseArgs(argv) {
     base: null, json: false, summary: null,
     dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
     uc: null, listOnly: false, coverage: null,
+    comprobar: false, satelites: false, todos: false, rama: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -64,6 +68,10 @@ export function parseArgs(argv) {
     else if (arg === "--summary") opts.summary = argv[(i += 1)];
     else if (arg === "--json") opts.json = true;
     else if (arg === "--global") opts.global = true;
+    else if (arg === "--comprobar" || arg === "--check") opts.comprobar = true;
+    else if (arg === "--satelites" || arg === "--satellites") opts.satelites = true;
+    else if (arg === "--todos" || arg === "--all") opts.todos = true;
+    else if (arg === "--rama" || arg === "--branch") opts.rama = true;
     else if (arg === "--dir") opts.dir = argv[(i += 1)];
     else if (arg === "--uc") opts.uc = String(argv[(i += 1)] ?? "").toUpperCase() || null;
     else if (arg === "--listar" || arg === "--list") opts.listOnly = true;
@@ -300,6 +308,20 @@ export async function run(argv, deps = {}) {
       if (!status.differs) return 0;
       print(t.hooksUpdated(updateHooks({ projectRoot, packaged, overwrite: opts.overwrite })));
       return 0;
+    }
+    case "actualizar":
+    case "update": {
+      // US-160: la máquina y el proyecto al día, con el informe de versión a versión.
+      return runActualizar(
+        {
+          comprobar: opts.comprobar,
+          json: opts.json,
+          overwrite: opts.overwrite,
+          projectRoot: projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd())),
+          argv,
+        },
+        { ...deps, env, print, printErr, t, fetchImpl },
+      );
     }
     case "e2e": {
       // UC-14801: los sensores de pantalla en <carpeta de la e2e>/specbox/, sin pisar lo retocado.

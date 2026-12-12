@@ -28,6 +28,9 @@ export function messages(lang) {
           "  login    conecta este ordenador a SpecBox con tu cuenta de GitHub",
           "  status   enseña con qué cuenta y dispositivo estás conectado",
           "  logout   desconecta este ordenador",
+          "  actualizar   pone SpecBox al día (copia del engine, skills, CLI, extensión y hooks del proyecto)",
+          "           y dice de qué versión a cuál y qué ha hecho (--comprobar: solo dice qué cambiaría; --json).",
+          "           La primera vez: npx -y specbox@latest actualizar",
           "  hooks [status|update]   compara los hooks del proyecto con los publicados y los",
           "           actualiza sin pisar los que cambiaste (--overwrite <hook> para sustituirlo)",
           "  drift    puerta de desviación: cada fichero de la rama con la UC que lo reclama o",
@@ -71,6 +74,9 @@ export function messages(lang) {
           "  login    connect this computer to SpecBox with your GitHub account",
           "  status   show which account and device you are connected with",
           "  logout   disconnect this computer",
+          "  update   brings SpecBox up to date (engine copy, skills, CLI, extension and project hooks)",
+          "           and says from which version to which and what it did (--check: only says what would change; --json).",
+          "           The first time: npx -y specbox@latest update",
           "  hooks [status|update]   compare the project's hooks with the published ones and",
           "           update them without overwriting the ones you changed (--overwrite <hook>)",
           "  drift    drift gate: each file of the branch with the UC that claims it or «sin UC»,",
@@ -413,5 +419,79 @@ export function messages(lang) {
       es
         ? `✓ Dispositivo desconectado: «${name}».${remote ? "" : "\n  ⚠ No se pudo avisar al panel: desconéctalo también en Perfil → Dispositivos conectados."}\n  Claude Code seguirá configurado y se conectará sin cuenta hasta que vuelvas a ejecutar specbox login.`
         : `✓ Device disconnected: “${name}”.${remote ? "" : "\n  ⚠ The panel could not be told: disconnect it also in Profile → Connected devices."}\n  Claude Code stays configured and connects without an account until you run specbox login again.`,
+    actualizar: textosActualizar(es),
+  };
+}
+
+/** UC-16001 — los textos de `specbox actualizar`. */
+function textosActualizar(es) {
+  const ancho = 20;
+  const etiqueta = es
+    ? { copia: "Copia del engine", extension: "Extensión de VSCode", cli: "CLI instalada", proyecto: "Hooks del proyecto", skills: "Skills", hooks: "Hooks" }
+    : { copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks", skills: "Skills", hooks: "Hooks" };
+  const fila = (clave, texto) => `  ${etiqueta[clave].padEnd(ancho)} ${texto}`;
+  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  return {
+    etiqueta,
+    fila,
+    sinUltima: es
+      ? "SpecBox: no se pudo saber la última versión publicada (sin red, o npm y GitHub no responden). No se ha tocado nada."
+      : "SpecBox: could not find out the latest published version (offline, or npm and GitHub do not answer). Nothing was touched.",
+    noSePudoUsar: (v) =>
+      es
+        ? `SpecBox: no se pudo usar la ${v} con npx (sigue saliendo una versión anterior). Prueba: npx -y specbox@${v} actualizar`
+        : `SpecBox: could not use ${v} with npx (an older version still answers). Try: npx -y specbox@${v} update`,
+    cabecera: ({ version, npm, etiqueta: tag, orden, desde }) =>
+      es
+        ? `SpecBox ${version} es la última publicada (npm ${npm ?? "—"} · etiqueta ${tag ? `v${tag}` : "—"}) · orden ${orden}${desde ? ` (relanzada desde ${desde})` : ""}`
+        : `SpecBox ${version} is the latest published (npm ${npm ?? "—"} · tag ${tag ? `v${tag}` : "—"}) · command ${orden}${desde ? ` (relaunched from ${desde})` : ""}`,
+    estado: (p, clave) => {
+      if (clave === "cli" && p.accion === "no_instalada") return es ? "no instalada con npm" : "not installed with npm";
+      switch (p.accion) {
+        case "actualizar":
+          return `${p.antes ?? "—"} → ${p.despues}`;
+        case "al_dia":
+          return p.antes && p.antes !== p.despues
+            ? es ? `${p.antes} (al día con ${p.despues})` : `${p.antes} (up to date with ${p.despues})`
+            : es ? `${p.despues} (al día)` : `${p.despues} (up to date)`;
+        case "mas_nueva":
+          return es ? `${p.antes} (más nueva que la publicada: no se baja)` : `${p.antes} (newer than the published one: never downgraded)`;
+        case "no_specbox":
+          return es ? "no es un proyecto SpecBox" : "not a SpecBox project";
+        default:
+          return es ? "no instalada" : "not installed";
+      }
+    },
+    skills: (c, plan) => {
+      const partes = [`+${c.anadidas.length} ~${c.cambiadas.length} −${c.retiradas.length}`];
+      if (c.anadidas.length) partes.push(`${es ? "añadir" : "add"}: ${c.anadidas.join(", ")}`);
+      if (c.cambiadas.length) partes.push(`${es ? "cambiar" : "change"}: ${c.cambiadas.join(", ")}`);
+      if (c.retiradas.length) partes.push(`${es ? "retirar" : "retire"}: ${c.retiradas.join(", ")}`);
+      const sinEnlace = plan.enlazar.filter((s) => !c.anadidas.includes(s));
+      if (sinEnlace.length) partes.push(`${es ? "sin enlazar hasta hoy" : "never linked until now"}: ${sinEnlace.join(", ")}`);
+      if (plan.ocupadas.length) partes.push(`${es ? "nombre ocupado, no se toca" : "name taken, left alone"}: ${plan.ocupadas.join(", ")}`);
+      return partes.join(" · ");
+    },
+    sinCopia: es ? "sin copia gestionada: las skills no se tocan" : "no managed copy: skills are not touched",
+    hooks: (h, condicional) => {
+      const partes = [];
+      partes.push(es ? `${h.escribir.length} ${condicional ? "se escribirían" : "escritos"}` : `${h.escribir.length} ${condicional ? "would be written" : "written"}`);
+      if (h.conservar.length)
+        partes.push(es
+          ? n(h.conservar.length, condicional ? "retocado se conservaría" : "retocado se conserva", condicional ? "retocados se conservarían" : "retocados se conservan") + " (.new)"
+          : n(h.conservar.length, condicional ? "changed hook would be kept" : "changed hook kept", condicional ? "changed hooks would be kept" : "changed hooks kept") + " (.new)");
+      if (h.retirados.length)
+        partes.push(es
+          ? `${n(h.retirados.length, "ya no se publica", "ya no se publican")}: no se ha borrado`
+          : `${n(h.retirados.length, "no longer published", "no longer published")}: not deleted`);
+      const s = h.settings;
+      const ajustes = s.anadir + s.reescribir + s.quitar + s.realinear;
+      if (ajustes) partes.push(es ? `${ajustes} registros de settings.json` : `${ajustes} settings.json registrations`);
+      return partes.join(" · ");
+    },
+    pieComprobar: es ? "Comprobación: no se ha tocado nada." : "Check only: nothing was touched.",
+    soloComprobar: es
+      ? "specbox actualizar todavía solo comprueba: añade --comprobar."
+      : "specbox update only checks for now: add --check.",
   };
 }

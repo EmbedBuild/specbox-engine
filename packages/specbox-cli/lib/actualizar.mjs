@@ -7,29 +7,36 @@
  * plan de operaciones (skills que se enlazan, cambian o retiran; hooks que se escriben, se conservan por
  * estar retocados o ya no se publican) y no cambia ningún fichero.
  *
+ * UC-16002: sin `--comprobar`, la máquina queda en la última versión. La copia gestionada se mueve a la
+ * etiqueta (nunca baja, nunca con cambios locales, nunca si la ruta es un enlace a otro clon) y se
+ * comprueba releyendo su versión; los enlaces de skills se ajustan contra lo que hay en la copia; la CLI
+ * del sistema y la extensión se instalan en la última o el informe da la orden exacta. Un cerrojo
+ * (`~/.specbox/actualizar.lock`) impide dos actualizaciones a la vez.
+ *
  * «Hay algo que hacer» en el proyecto (`pendiente`) no es `differs` de `hooksStatus`: un hook retirado
  * (se avisa y se deja) o uno retocado con su `.new` ya al día no piden nada, así que una segunda pasada
  * no reescribe el registro ni deja un cambio para una PR vacía.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { specboxHome } from "./config.mjs";
 import {
-  asegurarEtiqueta, cambiosDeSkills, carpetaDeSkills, copiaGestionada, hayCopia, planSkills, versionDeCopia,
+  aplicarSkills, asegurarEtiqueta, cambiosDeSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, moverCopia,
+  planSkills, versionDeCopia,
 } from "./copia-gestionada.mjs";
-import { REGISTRY, hooksStatus, loadPackaged } from "./hooks.mjs";
+import { REGISTRY, hooksStatus, loadPackaged, updateHooks } from "./hooks.mjs";
 import { packageVersion } from "./install.mjs";
+import { actualizarCliGlobal, actualizarExtension, versionCliGlobal, versionExtension } from "./piezas.mjs";
 import { DESDE, RELANZADA, compararVersiones, relanzar, ultimaPublicada } from "./version-publicada.mjs";
-
-export const EXTENSION_ID = "embedbuild.specbox-engine";
 
 /** Ejecuta una orden sin lanzar nunca: { code, stdout, stderr } (127 si no existe). */
 export function ejecutar(cmd, args, { cwd } = {}) {
   const windows = process.platform === "win32" && ["npm", "npx", "code"].includes(cmd);
   try {
     const stdout = execFileSync(windows ? `${cmd}.cmd` : cmd, args, {
-      cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true, shell: windows, timeout: 120_000,
+      cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true, shell: windows, timeout: 300_000,
     });
     return { code: 0, stdout, stderr: "" };
   } catch (err) {
@@ -39,24 +46,6 @@ export function ejecutar(cmd, args, { cwd } = {}) {
 }
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
-
-/** La versión de la extensión de SpecBox según `code`, o { version: null, sinCode } si no se puede saber. */
-export function versionExtension(run) {
-  const res = run("code", ["--list-extensions", "--show-versions"]);
-  if (res.code !== 0) return { version: null, sinCode: true };
-  const linea = res.stdout.split("\n").find((l) => l.trim().toLowerCase().startsWith(`${EXTENSION_ID}@`));
-  return { version: linea ? linea.trim().split("@")[1] : null, sinCode: false };
-}
-
-/** La versión de la CLI instalada en el sistema con npm (`npm ls -g`), o null. */
-export function versionCliGlobal(run) {
-  const res = run("npm", ["ls", "-g", "specbox", "--json", "--depth=0"]);
-  try {
-    return JSON.parse(res.stdout || "{}")?.dependencies?.specbox?.version ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** ¿Es un proyecto SpecBox? Su registro de hooks, o un settings.json con hooks en `.claude/hooks/`. */
 export function esProyectoSpecbox(root) {
@@ -123,21 +112,24 @@ function accionDe(antes, despues) {
 /** La foto del antes y el plan de operaciones (solo lee; puede traer etiquetas a `.git` de la copia). */
 export function planActualizar({ ultima, projectRoot, packaged, env, run, overwrite = [] }) {
   const copia = copiaGestionada(env);
-  const conCopia = hayCopia(copia);
+  const ajena = esEnlace(copia);
+  const conCopia = !ajena && hayCopia(copia);
   const versionCopia = conCopia ? versionDeCopia(copia) : null;
   const ext = versionExtension(run);
   const cli = versionCliGlobal(run);
   const piezas = {
-    copia: { antes: versionCopia, despues: ultima.version, accion: accionDe(versionCopia, ultima.version), ruta: copia },
+    copia: { antes: versionCopia, despues: ultima.version, accion: ajena ? "no_gestionada" : accionDe(versionCopia, ultima.version), ruta: copia },
     extension: { antes: ext.version, despues: ultima.version, accion: accionDe(ext.version, ultima.version), sinCode: ext.sinCode },
     cli: { antes: cli, despues: ultima.version, accion: accionDe(cli, ultima.version) },
     proyecto: { antes: null, despues: packaged?.version ?? null, accion: "no_specbox", raiz: projectRoot ?? null },
   };
 
+  // Las skills, contra la versión en la que quedará la copia (la última, o la suya si no se mueve).
   let skills = null;
-  if (conCopia && piezas.copia.accion !== "mas_nueva" && asegurarEtiqueta({ copia, version: ultima.version, run })) {
-    const cambios = cambiosDeSkills({ copia, desde: versionCopia, hasta: ultima.version, run });
-    const ajuste = planSkills({ copia, desde: versionCopia, hasta: ultima.version, skillsDir: carpetaDeSkills(env), run });
+  const hasta = piezas.copia.accion === "actualizar" ? ultima.version : versionCopia;
+  if (conCopia && hasta && asegurarEtiqueta({ copia, version: hasta, run })) {
+    const cambios = cambiosDeSkills({ copia, desde: versionCopia, hasta, run });
+    const ajuste = planSkills({ copia, desde: versionCopia, hasta, skillsDir: carpetaDeSkills(env), run });
     skills = { ...cambios, ...ajuste, carpeta: carpetaDeSkills(env) };
   }
 
@@ -152,20 +144,144 @@ export function planActualizar({ ultima, projectRoot, packaged, env, run, overwr
   return { piezas, skills, hooks };
 }
 
+// ── Cerrojo: dos actualizaciones a la vez (la extensión al abrir VSCode y la orden en un terminal) ──
+
+const CADUCA_MS = 10 * 60 * 1000;
+
+const vivo = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === "EPERM";
+  }
+};
+
+/**
+ * Toma `~/.specbox/actualizar.lock` (pid y hora). Un cerrojo de un proceso que ya no existe, o de hace
+ * más de 10 minutos, se da por muerto. Devuelve { ruta, soltar } o null si hay otra en marcha.
+ */
+export function tomarCerrojo(env, ahora = Date.now()) {
+  const ruta = join(specboxHome(env), "actualizar.lock");
+  mkdirSync(specboxHome(env), { recursive: true });
+  for (let intento = 0; intento < 2; intento += 1) {
+    try {
+      writeFileSync(ruta, JSON.stringify({ pid: process.pid, hora: new Date(ahora).toISOString() }), { flag: "wx" });
+      const soltar = () => {
+        try {
+          if (JSON.parse(readFileSync(ruta, "utf8")).pid === process.pid) unlinkSync(ruta);
+        } catch {
+          // ya no está
+        }
+      };
+      return { ruta, soltar };
+    } catch (err) {
+      if (err?.code !== "EEXIST") throw err;
+    }
+    let otro = null;
+    try {
+      otro = JSON.parse(readFileSync(ruta, "utf8"));
+    } catch {
+      otro = null; // a medio escribir: cuenta su fecha de fichero
+    }
+    let hora = Date.parse(otro?.hora ?? "");
+    if (Number.isNaN(hora)) {
+      try {
+        hora = statSync(ruta).mtimeMs;
+      } catch {
+        hora = 0;
+      }
+    }
+    const enMarcha = ahora - hora < CADUCA_MS && (typeof otro?.pid !== "number" || vivo(otro.pid));
+    if (enMarcha) return null;
+    try {
+      unlinkSync(ruta);
+    } catch {
+      // otro lo quitó a la vez
+    }
+  }
+  return null;
+}
+
+// ── UC-16002: la máquina en la última versión ──
+
+/**
+ * Aplica el plan en la máquina y en el proyecto. Cada pieza sale con su `estado`: «movida» o
+ * «actualizada», «al_dia», «mas_nueva», «no_instalada», «no_gestionada», «bloqueada» (cambios locales),
+ * «sin_permisos» u «orden» (la orden exacta va al informe), «desde_extension» o «error».
+ */
+export function aplicarActualizacion({ ultima, plan, projectRoot, packaged, env, run, overwrite = [], desdeExtension = false, symlink }) {
+  const copia = copiaGestionada(env);
+  const piezas = Object.fromEntries(Object.entries(plan.piezas).map(([k, p]) => [k, { ...p, objetivo: p.despues, estado: p.accion }]));
+
+  // La copia del engine.
+  const pc = piezas.copia;
+  if (pc.accion === "actualizar") Object.assign(pc, moverCopia({ copia, version: ultima.version, run }));
+  else pc.despues = pc.antes;
+
+  // Las skills, contra lo que hay ahora en la copia (se haya movido o no).
+  let skills = null;
+  if (pc.accion !== "no_gestionada" && hayCopia(copia)) {
+    const actual = versionDeCopia(copia);
+    if (actual && asegurarEtiqueta({ copia, version: actual, run })) {
+      const skillsDir = carpetaDeSkills(env);
+      const cambios = cambiosDeSkills({ copia, desde: pc.antes ?? actual, hasta: actual, run });
+      const ajuste = planSkills({ copia, desde: pc.antes, hasta: actual, skillsDir, run });
+      skills = { ...cambios, ...aplicarSkills({ copia, plan: ajuste, skillsDir, symlink }), carpeta: skillsDir };
+    }
+  }
+
+  // La extensión de VSCode: desde la extensión la pone al día VSCode, no esta orden.
+  const pe = piezas.extension;
+  if (pe.accion !== "actualizar") pe.despues = pe.antes;
+  else if (desdeExtension) Object.assign(pe, { estado: "desde_extension", despues: pe.antes });
+  else Object.assign(pe, actualizarExtension({ version: ultima.version, run }));
+
+  // La CLI instalada con npm.
+  const pl = piezas.cli;
+  if (pl.accion !== "actualizar") pl.despues = pl.antes;
+  else Object.assign(pl, actualizarCliGlobal({ version: ultima.version, run }));
+
+  // El proyecto: solo con algo pendiente (UC-16003 lo completa).
+  const pp = piezas.proyecto;
+  let hooks = plan.hooks;
+  if (hooks?.pendiente && packaged) {
+    hooks = { ...hooks, resultado: updateHooks({ projectRoot, packaged, overwrite }) };
+    Object.assign(pp, { estado: "actualizada", despues: packaged.version });
+  } else pp.despues = pp.antes;
+
+  return { piezas, skills, hooks };
+}
+
+/** ¿Algo salió mal? Una pieza en error o una skill que no se pudo enlazar ni quitar. */
+export const hayErrores = (hecho) =>
+  Object.values(hecho.piezas).some((p) => p.estado === "error") || (hecho.skills?.fallos?.length ?? 0) > 0;
+
 /** El texto de `--comprobar`. */
 export function textoComprobar({ ultima, orden, desde, plan, t }) {
   const a = t.actualizar;
   const lineas = [a.cabecera({ version: ultima.version, npm: ultima.npm, etiqueta: ultima.etiqueta, orden, desde })];
   for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.estado(plan.piezas[clave], clave)));
-  lineas.push(a.fila("skills", plan.skills ? a.skills(plan.skills, plan.skills) : a.sinCopia));
+  lineas.push(a.fila("skills", plan.skills ? a.skills(plan.skills, plan.skills) : a.sinSkills(plan.piezas.copia)));
   if (plan.hooks) lineas.push(a.fila("hooks", a.hooks(plan.hooks, true)));
   lineas.push(a.pieComprobar);
   return lineas.join("\n");
 }
 
+/** El texto de lo que se ha hecho (UC-16004 le añade el changelog, lo pendiente y el fichero). */
+export function textoActualizado({ ultima, orden, desde, hecho, t }) {
+  const a = t.actualizar;
+  const lineas = [a.cabecera({ version: ultima.version, npm: ultima.npm, etiqueta: ultima.etiqueta, orden, desde })];
+  for (const clave of ["copia", "extension", "cli", "proyecto"]) lineas.push(a.fila(clave, a.resultado(hecho.piezas[clave], clave)));
+  lineas.push(a.fila("skills", hecho.skills ? a.skillsHechas(hecho.skills) : a.sinSkills(hecho.piezas.copia)));
+  if (hecho.hooks) lineas.push(a.fila("hooks", a.hooks(hecho.hooks, false)));
+  return lineas.join("\n");
+}
+
 /**
- * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite }. deps (inyectables):
- * env, print, printErr, t, fetchImpl, run, relanzar, version, packaged, engineRepoUrl.
+ * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, input }.
+ * deps (inyectables): env, print, printErr, t, fetchImpl, run, relanzar, version, packaged,
+ * engineRepoUrl, symlink.
  */
 export async function runActualizar(opts, deps) {
   const env = deps.env ?? process.env;
@@ -192,13 +308,30 @@ export async function runActualizar(opts, deps) {
   }
   const desde = env[RELANZADA] === "1" && env[DESDE] ? env[DESDE] : null;
   const packaged = deps.packaged === undefined ? loadPackaged() : deps.packaged;
-  const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, env, run, overwrite: opts.overwrite ?? [] });
 
-  if (!opts.comprobar) {
-    deps.printErr(t.actualizar.soloComprobar);
+  if (opts.comprobar) {
+    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, env, run, overwrite: opts.overwrite ?? [] });
+    if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...plan }));
+    else deps.print(textoComprobar({ ultima, orden, desde, plan, t }));
+    return 0;
+  }
+
+  const cerrojo = tomarCerrojo(env);
+  if (!cerrojo) {
+    deps.printErr(t.actualizar.enMarcha);
     return 1;
   }
-  if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...plan }));
-  else deps.print(textoComprobar({ ultima, orden, desde, plan, t }));
-  return 0;
+  try {
+    const overwrite = opts.overwrite ?? [];
+    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, env, run, overwrite });
+    const hecho = aplicarActualizacion({
+      ultima, plan, projectRoot: opts.projectRoot, packaged, env, run, overwrite,
+      desdeExtension: Boolean(opts.desdeExtension), symlink: deps.symlink,
+    });
+    if (opts.json) deps.print(JSON.stringify({ orden_version: orden, relanzada_desde: desde, ultima, ...hecho }));
+    else deps.print(textoActualizado({ ultima, orden, desde, hecho, t }));
+    return hayErrores(hecho) ? 1 : 0;
+  } finally {
+    cerrojo.soltar();
+  }
 }

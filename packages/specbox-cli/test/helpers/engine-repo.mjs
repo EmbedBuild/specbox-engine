@@ -18,10 +18,11 @@ export const sha = (s) => createHash("sha256").update(s).digest("hex");
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "ignore"] }).toString();
 
 /**
- * Origen con v6.59.1 (skills plan, prd, vieja) y v6.59.2 (plan cambia, vieja se retira, nueva se añade).
+ * Origen con v6.59.1 (skills plan, prd, vieja) y v6.59.2 (plan cambia, vieja se retira, nueva se añade;
+ * con `sinCambiarPlan`, plan sigue igual y la versión solo añade una y retira otra).
  * Devuelve { origin, home, copia } con la copia gestionada en `<home>/specbox-engine` en v6.59.1.
  */
-export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false } = {}) {
+export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false, sinCambiarPlan = false } = {}) {
   const origin = mkdtempSync(join(tmpdir(), "specbox-origen-"));
   git(origin, "init", "-q");
   git(origin, "config", "user.email", "t@t");
@@ -37,7 +38,7 @@ export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false } = {}) {
   git(origin, "tag", "v6.59.1");
   write(origin, "ENGINE_VERSION.yaml", "version: 6.59.2\ncodename: \"Dos\"\n");
   write(origin, "CHANGELOG.md", "# Changelog\n\n## [6.59.2] — Dos\n\n## [6.59.1] — Uno\n");
-  write(origin, ".claude/skills/plan/SKILL.md", "plan v2\n");
+  if (!sinCambiarPlan) write(origin, ".claude/skills/plan/SKILL.md", "plan v2\n");
   write(origin, ".claude/skills/nueva/SKILL.md", "nueva\n");
   git(origin, "rm", "-rq", ".claude/skills/vieja");
   git(origin, "add", "-A");
@@ -47,7 +48,8 @@ export function engineRepo({ copiaEn = "v6.59.1", sinCopia = false } = {}) {
   const home = mkdtempSync(join(tmpdir(), "specbox-home-"));
   const copia = join(home, "specbox-engine");
   if (!sinCopia) {
-    execFileSync("git", ["clone", "-q", origin, copia], { stdio: "ignore" });
+    // Sin conversión de finales de línea: en Windows la copia queda como la etiqueta (LF).
+    execFileSync("git", ["-c", "core.autocrlf=false", "clone", "-q", "-c", "core.autocrlf=false", origin, copia], { stdio: "ignore" });
     git(copia, "checkout", "-q", "--detach", copiaEn);
   }
   return { origin, home, copia };

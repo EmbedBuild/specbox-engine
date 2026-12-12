@@ -1,0 +1,121 @@
+// US-160 — el arnés de las pruebas de `specbox actualizar`: un engine de juguete con su copia gestionada,
+// una carpeta de skills de Claude Code, un proyecto con los hooks de la versión de antes y `npm` y `code`
+// simulados (git va de verdad, en carpetas temporales). Nunca la red ni la máquina de quien prueba.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "../../bin/specbox.mjs";
+import { runActualizar } from "../../lib/actualizar.mjs";
+import { REGISTRY } from "../../lib/hooks.mjs";
+import { messages } from "../../lib/messages.mjs";
+import { engineRepo, head, huella, sha, write } from "./engine-repo.mjs";
+
+export const realRun = (cmd, args, o = {}) => {
+  try {
+    const stdout = execFileSync(cmd, args, { cwd: o.cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { code: 0, stdout, stderr: "" };
+  } catch (err) {
+    return { code: typeof err.status === "number" ? err.status : 127, stdout: String(err.stdout ?? ""), stderr: String(err.stderr ?? "") };
+  }
+};
+
+/** Un paquete de hooks de la 6.59.2: a (sustituible), b (retocado en el proyecto), c (al día). */
+export function packaged(dir) {
+  write(dir, "a.mjs", "// a v2\n");
+  write(dir, "b.mjs", "// b v2\n");
+  write(dir, "c.mjs", "// c\n");
+  return {
+    version: "6.59.2",
+    dir,
+    files: { "a.mjs": sha("// a v2\n"), "b.mjs": sha("// b v2\n"), "c.mjs": sha("// c\n") },
+    history: { "a.mjs": [sha("// a v1\n")], "b.mjs": [sha("// b v1\n")] },
+    settingsHooks: {},
+    settingsHistory: {},
+    agents: null,
+  };
+}
+
+/** Un proyecto con los hooks de la 6.59.1: a sin tocar, b retocado, c al día y z que ya no se publica. */
+export function proyecto(base = tmpdir()) {
+  const root = mkdtempSync(join(base, "proyecto-"));
+  write(root, ".claude/hooks/a.mjs", "// a v1\n");
+  write(root, ".claude/hooks/b.mjs", "// b v1 con mi arreglo\n");
+  write(root, ".claude/hooks/c.mjs", "// c\n");
+  write(root, ".claude/hooks/z.mjs", "// z\n");
+  write(root, `.claude/hooks/${REGISTRY}`, JSON.stringify({ version: "6.59.1", files: { "z.mjs": sha("// z\n"), "a.mjs": sha("// a v1\n") } }));
+  write(root, ".claude/settings.json", JSON.stringify({ hooks: {} }));
+  return root;
+}
+
+/**
+ * Arnés. npm dice `npmLatest` y tiene la CLI del sistema en `cliGlobal`; `code` tiene la extensión en
+ * `extension` (null: no hay `code`). `cliInstala` y `extInstala` dicen cómo acaba instalar
+ * («ok», «eacces», «falla»). `enlaces` son las skills que la copia enlazó en su día. `envolver` recibe
+ * el `run` de verdad y devuelve otro (para simular un git que no hace lo que dice).
+ */
+export function harness({
+  version = "6.59.2", npmLatest = "6.59.2", cliGlobal = "6.58.1", extension = "6.59.2", sinCopia = false,
+  copiaEn = "v6.59.1", sinCambiarPlan = false, env: extraEnv = {}, red = true, base,
+  cliInstala = "ok", extInstala = "ok", enlaces = ["plan", "prd", "vieja"], envolver = (r) => r,
+} = {}) {
+  const repo = engineRepo({ sinCopia, copiaEn, sinCambiarPlan });
+  const claude = mkdtempSync(join(tmpdir(), "claude-config-"));
+  const skills = join(claude, "skills");
+  write(skills, ".keep", "");
+  if (!sinCopia) for (const s of enlaces) symlinkSync(join(repo.copia, ".claude", "skills", s), join(skills, s));
+  write(skills, "mia/SKILL.md", "mía\n");
+  const root = proyecto(base);
+  const out = [];
+  const calls = [];
+  const estado = { cliGlobal, extension };
+  const simulado = (cmd, args, o) => {
+    calls.push([cmd, ...args]);
+    if (cmd === "npm" && args[0] === "ls") {
+      return estado.cliGlobal
+        ? { code: 0, stdout: JSON.stringify({ dependencies: { specbox: { version: estado.cliGlobal } } }), stderr: "" }
+        : { code: 1, stdout: "{}", stderr: "" };
+    }
+    if (cmd === "npm" && args[0] === "i") {
+      if (cliInstala === "eacces") return { code: 243, stdout: "", stderr: "npm ERR! code EACCES\nnpm ERR! Error: EACCES: permission denied\n" };
+      if (cliInstala === "falla") return { code: 1, stdout: "", stderr: "npm ERR! network\n" };
+      estado.cliGlobal = args[2].split("@")[1];
+      return { code: 0, stdout: "", stderr: "" };
+    }
+    if (cmd === "code" && estado.extension === null) return { code: 127, stdout: "", stderr: "" };
+    if (cmd === "code" && args[0] === "--install-extension") {
+      if (extInstala !== "ok") return { code: 1, stdout: "", stderr: "Failed Installing Extensions\n" };
+      estado.extension = args[1].split("@")[1];
+      return { code: 0, stdout: "", stderr: "" };
+    }
+    if (cmd === "code") {
+      return { code: 0, stdout: `otra.extension@1.0.0\n${estado.extension ? `embedbuild.specbox-engine@${estado.extension}\n` : ""}`, stderr: "" };
+    }
+    return realRun(cmd, args, o);
+  };
+  const deps = {
+    env: { LANG: "es_ES.UTF-8", SPECBOX_HOME: repo.home, CLAUDE_CONFIG_DIR: claude, ...extraEnv },
+    print: (l) => out.push(l),
+    printErr: (l) => out.push(`ERR ${l}`),
+    t: messages("es"),
+    version,
+    packaged: packaged(mkdtempSync(join(tmpdir(), "paquete-"))),
+    engineRepoUrl: red ? repo.origin : join(repo.origin, "no-existe"),
+    fetchImpl: async (url) => {
+      calls.push(["fetch", url]);
+      if (!red) throw new Error("sin red");
+      return { ok: true, status: 200, json: async () => ({ version: npmLatest }) };
+    },
+    run: envolver(simulado),
+    relanzar: ({ version: v, argv, env }) => {
+      calls.push(["relanzar", v, ...argv, env.SPECBOX_ACTUALIZAR_RELANZADA]);
+      return 0;
+    },
+  };
+  const huellas = () => [huella(repo.copia), sinCopia ? "" : head(repo.copia), huella(skills), huella(join(root, ".claude"))];
+  return { repo, root, skills, out, calls, deps, estado, huellas, texto: () => out.join("\n") };
+}
+
+/** `specbox actualizar` con las opciones de `argv` sobre el proyecto del arnés. */
+export const actualizar = (h, argv = ["actualizar"]) =>
+  runActualizar({ ...parseArgs(argv), projectRoot: h.root, argv }, h.deps);

@@ -19,6 +19,10 @@
  * ruta relativa antigua se reescribe en su sitio (solo la ruta: matcher, `if`, tope y argumentos se
  * quedan como estaban) y los de los scripts que /implement llama a mano se quitan.
  *
+ * UC-12917: la condición (`if`) de un registro de SpecBox se pone al día como un fichero. Si es la que
+ * publicó una versión anterior para ese evento, hook y matcher (settings-history.json), pasa a la de
+ * la plantilla actual; si el proyecto la retocó (no está en la historia), se queda.
+ *
  * `--global` (`globalStatus` / `cleanGlobal`) quita del `~/.claude/settings.json` los registros de
  * hooks de SpecBox, con copia antes: los hooks se registran en cada proyecto.
  *
@@ -70,6 +74,7 @@ export function loadPackaged(dir = join(LIB_DIR, "..", "hooks"), agentsDir = joi
     files: manifest.files,
     history: readJson(join(dir, "hooks-history.json"), {}),
     settingsHooks: readJson(join(dir, "settings-hooks.json"), {}),
+    settingsHistory: readJson(join(dir, "settings-history.json"), {}),
     agents: agents?.files ? { dir: agentsDir, files: agents.files, history: agents.history ?? {} } : null,
   };
 }
@@ -127,14 +132,38 @@ export function missingRegistrations(settings, settingsHooks) {
 }
 
 /**
- * Lo que cambia en los registros de un proyecto (UC-14805): `rewrite`, los de SpecBox con la ruta
- * relativa; `remove`, los de los scripts que no son hooks. Con `apply`, devuelve también los hooks
- * ya cambiados (una copia: `settings` no se toca).
+ * UC-12917: {evento: {hook: {matcher: [condiciones]}}} de los registros de `.claude/hooks/` de un bloque
+ * `hooks`. Un registro sin `if` cuenta como "".
  */
-export function settingsChanges(settings, known, { apply = false } = {}) {
+export function hookConditions(hooks) {
+  const out = {};
+  for (const r of registrations(hooks)) {
+    const p = parseHookCommand(r.hook?.command);
+    if (!p) continue;
+    const list = (((out[r.event] ??= {})[p.name] ??= {})[r.matcher ?? ""] ??= []);
+    const condition = r.hook.if ?? "";
+    if (!list.includes(condition)) list.push(condition);
+  }
+  return out;
+}
+
+const conditionsAt = (map, event, name, matcher) => map?.[event]?.[name]?.[matcher ?? ""] ?? [];
+
+/**
+ * Lo que cambia en los registros de un proyecto (UC-14805): `rewrite`, los de SpecBox con la ruta
+ * relativa; `remove`, los de los scripts que no son hooks. UC-12917: `realign`, los de SpecBox cuya
+ * condición es la de una versión anterior (`history`) y no la de la plantilla (`template`); pasan a
+ * la de la plantilla si para ese evento, hook y matcher queda una sola que el proyecto no tenga. Con
+ * `apply`, devuelve también los hooks ya cambiados (una copia: `settings` no se toca).
+ */
+export function settingsChanges(settings, known, { apply = false, template = {}, history = {} } = {}) {
   const rewrite = [];
   const remove = [];
+  const realign = [];
   const hooks = {};
+  const current = hookConditions(template);
+  const present = hookConditions(settings?.hooks);
+  const taken = new Set();
   for (const [event, groups] of Object.entries(settings?.hooks ?? {})) {
     const kept = [];
     for (const group of Array.isArray(groups) ? groups : []) {
@@ -146,19 +175,43 @@ export function settingsChanges(settings, known, { apply = false } = {}) {
           remove.push(where);
           continue;
         }
+        let next = hook;
         if (p && p.relative && known.has(p.name)) {
           const to = projectCommand(p.name, p.rest);
           rewrite.push({ ...where, to });
-          list.push({ ...hook, command: to });
-          continue;
+          next = { ...next, command: to };
         }
-        list.push(hook);
+        if (p && known.has(p.name)) {
+          const target = staleConditionTarget({ event, name: p.name, matcher: group.matcher, hook, current, present, history, taken });
+          if (target !== null) {
+            realign.push({ ...where, from: hook.if ?? null, to: target || null });
+            next = { ...next, if: target };
+            if (!target) delete next.if;
+          }
+        }
+        list.push(next);
       }
       if (list.length || !(group?.hooks ?? []).length) kept.push({ ...group, hooks: list });
     }
     if (kept.length) hooks[event] = kept;
   }
-  return apply ? { rewrite, remove, hooks } : { rewrite, remove };
+  return apply ? { rewrite, remove, realign, hooks } : { rewrite, remove, realign };
+}
+
+/**
+ * La condición de la plantilla para un registro con la de una versión anterior, o null si se queda:
+ * ya es la de la plantilla, la retocó el proyecto o no hay una sola que le corresponda.
+ */
+function staleConditionTarget({ event, name, matcher, hook, current, present, history, taken }) {
+  const now = conditionsAt(current, event, name, matcher);
+  const condition = hook.if ?? "";
+  if (!now.length || now.includes(condition)) return null;
+  if (!conditionsAt(history, event, name, matcher).includes(condition)) return null;
+  const key = `${event}\u0000${name}\u0000${matcher ?? ""}`;
+  const free = now.filter((c) => !conditionsAt(present, event, name, matcher).includes(c) && !taken.has(`${key}\u0000${c}`));
+  if (free.length !== 1) return null;
+  taken.add(`${key}\u0000${free[0]}`);
+  return free[0];
 }
 
 /**
@@ -201,7 +254,7 @@ export function hooksStatus({ projectRoot, packaged }) {
     matcher: r.matcher ?? null,
     command: r.hook.command,
   }));
-  const { rewrite, remove } = settingsChanges(settings, knownHookNames(packaged));
+  const { rewrite, remove, realign } = settingsChanges(settings, knownHookNames(packaged), settingsSources(packaged));
   return {
     version: packaged.version,
     installed_version: registry.version ?? null,
@@ -211,14 +264,19 @@ export function hooksStatus({ projectRoot, packaged }) {
     settings_missing: settingsMissing,
     settings_rewrite: rewrite,
     settings_remove: remove,
+    settings_realign: realign,
     differs:
       hooks.some((h) => h.state !== "current") ||
       agents.some((a) => a.state !== "current") ||
       settingsMissing.length > 0 ||
       rewrite.length > 0 ||
-      remove.length > 0,
+      remove.length > 0 ||
+      realign.length > 0,
   };
 }
+
+/** UC-12917: la plantilla y la historia de condiciones con las que se comparan los registros. */
+const settingsSources = (packaged) => ({ template: packaged.settingsHooks ?? {}, history: packaged.settingsHistory ?? {} });
 
 const matches = (path, wanted) => wanted.some((w) => w === path || w === path.replace(/\.mjs$/, "") || `lib/${w}` === path || `lib/${w}.mjs` === path);
 
@@ -244,6 +302,7 @@ export function updateHooks({ projectRoot, packaged, overwrite = [], now = () =>
     settings_added: 0,
     settings_rewritten: 0,
     settings_removed: 0,
+    settings_realigned: 0,
     settings_backup: null,
   };
   for (const { path, state } of status.hooks) {
@@ -288,17 +347,19 @@ export function updateHooks({ projectRoot, packaged, overwrite = [], now = () =>
   writeAtomic(join(hooksDir, REGISTRY), `${JSON.stringify(registry, null, 2)}\n`);
 
   const settingsPath = join(projectRoot, ".claude", "settings.json");
-  if (status.settings_missing.length || status.settings_rewrite.length || status.settings_remove.length) {
+  const settingsEdits = status.settings_rewrite.length || status.settings_remove.length || status.settings_realign.length;
+  if (status.settings_missing.length || settingsEdits) {
     const settings = readJson(settingsPath, {});
     if (existsSync(settingsPath)) {
       result.settings_backup = ".claude/settings.json.bak";
       copyFileSync(settingsPath, `${settingsPath}.bak`);
     }
-    if (status.settings_rewrite.length || status.settings_remove.length) {
-      const changed = settingsChanges(settings, knownHookNames(packaged), { apply: true });
+    if (settingsEdits) {
+      const changed = settingsChanges(settings, knownHookNames(packaged), { apply: true, ...settingsSources(packaged) });
       settings.hooks = changed.hooks;
       result.settings_rewritten = changed.rewrite.length;
       result.settings_removed = changed.remove.length;
+      result.settings_realigned = changed.realign.length;
     }
     settings.hooks ??= {};
     for (const r of missingRegistrations(settings, packaged.settingsHooks)) {

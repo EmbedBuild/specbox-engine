@@ -222,6 +222,8 @@
   ".claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)": ".claude/settings.json: se quitan {0} registros de scripts de /implement (no son hooks)",
   "{0} paths updated to the project path; your changes stay.": "{0} rutas actualizadas a la del proyecto; tus retoques siguen.",
   "{0} registrations of /implement scripts removed.": "{0} registros de scripts de /implement quitados.",
+  ".claude/settings.json: {0} hook conditions from an older version will switch to the current one (yours stay)": ".claude/settings.json: {0} condiciones de hooks de una versión anterior pasan a la actual (las tuyas siguen)",
+  "{0} hook conditions updated to the current version; yours stay.": "{0} condiciones de hooks puestas al día; las tuyas siguen.",
   "Warning: the agent {0} is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.": "Aviso: falta el agente {0}; /implement lanza sus fases con él. Esta actualización lo instala, como specbox hooks update.",
   "{0} SpecBox agents written to .claude/agents.": "{0} agentes de SpecBox escritos en .claude/agents."
 }

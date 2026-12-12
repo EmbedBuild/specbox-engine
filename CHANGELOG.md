@@ -2,6 +2,44 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.59.1] - 2026-12-12 — "Condición"
+
+En la 6.59.0, `uc-lifecycle-guard` pasó a avisar al abrir la PR, y su registro en la plantilla cambió de
+`Bash(*git push*)` a `Bash(*gh pr create*)`. `specbox hooks update`, y la extensión, que usa el mismo código,
+renovaban el fichero del hook pero dejaban el registro del proyecto con la condición antigua. Con ella el aviso de UC
+sin pasar a revisión no salía nunca, y `hooks status` decía que no había nada que cambiar. Se vio al llevar la 6.59.0
+a los satélites, que se arreglaron a mano (UC-12917, #489).
+
+### Fixed
+
+- **`specbox hooks update` pone al día la condición de un registro de SpecBox.**
+  - El paquete trae `settings-history.json`: la condición (`if`) de cada registro de la plantilla en cada etiqueta
+    desde la 6.20.0 y en la actual, por evento, hook y matcher.
+  - Una condición que está en esa historia pasa a la de la plantilla.
+  - Una que el proyecto retocó se queda, como el `Write(**/src/**)` de `spec-guard`.
+  - Si para ese evento, hook y matcher hay más de una candidata libre, no se toca.
+  - `hooks status` la lista en `settings_realign` y la cuenta como diferencia. La extensión dice cuántas condiciones
+    cambia.
+  - Ficheros: `packages/specbox-cli/lib/hooks.mjs`, `packages/specbox-cli/scripts/pack-hooks.mjs`.
+- La misma pasada cambia también las condiciones con expresión regular de antes de la 6.20
+  (`Bash(.*git push.*)`, `Write(src/.*)`), que Claude Code no reconocía y no saltaban nunca.
+
+### Compatibility
+
+- Un proyecto con los registros de la plantilla actual no cambia. Uno con condiciones de una versión anterior recibe
+  las actuales en el siguiente `specbox hooks update`, con copia en `.claude/settings.json.bak`. Las condiciones
+  retocadas a mano no se tocan.
+- El registro cambiado vale en las sesiones que se abran después, porque Claude Code lee `settings.json` al arrancar.
+- La CLI nueva llega por npm (`specbox@6.59.1`) y la extensión, por el Marketplace.
+
+### Tests
+
+- `packages/specbox-cli/test/hooks.test.mjs`: una prueba nueva con un engine de dos versiones, la 6.58.0 con
+  `Bash(*git push*)` y la actual con `Bash(*gh pr create*)`, y un proyecto con un `if` retocado. Falla antes del
+  arreglo (el `if` sigue en `git push`) y pasa después; una segunda pasada no cambia nada. Pasan las 17 del fichero y
+  las 248 de la extensión.
+- CI local del engine en verde (11 bloques).
+
 ## [6.59.0] - 2026-12-12 — "Holgura"
 
 US-158 «SpecBox cabe en su contexto» (EP-23). Desde S46 las llamadas por UC pasaron de 104 a 373, y de los

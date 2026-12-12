@@ -30,6 +30,8 @@ export interface HooksStatus {
 	settings_rewrite?: Array<{ event: string; matcher: string | null; command: string; to: string }>;
 	/** UC-14805: /implement scripts registered as hooks; they fail without arguments. */
 	settings_remove?: Array<{ event: string; matcher: string | null; command: string }>;
+	/** UC-12917: SpecBox registrations whose condition is an older version's: they switch to the template's. */
+	settings_realign?: Array<{ event: string; matcher: string | null; command: string; from: string | null; to: string | null }>;
 	differs: boolean;
 }
 
@@ -45,6 +47,7 @@ export interface HooksUpdate {
 	settings_added: number;
 	settings_rewritten?: number;
 	settings_removed?: number;
+	settings_realigned?: number;
 	settings_backup: string | null;
 }
 
@@ -77,6 +80,9 @@ export function describeStatus(status: HooksStatus, t: Translate): string[] {
 	if (status.settings_remove?.length) {
 		lines.push(t('.claude/settings.json: {0} registrations of /implement scripts will be removed (they are not hooks)', status.settings_remove.length));
 	}
+	if (status.settings_realign?.length) {
+		lines.push(t('.claude/settings.json: {0} hook conditions from an older version will switch to the current one (yours stay)', status.settings_realign.length));
+	}
 	return lines;
 }
 
@@ -108,6 +114,9 @@ export function summarizeUpdate(result: HooksUpdate, t: Translate): string {
 	}
 	if (result.settings_removed) {
 		parts.push(t('{0} registrations of /implement scripts removed.', result.settings_removed));
+	}
+	if (result.settings_realigned) {
+		parts.push(t('{0} hook conditions updated to the current version; yours stay.', result.settings_realigned));
 	}
 	return parts.join(' ');
 }

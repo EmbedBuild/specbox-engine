@@ -8,7 +8,10 @@
  *   - hooks-history.json: las huellas de cada fichero en las etiquetas vX.Y.Z
  *     desde la 6.20.0, para reconocer un hook sin retocar de un proyecto que
  *     no tiene registro (si el clon no tiene etiquetas, solo la versión actual);
- *   - settings-hooks.json: el bloque `hooks` de templates/settings.json.template.
+ *   - settings-hooks.json: el bloque `hooks` de templates/settings.json.template;
+ *   - settings-history.json (UC-12917): la condición (`if`) de cada registro de SpecBox en la plantilla
+ *     de cada etiqueta desde la 6.20.0 y en la actual, por evento, hook y matcher, para cambiar la de
+ *     una versión anterior sin pisar la que un proyecto retocó.
  *
  * UC-14801: también los sensores de pantalla para la e2e del proyecto (`packE2e`, en `<paquete>/e2e`):
  * templates/e2e/specbox/*.mjs y el módulo de medida de /design-review verify
@@ -29,6 +32,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { hookConditions } from "../lib/hooks.mjs";
 
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ENGINE_ROOT = resolve(PACKAGE_DIR, "..", "..");
@@ -116,6 +120,42 @@ export function hookHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE) {
   }, since);
 }
 
+/**
+ * UC-12917: {evento: {hook: {matcher: [condiciones]}}} de los registros de SpecBox en la plantilla de
+ * cada etiqueta desde `since` y en la actual (`current`, el bloque `hooks`). Sin `if` cuenta como "".
+ */
+export function settingsHistory(engineRoot = ENGINE_ROOT, since = HISTORY_SINCE, current = null) {
+  const history = {};
+  const add = (hooks) => mergeConditions(history, hookConditions(hooks));
+  const floor = semver(`v${since}`);
+  let tags = [];
+  try {
+    tags = git(engineRoot, ["tag", "-l", "v*"]).toString().split("\n").filter((t) => semver(t) && atLeast(semver(t), floor));
+  } catch {
+    tags = [];
+  }
+  for (const tag of tags) {
+    try {
+      add(JSON.parse(git(engineRoot, ["show", `${tag}:templates/settings.json.template`]).toString()).hooks);
+    } catch {
+      // A tag without the template (or with one that does not parse) adds nothing.
+    }
+  }
+  if (current) add(current);
+  return history;
+}
+
+function mergeConditions(into, from) {
+  for (const [event, byHook] of Object.entries(from)) {
+    for (const [name, byMatcher] of Object.entries(byHook)) {
+      for (const [matcher, conditions] of Object.entries(byMatcher)) {
+        const list = (((into[event] ??= {})[name] ??= {})[matcher] ??= []);
+        for (const c of conditions) if (!list.includes(c)) list.push(c);
+      }
+    }
+  }
+}
+
 export function packHooks(target = join(PACKAGE_DIR, "hooks"), { engineRoot = ENGINE_ROOT, version } = {}) {
   const pkgVersion = version ?? JSON.parse(readFileSync(join(PACKAGE_DIR, "package.json"), "utf8")).version;
   const files = {};
@@ -135,6 +175,8 @@ export function packHooks(target = join(PACKAGE_DIR, "hooks"), { engineRoot = EN
   writeFileSync(join(target, "hooks-manifest.json"), `${JSON.stringify({ version: pkgVersion, files }, null, 2)}\n`);
   writeFileSync(join(target, "hooks-history.json"), `${JSON.stringify(history, null, 2)}\n`);
   writeFileSync(join(target, "settings-hooks.json"), `${JSON.stringify(template.hooks ?? {}, null, 2)}\n`);
+  const conditions = settingsHistory(engineRoot, HISTORY_SINCE, template.hooks ?? {});
+  writeFileSync(join(target, "settings-history.json"), `${JSON.stringify(conditions, null, 2)}\n`);
   return { target, files: Object.keys(files).length, history: Object.keys(history).length };
 }
 

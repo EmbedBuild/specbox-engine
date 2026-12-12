@@ -663,3 +663,42 @@ test("UC-12917: hooks update cambia el if que publicó una versión anterior y c
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("UC-12918: hooks status y hooks update dicen cuántas condiciones de hooks pasan a la actual, en español y en inglés", async () => {
+  const { engine, packaged } = packagedLifecycle();
+  const roots = [];
+  /** Un proyecto con los ficheros al día y el registro de uc-lifecycle-guard de la 6.58.0. */
+  const proyecto = () => {
+    const root = mkdtempSync(join(tmpdir(), "specbox-project-"));
+    roots.push(root);
+    for (const name of ["uc-lifecycle-guard", "spec-guard"]) write(root, `.claude/hooks/${name}.mjs`, `// ${name}\n`);
+    write(root, ".claude/hooks/lib/x.mjs", "// x\n");
+    write(root, ".claude/settings.json", JSON.stringify(lifecycleTemplate("Bash(*git push*)"), null, 2));
+    return root;
+  };
+  const cli = async (args, lang, root) => {
+    const out = [];
+    const deps = { env: { LANG: lang }, print: (l) => out.push(l), printErr: (l) => out.push(l), loadPackaged: () => packaged, cwd: root };
+    assert.equal(await run(args, deps), 0);
+    return out.join("\n");
+  };
+  try {
+    const es = proyecto();
+    const statusEs = await cli(["hooks", "status"], "es_ES.UTF-8", es);
+    assert.match(statusEs, /\.claude\/settings\.json: 1 condiciones de hooks de una versión anterior pasan a la actual \(las tuyas siguen\)/);
+    const updateEs = await cli(["hooks", "update"], "es_ES.UTF-8", es);
+    assert.match(updateEs, /\.claude\/settings\.json: 1 condiciones de hooks puestas al día; las tuyas siguen \(copia en .*settings\.json\.bak\)/);
+
+    const en = proyecto();
+    const statusEn = await cli(["hooks", "status"], "en_US.UTF-8", en);
+    assert.match(statusEn, /\.claude\/settings\.json: 1 hook conditions from an older version will switch to the current one \(yours stay\)/);
+    const updateEn = await cli(["hooks", "update"], "en_US.UTF-8", en);
+    assert.match(updateEn, /\.claude\/settings\.json: 1 hook conditions updated to the current version; yours stay \(copy in .*settings\.json\.bak\)/);
+
+    // Al día, no se nombran condiciones.
+    assert.doesNotMatch(await cli(["hooks", "status"], "es_ES.UTF-8", es), /condiciones de hooks/);
+  } finally {
+    rmSync(engine, { recursive: true, force: true });
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -2,6 +2,86 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.59.0] - 2026-12-12 — "Holgura"
+
+US-158 «SpecBox cabe en su contexto» (EP-23). Desde S46 las llamadas por UC pasaron de 104 a 373, y de los
+~100.000 tokens fijos de cada sesión SpecBox ponía 15.000-20.000. /implement tenía 2.794 líneas, de las que tras una
+compactación solo vuelven las primeras 5.000 tokens, y siete skills llegaban sin descripción. Esta versión mide
+primero (UC-15801), recorta lo que se carga (UC-15802 a UC-15804), reescribe las instrucciones y los hooks con las
+decisiones de Jesús sobre dos auditorías (UC-15805 y UC-15806) y deja que el MCP alojado sirva las referencias
+(UC-15808).
+
+### Added
+
+- **`specbox ritmo` mide los bloqueos de los hooks y las compactaciones**: por semana y por proyecto, cuántas llamadas
+  detuvo cada hook (por su nombre), cuántas compactaciones hubo, los bytes que añaden los hooks y la parte de
+  herramientas que leen o buscan código (UC-15801, #481).
+- **`scripts/encargo-fase.mjs`**: el encargo de cada fase de /implement lleva sus ficheros con las funciones y líneas
+  que toca (UC-15802, #483). **`scripts/listado-skills.mjs`** dice qué skills llegan al modelo con su descripción
+  (UC-15803, #484).
+- **`lib/aviso-una-vez.mjs`**: un aviso de hook sale la primera vez de la sesión; la marca va a
+  `.quality/avisos/<sesión>/`, fuera de git (UC-15806, #486).
+- **`read_skill` trae las referencias**: entra en las subcarpetas de la skill, devuelve `reference_files`, marca el
+  corte de cada vista previa con su tamaño y `file="…"`, y con el parámetro opcional `file` devuelve ese fichero
+  entero. La ruta pasa por `_safe_paths.file_within`, segmento a segmento (UC-15808, #487).
+
+### Changed
+
+- **CLAUDE.md del engine en 95 líneas** (antes 3.392, 290 KB): el resto pasa a `doc/guides/engine/` (inventario,
+  topología y versiones) y a cinco reglas de `.claude/rules/` con `paths:`. Leer el clon desde el orquestador añade
+  1.849 tokens (antes 37.559) (UC-15804, #482).
+- **Skills en núcleo y `reference/`**: /implement pasa de 2.794 líneas a un núcleo de 100. feedback, optimize-agents,
+  plan, prd, release, stripe-connect, stripe-standard y visual-setup pasan a núcleos de 53 a 95 líneas. Una prueba de
+  tamaño recorre todas las skills: menos de 500 líneas y con descripción (UC-15802 y UC-15803, #483 y #484).
+- **Instrucciones para los modelos de hoy**: un solo encargo de fase, sin mayúsculas de presión, las descripciones más
+  largas a unos 300 caracteres, y se dice una vez quién implementa cada fase (UC-15805, #485).
+- **Hooks** (UC-15806, #486):
+  - `pipeline-phase-guard` deja escribir las pruebas antes que el código.
+  - Un traspaso de más de 24 h entra en una línea.
+  - `checkpoint-freshness-guard` solo salta tras un `git commit` y busca también en el orquestador.
+  - «CASOS LÍMITE», «CONTRACT FIRST», el checkpoint, APP-DOCS-SYNC y «Agente sin mapa» avisan una vez por sesión.
+  - `impact-radius-guard` ya no deja nota del código interno.
+  - En un satélite, el aviso sin UC dice «en esta carpeta».
+  - El mapa de propiedad viaja con `specbox hooks update`.
+  - El registro de lecturas es uno por sesión, en el orquestador si es un satélite.
+  - `uc-lifecycle-guard` avisa al abrir la PR (`gh pr create`), no en cada `git push`.
+- **/implement, Paso 5.0**: con un subagente que se corta por su tope, la sesión principal le pide su resumen con
+  `SendMessage` y su id, sin herramientas, y sigue con un agente nuevo que recibe ese resumen.
+
+### Security
+
+- `read_skill(file=…)` no sale de la carpeta de la skill. Una ruta absoluta, `..`, una barra invertida, NUL o un
+  enlace que apunta fuera reciben la misma respuesta que un fichero que no existe (`_safe_paths.file_within`, segmento
+  a segmento por `child_within`). Las vistas previas dejan fuera lo que, resuelto, cae fuera de la skill.
+- Un aviso que sale una vez por sesión no calla ningún bloqueo: con la medida en «block», el hook detiene cada vez. Sin
+  sesión, o sin poder escribir su marca, el aviso sale siempre.
+- La puerta de leer antes de escribir sigue igual: el registro por sesión se suma al antiguo y no lo sustituye.
+
+### Decisions
+
+- Jesús decidió cada hallazgo de las dos auditorías (`doc/auditorias/2026-12-instrucciones.md` y
+  `doc/auditorias/2026-12-hooks.md`). Ningún control se quita: las puertas de `pipeline-phase-guard` y
+  `quality-first-guard` detienen lo mismo. I-11, K-10 y K-13 se miden antes de cambiar nada.
+
+### Compatibility
+
+- Con «block», las medidas detienen igual que antes; lo que cambia es cuántas veces sale un aviso. Sin `session_id`
+  en la entrada del hook, el aviso sale siempre, como antes.
+- El registro de lecturas antiguo (`.quality/read_tracker.jsonl`) sigue contando.
+- `read_skill` sin `file` responde como antes, y además trae `reference_files`, las subcarpetas y la marca de corte.
+- Los proyectos reciben los hooks, el mapa de propiedad y las skills con `specbox hooks update`.
+
+### Tests
+
+- Pruebas nuevas, todas en verde:
+  - `tests/hooks/aviso-una-vez.test.mjs`
+  - `tests/hooks/pipeline-phase-guard.test.mjs`
+  - `tests/test_read_skill.py`
+  - `tests/skills/tamano-skills.test.mjs`
+  - `tests/docs/claude-md-tamano.test.mjs`
+- Las de cada hook tocado y las de `file_within` en `tests/test_safe_paths.py`.
+- El CI local del engine pasa en verde en cada PR (11 bloques).
+
 ## [6.58.2] - 2026-12-12 — "Recuento"
 
 `specbox ritmo` juntaba en un solo conjunto las UC de todos los proyectos por su identificador: una UC-101 de dos

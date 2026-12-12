@@ -1,5 +1,5 @@
-version: 6.58.2
-codename: "Recuento"
+version: 6.59.0
+codename: "Holgura"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-12
@@ -748,7 +748,34 @@ features:
   # New (v6.58.2) — Recuento
   - ritmo-uc-per-board
 
+  # New (v6.59.0) — Holgura
+  - ritmo-hook-blocks-and-compactions
+  - engine-claude-md-under-200-lines
+  - path-scoped-engine-rules
+  - skills-core-and-reference
+  - phase-brief-with-functions
+  - instructions-for-current-models
+  - hook-notices-once-per-session
+  - tests-before-phases
+  - read-tracker-per-session
+  - uc-lifecycle-on-pr
+  - read-skill-references
+
 changelog:
+  6.59.0:
+    date: 2026-12-12
+    codename: "Holgura"
+    changes:
+      - "feat: specbox ritmo counts, per week and project, the calls each hook stopped (by name), the compactions, the bytes hooks add and the share of tools that read or search code (UC-15801, #481)"
+      - "refactor: the engine CLAUDE.md goes from 3,392 lines (290 KB) to 95; the rest moves to doc/guides/engine/ and five short .claude/rules/ files that load with their paths, so reading the clone from the orchestrator adds 1,849 tokens instead of 37,559 (UC-15804, #482)"
+      - "refactor: /implement is a 100-line core with the order of its steps and reference/ files read on arrival; scripts/encargo-fase.mjs gives each phase brief its files with their functions and lines (UC-15802, #483)"
+      - "refactor: eight more long skills split into core and reference/, and a size test over every skill (under 500 lines, with a description); all 26 model-invocable skills reach the model with their description (UC-15803, #484)"
+      - "docs: instructions rewritten for current models: one phase brief, no pressure capitals, shorter skill descriptions, and the session that implements each phase named once (UC-15805, #485)"
+      - "feat: repeated hook notices go out once per session (checkpoint, edge cases, contract first, APP-DOCS-SYNC, agent without ownership map); in block mode they stop as before (lib/aviso-una-vez.mjs, UC-15806, #486)"
+      - "fix: pipeline-phase-guard lets tests be written before any phase; a stale handoff is one line; impact-radius-guard says nothing for internal code; in a satellite the no-UC note says 'in this folder' (UC-15806, #486)"
+      - "fix: the read record is one file per session, in the orchestrator when the repo is a satellite, so a file read from one folder and written from the other counts; the read-before-write gate is unchanged (UC-15806, #486)"
+      - "fix: uc-lifecycle-guard warns when the PR opens (gh pr create), not on every git push; the ownership map ships with specbox hooks update (UC-15806, #486)"
+      - "feat: read_skill walks the skill's subfolders, lists its reference_files, marks a cut preview with its full size and how to ask for it, and returns one file whole with the optional file parameter (UC-15808, #487)"
   6.58.2:
     date: 2026-12-12
     codename: "Recuento"

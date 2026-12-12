@@ -350,6 +350,11 @@ export function messages(lang) {
       if (remove) {
         lines.push(es ? `  .claude/settings.json: ${remove} registros de scripts de /implement que no son hooks (se quitan)` : `  .claude/settings.json: ${remove} registrations of /implement scripts that are not hooks (will be removed)`);
       }
+      // UC-12918: the conditions an earlier SpecBox version published, as the extension says it.
+      const realign = status.settings_realign?.length ?? 0;
+      if (realign) {
+        lines.push(es ? `  .claude/settings.json: ${realign} condiciones de hooks de una versión anterior pasan a la actual (las tuyas siguen)` : `  .claude/settings.json: ${realign} hook conditions from an older version will switch to the current one (yours stay)`);
+      }
       if (!status.differs) lines.push(es ? "  Todo al día." : "  Everything is up to date.");
       else lines.push(es ? `  ${status.hooks.length - differ.length} hooks al día.` : `  ${status.hooks.length - differ.length} hooks up to date.`);
       return lines.join("\n");
@@ -382,6 +387,9 @@ export function messages(lang) {
       }
       if (r.settings_removed) {
         lines.push(es ? `  .claude/settings.json: ${r.settings_removed} registros de scripts de /implement quitados (no son hooks).` : `  .claude/settings.json: ${r.settings_removed} registrations of /implement scripts removed (they are not hooks).`);
+      }
+      if (r.settings_realigned) {
+        lines.push(es ? `  .claude/settings.json: ${r.settings_realigned} condiciones de hooks puestas al día; las tuyas siguen (copia en ${r.settings_backup ?? "—"}).` : `  .claude/settings.json: ${r.settings_realigned} hook conditions updated to the current version; yours stay (copy in ${r.settings_backup ?? "—"}).`);
       }
       return lines.join("\n");
     },

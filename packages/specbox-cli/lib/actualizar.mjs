@@ -200,12 +200,16 @@ function accionDe(antes, despues) {
 }
 
 /** La foto del antes y el plan de operaciones (solo lee; puede traer etiquetas a `.git` de la copia). */
-export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = null, env, run, overwrite = [] }) {
+/**
+ * `extensionVersion`: la versión de la extensión, cuando la orden la lanza la propia extensión (UC-16007).
+ * Así no hace falta `code` en el PATH, que en VSCode suele no estar.
+ */
+export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = null, env, run, overwrite = [], extensionVersion = null }) {
   const copia = copiaGestionada(env);
   const ajena = esEnlace(copia);
   const conCopia = !ajena && hayCopia(copia);
   const versionCopia = conCopia ? versionDeCopia(copia) : null;
-  const ext = versionExtension(run);
+  const ext = extensionVersion ? { version: extensionVersion, sinCode: false } : versionExtension(run);
   const cli = versionCliGlobal(run);
   const piezas = {
     copia: { antes: versionCopia, despues: ultima.version, accion: ajena ? "no_gestionada" : accionDe(versionCopia, ultima.version), ruta: copia },
@@ -437,7 +441,7 @@ export const hayErrores = (hecho) =>
   (hecho.proyectos ?? []).some((p) => p.estado === "error");
 
 /**
- * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, input,
+ * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, extensionVersion, input,
  * satelites, todos, rama }. deps (inyectables): env, print, printErr, t, fetchImpl, run, relanzar,
  * version, packaged, packagedE2e, engineRepoUrl, symlink, ahora (la fecha del informe), claudeJsonPath.
  */
@@ -505,7 +509,9 @@ export async function runActualizar(opts, deps) {
     });
 
   if (opts.comprobar) {
-    const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [] });
+    const plan = planActualizar({
+      ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [], extensionVersion: opts.extensionVersion ?? null,
+    });
     const inf = await informe("comprobar", conProyectos(plan, varios ? proyectosDe(true) : null));
     deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return 0;
@@ -516,9 +522,18 @@ export async function runActualizar(opts, deps) {
     deps.printErr(t.actualizar.enMarcha);
     return 1;
   }
+  // Si alguien corta la orden (la extensión al pasar su tiempo, o Ctrl+C), el cerrojo se suelta: si no,
+  // nadie podría actualizar en 10 minutos. En Windows no llega la señal: queda el plazo de 10 minutos.
+  const alCortar = (codigo) => () => {
+    cerrojo.soltar();
+    process.exit(codigo);
+  };
+  const [porTerm, porInt] = [alCortar(143), alCortar(130)];
+  process.once("SIGTERM", porTerm);
+  process.once("SIGINT", porInt);
   try {
     const overwrite = opts.overwrite ?? [];
-    const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite });
+    const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite, extensionVersion: opts.extensionVersion ?? null });
     const maquina = aplicarActualizacion({
       ultima, plan, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite,
       desdeExtension: Boolean(opts.desdeExtension), symlink: deps.symlink,
@@ -529,6 +544,8 @@ export async function runActualizar(opts, deps) {
     deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return hayErrores(hecho) ? 1 : 0;
   } finally {
+    process.removeListener("SIGTERM", porTerm);
+    process.removeListener("SIGINT", porInt);
     cerrojo.soltar();
   }
 }

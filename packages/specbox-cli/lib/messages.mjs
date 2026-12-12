@@ -461,6 +461,12 @@ function textosActualizar(es) {
         : `SpecBox ${version} is the latest published (npm ${npm ?? "—"} · tag ${tag ? `v${tag}` : "—"}) · command ${orden}${desde ? ` (relaunched from ${desde})` : ""}`,
     estado: (p, clave) => {
       if (clave === "cli" && p.accion === "no_instalada") return es ? "no instalada con npm" : "not installed with npm";
+      // UC-16007: sin `code` en el PATH no se puede saber si está: se dice cómo ponerla.
+      if (clave === "extension" && p.sinCode && p.accion === "no_instalada") {
+        return es
+          ? "no instalada, o falta la orden code en el PATH (en VSCode: «Shell Command: Install 'code' command in PATH»)"
+          : "not installed, or the code command is not in PATH (in VSCode: «Shell Command: Install 'code' command in PATH»)";
+      }
       switch (p.accion) {
         case "actualizar":
           return `${p.antes ?? "—"} → ${p.despues}`;

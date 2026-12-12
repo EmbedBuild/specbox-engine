@@ -102,9 +102,10 @@ test('sin configuración el guard avisa, como dice la documentación (AC-03)', (
   } finally {
     p.done();
   }
-  const claude = readFileSync(join(repoRoot, 'CLAUDE.md'), 'utf8');
+  // UC-15804: la tabla de hooks vive en el inventario del engine.
+  const claude = readFileSync(join(repoRoot, 'doc/guides/engine/inventario.md'), 'utf8');
   const row = claude.split('\n').find((l) => l.startsWith('| context-budget-guard |'));
-  assert.ok(row, 'la tabla de hooks de CLAUDE.md tiene la fila del guard');
+  assert.ok(row, 'la tabla de hooks del inventario tiene la fila del guard');
   assert.match(row, /«warn» by default/);
   assert.match(row, /set_enforcement_mode\(measure="context_budget", mode="block"\)/);
 });

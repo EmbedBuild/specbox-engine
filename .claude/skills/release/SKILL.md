@@ -156,11 +156,11 @@ Buscar en todo el proyecto:
 ### 1.2 Consistencia de documentacion
 
 - Version en `ENGINE_VERSION.yaml` vs `CLAUDE.md` header vs `pyproject.toml`
-- Features listadas en ENGINE_VERSION.yaml que no estan en CLAUDE.md
-- Skills listadas en CLAUDE.md que no existen en `.claude/skills/`
-- Hooks listados en CLAUDE.md que no existen en `.claude/hooks/`
-- Agents listados en CLAUDE.md que no existen en `agents/`
-- Tools count en CLAUDE.md vs archivos reales en `server/tools/`
+- Features listadas en ENGINE_VERSION.yaml que no estan en `doc/guides/engine/versiones.md`
+- Skills, hooks y agents del inventario (`doc/guides/engine/inventario.md`) que no existen en `.claude/skills/`,
+  `.claude/hooks/` o `agents/` (lo comprueba `node --test tests/docs/claude-md-inventory.test.mjs`)
+- Tools count en las guias vs archivos reales en `server/tools/`
+- `CLAUDE.md` por debajo de 200 lineas (`node --test tests/docs/claude-md-tamano.test.mjs`, UC-15804)
 
 ### 1.3 Integridad estructural
 
@@ -265,32 +265,35 @@ Agregar al inicio de la seccion `changelog:`:
 
 ---
 
-## Paso 4: Actualizar CLAUDE.md
+## Paso 4: Actualizar CLAUDE.md y las guias del engine
 
-### 4.1 Version en header
+Desde UC-15804 (US-158) el `CLAUDE.md` del engine tiene menos de 200 lineas: lo carga cada sesion, tambien la del
+manager al leer el clon. El detalle vive en `doc/guides/engine/`, que el `CLAUDE.md` enlaza.
 
-```markdown
-# SpecBox Engine v{nueva_version}
-```
+### 4.1 Version en CLAUDE.md
 
-### 4.2 Secciones afectadas
+Siempre: la cabecera `# SpecBox Engine v{nueva_version}` y el pie de `## Engine Version`,
+`Current: v{X.Y.Z} "{codename}"`. Nada mas cambia en el `CLAUDE.md` salvo que cambie una regla que no se negocia,
+el mapa de carpetas o el modo de probar.
 
-Revisar cada seccion de CLAUDE.md y actualizar si los cambios del release la afectan:
+### 4.2 Guias afectadas
 
-- **"Que es este repositorio"** — Si se anaden nuevas capacidades top-level
-- **"Stack soportado"** — Si se anade nuevo stack
-- **"Gestores de proyecto"** — Si se anade nuevo backend
-- **"Estructura del repositorio"** — Si hay nuevos directorios/archivos clave
-- **"Available Skills"** — Si se anade nueva skill
-- **"Hooks"** — Si se anade nuevo hook
-- **"Agents"** — Si se anade nuevo agente
-- **"Engine Version"** — Siempre: actualizar `Current: v{X.Y.Z} "{codename}"`
-- **Tools count** — Si cambia el numero de tools MCP
+Revisar y actualizar si los cambios del release las afectan:
+
+- **`doc/guides/engine/inventario.md`** — «Que es este repositorio», «Stack soportado», «Estructura del repositorio»,
+  «Available Skills», «Hooks» y «Agents»: si se anade o retira una skill, un hook, un agente, un stack o una carpeta clave
+- **`doc/guides/engine/topologia.md`** — si cambia un backend, el multirepo o lo que ve cada usuario del MCP alojado
+- **`doc/guides/engine/versiones.md`** — la seccion de lo que trae la version, si es una funcionalidad nueva
+- **`.claude/rules/*.md`** — si cambia una regla de un tema (hooks, servidor, cli, extension, skills); siguen cortas y
+  con `paths:`
+- **Tools count** — si cambia el numero de tools MCP
 
 ### 4.3 Consistencia
 
-- Todos los archivos referenciados en CLAUDE.md deben existir
-- Tablas deben reflejar el estado actual del codigo
+- Todos los archivos referenciados en el `CLAUDE.md` y en las guias deben existir
+- Las tablas del inventario reflejan el estado actual del codigo (`tests/docs/claude-md-inventory.test.mjs`)
+- El `CLAUDE.md` sigue por debajo de 200 lineas y, con las reglas, en el presupuesto de
+  `.quality/claude-code-limits.json` (`tests/docs/claude-md-tamano.test.mjs`)
 - Counts (108+ tools, etc.) deben ser precisos
 
 ---
@@ -455,6 +458,7 @@ Mostrar resumen al usuario de todos los archivos que se van a commitear.
 ```bash
 git add ENGINE_VERSION.yaml CLAUDE.md pyproject.toml CHANGELOG.md README.md \
         [vscode-extension/CHANGELOG.md si 5.5.3 aplica] \
+        [doc/guides/engine/*.md y .claude/rules/*.md si 4.2 los toco] \
         [otros archivos corregidos en auditoria]
 git commit -m "feat: v{nueva_version} {codename} — {resumen de 1 linea}
 

@@ -1,8 +1,9 @@
 /**
- * UC-7203 (US-72): CLAUDE.md del engine nombra lo que hay, ni más ni menos.
+ * UC-7203 (US-72): el inventario del engine nombra lo que hay, ni más ni menos.
  *
  * Las tablas «Available Skills», «Hooks» y «Agents» y el árbol del repositorio se comparan con
  * .claude/skills/<name>/SKILL.md, .claude/hooks/*.mjs y agents/*.md; ningún ID de agente se repite.
+ * Desde UC-15804 viven en doc/guides/engine/inventario.md, que el CLAUDE.md enlaza.
  *
  * Ejecutar: node --test tests/docs/claude-md-inventory.test.mjs
  */
@@ -14,14 +15,15 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
-const claude = readFileSync(join(repoRoot, 'CLAUDE.md'), 'utf8');
+const INVENTARIO = 'doc/guides/engine/inventario.md';
+const claude = readFileSync(join(repoRoot, INVENTARIO), 'utf8');
 
 const sorted = (xs) => [...new Set(xs)].sort();
 
 /** El texto de una sección «## Título» hasta la siguiente de su nivel. */
 function section(title) {
   const start = claude.indexOf(`\n## ${title}\n`);
-  assert.ok(start >= 0, `CLAUDE.md no tiene la sección «${title}»`);
+  assert.ok(start >= 0, `${INVENTARIO} no tiene la sección «${title}»`);
   const end = claude.indexOf('\n## ', start + 1);
   return claude.slice(start, end < 0 ? undefined : end);
 }
@@ -52,6 +54,10 @@ const hookFiles = sorted(
     .map((f) => f.slice(0, -'.mjs'.length)),
 );
 const agentFiles = sorted(readdirSync(join(repoRoot, 'agents')).filter((f) => f.endsWith('.md')));
+
+test('el CLAUDE.md enlaza el inventario', () => {
+  assert.ok(readFileSync(join(repoRoot, 'CLAUDE.md'), 'utf8').includes(`](${INVENTARIO})`));
+});
 
 test('la tabla de skills nombra cada skill que existe y ninguna que no', () => {
   const table = firstCells(section('Available Skills')).map((c) => c.replace(/^\//, ''));

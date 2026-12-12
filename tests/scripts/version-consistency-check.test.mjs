@@ -7,7 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -150,6 +150,28 @@ function testSeveralOutOfSync() {
   }
 }
 
+function testShortClaudeMdPassesVersionCheck() {
+  // UC-15804: «el CLAUDE.md corto pasa la comprobación de versión». El CLAUDE.md real, con la
+  // versión real del engine: sigue teniendo la cabecera y el pie que lee el script, y es el corto
+  // (menos líneas que el máximo de .quality/claude-code-limits.json).
+  const real = (rel) => readFileSync(join(repoRoot, rel), 'utf-8');
+  const version = real('ENGINE_VERSION.yaml').match(/^version:\s*([\d.]+)/m)[1];
+  const claude = real('CLAUDE.md');
+  const max = JSON.parse(real('.quality/claude-code-limits.json')).claude_md.max_lineas;
+  const lineas = claude.replace(/\n$/, '').split('\n').length;
+  assert.ok(lineas < max, `el CLAUDE.md real tiene ${lineas} líneas: no es el corto (máximo ${max - 1})`);
+  const dir = makeMiniRepo(version, { 'CLAUDE.md': claude });
+  try {
+    const r = runScript(dir);
+    assert.equal(r.status, 0, `expected exit 0, got ${r.status}; stderr: ${r.stderr}`);
+    assert.match(r.stderr, /OK\s+CLAUDE\.md \(header\)/);
+    assert.match(r.stderr, /OK\s+CLAUDE\.md \(Engine Version footer\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+Object.defineProperty(testShortClaudeMdPassesVersionCheck, 'name', { value: 'el CLAUDE.md corto pasa la comprobación de versión' });
+
 // ── Runner ────────────────────────────────────────────────────────────
 
 const tests = [
@@ -161,6 +183,7 @@ const tests = [
   testCanonicalUnreadable,
   testMissingFile,
   testSeveralOutOfSync,
+  testShortClaudeMdPassesVersionCheck,
 ];
 
 let failed = 0;

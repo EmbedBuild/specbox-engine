@@ -16,7 +16,7 @@ def register_resources(mcp: FastMCP, engine_path: Path):
 
     @mcp.resource("engine://claude-md")
     def engine_claude_md() -> str:
-        """The engine's CLAUDE.md configuration and conventions."""
+        """The engine's CLAUDE.md: what it is, its rules and where its guides are (under 200 lines, UC-15804)."""
         claude_md = engine_path / "CLAUDE.md"
         if claude_md.exists():
             return claude_md.read_text(encoding="utf-8")

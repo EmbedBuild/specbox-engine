@@ -31,6 +31,7 @@ DOC_GLOBS = (
     ".claude/skills/*/reference/*.md",
     "docs/**/*.md",
     "doc/guides/**/*.md",
+    ".claude/rules/*.md",
 )
 
 
@@ -173,7 +174,7 @@ def _row(path: str, hook: str) -> str:
 
 
 def test_uc_12202_the_hooks_table_describes_what_spec_guard_does():
-    claude = _row("CLAUDE.md", "spec-guard")
+    claude = _row("doc/guides/engine/inventario.md", "spec-guard")
     assert "after the write" in claude
     assert "main or master" in claude
     # UC-12217: el bloqueo por reserva perdida ya funciona; la tabla lo dice con la tool que lo comprueba.
@@ -197,8 +198,9 @@ def test_uc_12601_the_mcp_instructions_say_it_compares_with_the_plan():
 
 
 def test_uc_12601_the_spec_code_sync_section_says_how_it_compares():
-    claude = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    section = claude.split("## Spec-Code Sync", 1)[1].split("\n## ", 1)[0]
+    # UC-15804: la sección pasó del CLAUDE.md a la guía de funcionalidades por versión.
+    claude = (REPO_ROOT / "doc/guides/engine/versiones.md").read_text(encoding="utf-8")
+    section = claude.split("\n## Spec-Code Sync", 1)[1].split("\n## ", 1)[0]
     assert "The plan is not used yet" not in section
     assert "UC-12601" in section and "**Ficheros:**" in section
     assert "Comparación no disponible: el plan no declara ficheros por fase" in section

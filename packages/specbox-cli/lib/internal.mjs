@@ -22,15 +22,26 @@
  *   _hooks_update  {project_root, overwrite} → actualiza sin pisar los retocados
  *   _capacidades  {ok, mutar}: el contrato de mutación de esta CLI (CONTRATO_MUTAR, lib/mutar.mjs), para el
  *                bloque de mutación del CI local; sin entrada (UC-15304)
+ *   _actualizar   {project_root, comprobar, overwrite, extension_version, lang} → `specbox actualizar --json
+ *                --desde-extension` (UC-16007): {ok, code, motivo, mensaje, informe}. motivo: «sin_ultima» (sin
+ *                red), «en_marcha» (otra actualización) o «error». Una CLI anterior a la última se relanza con
+ *                npx y la entrada; entonces responde la relanzada.
+ *   _skills_enlazar {desde} → ajusta los enlaces de skills de Claude Code contra la copia gestionada, como
+ *                `specbox actualizar` (UC-16007): para cuando la extensión mueve la copia con su aviso de siempre
  */
 import { createHash } from "node:crypto";
+import { delimiter, dirname } from "node:path";
+import { ejecutar, runActualizar } from "./actualizar.mjs";
 import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } from "./claude.mjs";
 import { CLIENT } from "./config.mjs";
+import { aplicarSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, planSkills, versionDeCopia } from "./copia-gestionada.mjs";
 import { deviceId, hostLabel } from "./device.mjs";
 import { hooksStatus, loadPackaged, updateHooks } from "./hooks.mjs";
 import { installHelper, installedHelperVersion, packageVersion } from "./install.mjs";
+import { messages, pickLang } from "./messages.mjs";
 import { CONTRATO_MUTAR } from "./mutar.mjs";
 import { credentialFromResponse, renewCredential, renewDue } from "./renew.mjs";
+import { relanzar } from "./version-publicada.mjs";
 
 export async function readStdinJson(stream = process.stdin) {
   let raw = "";
@@ -55,6 +66,18 @@ export function credentialMeta(credential) {
     developer: credential.developer ?? null,
   };
 }
+
+/**
+ * El entorno de las órdenes que lanza `_actualizar`. VSCode abierto desde el Dock no trae el PATH de la
+ * terminal: se pone delante la carpeta del node con el que corre esta CLI, que es donde están npm y npx.
+ */
+export function entornoDeLaExtension(env, nodeDir = dirname(process.execPath)) {
+  const partes = String(env.PATH ?? "").split(delimiter).filter(Boolean);
+  return partes.includes(nodeDir) ? { ...env } : { ...env, PATH: [nodeDir, ...partes].join(delimiter) };
+}
+
+/** El idioma de VSCode (es, es-ES, en…) como lo entiende `pickLang`. */
+const langDe = (lang, env) => (lang ? { LANG: String(lang).toLowerCase().startsWith("es") ? "es_ES.UTF-8" : "en_US.UTF-8" } : env);
 
 function safeRead(store, account) {
   try {
@@ -213,6 +236,62 @@ export async function runInternal(command, ctx) {
     case "_capacidades":
       out({ ok: true, mutar: CONTRATO_MUTAR });
       return 0;
+
+    case "_actualizar": {
+      const entrada = await readInput();
+      let env = deps.env ?? process.env;
+      if (!deps.env) {
+        env = entornoDeLaExtension(env);
+        process.env.PATH = env.PATH; // también para npm y code, que se lanzan con el entorno del proceso
+      }
+      const t = messages(pickLang(langDe(entrada.lang, env)));
+      const lineas = [];
+      const errores = [];
+      let relanzada = false;
+      const code = await runActualizar(
+        {
+          comprobar: Boolean(entrada.comprobar), json: true, projectRoot: entrada.project_root ?? null,
+          overwrite: Array.isArray(entrada.overwrite) ? entrada.overwrite : [], desdeExtension: true,
+          extensionVersion: entrada.extension_version ?? null, argv: ["_actualizar"], input: JSON.stringify(entrada),
+        },
+        {
+          ...deps, env, t, fetchImpl,
+          print: (linea) => lineas.push(linea),
+          printErr: (linea) => errores.push(linea),
+          // La relanzada escribe su respuesta en esta misma salida: esta no añade nada.
+          relanzar: (args) => {
+            relanzada = true;
+            return (deps.relanzar ?? relanzar)(args);
+          },
+        },
+      );
+      if (relanzada) return code;
+      let informe = null;
+      try {
+        informe = lineas.length ? JSON.parse(lineas.at(-1)) : null;
+      } catch {
+        informe = null;
+      }
+      const motivo = informe ? null : errores[0] === t.actualizar.sinUltima ? "sin_ultima" : errores[0] === t.actualizar.enMarcha ? "en_marcha" : "error";
+      out({ ok: code === 0 && Boolean(informe), code, motivo, mensaje: errores.join("\n") || null, informe });
+      return code;
+    }
+
+    case "_skills_enlazar": {
+      const { desde = null } = await readInput();
+      const env = deps.env ?? process.env;
+      const copia = copiaGestionada(env);
+      if (esEnlace(copia) || !hayCopia(copia)) {
+        out({ ok: false, reason: esEnlace(copia) ? "no_gestionada" : "sin_copia" });
+        return 1;
+      }
+      const version = versionDeCopia(copia);
+      const skillsDir = carpetaDeSkills(env);
+      const plan = planSkills({ copia, desde, hasta: version, skillsDir, run: deps.run ?? ejecutar });
+      const hecho = aplicarSkills({ copia, plan, skillsDir, ...(deps.symlink ? { symlink: deps.symlink } : {}) });
+      out({ ok: hecho.fallos.length === 0, version, ...hecho });
+      return hecho.fallos.length ? 1 : 0;
+    }
 
     default:
       out({ ok: false, reason: "unknown_command" });

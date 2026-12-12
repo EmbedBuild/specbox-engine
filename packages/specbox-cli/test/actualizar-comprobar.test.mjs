@@ -84,7 +84,7 @@ test("sin piezas instaladas: cada pieza sale «no instalada», sin error", async
   assert.equal(code, 0, text);
   assert.match(text, /Copia del engine\s+no instalada/);
   assert.match(text, /CLI instalada\s+no instalada/);
-  assert.match(text, /Extensión de VSCode\s+no instalada/);
+  assert.match(text, /Extensión de VSCode\s+no instalada, o falta la orden code en el PATH/, "UC-16007: sin code no se sabe; dice cómo ponerla");
   assert.doesNotMatch(text, /ERR/);
 });
 

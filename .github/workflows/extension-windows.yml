@@ -38,7 +38,7 @@ jobs:
       - name: Skills tests
         working-directory: vscode-extension
         shell: bash
-        run: node --test tests/skills-*.test.mjs
+        run: node --test tests/skills-*.test.mjs tests/actualizar.test.mjs
       # US-160 (UC-16002): `specbox actualizar` enlaza, renueva y quita skills con junctions de verdad.
       - name: specbox actualizar tests
         working-directory: packages/specbox-cli

@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as os from 'os';
+import * as path from 'path';
 import { InstallManager } from './install';
 import { HealthChecker } from './health';
 import { StatusBarManager } from './statusbar';
@@ -22,6 +24,7 @@ import { ensureDeviceConnection, syncRenewal } from './device-connection';
 import { howToConnectUrl, PANEL_DEVICES_URL } from './constants';
 import { IdentityRefresher } from './identity-schedule';
 import { updateProjectHooks } from './project-hooks-command';
+import { Actualizador } from './actualizar-command';
 
 import { markDone } from './design';
 let statusBar: StatusBarManager | undefined;
@@ -46,6 +49,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	const mcpConfig = new McpConfigurator(cli);
 	const secrets = new SecretsManager(context);
 	const workspaceFolders = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath);
+	// UC-16007 — «this project is behind» notice and «SpecBox: Update to the Latest Version».
+	const actualizador = new Actualizador(cli, context.extension.packageJSON.version as string);
 
 	// Status bar — created early, added to subscriptions for auto-disposal
 	statusBar = new StatusBarManager();
@@ -102,6 +107,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		// UC-11201 — the project's hooks against the ones this extension carries.
 		vscode.commands.registerCommand('specbox.updateProjectHooks', () => updateProjectHooks(cli)),
+
+		// UC-16007 — the same update as `specbox actualizar`, then its report.
+		vscode.commands.registerCommand('specbox.actualizar', () => actualizador.actualizar()),
+		// A folder trusted later gets its notice then (nothing is checked in Restricted Mode).
+		vscode.workspace.onDidGrantWorkspaceTrust(() => { void actualizador.avisarAlAbrir(); }),
 
 		vscode.commands.registerCommand('specbox.signIn', async () => {
 			const result = await runSignIn(context, secrets, cli);
@@ -201,7 +211,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	// version bump (the updater's "Update extension?" prompt blocked startup).
 	// We fire them in the background and never await; failures are swallowed so
 	// they can never wedge activation.
-	void runStartupTasks(context, { health, installer, statusBar: statusBar!, statusTree, skillsTree, secrets, cli });
+	void runStartupTasks(context, { health, installer, statusBar: statusBar!, statusTree, skillsTree, secrets, cli, actualizador });
 }
 
 interface StartupDeps {
@@ -212,7 +222,11 @@ interface StartupDeps {
 	skillsTree: SkillsTreeProvider;
 	secrets: SecretsManager;
 	cli: SpecboxCli;
+	actualizador: Actualizador;
 }
+
+/** UC-16007 — the SpecBox folder of this machine, as the CLI computes it (`specboxHome`). */
+const specboxHome = (): string => process.env.SPECBOX_HOME || path.join(os.homedir(), '.specbox');
 
 /**
  * Non-blocking startup work. Runs AFTER activate() has already resolved, so
@@ -220,7 +234,15 @@ interface StartupDeps {
  * — each step guards itself and logs on failure.
  */
 async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDeps): Promise<void> {
-	const { health, installer, statusBar: bar, statusTree, skillsTree, secrets, cli } = deps;
+	const { health, installer, statusBar: bar, statusTree, skillsTree, secrets, cli, actualizador } = deps;
+
+	// UC-16007 — the «this project is behind» notice. Never awaited by this chain (it waits on
+	// notifications nobody may click), and only once the engine copy is free: right after the
+	// updater's own check (both read its tags), or at once when there is no copy.
+	let copiaLibre: () => void = () => {};
+	void new Promise<void>((resolve) => { copiaLibre = resolve; })
+		.then(() => actualizador.avisarAlAbrir())
+		.catch((err) => { console.warn('[specbox] update notice failed:', err); });
 
 	// US-26 (UC-2601) + US-118 (UC-11801/UC-11802) — emit the one-shot `activation`
 	// event, then the daily heartbeat with the same anonymous id. Idempotent,
@@ -275,9 +297,11 @@ async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDe
 		try {
 			const result = await health.run();
 			bar.update(result);
+			if (!result.enginePath) { copiaLibre(); }
 			await vscode.commands.executeCommand('setContext', 'specbox.installed', result.engineInstalled);
 
 			if (!result.engineInstalled) {
+				copiaLibre(); // the wizard prompt below may wait forever for a click
 				const runWizard = vscode.l10n.t('Run Wizard');
 				const installNow = vscode.l10n.t('Install Now');
 				const later = vscode.l10n.t('Later');
@@ -299,12 +323,17 @@ async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDe
 			// failure never wedges activation.
 			if (result.enginePath) {
 				const extVersion = context.extension.packageJSON.version as string;
-				const updater = new ExtensionUpdater(extVersion);
+				// UC-16007: the same lock as `specbox actualizar`, and the skills linked after moving the copy.
+				const updater = new ExtensionUpdater(extVersion, undefined, {
+					specboxHome: specboxHome(),
+					enlazarSkills: (desde) => cli.call<{ ok?: boolean }>('_skills_enlazar', { desde }, 120_000),
+				});
 				await updater.runUpdateFlow(result.enginePath);
 			}
 		} catch (err) {
 			console.warn('[specbox] startup health/update task failed:', err);
 		}
+		copiaLibre(); // the updater finished (or failed): the copy is free for the project check
 
 		// US-VSCODE-PREREQ-GATE — non-blocking prerequisites gate. Warns (and
 		// only warns) when a critical prerequisite is missing so the user knows
@@ -316,6 +345,8 @@ async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDe
 			console.warn('[specbox] prerequisites gate failed:', err);
 		}
 	}
+
+	copiaLibre(); // without the automatic health check, the notice still runs
 
 	// UC-647 — onboarding gate (only when no decision yet).
 	await maybeShowOnboarding(context, secrets, undefined, cli).catch((err) => {

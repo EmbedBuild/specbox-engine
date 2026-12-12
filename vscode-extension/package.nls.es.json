@@ -30,5 +30,6 @@
   "configuration.autoHealthCheck.description": "Ejecuta la comprobación de salud al arrancar cuando se detecta un proyecto SpecBox.",
   "configuration.mcpAutoStart.description": "Configura automáticamente los servidores MCP (SpecBox + Engram) al instalar.",
   "command.revertMigration.title": "Revertir la última migración",
-  "command.updateProjectHooks.title": "SpecBox: Actualizar los hooks del proyecto"
+  "command.updateProjectHooks.title": "SpecBox: Actualizar los hooks del proyecto",
+  "command.actualizar.title": "SpecBox: Actualizar a la última versión"
 }

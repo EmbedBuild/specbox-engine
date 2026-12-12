@@ -494,6 +494,10 @@ y `warnings` (exposicion). Las dos avisan; el servidor no detiene nada.
 > los ficheros que espera tocar, separados por comas. Cada criterio de la UC aparece en al menos una
 > fase. /implement las usa para enlazar cada criterio con su fase, sus ficheros y su prueba, y para
 > comparar al cerrar lo hecho con lo que el plan esperaba.
+>
+> **Funciones (UC-15802).** En las tareas de cada fase, nombra las funciones que toca entre comillas
+> invertidas (`contextoDe`, `pideProbar()`). /implement da al subagente cada fichero con la función y su
+> línea (`scripts/encargo-fase.mjs`), y así lee la función en lugar del fichero entero.
 
 ### Fase 1: Preparación [AG-03 si existe]
 **Criterios:** UC-XXX AC-01

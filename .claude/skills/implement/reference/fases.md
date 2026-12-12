@@ -68,7 +68,8 @@ Para cada fase, el orquestador ejecuta:
 1. PREPARAR contexto (max ~20,000 tokens — v5.24.0 expandido para Opus 4.7):
    - Extraer SOLO la seccion de la fase del plan
    - Cargar overview de arquitectura del stack (~500 words max)
-   - Listar archivos que la fase va a modificar (paths, no contenido)
+   - Listar los ficheros de la fase y las funciones que toca, con su línea (UC-15802):
+     `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> <N>` (paths, no contenido)
    - Incluir checkpoint de la fase anterior
 
 2. LANZAR sub-agente (herramienta Agent, subagent_type: "specbox-fase"):
@@ -113,7 +114,8 @@ Each spawned Task has a context budget. The main agent MUST control what goes in
 **INCLUIR en el Task:**
 - Descripción de la fase (copiada literalmente del plan)
 - File ownership del agente asignado a esta fase
-- Archivos existentes que la fase va a MODIFICAR (contenido actual)
+- Archivos existentes que la fase va a MODIFICAR: ruta, función y línea (`scripts/encargo-fase.mjs`), para que el
+  subagente lea la función y no el fichero entero
 - Reglas de arquitectura del stack detectado (solo el overview, no todos los docs)
 - Checkpoint de la fase anterior (si existe)
 
@@ -142,7 +144,7 @@ CONTEXT:
 - Plan: {paste ONLY the phase section, not the full plan}
 - Stack: {stack_name}
 - Architecture: {paste overview paragraph, max 500 words}
-- Files to modify: {list paths}
+- Files to modify: {salida de `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> {N}`: «ruta — función (línea N)», «ruta (nuevo)» y las funciones «no encontrada»}
 - Ownership: Only modify files in {ownership_paths}
 
 RULES:
@@ -283,7 +285,7 @@ CONTEXT:
 - Plan: {SOLO la seccion de esta fase, no el plan completo}
 - Stack: {stack_name}
 - Architecture: {overview del stack, max 500 words}
-- Files to modify: {list paths}
+- Files to modify: {salida de `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> {N}`: «ruta — función (línea N)», «ruta (nuevo)» y las funciones «no encontrada»}
 - Ownership: Only modify files in {ownership_paths}
 - Previous checkpoint: {checkpoint JSON de fase N-1}
 

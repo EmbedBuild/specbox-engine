@@ -338,6 +338,9 @@ contenedor, también sin token en el MCP alojado (auditoría del 2026-10-27, ENG
 - `server/tools/_safe_paths.py::child_within(base, name)` es la única forma de convertir ese nombre en
   ruta: un solo segmento (sin `/`, `\`, NUL, `.` ni `..`) que, resuelto con sus enlaces, siga dentro de
   la carpeta. Si no, `None`, y la tool responde como a un nombre que no existe.
+- `file_within(base, relative)` hace lo mismo con una ruta relativa con `/`, segmento a segmento por
+  `child_within`: la usa `read_skill(file="reference/fases.md")` para devolver entera una referencia de la
+  skill (US-158 · UC-15808).
 - `tests/test_remote_surface_inventory.py::test_every_tool_that_joins_a_parameter_to_a_path_uses_child_within`
   falla si una tool une uno de sus parámetros a una ruta (`base / name` o `base / f"…{name}…"`) sin
   pasar por `child_within`. Las excepciones van en `APPROVED_JOINS` con su motivo.

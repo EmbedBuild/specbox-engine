@@ -36,3 +36,26 @@ def child_within(base: Path, name: str) -> Path | None:
     except (OSError, RuntimeError, ValueError):
         return None
     return candidate
+
+
+def file_within(base: Path, relative: str) -> Path | None:
+    """``base / relative`` for a relative path with ``/`` (``reference/fases.md``), one segment at a time.
+
+    US-158 · UC-15808: ``read_skill(file=…)`` names a file in a subfolder of the skill. Each segment goes
+    through :func:`child_within`, so an absolute path, ``..``, a backslash, NUL or a symlink that points out
+    is ``None`` at the step where it appears.
+    """
+    if not isinstance(relative, str) or not relative:
+        return None
+    current = base
+    for segment in relative.split("/"):
+        nxt = child_within(current, segment)
+        if nxt is None:
+            return None
+        current = nxt
+    try:
+        if not current.resolve().is_relative_to(base.resolve()):
+            return None
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return current

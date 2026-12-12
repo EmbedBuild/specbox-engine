@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from fastmcp import FastMCP
 
-from server.tools._safe_paths import child_within
+from server.tools._safe_paths import child_within, file_within
 from server.tools.features import register_feature_tools
 from server.tools.hooks import register_hook_tools
 from server.tools.plans import register_plan_tools
@@ -162,3 +162,43 @@ async def test_architecture_doc_checks_both_names(tools, engine):
 
 async def test_a_symlink_inside_the_plans_folder_does_not_lead_out(tools):
     assert SECRET not in _call(tools["read_plan"], plan_name="escape.md")
+
+
+# ── file_within and read_skill(file=…) (US-158 · UC-15808) ────────────
+
+
+def test_file_within_accepts_a_relative_path_inside(tmp_path):
+    (tmp_path / "reference").mkdir()
+    (tmp_path / "reference" / "fases.md").write_text("x", encoding="utf-8")
+    assert file_within(tmp_path, "reference/fases.md") == tmp_path / "reference" / "fases.md"
+    assert file_within(tmp_path, "SKILL.md") == tmp_path / "SKILL.md"
+
+
+@pytest.mark.parametrize(
+    "rel", ["", "/etc/passwd", "../x", "reference/../../x", "reference//x", "a\\..\\b", "x\x00y", "./x", "reference/."]
+)
+def test_file_within_rejects_what_leaves_or_is_not_a_clean_path(tmp_path, rel):
+    assert file_within(tmp_path, rel) is None
+
+
+def test_file_within_rejects_a_symlinked_folder_that_points_out(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.md").write_text(SECRET, encoding="utf-8")
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "reference").symlink_to(outside)
+    assert file_within(base, "reference/x.md") is None
+
+
+async def test_read_skill_file_never_leaves_the_skill(tools, engine):
+    skill = engine / ".claude" / "skills" / "demo"
+    (skill / "reference").mkdir()
+    (skill / "reference" / "escape.md").symlink_to(engine.parent / "secret" / "secret.md")
+    (skill / "linked").symlink_to(engine.parent / "secret")
+    fn = tools["read_skill"]
+    for attempt in [*_attempts(engine, ".md"), "reference/escape.md", "linked/secret.md", "reference/../../../../secret/secret.md"]:
+        assert SECRET not in _call(fn, skill_name="demo", file=attempt), attempt
+    whole = _call(fn, skill_name="demo")
+    assert SECRET not in whole and "escape.md" not in whole and "linked" not in whole
+

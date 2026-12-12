@@ -227,5 +227,10 @@ class TestRuleInPlan:
         se olvida la otra. `/plan` referencia y resume; no copia.
         """
         plan = _plan()
-        assert "prd/SKILL.md" in plan, "/plan debe apuntar a la guía canónica"
+        # UC-15803: la regla vive en la referencia de /prd, no en su núcleo.
+        guia = "prd/reference/regla-cara-al-cliente.md"
+        assert guia in plan, "/plan debe apuntar a la guía canónica"
+        assert (SKILLS / "prd" / "reference" / "regla-cara-al-cliente.md").read_text(encoding="utf-8").count(
+            "## Regla de redaccion cara-al-cliente"
+        ) == 1
         assert "No se\nduplica aquí" in plan or "no se duplica" in plan.lower()

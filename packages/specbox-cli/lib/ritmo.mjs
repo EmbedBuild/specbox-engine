@@ -170,7 +170,7 @@ function toRows({ weeks, ucs, blocksByName = {} }) {
         hook_blocks_per_uc: n ? round1(r.hook_blocks / n) : null,
         compactions_per_uc: n ? round1(r.compactions / n) : null,
         hook_context_bytes_per_uc: n ? Math.round(r.hook_context_bytes / n) : null,
-        code_reads_pct: n && r.tools_total ? round1((100 * r.tools_read_code) / r.tools_total) : null,
+        code_reads_pct: r.tools_total ? round1((100 * r.tools_read_code) / r.tools_total) : null,
       };
     });
 }

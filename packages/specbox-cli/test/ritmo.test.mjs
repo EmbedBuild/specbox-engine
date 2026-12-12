@@ -446,7 +446,7 @@ test("code_reads_pct: Read, Grep, Glob y Bash que lee o busca código, sobre tod
   const by = Object.fromEntries(res.weeks.map((w) => [w.week, w]));
   // S48: Read, Bash grep tras cd, Edit, Edit, Bash sed -n y complete_uc → 3 de 6.
   assert.deepEqual([by["2026-S48"].tools_total, by["2026-S48"].tools_read_code, by["2026-S48"].code_reads_pct], [6, 3, 50]);
-  assert.deepEqual([by["2026-S49"].tools_total, by["2026-S49"].tools_read_code, by["2026-S49"].code_reads_pct], [1, 1, null]); // sin UC
+  assert.deepEqual([by["2026-S49"].tools_total, by["2026-S49"].tools_read_code, by["2026-S49"].code_reads_pct], [1, 1, 100]); // sin UC también: es un porcentaje de herramientas
 });
 
 test("la ayuda de `specbox ritmo` nombra las métricas nuevas", async () => {

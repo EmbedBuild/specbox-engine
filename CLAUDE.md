@@ -1,4 +1,4 @@
-# SpecBox Engine v6.58.1
+# SpecBox Engine v6.58.2
 
 > **⚠️ SATÉLITE del ecosistema SpecBox (rol: `engine`).** Desde 2026-06-03, el tracking
 > OPERATIVO de trabajo NUEVO vive en el **board native del orquestador**
@@ -3171,7 +3171,7 @@ revisión independiente…). Un proyecto que ya existía no amanece bloqueado po
 
 ## Engine Version
 
-Current: v6.58.1 "Desglose"
+Current: v6.58.2 "Recuento"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml
 

@@ -8,6 +8,19 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.60.0] — "Albarán"
+
+- **The extension tells you when a project is behind.**
+  - When you open a trusted folder whose SpecBox project is behind the latest version, a notice says «This project
+    has SpecBox X and the latest is Y», with «Update» and «Later».
+  - «Later» keeps that version quiet for the session; a newer one warns again.
+  - No notice without network, in Restricted Mode or with the project up to date.
+- **New command «SpecBox: Update to the Latest Version».** It and the «Update» button run the same update as
+  `specbox update`: the engine copy, the skills, the CLI and the project's hooks, agents and sensors. They ask about
+  hooks you changed and open the report (from which version to which, and what was done).
+- **The usual engine update now links the skills.** After moving the managed copy, it links new skills and removes
+  retired ones, under the same lock as the CLI, so the two never move the copy at once.
+
 ## [6.59.2] — "Rótulo"
 
 - The `specbox` CLI says how many hook conditions from an earlier version it switches to the current one, as this

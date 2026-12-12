@@ -1,5 +1,5 @@
-version: 6.59.2
-codename: "Rótulo"
+version: 6.60.0
+codename: "Albarán"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-12
@@ -767,7 +767,29 @@ features:
   # New (v6.59.2) — Rótulo
   - cli-says-hook-conditions-it-changes
 
+  # New (v6.60.0) — Albarán
+  - specbox-actualizar-check
+  - specbox-actualizar-machine
+  - specbox-actualizar-project
+  - specbox-actualizar-report
+  - specbox-actualizar-satellites-all-branch
+  - skill-actualizar
+  - vscode-update-notice-and-command
+  - vscode-updater-links-skills
+
 changelog:
+  6.60.0:
+    date: 2026-12-12
+    codename: "Albarán"
+    changes:
+      - "feat: specbox actualizar --comprobar says what an update would change without touching anything: the latest version (the lower of npm and the latest vX.Y.Z tag, no prereleases), each piece's version (managed copy, extension, npm CLI, project hooks) and the skills and hooks to add, change or leave; an older CLI relaunches once with npx -y specbox@<latest> (UC-16001, #494)"
+      - "feat: specbox actualizar moves the managed copy to the latest tag (never down, never with local changes), links new skills and removes retired links, and installs the npm CLI and the extension at the latest, giving the exact command when it cannot; ~/.specbox/actualizar.lock stops two updates at once (UC-16002, #495)"
+      - "feat: specbox actualizar updates the project's hooks, registrations, agents and e2e sensors only when something is pending; changed hooks keep theirs with a .new, files SpecBox no longer publishes stay and are named, an invalid settings.json leaves the project untouched, and nothing is committed (UC-16003, #496)"
+      - "feat: the update report says from which version to which and what was done, in at most 15 lines, as --json with its schema, and saved as .json and .md in ~/.specbox/actualizaciones/, with the changelog titles and what is left to the person (UC-16004, #497)"
+      - "feat: specbox actualizar --satelites updates the orchestrator's satellites, --todos every SpecBox project in ~/.claude.json, and --rama commits each project's changes on chore/specbox-<version> without pushing; projects with uncommitted changes in those files, and the engine repo itself, are skipped with their reason (UC-16005, #498)"
+      - "feat: /actualizar skill runs the update from the Claude Code chat: it checks, asks only about changed or retired hooks, runs the command and shows its output as is (UC-16006, #499)"
+      - "feat: the VSCode extension warns when a trusted folder's project is behind the latest (Update / Later, once per version and session), and the command 'SpecBox: Update to the Latest Version' runs the same update and opens the report (UC-16007, #500)"
+      - "fix: the extension's usual engine update now links new skills and removes retired ones after moving the managed copy, under the same lock as the CLI (UC-16007, #500)"
   6.59.2:
     date: 2026-12-12
     codename: "Rótulo"

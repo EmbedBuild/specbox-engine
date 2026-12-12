@@ -6,6 +6,7 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 
 ## Índice
 
+- [SpecBox se actualiza con una orden (v6.60.0)](#specbox-se-actualiza-con-una-orden-v6600)
 - [SpecBox cabe en su contexto (v6.59.0)](#specbox-cabe-en-su-contexto-v6590)
 - [Sensores, e2e locales y mutación (v6.54.0)](#sensores-e2e-locales-y-mutación-v6540)
 - [Laravel como stack (v6.56.0, v6.56.1, v6.57.0)](#laravel-como-stack-v6560-v6561-v6570)
@@ -55,6 +56,32 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 - [Cada medida de EP-20 tiene un modo por proyecto (US-122, UC-12212)](#cada-medida-de-ep-20-tiene-un-modo-por-proyecto-us-122-uc-12212)
 - [Smoke Test Followups (v6.0.2)](#smoke-test-followups-v602)
 - [Discovery Module (v6.0.0)](#discovery-module-v600)
+
+## SpecBox se actualiza con una orden (v6.60.0)
+
+US-160 (EP-03). `specbox actualizar` (`update`) deja en la última versión la máquina y los proyectos, y dice de qué
+versión a cuál y qué hizo. La lógica vive en la CLI; la skill y la extensión la llaman.
+
+- **Última versión**: la menor entre npm y la última etiqueta `vX.Y.Z`, sin prereleases
+  (`packages/specbox-cli/lib/version-publicada.mjs`). Una CLI anterior se relanza una vez con
+  `npx -y specbox@<última>`.
+- **Máquina** (`lib/copia-gestionada.mjs`, `lib/piezas.mjs`): la copia gestionada pasa a la etiqueta (nunca baja, no
+  se mueve con cambios locales), los enlaces de skills se ajustan contra la copia, y la CLI de npm y la extensión se
+  instalan en la última o el informe da la orden.
+- **Proyecto** (`lib/actualizar.mjs`): `updateHooks` y `updateE2e` solo con algo pendiente; lo retocado queda con su
+  `.new`; lo que ya no se publica se nombra y se deja; sin commits.
+- **Informe** (`lib/actualizar-informe.mjs`, con su esquema): 15 líneas como mucho, `--json`, y `.json` y `.md` en
+  `~/.specbox/actualizaciones/`.
+- **Varios proyectos** (`lib/actualizar-proyectos.mjs`): `--satelites`, `--todos` y `--rama`
+  (`chore/specbox-<versión>`, sin push).
+- **Cerrojo**: `~/.specbox/actualizar.lock` (pid y hora), el mismo para la CLI y la extensión.
+- **Skill `/actualizar`**: comprueba, pregunta solo por los hooks retocados o retirados y lanza la orden.
+- **Extensión** (`src/actualizar.ts`, `src/actualizar-command.ts`): aviso al abrir un proyecto atrasado y el comando
+  «SpecBox: Actualizar a la última versión», con las órdenes internas `_actualizar` y `_skills_enlazar` de la CLI
+  empaquetada. El aviso de siempre de la copia enlaza ya las skills.
+
+Lo que se comprueba tras publicar: el aviso en un VSCode real, la relanzada de `_actualizar` con npx y `/actualizar`
+de punta a punta.
 
 ## SpecBox cabe en su contexto (v6.59.0)
 

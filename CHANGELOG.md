@@ -2,6 +2,97 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.60.0] - 2026-12-12 — "Albarán"
+
+Hasta ahora cada pieza de SpecBox se ponía al día por su lado. La extensión movía la copia gestionada a la etiqueta
+nueva, pero no enlazaba las skills nuevas. La CLI de npm no la actualizaba nadie, y los hooks de cada proyecto se
+actualizaban a mano, repo a repo. Al terminar, nada decía de qué versión se venía ni qué había cambiado. Con
+`specbox actualizar`, la skill `/actualizar` o el aviso de VSCode, la máquina y los proyectos quedan en la última
+versión, y un informe dice de cuál a cuál y cada operación, sin pisar nada retocado (US-160, EP-03).
+
+### Added
+
+- **`specbox actualizar --comprobar`** (`update --check`) dice qué cambiaría sin tocar nada (UC-16001, #494).
+  - La última versión es la menor entre la de npm y la última etiqueta `vX.Y.Z`, sin prereleases. Sin red, dice «no
+    se pudo saber la última versión» y sale con 1.
+  - Una CLI anterior se relanza una vez con `npx -y specbox@<última>`, con los argumentos como lista.
+  - Foto del antes: la copia gestionada, la extensión, la CLI de npm y los hooks del proyecto, cada una con su
+    versión, y las skills y los hooks que se añadirían, cambiarían o se dejarían.
+- **La máquina queda en la última versión** (UC-16002, #495).
+  - La copia gestionada pasa a la etiqueta y se relee su versión. No se mueve si es más nueva, si tiene cambios
+    locales (que nombra) o si la ruta es un enlace a otro clon.
+  - Las skills se ajustan contra lo que hay en la copia: se enlazan las nuevas y las que nunca se enlazaron, y se
+    quitan los enlaces a las retiradas. Una carpeta propia, un enlace ajeno o una copia retocada de Windows se dejan.
+  - La CLI de npm y la extensión se instalan en la última. Si no se puede, por ejemplo npm sin permisos, el informe da
+    la orden exacta.
+  - `~/.specbox/actualizar.lock` impide dos actualizaciones a la vez. Caduca a los 10 minutos, o en cuanto su proceso
+    ya no existe.
+- **El proyecto queda en la última versión** (UC-16003, #496).
+  - Hooks, registros de `.claude/settings.json`, agentes y sensores de la e2e, con `updateHooks` y `updateE2e`, y
+    solo si hay algo pendiente: una segunda pasada no cambia ningún fichero.
+  - Un hook retocado se queda y su versión nueva va al `.new`.
+  - Lo que SpecBox ya no publica se nombra y se deja.
+  - Un `settings.json` que no es JSON deja el proyecto sin tocar.
+  - No hace commits ni ramas.
+- **El informe** (UC-16004, #497):
+  - En el terminal, en 15 líneas como mucho:
+    - de qué versión a cuál, pieza a pieza;
+    - las skills, los hooks y los ficheros cambiados;
+    - los títulos del changelog;
+    - lo que queda a la persona: `/reload-skills` o una sesión nueva, recargar VSCode y la PR de cada proyecto.
+  - Con `--json`, el mismo objeto, con su esquema en `lib/actualizar-informe.schema.json`.
+  - Guardado en `~/.specbox/actualizaciones/<UTC>_<de>_<a>.{json,md}`.
+- **Varios proyectos de una vez** (UC-16005, #498).
+  - `--satelites`: el orquestador y sus satélites.
+  - `--todos`: las carpetas de `~/.claude.json` con el registro de hooks de SpecBox.
+  - `--rama`: los cambios de cada proyecto van a `chore/specbox-<versión>` con un commit que solo lleva lo que escribió
+    SpecBox. Nunca hace push ni stash.
+  - La máquina se actualiza una vez. Se salta, con su motivo, un proyecto con cambios sin commit en esos ficheros, en
+    otra rama con `--rama`, o el repo del propio engine.
+- **La skill `/actualizar`** lo hace desde el chat de Claude Code (UC-16006, #499). Comprueba, pregunta solo por los
+  hooks retocados o retirados, lanza la orden y enseña su salida tal como sale.
+- **La extensión avisa y actualiza** (UC-16007, #500).
+  - Al abrir, un aviso por carpeta de confianza cuyo proyecto va por detrás de la última: «Este proyecto tiene
+    SpecBox X y la última es Y», con «Actualizar» y «Más tarde» (que vale para esa versión durante la sesión).
+  - El comando «SpecBox: Actualizar a la última versión» y el botón lanzan la misma actualización que la orden y abren
+    el informe `.md`.
+  - Sin red, sin confianza o con el proyecto al día, no avisa.
+
+### Fixed
+
+- El aviso de siempre de la extensión, tras mover la copia gestionada, enlaza las skills nuevas y quita las retiradas,
+  con el mismo cerrojo que la CLI. Antes solo se enlazaban al instalar el engine (UC-16007, #500).
+
+### Security
+
+- `specbox actualizar` no eleva privilegios: si `npm i -g` no tiene permisos, no lanza `sudo` ni cambia carpetas del
+  sistema, y el informe da la orden para que la lance la persona.
+- Solo mueve la copia gestionada, y solo a una etiqueta publicada: una ruta que es un enlace a otro clon, o una copia
+  con cambios locales, se queda como está.
+- Con `--rama`, los cambios quedan en una rama local: la orden nunca hace push ni stash.
+
+### Decisions
+
+- La lógica vive en la CLI. La extensión la llama con su CLI empaquetada (`_actualizar` y `_skills_enlazar`) y la
+  skill con `npx`: un solo código para los tres caminos.
+- Sin mod nuevo: el informe es texto, `--json` y un `.md` que abre VSCode.
+- Los ficheros que SpecBox ya no publica se avisan y se dejan; nunca se borran.
+
+### Compatibility
+
+- Nada cambia para quien no lance la orden. Los hooks del proyecto siguen igual hasta que se actualizan.
+- La primera vez, una CLI anterior no conoce `actualizar`: se lanza como `npx -y specbox@latest actualizar`.
+- Llega por npm (`specbox@6.60.0`) y en la extensión del Marketplace.
+
+### Tests
+
+- CLI: 6 ficheros de prueba nuevos para `actualizar` (`actualizar-comprobar`, `-maquina`, `-proyecto`, `-informe`,
+  `-proyectos` e `-interno`), con git real en carpetas desechables, sin red y con su arnés en `test/helpers/`. Pasan
+  las 292 de la CLI.
+- Extensión: `tests/actualizar.test.mjs` (20 pruebas) sobre lo compilado; pasan las 268.
+- El workflow de Windows (`extension-windows.yml`) lanza también las pruebas de `actualizar`: en verde en Node 20, 22 y
+  24 en cada UC.
+
 ## [6.59.2] - 2026-12-12 — "Rótulo"
 
 Desde la 6.59.1, `specbox hooks update` cambia la condición de un registro de hook que dejó una versión anterior de

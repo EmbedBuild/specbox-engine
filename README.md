@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.59.2 — "Rótulo" (sobre v6.59 "Holgura")<br/>
+  v 6.60.0 — "Albarán" (sobre v6.59 "Holgura")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,26 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.60
+
+**v6.60.0 — "Albarán"** pone SpecBox al día con una orden y dice de qué versión a cuál ha pasado y qué ha hecho:
+
+- **`npx -y specbox@latest actualizar`** deja en la última versión la copia del engine, las skills, la CLI, la
+  extensión de VSCode y los hooks, agentes y sensores del proyecto. `--comprobar` dice qué cambiaría sin tocar nada.
+- **Nunca pisa lo tuyo.** Un hook retocado se queda y su versión nueva va al `.new`. Lo que SpecBox ya no publica se
+  nombra y se deja. No hace commits.
+- **El informe**: de qué versión a cuál, cada operación, los títulos del changelog y lo que te queda a ti, en el
+  terminal, en `--json` y guardado en `~/.specbox/actualizaciones/`.
+- **Varios proyectos a la vez**: `--satelites` (el orquestador y sus satélites), `--todos` (todos los proyectos
+  SpecBox de la máquina) y `--rama` (una rama con su commit por proyecto, sin subirla).
+- **`/actualizar`** lo hace desde el chat de Claude Code y solo pregunta por los hooks retocados o retirados.
+- **VSCode avisa** al abrir un proyecto atrasado, con «Actualizar» y «Más tarde», y el comando «SpecBox: Actualizar a
+  la última versión» abre el informe. El aviso de siempre de la copia ya enlaza las skills nuevas.
+
+La primera vez, una CLI anterior no conoce la orden: por eso es `npx -y specbox@latest actualizar`.
 
 ---
 
@@ -1348,7 +1368,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.59.2 — "Rótulo" (over v6.59 "Holgura")
+> v 6.60.0 — "Albarán" (over v6.59 "Holgura")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1362,6 +1382,28 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.60
+
+**v6.60.0 — "Albarán"** brings SpecBox up to date with one command and says which version it went from and to and
+what it did:
+
+- **`npx -y specbox@latest update`** brings the engine copy, the skills, the CLI, the VSCode extension and the
+  project's hooks, agents and sensors to the latest version. `--check` says what would change without touching
+  anything.
+- **It never overwrites yours.** A hook you changed stays and its new version goes to a `.new`. What SpecBox no
+  longer publishes is named and left in place. It makes no commits.
+- **The report**: from which version to which, each operation, the changelog titles and what is left to you, in the
+  terminal, as `--json` and saved in `~/.specbox/actualizaciones/`.
+- **Several projects at once**: `--satellites` (the orchestrator and its satellites), `--all` (every SpecBox project
+  on the machine) and `--branch` (a branch with its commit per project, never pushed).
+- **`/actualizar`** does it from the Claude Code chat and only asks about changed or retired hooks.
+- **VSCode warns** when you open a project that is behind, with «Update» and «Later», and the command «SpecBox:
+  Update to the Latest Version» opens the report. The usual engine update now links new skills too.
+
+The first time, an older CLI does not know the command: that is why it is `npx -y specbox@latest update`.
+
+---
 
 ## What's new in v6.59
 

@@ -18,6 +18,7 @@ from server.stitch_enums import (
     current_theme,
 )
 from server.stitch_schema import load_schema
+from tests._skill_text import skill_text
 
 THEME = {
     "colorMode": "LIGHT",
@@ -57,9 +58,7 @@ def test_the_mapper_never_produces_a_deprecated_value():
 
 def test_visual_setup_does_not_offer_them():
     """AC-02 — the font tables of /visual-setup."""
-    from pathlib import Path
-
-    skill = (Path(__file__).resolve().parents[1] / ".claude/skills/visual-setup/SKILL.md").read_text()
+    skill = skill_text("visual-setup")
     for value in (*DEPRECATED_FONTS, *DEPRECATED_ROUNDNESS):
         assert f"| {value} " not in skill and f"| {value} |" not in skill, value
 

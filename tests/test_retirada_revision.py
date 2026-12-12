@@ -105,7 +105,7 @@ async def test_ac02_closing_a_uc_without_a_verdict_shows_no_warning():
 
 IMPLEMENT = skill_text("implement")
 FIX = _read(".claude/skills/fix/SKILL.md")
-PLAN = _read(".claude/skills/plan/SKILL.md")
+PLAN = skill_text("plan")
 
 
 def test_ac01_implement_launches_no_review_subagent():

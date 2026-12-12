@@ -130,7 +130,7 @@ def test_a_contract_test_is_a_test_file_named_after_the_contract():
 
 def test_the_plan_template_follows_the_contract():
     """AC-01: la plantilla de /plan lleva criterios y ficheros en cada fase y la sección de dependencias."""
-    skill = (ROOT / ".claude/skills/plan/SKILL.md").read_text()
+    skill = skill_text("plan")
     template = skill[skill.index("## Fases de Implementación"):skill.index("## Comandos Finales")]
     template += skill[skill.index("## Dependencias nuevas"):skill.index("## Alternativas y Tradeoffs")]
     contract = parse_plan_contract(template, default_uc="UC-XXX")

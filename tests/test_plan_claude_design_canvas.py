@@ -9,9 +9,10 @@
 """
 
 from pathlib import Path
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-PLAN = (ENGINE_ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
+PLAN = skill_text("plan")
 CANVAS_REF = (ENGINE_ROOT / ".claude" / "skills" / "design-review" / "reference" / "canvas.md").read_text(encoding="utf-8")
 PASO = PLAN[PLAN.index("### 6.0b Lienzo de Claude Design") : PLAN.index("### 6.0 Detectar Proyecto Stitch")]
 CRITICA = PLAN[PLAN.index("### 6.4b") : PLAN.index("### 6.5")]

@@ -22,6 +22,7 @@ from server.design_system import (
     mark_html_as_candidate,
 )
 from server.design_system.provenance import CANDIDATE_BANNER_MARK
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -133,8 +134,8 @@ class TestStitchOutputIsCandidate:
 
 
 class TestSkillContract:
-    plan = (ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
-    visual = (ROOT / ".claude" / "skills" / "visual-setup" / "SKILL.md").read_text(encoding="utf-8")
+    plan = skill_text("plan")
+    visual = skill_text("visual-setup")
 
     def _template(self) -> str:
         start = self.plan.index("### Template de Plan")

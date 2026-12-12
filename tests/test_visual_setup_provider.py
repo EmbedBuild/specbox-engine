@@ -18,9 +18,10 @@ Cada prueba cita las condiciones del contrato que comprueba
 import json
 import re
 from pathlib import Path
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-SKILL = (ENGINE_ROOT / ".claude" / "skills" / "visual-setup" / "SKILL.md").read_text(encoding="utf-8")
+SKILL = skill_text("visual-setup")
 TEMPLATE = json.loads((ENGINE_ROOT / "templates" / "settings.json.template").read_text(encoding="utf-8"))
 
 PASO_29 = SKILL[SKILL.index("## Paso 2.9") : SKILL.index("## Paso 3: Configurar Google Stitch")]

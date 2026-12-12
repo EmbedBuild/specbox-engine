@@ -266,7 +266,7 @@ def test_ac05_each_class_cites_at_least_one_real_return_it_comes_from():
 
 
 def test_plan_skill_runs_the_pass_in_the_same_session_and_the_person_decides():
-    text = PLAN_SKILL.read_text(encoding="utf-8")
+    text = skill_text("plan")  # UC-15803: el SKILL.md y sus referencias
     step = text.split("## Paso 4.8: Pasada de casos límite", 1)
     assert len(step) == 2, "falta el paso de la pasada en /plan"
     body = step[1].split("\n## Paso ", 1)[0]

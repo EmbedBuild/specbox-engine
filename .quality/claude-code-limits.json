@@ -7,6 +7,13 @@
     "tokens_tras_compactar_todas": 25000,
     "fuente": "https://code.claude.com/docs/en/skills.md"
   },
+  "listado_de_skills": {
+    "max_caracteres_descripcion": 1536,
+    "presupuesto": "1 % de la ventana de contexto del modelo (skillListingBudgetFraction o SLASH_COMMAND_TOOL_CHAR_BUDGET lo cambian)",
+    "regla": "description y when_to_use juntos se cortan a max_caracteres_descripcion (skillListingMaxDescChars lo cambia). El listado lleva siempre el nombre de cada skill; si no cabe en su presupuesto, Claude Code quita descripciones empezando por las skills que menos se invocan. Con un modelo de ventana más pequeña el presupuesto baja en proporción.",
+    "comprobado": "2026-12-12",
+    "fuente": "https://code.claude.com/docs/en/skills.md"
+  },
   "claude_md": {
     "max_lineas": 200,
     "regla": "menos de max_lineas: con max_lineas o más, la prueba falla",

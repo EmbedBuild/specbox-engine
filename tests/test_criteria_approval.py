@@ -87,7 +87,7 @@ def test_the_autopilot_never_approves_criteria_and_prd_asks():
     assert set(tiers.values()) == {"ask"} and len(tiers) == 4
     mjs = (ROOT / ".claude/hooks/lib/autopilot.mjs").read_text()
     assert "criteria_approval:" in mjs and "agresivo: 'ask'" in mjs.split("criteria_approval:")[1].split("\n")[0]
-    prd = (ROOT / ".claude/skills/prd/SKILL.md").read_text()
+    prd = skill_text("prd")
     assert "approve_criteria(" in prd and "criteria_approval" in prd
     assert "AC_NOT_APPROVED" in skill_text("implement")
 

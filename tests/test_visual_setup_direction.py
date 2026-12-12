@@ -14,9 +14,10 @@ from server.design_md.generator import GeneratorInputs, generate_design_md
 from server.design_md.io import compute_signature
 from server.design_system import parse_system_tokens
 from server.tools.stitch_v2 import _pick_brand_kit_path
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-VISUAL_SETUP = (ENGINE_ROOT / ".claude" / "skills" / "visual-setup" / "SKILL.md").read_text(encoding="utf-8")
+VISUAL_SETUP = skill_text("visual-setup")
 TINTA = Path(__file__).parent / "fixtures" / "design_system" / "tinta.design-system.tokens.json"
 
 # Brand kit con el formato que escribe /visual-setup (Paso 2.4) tras la dirección.

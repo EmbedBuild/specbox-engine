@@ -2,6 +2,36 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.59.2] - 2026-12-12 — "Rótulo"
+
+Desde la 6.59.1, `specbox hooks update` cambia la condición de un registro de hook que dejó una versión anterior de
+SpecBox, pero la salida de texto de la CLI no lo decía: con los ficheros al día, `hooks status` respondía que todos los
+hooks estaban al día y `hooks update` decía «0 escritos», aunque cambiaba la condición y dejaba la copia
+`.claude/settings.json.bak`. La extensión sí lo enseñaba (UC-12918, #492).
+
+### Fixed
+
+- **La CLI dice cuántas condiciones de hooks cambia.**
+  - `specbox hooks status`: «.claude/settings.json: N condiciones de hooks de una versión anterior pasan a la actual
+    (las tuyas siguen)».
+  - `specbox hooks update`: «.claude/settings.json: N condiciones de hooks puestas al día; las tuyas siguen (copia en
+    …)».
+  - En español y en inglés, con los mismos textos que la extensión.
+  - Fichero: `packages/specbox-cli/lib/messages.mjs`.
+- La entrada de la 6.59.1 dice qué condiciones con expresión regular cambian: solo las que tienen una única candidata
+  en la plantilla actual (#491).
+
+### Compatibility
+
+- Solo cambia lo que imprime la CLI; lo que hace `hooks update` es lo mismo que en la 6.59.1. Llega por npm
+  (`specbox@6.59.2`). La extensión no cambia.
+
+### Tests
+
+- `packages/specbox-cli/test/hooks.test.mjs`: una prueba nueva lanza `hooks status` y `hooks update` en español y en
+  inglés sobre un proyecto con la condición de la 6.58.0. Falla antes del arreglo (la CLI dice «3 hooks al día») y pasa
+  después. Pasan las 18 del fichero y las 218 de la CLI.
+
 ## [6.59.1] - 2026-12-12 — "Condición"
 
 En la 6.59.0, `uc-lifecycle-guard` pasó a avisar al abrir la PR, y su registro en la plantilla cambió de

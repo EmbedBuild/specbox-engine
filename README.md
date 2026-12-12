@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.59.1 — "Condición" (sobre v6.59 "Holgura")<br/>
+  v 6.59.2 — "Rótulo" (sobre v6.59 "Holgura")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -27,6 +27,9 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 ---
 
 ## Lo nuevo en v6.59
+
+**v6.59.2 — "Rótulo"** hace que `specbox hooks status` y `hooks update` digan cuántas condiciones de hooks cambian;
+antes decían que todo estaba al día mientras las cambiaban.
 
 **v6.59.1 — "Condición"** arregla `specbox hooks update`: renovaba el fichero de un hook pero dejaba su registro con la
 condición de la versión anterior, y el aviso de la UC al abrir la PR no llegaba a salir. Ahora cambia una condición que
@@ -1345,7 +1348,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.59.1 — "Condición" (over v6.59 "Holgura")
+> v 6.59.2 — "Rótulo" (over v6.59 "Holgura")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1361,6 +1364,9 @@ A system that turns Claude Code into a serious teammate:
 > The LLM provides speed. SpecBox provides quality and traceability.
 
 ## What's new in v6.59
+
+**v6.59.2 — "Rótulo"** makes `specbox hooks status` and `hooks update` say how many hook conditions change; before,
+they said everything was up to date while changing them.
 
 **v6.59.1 — "Condición"** fixes `specbox hooks update`: it renewed a hook's file but left its registration with the
 previous version's condition, so the UC notice on opening the PR never fired. It now updates a condition SpecBox

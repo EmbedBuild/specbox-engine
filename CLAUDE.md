@@ -1,4 +1,4 @@
-# SpecBox Engine v6.59.1
+# SpecBox Engine v6.59.2
 
 > **Satélite del ecosistema SpecBox (rol `engine`).** El trabajo nuevo nace como UC en el tablero native del
 > orquestador `EmbedBuild/specbox-manager`, etiquetada con `set_uc_satellite(uc, "engine")`; el `doc/tracking/` de este
@@ -90,6 +90,6 @@ Las reglas para todo proyecto con SpecBox están en `rules/GLOBAL_RULES.md`.
 
 ## Engine Version
 
-Current: v6.59.1 "Condición"
+Current: v6.59.2 "Rótulo"
 Brand: SpecBox Engine (SpecBox Engine by JPS)
 Config: ENGINE_VERSION.yaml

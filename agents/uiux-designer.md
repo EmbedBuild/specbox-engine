@@ -68,7 +68,7 @@ Cuando recibes un design-to-code con VEG Motion Catalog:
    - Flutter: `flutter_animate` — API chainable `.animate().fadeIn().slide()`
    - React: `motion` (ex Framer Motion) — variants, whileInView, whileHover
 
-5. **Loading states: implementar SIEMPRE el estilo del VEG** (skeleton, shimmer, etc.)
+5. **Loading states con el estilo del VEG** (skeleton, shimmer, etc.)
 
 6. **Si no hay VEG**: implementar sin animaciones (modo legacy, como siempre).
 

@@ -5,7 +5,7 @@
 
 ## Paso 4: Generar Plan de Implementación
 
-### Regla de redaccion cara-al-cliente (US-33 / UC-3302) — OBLIGATORIA
+### Regla de redaccion cara-al-cliente (US-33 / UC-3302)
 
 > Aplica a **todo AC que este skill derive o reescriba**, no solo a los del
 > `/prd`. Un AC generado aquí acaba en el mismo board y en la misma pantalla

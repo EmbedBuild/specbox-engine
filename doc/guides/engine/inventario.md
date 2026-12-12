@@ -491,13 +491,13 @@ MCP (`mcp-hosts.yml`). La foto diaria del Marketplace, npm y GitHub ya no es un 
 un temporizador del VPS y queda en la base (US-119; `get_marketplace_stats` la lee de ahí, runbook
 `doc/runbooks/marketplace-stats.md`).
 
-**If /implement skill is unavailable**, the pipeline MUST be executed manually step by step.
+**If the /implement skill is unavailable**, run the pipeline by hand, step by step.
 See `rules/GLOBAL_RULES.md` section "Pipeline Integrity" for the full contract.
 
 ## Context Engineering (v5.24.0)
 
 - Skills with `context: fork` run in isolated subagents — they don't pollute your main session
-- /implement delegates phases to isolated Tasks with a **context budget of ~20,000 tokens per phase** (v5.24.0: expanded from 8,700 to leverage Opus 4.7 1M context window)
+- /implement delegates each phase to the phase agent (`specbox-fase`); its brief stays under the cap of `context-budget-guard` (16,000 tokens by default, `task_isolation.task_budget_tokens`)
 - Each phase is launched with the phase agent, `subagent_type: "specbox-fase"` (`.claude/agents/specbox-fase.md`: Read, Edit, Write, Bash, Grep, Glob; `omitClaudeMd: true`, `maxTurns: 150`, inherits the model), and the story's risk review (Paso 8.5.1d) with `specbox-riesgo` (Read, Grep, Glob, Bash; `maxTurns: 80`). A phase tests what it touches (lint, build and the tests of its files); the local CI, mutation, e2e and acceptance belong to the main session (US-157, enforced by subagent-launch-guard, subagent-guard and subagent-start; rule in `rules/GLOBAL_RULES.md`, «Quién prueba qué»). `specbox hooks update` installs both agents in a project's `.claude/agents/`
 - Read-only Skills (explore, optimize-agents, adapt-ui) cannot modify files
 - File ownership per agent is documented in .claude/skills/implement/file-ownership.md

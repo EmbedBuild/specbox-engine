@@ -41,7 +41,7 @@ paso, lee su sección en la referencia antes de actuar; tras una compactación, 
 | Paso 0.0 | Leer documentos canónicos (v5.29.0 + v6.0.1 content-passing) | `reference/preparacion.md` |
 | Paso 0 | Detectar Origen y Extraer Requisitos | `reference/preparacion.md` |
 | Paso 1 | Explorar Proyecto | `reference/preparacion.md` |
-| Paso 2 | Análisis de Componentes UI (OBLIGATORIO) | `reference/analisis-ui-y-veg.md` |
+| Paso 2 | Análisis de Componentes UI | `reference/analisis-ui-y-veg.md` |
 | Paso 2.5b | Visual Experience Generation (VEG) | `reference/analisis-ui-y-veg.md` |
 | Paso 3 | Detectar Agentes/Skills Disponibles | `reference/analisis-ui-y-veg.md` |
 | Paso 4 | Generar Plan de Implementación | `reference/plantilla-del-plan.md` |
@@ -49,7 +49,7 @@ paso, lee su sección en la referencia antes de actuar; tras una compactación, 
 | Paso 5 | Guardar Plan | `reference/contrato-y-guardar.md` |
 | Casos límite | Las siete clases y las devoluciones de las que salen (Paso 4.8) | `reference/casos-limite.md` |
 | Paso 5.5 | Stitch Autopilot — Pre-check (v5.31.0+) | `reference/disenos.md` |
-| Paso 6 | Generar Diseños en Google Stitch (OBLIGATORIO via MCP) | `reference/disenos.md` |
+| Paso 6 | Generar Diseños en Google Stitch (vía MCP) | `reference/disenos.md` |
 | Paso 7 | Actualizar Work Item y Adjuntar Evidencia | `reference/cierre.md` |
 | Output Final | Output Final | `reference/cierre.md` |
 | Anexo A | Anexo A: Criterios UI Embebidos | `reference/cierre.md` |

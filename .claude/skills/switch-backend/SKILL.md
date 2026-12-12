@@ -79,7 +79,7 @@ elegido, solicita las credenciales del destino **según su tipo**, con esta tabl
 | **FreeForm** | `root_path` absoluto del repo cliente | El skill lo resuelve vía `git rev-parse --show-toplevel` + `/doc/tracking`. No se pide por chat. |
 | **Trello** | `api_key` + `token` | `set_migration_target` con las credenciales de Trello. |
 | **Plane** | `base_url` + `api_key` + `workspace_slug` | `set_migration_target` con las credenciales de Plane. |
-| **Native** | `project_id` + acceso a Postgres | El DSN se lee **exclusivamente** de la env var `SPECBOX_NATIVE_DSN` (Frontier 2). **NUNCA pidas el DSN por chat** ni lo escribas en ningún archivo. Si la env var no está, avisa al usuario de que la exporte y para. |
+| **Native** | `project_id` + acceso a Postgres | El DSN se lee **exclusivamente** de la env var `SPECBOX_NATIVE_DSN` (Frontier 2). No pidas el DSN por chat ni lo escribas en ningún archivo: quien leyera la conversación o el fichero tendría acceso a la base. Si la env var no está, avisa al usuario de que la exporte y para. |
 
 > **Regla Frontier 2 (inviolable)**: el DSN de Native jamás se solicita por chat,
 > ni se persiste en sesión, ni se escribe en `meta.json` / `settings.local.json` /
@@ -88,7 +88,7 @@ elegido, solicita las credenciales del destino **según su tipo**, con esta tabl
 Para destinos Trello/Plane, llama a `set_migration_target` con las credenciales del
 destino antes del preview.
 
-### Gate de prerequisitos Native (BLOQUEANTE — UC-709)
+### Gate de prerequisitos Native (bloqueante, UC-709)
 
 > Solo cuando **destino == native**. Verifica los 3 gates **ANTES de leer o
 > transformar el source** — descubrirlos a mitad fue el "medio día perdido" del
@@ -214,13 +214,13 @@ La escritura sigue siendo atómica (commit diferido en 1 transacción, rollback 
 > El commit (dentro del switch o vía `commit_migration_session`) verifica que llegaron
 > los M chunks, que el SHA-256 reensamblado == el declarado, y que el conteo parseado ==
 > el confirmado, **antes** de escribir un solo INSERT. Si algo falla → no escribe nada.
-> **NUNCA** le pidas al usuario que pegue el blob de 133 KB a mano.
+> No le pidas al usuario que pegue el blob de 133 KB a mano: la ingesta por lotes es la que lo comprueba.
 
 ---
 
 ## Paso 4 — Preview obligatorio (dry-run) + confirmación de conteo
 
-**BLOQUEANTE**: antes de ejecutar nada, llama a la tool atómica en modo preview:
+Antes de ejecutar nada, llama a la tool atómica en modo preview; sin él no hay conteo que confirmar:
 
 ```
 switch_project_backend(
@@ -252,13 +252,13 @@ Leídas DEL CLIENTE:  {read_counts.us} US / {read_counts.uc} UC / {read_counts.a
 {Si el origen es Native: lista de reservas / developers / branches que NO se migran.}
 ```
 
-### Guard rail de conteo (BLOQUEANTE — US-BACKEND-SWITCH-NATIVE)
+### Guard rail de conteo (bloqueante, US-BACKEND-SWITCH-NATIVE)
 
 Si `read_counts.us + read_counts.uc == 0`, o el conteo **no coincide** con lo que
 esperas de tu repo (p.ej. lee 22/112 = el engine, en vez de tus 11/88) → **PARA**.
 El source no es el tuyo (típico bug de path en MCP remoto). No ejecutes el real.
 
-### Confirmación literal del conteo (BLOQUEANTE)
+### Confirmación literal del conteo (bloqueante)
 
 ```
 Voy a migrar {read_counts.us} US / {read_counts.uc} UC leídas de TU repo, de
@@ -363,13 +363,13 @@ Presenta al usuario un reporte con **exactamente estas 4 secciones**:
 
 ## Anti-patterns
 
-- **NUNCA** pidas el DSN de Native por chat ni lo escribas en disco (Frontier 2).
-- **NUNCA** ejecutes `switch_project_backend(dry_run=False)` sin preview + confirmación del conteo.
-- **NUNCA** ejecutes el real si el preview leyó 0 items o un conteo que no es el de tu repo.
-- **NUNCA** dejes que el server resuelva un source `freeform` desde su propio filesystem en MCP remoto — pásalo por `source_content` (source pequeño) o por la ingesta por lotes del Paso 3b (source grande). Nunca pegues un blob grande no verificable en `source_content`.
-- **NUNCA** borres ni modifiques el backend origen — la migración es aditiva.
-- **NUNCA** continúes al reporte de éxito si la respuesta trae `rolled_back: true`.
-- **NUNCA** muevas o alteres `.quality/evidence/` — solo se regenera vía `regenerate_evidence`.
+- No pidas el DSN de Native por chat ni lo escribas en disco (Frontier 2).
+- No ejecutes `switch_project_backend(dry_run=False)` sin el preview y la confirmación del conteo.
+- No ejecutes el real si el preview leyó 0 items o un conteo que no es el de tu repo: estaría leyendo otro tracking.
+- No dejes que el server resuelva un source `freeform` desde su propio filesystem en MCP remoto — pásalo por `source_content` (source pequeño) o por la ingesta por lotes del Paso 3b (source grande). Nunca pegues un blob grande no verificable en `source_content`.
+- No borres ni modifiques el backend origen: la migración es aditiva.
+- No des la migración por buena si la respuesta trae `rolled_back: true`.
+- No muevas ni cambies `.quality/evidence/`: solo se regenera con `regenerate_evidence`.
 
 ## Tools MCP usadas
 

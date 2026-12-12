@@ -751,7 +751,6 @@ Componentes nuevos:
 | `vscode-extension/src/oauth.ts` | Loopback HTTP server + cloud URL builder |
 | `vscode-extension/src/secret-storage.ts` | SecretStorage wrapper |
 | `vscode-extension/src/auth.ts` | signIn / signOut / onboarding gate |
-| `vscode-extension/bin/mcp-launcher.mjs` | Spawn shim que inyecta el token desde env del proceso padre |
 | `server/coordination/i18n_messages.py` | Dict EN/ES + `Accept-Language` parser |
 | `tests/test_native_unauthenticated.py` | 26 casos verde para AC-01..AC-05 de UC-648 |
 | `vscode-extension/tests/oauth.test.mjs` | 10 unit tests del loopback (zero-deps `node:test`) |

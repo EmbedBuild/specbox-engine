@@ -40,7 +40,7 @@ Usar `plane:create_work_item`:
 }
 ```
 
-> **IMPORTANTE**: El campo `assignees` SIEMPRE incluye el ID del assignee configurado
+> El campo `assignees` lleva siempre el ID del assignee configurado
 
 #### Mapeo de prioridades
 

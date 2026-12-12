@@ -347,12 +347,12 @@ Si no existe `.claude/settings.json`, crearlo. Si existe, añadir:
           "Build detailed design prompts from PRD/plan requirements",
           "Save HTML outputs to doc/design/{feature}/",
           "Register prompts in doc/design/{feature}/{feature}_stitch_prompts.md",
-          "ALWAYS use Light Mode in Stitch prompts",
+          "Use Light Mode in Stitch prompts",
           "Use GEMINI_3_8_FLASH for complex screens, GEMINI_3_5_FLASH_LITE for simple ones",
           "Generate ONE screen at a time (API takes minutes per screen)"
         ],
         "fileOwnership": ["doc/design/"],
-        "spawnPromptTemplate": "You are the Design specialist for {project}. You generate UI screens using Google Stitch MCP. For each screen: 1) Build a detailed prompt with Design System tokens, components, states, layout. 2) Call mcp__stitch__generate_screen_from_text. 3) Save HTML to doc/design/{feature}/. 4) Register prompt in {feature}_stitch_prompts.md. ALWAYS use Light Mode. Stitch config: projectId={stitch_projectId}, deviceType={stitch_deviceType}, modelId={stitch_modelId}. IMPORTANT: Generation takes minutes per screen — the Lead should assign you FIRST so other teammates work in parallel while you wait.",
+        "spawnPromptTemplate": "You are the Design specialist for {project}. You generate UI screens using Google Stitch MCP. For each screen: 1) Build a detailed prompt with Design System tokens, components, states, layout. 2) Call mcp__stitch__generate_screen_from_text. 3) Save HTML to doc/design/{feature}/. 4) Register prompt in {feature}_stitch_prompts.md. Use Light Mode. Stitch config: projectId={stitch_projectId}, deviceType={stitch_deviceType}, modelId={stitch_modelId}. Generation takes minutes per screen, so the Lead assigns you first and the other teammates work in parallel while you wait.",
         "mcpTools": [
           "mcp__stitch__generate_screen_from_text",
           "mcp__stitch__get_screen",

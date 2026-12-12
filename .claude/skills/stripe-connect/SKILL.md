@@ -1,16 +1,10 @@
 ---
 name: stripe-connect
 description: >
-  Scaffolds a Stripe Connect marketplace integration (Express + Direct charges +
-  subscriptions embedded) in Supabase + React/Flutter projects. Generates
-  US-SPONSORSHIP with 12 UCs in the project's spec backend, backend Edge
-  Functions + SQL migrations with RLS, frontend templates with Payment
-  Element/Sheet + Apple/Google Pay + Express Checkout, Stitch designs (if VEG
-  configured), stripe-safety-guard hook, events catalog, and wires the official
-  Stripe MCP. Use when the user says "stripe connect", "marketplace billing",
-  "integrar pagos marketplace", "implementar pagos stripe", "monta pagos
-  marketplace". v1 scope: Supabase only, Connect Express only, Direct charges
-  only, subscriptions only.
+  Scaffolds a Stripe Connect marketplace integration (Express, Direct charges, subscriptions) in Supabase +
+  React/Flutter projects: 12 UCs, Edge Functions, migrations with RLS and frontend templates. Use when the user
+  says "stripe connect", "marketplace billing", "integrar pagos marketplace", "implementar pagos stripe" or
+  "monta pagos marketplace".
 context: direct
 allowed-tools: Read, Grep, Glob, Bash(*), Write, Edit, mcp__specbox-engine__*, mcp__stitch__*
 ---

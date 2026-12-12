@@ -87,11 +87,11 @@ src/
 ### Obligatorias
 
 - **V8 runtime**: Siempre `"runtimeVersion": "V8"` en `appsscript.json`
-- **clasp**: Desarrollo local obligatorio, NUNCA editar en el editor web
-- **Batch operations**: `getValues()`/`setValues()` siempre, NUNCA celda por celda
+- **clasp**: desarrollo en local, no en el editor web (lo que se cambia allí no llega al repositorio)
+- **Batch operations**: `getValues()`/`setValues()` siempre, no celda por celda (cada llamada gasta tiempo y cuota)
 - **No interleave**: Agrupar reads, luego writes
 - **Scopes minimos**: Declarar explicitamente los scopes mas restrictivos en `appsscript.json`
-- **Secrets en PropertiesService**: NUNCA hardcodear API keys, tokens o credenciales
+- **Secrets en PropertiesService**: las API keys, tokens y credenciales no van en el código
 - **`muteHttpExceptions: true`**: Siempre en `UrlFetchApp.fetch()`
 - **`fetchAll()`**: Para multiples URLs en paralelo
 - **Funciones privadas con `_`**: Toda funcion interna termina en underscore

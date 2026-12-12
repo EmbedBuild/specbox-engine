@@ -1,14 +1,10 @@
 ---
 name: app-init
 description: >
-  Initialize or refresh the canonical project documents `doc/app/app_prd.md`
-  and `doc/app/app_spec.md`. These are the single source of truth that
-  `/prd`, `/plan`, and `/visual-setup` consult before asking the user
-  questions whose answers can be inherited from the project. Idempotent:
-  safe to run multiple times. Detects state (empty / tracking-populated /
-  app-already-exists) and adapts behavior accordingly. Use when the user
-  says "app init", "init app docs", "create canonical docs", "setup
-  project canon", or after a fresh clone before running `/prd`.
+  Creates or refreshes `doc/app/app_prd.md` and `doc/app/app_spec.md`, the canonical documents that /prd, /plan
+  and /visual-setup read before asking what the project already answers. Idempotent. Use when the user says "app
+  init", "init app docs", "create canonical docs", "setup project canon", or after a fresh clone before running
+  /prd.
 context: direct
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git:*), Bash(pwd), Bash(realpath:*)
 ---
@@ -252,7 +248,7 @@ He generado los documentos canónicos. ¿Crear commit ahora?
 - Nunca borrar contenido de zonas `manual`.
 - Nunca sobrescribir zona `hybrid` antes del marcador `<!-- engine-entries-below -->`.
 - Si una operación de refresh fallaría por documento mal formado (errores del parser), abortar limpiamente y mostrar los errores — nunca dejar el documento en estado inconsistente.
-- Path FreeForm SIEMPRE absoluto (validado por `FreeformBackend` y `set_auth_token` desde v5.29.0 PR-1).
+- El path de FreeForm es absoluto (lo validan `FreeformBackend` y `set_auth_token`).
 
 ---
 

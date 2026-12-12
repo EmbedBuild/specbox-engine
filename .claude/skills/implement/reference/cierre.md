@@ -2,7 +2,7 @@
 
 > Referencia de `/implement` (US-158 · UC-15802). La PR, lo que se comprueba antes de fusionar, los
 > recibos, la aceptación, la revisión por riesgo de la historia, la fusión y el cierre en el tablero.
-> Texto de la versión 6.58.2, movido sin cambios.
+> Movido del núcleo en la 6.58.2; `correspondencia.md` dice dónde estaba cada paso.
 
 ## Paso 8: Crear Pull Request
 
@@ -118,7 +118,7 @@ Si el plan referencia un work item de Plane/Trello:
 ### 8.5.0 Validacion pre-merge (BLOQUEANTES)
 
 > Estas validaciones se ejecutan ANTES de verificar condiciones de auto-merge.
-> Son HARD BLOCKS — si fallan, el merge NO puede proceder bajo ninguna circunstancia.
+> Si una falla, no se fusiona.
 
 ```
 VALIDACION 1: ¿Estamos en una rama feature/?
@@ -176,7 +176,7 @@ Auto-merge SOLO si se cumplen TODAS estas condiciones:
   riesgo» registrado, o la revisión única hecha con sus hallazgos convertidos en pruebas
 - El usuario ha confirmado modo autopilot
 - **No hay feedback abierto con severity critical o major** (verificar feedback-summary.json)
-- **No hay VEG images pendientes** (`veg_images_pending == false`) — NUEVO v4.0.1
+- **No hay VEG images pendientes** (`veg_images_pending == false`)
 
 ### 8.5.1a Verificar feedback abierto
 
@@ -205,7 +205,7 @@ Antes del merge, escribir el Implementation Status en el PRD:
    encabezado o una línea `>` la nombra) o el único que la nombra; en un satélite, el del
    orquestador (el mismo orden en el servidor y en `lib/prd-locate.mjs`, UC-12211, UC-12219).
    - Si freeform: ya se hizo en Paso 7.7a (saltar este paso)
-2. **(v5.32.0)** Construir el aggregate desde phase_outputs.jsonl con la tool
+2. Construir el aggregate desde phase_outputs.jsonl con la tool
    `aggregate_phase_outputs` (Paso 5.1.1b). Sus `phase_deltas` son los bloques Markdown que
    antes llamábamos `implementation_deltas`.
 3. Escribir la sección en el PRD con la tool `write_implementation_status(project_path, uc_id,
@@ -228,7 +228,7 @@ Antes del merge, escribir el Implementation Status en el PRD:
    marca antes con `update_uc(board_id, uc_id, no_prd_reason="por qué")` (al menos 10 caracteres);
    una UC anterior a la regla no se detiene.
 7. Si `agg.overall_status == "empty"` → WARNING (probable Task legacy que no
-   escribio phase_outputs.jsonl); fallback al flujo pre-v5.32 con git diff.
+   escribio phase_outputs.jsonl); fallback al flujo anterior con git diff.
 
 **Tambien disponible como MCP tool:** `write_implementation_status(project_path, uc_id, branch, phase_deltas)`
 **Consulta posterior:** `get_implementation_status(project_path, item_id)` — devuelve JSON con deltas y overall_status
@@ -382,12 +382,10 @@ git pull origin main
 Los criterios y el paso a revisión ya se hicieron en 8.5.1b, antes de fusionar. Aquí solo se
 comprueba con `get_uc` que la UC sigue en **Review** con sus recibos.
 
-> **IMPORTANTE**: El agente NUNCA mueve a Done. Solo a Review.
-> El humano revisa la PR, ejecuta flujos manuales, verifica E2E,
-> y SOLO ENTONCES mueve a Done (manualmente o via complete_uc).
-> La US sigue sola a sus UCs (UC-4305): pasa a Review cuando todos sus
-> UCs estan en Review/Done y a Done cuando se completa el ultimo. No hace
-> falta llamar a `move_us`; la decision humana sigue siendo completar cada UC.
+> Tras fusionar, la sesión cierra la UC con `complete_uc` y los ficheros de la PR. Fuera de «agresivo» solo fusiona
+> después de que una persona la acepte en el panel (8.5.1c): esa es la puerta humana.
+> La US sigue sola a sus UCs (UC-4305): pasa a Review cuando todos sus UCs están en Review/Done y a Done cuando se
+> completa el último. No hace falta llamar a `move_us`.
 
 **Los ficheros de la UC al cerrarla (UC-12603).** Quien llame a `complete_uc` le pasa los ficheros
 que cambió la PR de la UC y su repositorio, sacados de la PR fusionada. `gh pr view --json files`

@@ -53,7 +53,7 @@ lib/
 ```
 
 **Reglas Flutter:**
-- Modelos SIEMPRE con `@freezed` y `@JsonSerializable`
+- Modelos con `@freezed` y `@JsonSerializable`
 - BLoC: un evento por accion del usuario, estados inmutables
 - Layouts responsivos obligatorios (3 breakpoints minimo)
 - GoRouter con GoRouteData para type-safe routing

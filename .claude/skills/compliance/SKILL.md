@@ -56,7 +56,7 @@ Leer el JSON y clasificar:
 | 90-99% | A | Reportar gaps menores, proponer fixes |
 | 75-89% | B | Reportar gaps moderados, ejecutar auto-fix si hay |
 | 60-74% | C | Reportar gaps significativos, plan de remediación |
-| <60% | D/F | CRÍTICO — listar todo lo que falta |
+| <60% | D/F | Crítico: listar todo lo que falta |
 
 ### Paso 2: Si `needs_upgrade = true`
 
@@ -70,7 +70,7 @@ El proyecto no está en la versión del engine. Ofrecer al usuario:
    (`doc/guides/claude-md.md`, UC-12209).
 3. **Re-auditar** — volver a ejecutar Paso 0 tras upgrade
 
-**IMPORTANTE**: No ejecutar upgrade sin confirmación del usuario.
+El upgrade no se ejecuta sin la confirmación del usuario: cambia ficheros del proyecto.
 
 ### Paso 3: Si hay `auto_fixable` items
 
@@ -122,8 +122,8 @@ Informar al usuario de la ubicación del reporte.
 
 ## Reglas
 
-1. **NUNCA** ejecutar upgrade sin confirmación del usuario
-2. **SIEMPRE** ejecutar el script local primero — es la fuente de verdad
+1. El upgrade, solo con la confirmación del usuario
+2. Primero el script local: es la fuente de verdad
 3. Si el script no existe en el proyecto, ejecutar desde el engine root
 4. Mostrar resultados de forma clara y accionable
 5. Si hay issues CRITICAL, enfatizarlos — son los que causan que el LLM se salte pasos

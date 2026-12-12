@@ -1,13 +1,13 @@
 # /implement · Fases: Paso 2, Execution Strategy, Pasos 5 y 6
 
 > Referencia de `/implement` (US-158 · UC-15802). Cómo se lanza cada fase en un subagente `specbox-fase`,
-> con qué encargo, qué se hace tras cada una y la integración. Texto de la versión 6.58.2, movido sin
-> cambios.
+> con qué encargo, qué se hace tras cada una y la integración. Movido del núcleo en la 6.58.2;
+> `correspondencia.md` dice dónde estaba cada paso.
 
 ## Paso 2: Orquestacion por Sub-Agentes (Aislamiento Estricto)
 
-> **REGLA**: El orquestador NUNCA implementa codigo. Solo planifica, delega y consolida.
-> Ver `rules/GLOBAL_RULES.md` seccion "Aislamiento Estricto del Orquestador".
+> Las fases del plan las implementa el agente de fase; la sesión principal planifica, delega y consolida, y escribe
+> las pruebas de aceptación (Paso 7.5). Ver `rules/GLOBAL_RULES.md`, sección «Aislamiento Estricto del Orquestador».
 
 ### 2.1 Mapeo de fases a sub-agentes
 
@@ -32,7 +32,7 @@ Cada fase del plan se ejecuta en un **sub-agente (`Agent`, `subagent_type: "spec
 > Paso 3) lo hace la sesión principal. Si el proyecto no tiene la definición, `specbox hooks update` la
 > instala.
 
-> **Sin revisiones en cadena (UC-14903, 6.53.0).** /implement ya no lanza AG-08 (Quality Audit),
+> **Sin revisiones en cadena (UC-14903).** /implement ya no lanza AG-08 (Quality Audit),
 > AG-09a (Acceptance Tests), AG-09b (Acceptance Gate) ni un evaluador aislado: la calidad la mide el
 > CI local (`bash scripts/ci-local.sh` o el `ci:local` del proyecto: lint, pruebas, cobertura con
 > trinquete), el contrato y las pruebas de aceptación los escribe **la misma sesión** que implementa
@@ -58,14 +58,15 @@ Orquestador: Parsea plan → Extrae fases → Persiste plan en Engram
   └─ Orquestador: Consolida → Push → PR → mem_session_summary
 ```
 
-Cada `Task(AG-XX)` es un subagente lanzado con `Agent` y `subagent_type: "specbox-fase"` (2.1).
+Cada `Task(AG-XX)` es un subagente del agente de fase (2.1).
 
 ### 2.3 Protocolo de delegacion por fase
 
 Para cada fase, el orquestador ejecuta:
 
 ```
-1. PREPARAR contexto (max ~20,000 tokens — v5.24.0 expandido para Opus 4.7):
+1. PREPARAR el encargo del Paso 5.0 (por debajo del tope de context-budget-guard: 16.000 tokens
+   por defecto, task_isolation.task_budget_tokens):
    - Extraer SOLO la seccion de la fase del plan
    - Cargar overview de arquitectura del stack (~500 words max)
    - Listar los ficheros de la fase y las funciones que toca, con su línea (UC-15802):
@@ -94,20 +95,14 @@ Para cada fase, el orquestador ejecuta:
 
 ## Execution Strategy: Task Isolation with Context Budget
 
-CRITICAL: Each phase MUST be executed in an isolated Task to prevent context saturation.
+Cada fase va en el agente de fase (`specbox-fase`): arranca con su propio contexto, de unos 7.000 tokens frente a los
+70.000 de un subagente genérico (`doc/research/agente-de-fase/`).
 
 ### Context Budget per Phase
 
-Each spawned Task has a context budget. The main agent MUST control what goes into each task.
-
-| Concepto | Budget máximo | Notas |
-|----------|--------------|-------|
-| Phase description | ~1,500 tokens | Del plan, sección completa de la fase (v5.24.0: ampliado para incluir edge cases) |
-| Architecture rules | ~4,500 tokens | Overview del stack + patrones relevantes para la fase |
-| Relevant source files | ~11,000 tokens | Archivos que la fase modifica + dependencias cercanas (v5.24.0: permite contexto más rico) |
-| Stack patterns | ~2,500 tokens | Patterns relevantes (ej: BLoC + repository + testing si es state mgmt) |
-| Checkpoint state | ~500 tokens | JSON del checkpoint anterior + resumen de fases completadas |
-| **Total per task** | **~20,000 tokens** | **~2% de ventana de Opus 4.7 (1M context)** — v5.24.0: expandido de ~8,700 |
+El encargo lleva rutas, funciones y líneas, no el contenido de los ficheros: el agente de fase lee lo que necesita.
+`context-budget-guard` mide cada encargo y avisa, o en «block» no lo lanza, por encima de su tope (16.000 tokens por
+defecto, `task_isolation.task_budget_tokens`).
 
 ### Context Loading Rules
 
@@ -134,43 +129,15 @@ Each spawned Task has a context budget. The main agent MUST control what goes in
 
 ### Phase Task Template
 
-Para cada fase, el main agent lanza un subagente con la herramienta `Agent`,
-`subagent_type: "specbox-fase"` (el agente de fase, US-157) y exactamente este encargo:
-
-```
-Execute Phase {N}: {phase_name}
-
-CONTEXT:
-- Plan: {paste ONLY the phase section, not the full plan}
-- Stack: {stack_name}
-- Architecture: {paste overview paragraph, max 500 words}
-- Files to modify: {salida de `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> {N}`: «ruta — función (línea N)», «ruta (nuevo)» y las funciones «no encontrada»}
-- Ownership: Only modify files in {ownership_paths}
-
-RULES:
-- Prueba solo lo que tocas: lint, compilación y las pruebas de lo que toca ({stack_lint_command} y las pruebas de los ficheros de esta fase, una a una).
-- El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
-- Save checkpoint: node .claude/hooks/implement-checkpoint.mjs {feature} {N} {phase_name}
-- If lint fails, apply self-healing (Level 1 first, then Level 2)
-
-RETURN FORMAT:
-- files_created: [list of paths]
-- files_modified: [list of paths]
-- lint_result: pass|fail (N errors, N warnings)
-- tests_result: pass|fail (las pruebas de lo que toca)
-- errors: [brief description if any, max 3 lines]
-- phase_status: complete|failed|needs_healing
-```
+El encargo de cada fase es uno solo: el del Paso 5.0, con el que se lanza el agente de fase (`Agent`,
+`subagent_type: "specbox-fase"`). Lleva el contexto por fichero (`execution_context.json`), los ficheros y las
+funciones de la fase (`encargo-fase.mjs`), el checkpoint (`implement-checkpoint.mjs`) y el delta en
+`phase_outputs.jsonl`, que es lo que el cierre compara con la línea **Ficheros:** del plan.
 
 ### Context Saturation Prevention
 
-The main agent monitors its own context growth:
-1. After each phase completes, the main agent retains ONLY:
-   - Updated checkpoint JSON
-   - Phase summary (files changed, status) — max 5 lines per phase
-   - Cumulative error count
-2. Full phase details are persisted in checkpoint files, NOT in agent memory
-3. If a phase returns more than 20 lines of output, summarize to 5 lines before storing
+De cada fase se guardan su delta (`phase_outputs.jsonl`) y el checkpoint; el informe del agente de fase no hace falta
+repetirlo.
 
 ### Budget Verification (optional, pre-flight)
 
@@ -184,8 +151,7 @@ If the result exceeds 30% of context window → split the phase into sub-phases.
 
 ## Paso 5: Ejecutar Fases de Implementacion (Delegacion a Sub-Agentes)
 
-> Cada fase se delega a un sub-agente limpio. El orquestador NO ejecuta codigo.
-> Ver Paso 2.3 para el protocolo de delegacion.
+> Cada fase se delega al agente de fase (2.1). Ver Paso 2.3 para el protocolo de delegacion.
 
 ### 5.0 Protocolo de delegacion (v5.32.0 — bloque reusable)
 
@@ -196,9 +162,8 @@ If the result exceeds 30% of context window → split the phase into sub-phases.
 >   `context-budget-guard.mjs`, que vigila la herramienta de subagentes de
 >   Claude Code: `Agent`, o `Task` en versiones anteriores)
 >
-> `Task(AG-XX)` en esta skill nombra el paso de delegacion, no la herramienta:
-> el subagente se lanza con la herramienta `Agent` y `subagent_type: "specbox-fase"`
-> (US-157 · UC-15701). AG-XX es el rol del encargo y de `active_agent.json`, no el tipo.
+> `Task(AG-XX)` en esta skill nombra el paso de delegacion, no la herramienta: el subagente es el
+> agente de fase (2.1, US-157 · UC-15701). AG-XX es el rol del encargo y de `active_agent.json`, no el tipo.
 > - validacion mecanica de file ownership por agente
 >   (`file-ownership-guard.mjs` lee `.quality/active_agent.json`)
 > - delta estructurado por fase escrito a `phase_outputs.jsonl` por el
@@ -229,6 +194,9 @@ CONTEXT (read-only, source of truth):
 PHASE BRIEF:
   {SOLO la seccion de esta fase, no el plan completo}
 
+FILES:
+- Files to modify: {salida de `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> {N}`: «ruta — función (línea N)», «ruta (nuevo)» y las funciones «no encontrada»}
+
 OWNERSHIP (enforced by file-ownership-guard.mjs):
   You may only write/edit files inside: {ownership_paths from file-ownership.md}.
   Suspicious paths (../, /abs) will be blocked. If you need to touch files
@@ -239,6 +207,7 @@ QUALITY RULES:
   - El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
   - If lint fails, apply self-healing (Level 1 first, then Level 2).
   - Healing budget: max 8 attempts per feature (healing-budget-guard.mjs).
+  - Save checkpoint: node .claude/hooks/implement-checkpoint.mjs {feature} {N} {phase_name}
 
 REQUIRED FINAL ACTION (before returning):
   Append a structured delta to .quality/evidence/{feature_slug}/phase_outputs.jsonl
@@ -275,49 +244,22 @@ sin `agent` y el guard no supone ningún agente activo.
 
 ### 5.1 Para cada fase del plan
 
-El orquestador lanza un subagente por fase con la herramienta `Agent`, `subagent_type: "specbox-fase"`
-y el Phase Task Template:
-
-```
-Execute Phase {N}: {phase_name}
-
-CONTEXT:
-- Plan: {SOLO la seccion de esta fase, no el plan completo}
-- Stack: {stack_name}
-- Architecture: {overview del stack, max 500 words}
-- Files to modify: {salida de `node <carpeta de esta skill>/scripts/encargo-fase.mjs <plan> {N}`: «ruta — función (línea N)», «ruta (nuevo)» y las funciones «no encontrada»}
-- Ownership: Only modify files in {ownership_paths}
-- Previous checkpoint: {checkpoint JSON de fase N-1}
-
-RULES:
-- Run lint after implementation: {stack_lint_command}
-- Quality gate: lint 0/0/0, compilación y las pruebas de lo que toca (los ficheros de esta fase, una a una).
-- El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
-- Save checkpoint: node .claude/hooks/implement-checkpoint.mjs {feature} {N} {phase_name}
-- If lint fails, apply self-healing (Level 1 first, then Level 2)
-
-RETURN FORMAT (OBLIGATORIO):
-- files_created: [list of paths]
-- files_modified: [list of paths]
-- lint_result: pass|fail (N errors, N warnings)
-- gate_result: {lint, compile, tests de lo que toca} each pass|fail
-- errors: [brief description if any, max 3 lines]
-- phase_status: complete|failed|needs_healing
-```
+El orquestador lanza un subagente por fase con la herramienta `Agent`, `subagent_type: "specbox-fase"` y el encargo
+del Paso 5.0. El agente de fase guarda su checkpoint con `implement-checkpoint.mjs` antes de volver.
 
 ### 5.1.1 Post-Task (orquestador)
 
 ```
 ¿phase_status?
 ├── complete → Commit parcial + mem_save resumen + siguiente fase
-├── needs_healing → Lanzar otra vez el agente de fase (subagent_type: "specbox-fase") con el encargo de healing (ver Self-Healing Protocol)
+├── needs_healing → Lanzar otra vez el agente de fase (2.1) con el encargo de healing (ver Self-Healing Protocol)
 └── failed → Guardar checkpoint failed + escalar a humano
 ```
 
 ### 5.1.1a Pipeline State Update (Post-Phase) — v5.19.0 Mechanical Enforcement
 
-Despues de guardar el checkpoint, **SIEMPRE** actualizar `pipeline_state.json` para que
-`pipeline-phase-guard.mjs` pueda validar la secuencia de fases mecanicamente:
+Despues de guardar el checkpoint, actualiza `pipeline_state.json`: con él `pipeline-phase-guard.mjs` comprueba el
+orden de las fases.
 
 ```bash
 # Leer estado actual o crear nuevo
@@ -351,8 +293,8 @@ El orquestador mantiene y actualiza este archivo despues de CADA fase completada
 | Integration/DI | `integration` | Siempre (si hay fase) |
 | QA/Tests (AG-04) | `tests` | Siempre |
 
-**IMPORTANTE**: Si una fase no aplica al proyecto (ej: no hay DB), marcarla como completada
-al inicio para que el guard no bloquee las fases dependientes:
+Si una fase no aplica al proyecto (por ejemplo, no hay DB), márcala como completada al inicio para que el guard no
+bloquee las fases que dependen de ella:
 
 ```javascript
 // Ejemplo: proyecto sin DB ni UI
@@ -367,7 +309,7 @@ Esto permite que `pipeline-phase-guard.mjs` valide el orden sin falsos positivos
 
 ### 5.1.1b Implementation Delta (Post-Phase) — v5.0 Spec-Code Sync (v5.32.0 update)
 
-> **v5.32.0**: la fuente de verdad para los deltas paso de "lo que el orquestador
+> La fuente de verdad para los deltas paso de "lo que el orquestador
 > observa via git diff" a `phase_outputs.jsonl`. El propio Task escribe su delta
 > al final de su corrida (Paso 5.0 lo exige), asi que aqui solo agregamos.
 > Esto sobrevive a Tasks aislados que escriben en otra sesion.
@@ -407,10 +349,10 @@ El orquestador YA NO mantiene `implementation_deltas: list[str]` en memoria.
 Cualquier consulta posterior (Paso 7.7a, Paso 8.5.1a) vuelve a llamar a
 `aggregate_phase_outputs` — la fuente es `phase_outputs.jsonl`.
 
-**IMPORTANTE:** Este paso es informativo (nunca bloquea). Si `phase_outputs.jsonl`
+Este paso es informativo (nunca bloquea). Si `phase_outputs.jsonl`
 no existe (Task legacy que no lo escribio), `aggregate_phase_outputs` retorna
 `overall_status="empty"` y el orquestador continua con la observacion via
-git diff como fallback (compat con flujo pre-v5.32).
+git diff como fallback (compat con el flujo anterior).
 
 ### 5.2 Reglas por stack durante implementacion
 

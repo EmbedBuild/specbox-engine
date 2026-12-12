@@ -65,7 +65,7 @@
 
 | Enum | Nota |
 |------|------|
-| LIGHT | **SIEMPRE usar LIGHT** — Stitch solo genera bien en light mode |
+| LIGHT | Usar LIGHT: Stitch solo genera bien en light mode |
 | DARK | No usar — dark mode se implementa en codigo con CSS vars |
 
 ### Device Type

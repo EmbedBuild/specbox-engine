@@ -1,13 +1,13 @@
 # /implement · Aceptación y CI local: Pasos 7.5 a 7.8
 
 > Referencia de `/implement` (US-158 · UC-15802). El contrato y las pruebas de aceptación de cada criterio,
-> el CI local en la sesión principal, el recibo de cada criterio y la puerta del sistema de diseño. Texto
-> de la versión 6.58.2, movido sin cambios.
+> el CI local en la sesión principal, el recibo de cada criterio y la puerta del sistema de diseño. Movido
+> del núcleo en la 6.58.2; `correspondencia.md` dice dónde estaba cada paso.
 
 ## Paso 7.5: Acceptance Tests con Gherkin BDD (en esta misma sesión)
 
-> Generar y ejecutar tests BDD en formato Gherkin que validen acceptance criteria del PRD.
-> PRD es OBLIGATORIO. Sin PRD no hay AC-XX → no hay acceptance tests → pipeline PARA.
+> Generar y ejecutar tests BDD en formato Gherkin que validen los criterios de la UC.
+> Los criterios salen del tablero (`get_uc`). Sin criterios no hay pruebas de aceptación: la UC para y se piden.
 >
 > **Sin agente aparte (UC-14903).** El contrato y las pruebas de aceptación los escribe la misma
 > sesión que implementa, junto a sus pruebas: no se lanza AG-09a. `agents/acceptance-tester.md` queda
@@ -55,16 +55,16 @@
 │   └── Leer directamente
 ├── Existe en attachment de la US card/item
 │   └── Descargar y leer
-└── No se encuentra PRD en NINGUNA ubicacion
-    └── ERROR FATAL: "No PRD found. Cannot validate acceptance criteria."
-    └── PARAR PIPELINE — no continuar sin PRD
-    └── Reportar al usuario: "PRD requerido. Ejecutar /prd primero."
+└── No hay PRD
+    ├── La UC tiene `no_prd_reason` (por ejemplo, nació con /fix) → seguir con los criterios de `get_uc`
+    └── Sin motivo → parar y decir: «Esta UC no tiene PRD ni motivo. Ejecuta /prd, o apunta el motivo con
+        update_uc(no_prd_reason=…).»
 ```
 
 Extraer sección "Criterios de Aceptación > Funcionales":
 - Extraer cada AC-XX con su descripción
 - Ignorar sección "Técnicos"
-- Si no hay criterios AC-XX en el PRD → ERROR FATAL, PARAR pipeline
+- Los criterios que cuentan son los de la UC en el tablero (`get_uc`); si la UC no tiene ninguno, para y pídelos
 - Los dos formatos del PRD se leen igual (UC-12304): la marca `<!-- @specbox:prd format="2" -->`
   es un comentario bajo el título y no mueve los AC-XX; un PRD sin marca (formato 1) sigue valiendo.
   El stack y los ficheros salen del plan, no del PRD.
@@ -121,7 +121,7 @@ Generar step definitions usando el framework BDD nativo del stack:
 - Reutilizar `e2e/acceptance/steps/common_steps.ts` si existe
 - Screenshot: via `evidenceStep()` en cada paso (PASS y FAIL)
 - Traces: `retain-on-failure`
-- Reporter: `html` + `json` (OBLIGATORIO ambos)
+- Reporter: `html` + `json` (los dos)
 - Pre-requisito: `flutter build web --web-renderer canvaskit --release`
 - Selectores: `getByRole()` semánticos (CanvasKit no genera DOM)
 
@@ -131,7 +131,7 @@ Generar step definitions usando el framework BDD nativo del stack:
 - Reutilizar `tests/acceptance/steps/common_steps.ts` si existe
 - Screenshot: via `evidenceStep()` en cada paso (PASS y FAIL)
 - Traces: `retain-on-failure`
-- Reporter: `html` + `json` (OBLIGATORIO ambos)
+- Reporter: `html` + `json` (los dos)
 
 **Python (pytest-bdd):**
 - Step file: `tests/acceptance/steps/UC_XXX_steps.py`
@@ -335,7 +335,7 @@ Si el pipeline NO es spec-driven (no hay board_id ni Trello/Plane configurado):
    ```
 6. Si la tool no encuentra PRD (`success: false`) → WARNING en output, no bloquear
 
-**IMPORTANTE:** En modo spec-driven, este paso se ejecuta en 8.5.3a en su lugar.
+En modo spec-driven, este paso se ejecuta en 8.5.3a en su lugar.
 
 ---
 

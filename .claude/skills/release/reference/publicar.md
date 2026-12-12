@@ -25,7 +25,7 @@ git commit -m "feat: v{nueva_version} {codename} — {resumen de 1 linea}
 
 {lista de cambios principales, max 5 lineas}
 
-Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>"
+{la línea de atribución que da el harness de esta sesión}"
 ```
 
 > **README.md y CHANGELOG.md SON OBLIGATORIOS en el `git add`**. Si el
@@ -162,7 +162,7 @@ FreeForm no podría trabajar. Reflejar en el reporte final:
 
 ---
 
-## Paso 7: Pre-commit Consistency Check (BLOQUEANTE — v5.32.1+)
+## Paso 7: Pre-commit Consistency Check (bloqueante)
 
 > **Regla**: ANTES del `git commit` del Paso 6, correr el validador automatico
 > que verifica que los 5 archivos de version estan alineados. Si falla,
@@ -204,7 +204,6 @@ aparezca en:
 2. Re-ejecutar el validador.
 3. Solo cuando devuelva exit 0, proceder al Paso 6.
 
-**NUNCA** bypasear este check. Si el validador tiene un falso positivo, repor
-tarlo como bug en lugar de saltarse el bloqueo.
+No te saltes este check. Si el validador da un falso positivo, repórtalo como bug en lugar de saltarte el bloqueo.
 
 ---

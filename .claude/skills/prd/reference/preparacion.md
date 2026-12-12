@@ -108,7 +108,7 @@ Buscar en `.claude/settings.local.json`:
 
 ### 0.3 Asignee por defecto (Plane)
 
-**OBLIGATORIO** para Plane: Todas las tareas se asignan al usuario configurado en:
+En Plane, todas las tareas se asignan al usuario configurado en:
 - **Variable**: `PLANE_DEFAULT_ASSIGNEE_EMAIL` (env var o settings.local.json → `plane.assigneeEmail`)
 - **ID**: `PLANE_DEFAULT_ASSIGNEE_ID` (env var o settings.local.json → `plane.assigneeId`)
 
@@ -146,14 +146,14 @@ El PRD spec-driven NO repite la info del cliente. Anade:
 
 ### S3: Generar PRD Spec-Driven
 
-Usar **Template: PRD Spec-Driven** (ver abajo).
+Usar la plantilla de `reference/plantilla-spec-driven.md`.
 
 ### S4: Validar Calidad de Definicion (Paso 2.5)
 
 Ejecutar el Definition Quality Gate sobre los AC-XX que vienen de Trello.
 Si algun criterio no pasa → proponer mejoras al usuario ANTES de continuar.
 
-Aplicar tambien la **Regla de redaccion cara-al-cliente** (ver abajo). El gate
+Aplicar tambien la **Regla de redaccion cara-al-cliente** (`reference/regla-cara-al-cliente.md`). El gate
 devuelve dos listas separadas: `failed` (calidad de definicion) y `warnings`
 (exposicion). En /prd las dos avisan; `failed` es ademas lo que comprueba
 `start_uc` al arrancar cada UC (UC-12301): con la medida `spec_quality` en

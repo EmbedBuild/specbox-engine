@@ -64,7 +64,7 @@ Insertar:
 
 ### Reglas de Diseno
 
-1. Stitch genera SIEMPRE en Light Mode — dark mode se implementa en codigo con tokens CSS
+1. Stitch genera en Light Mode; el dark mode se implementa en código con tokens CSS
 2. Todo prompt de Stitch debe seguir `doc/design/stitch-prompt-template.md`
 3. Cada pantalla genera 3 form factors (desktop, tablet, mobile) si `multiFormFactor: true`
 4. El Design System Asset se aplica automaticamente a todas las pantallas generadas

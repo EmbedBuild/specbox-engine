@@ -57,8 +57,8 @@ Validar de forma INDEPENDIENTE que cada acceptance criterion (AC-XX) del PRD est
 
 ## Paso 0: Validación programática (ANTES del juicio LLM)
 
-> **OBLIGATORIO**: AG-09b DEBE ejecutar el validador de schema ANTES de emitir cualquier juicio.
-> Si la validación programática falla, AG-09b DEBE emitir REJECTED sin continuar.
+> AG-09b ejecuta el validador de schema antes de emitir cualquier juicio. Si la validación programática falla, emite
+> REJECTED sin continuar.
 > Esto impide que el LLM hallucine "ACCEPTED" con evidencia inválida o inexistente.
 
 ```bash
@@ -127,7 +127,7 @@ Buscar en `.quality/evidence/{feature}/acceptance/`:
 - ¿El status HTTP y body de la respuesta confirman que el AC se cumple?
 - ¿La evidencia incluye los datos que el criterio exige?
 
-**En ambos casos**: ¿Existe `e2e-evidence-report.html`? (OBLIGATORIO para todos los stacks)
+**En ambos casos**: ¿Existe `e2e-evidence-report.html`? (lo piden todos los stacks)
 
 ```
 PASS: Screenshot AC-01_crear_propiedad.png presente y coherente
@@ -385,7 +385,7 @@ Cuando AG-09b emite CONDITIONAL o REJECTED:
 
 ## Modelo recomendado
 
-**opus** (v5.24.0) — Validar US completas (múltiples UCs) con evidencia visual embebida + PRD + git diff excede el razonamiento óptimo de sonnet cuando hay >3 UCs encadenados. Opus 4.7 con 1M context permite validar US largas sin fragmentar, y su razonamiento más profundo reduce falsos ACCEPTED/REJECTED en criterios ambiguos. Anterior: sonnet (v3.8-v5.23.0).
+**opus** — Validar una US completa (varias UC) con evidencia visual, PRD y diff pide el nivel de razonamiento más alto cuando hay más de tres UC encadenadas: reduce los ACCEPTED/REJECTED falsos en criterios ambiguos y valida la US sin partirla.
 
 ---
 

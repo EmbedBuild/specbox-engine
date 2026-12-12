@@ -65,7 +65,7 @@ Revisar y actualizar si los cambios del release las afectan:
 
 ---
 
-## Paso 4.5: Actualizar README.md (OBLIGATORIO — v5.32.1+)
+## Paso 4.5: Actualizar README.md
 
 > **Regla**: el README se bumpea en TODA release (major, minor o patch).
 > Ningun `/release` puede pasar al Paso 6 (commit) sin haber tocado este
@@ -139,7 +139,7 @@ version = "{nueva_version}"
 
 ---
 
-## Paso 5.5: Actualizar CHANGELOG.md (OBLIGATORIO — v5.32.1+)
+## Paso 5.5: Actualizar CHANGELOG.md
 
 > **Regla**: el CHANGELOG.md tambien se bumpea en TODA release. La entrada
 > nueva va al inicio (debajo del header), arriba de la entrada anterior —

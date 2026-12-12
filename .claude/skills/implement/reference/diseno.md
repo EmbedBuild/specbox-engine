@@ -1,8 +1,8 @@
 # /implement · Diseño: puertas del Paso 0, Pasos 3, 3.5 y 4
 
 > Referencia de `/implement` (US-158 · UC-15802). Solo si la UC o el plan tienen pantallas: las puertas,
-> antes de crear la rama; los Pasos 3 a 4, antes de las fases. Texto de la versión 6.58.2, movido sin
-> cambios.
+> antes de crear la rama; los Pasos 3 a 4, antes de las fases. Movido del núcleo en la 6.58.2;
+> `correspondencia.md` dice dónde estaba cada paso.
 
 ## Puertas de diseño del Paso 0 (antes de la rama)
 
@@ -40,7 +40,7 @@
                  - Prompt template (reusable structure for Stitch generation)
 
                  /visual-setup takes ~5 minutes and only needs to run once per project."
-                → PARAR. No continuar bajo ninguna circunstancia.
+                → Para aquí.
 ```
 
 ```bash
@@ -82,13 +82,13 @@ cat .claude/settings.local.json 2>/dev/null | grep -c "designSystemAssetId"
           │    The plan has stitch_designs: PENDING — designs were not generated.
           │    Run /plan first to generate Stitch designs, or create them manually
           │    in doc/design/{feature}/ before running /implement."
-          │   → PARAR. No continuar bajo ninguna circunstancia.
+          │   → Para aquí.
           └── NO (campo no existe o no es PENDING) → ❌ BLOCKED
               "❌ BLOCKED: No Stitch designs found for UC-XXX.
                Missing designs for screens: {missing_designs[]}
                Expected location: doc/design/{feature}/
                Run /plan first or generate designs manually."
-              → PARAR. No continuar bajo ninguna circunstancia.
+              → Para aquí.
 ```
 
 **Verificacion concreta:**
@@ -225,7 +225,7 @@ Image Placeholders (generate with placeholder boxes):
 
 ### 3.5.0 Advertencia de costes
 
-**OBLIGATORIO**: Antes de generar imagenes, informar al usuario:
+Antes de generar imágenes, informa al usuario del coste:
 
 ```
 📷 VEG Image Generation — {N} imagenes
@@ -401,7 +401,7 @@ Si el MCP no estaba disponible, fallo, o el usuario eligio `skip`:
 ├── SI: Las secciones que requieren imagenes DEBEN usar:
 │   ├── Imagenes reales de doc/veg/{feature}/assets/ (si existen)
 │   ├── Placeholders <img> con src apuntando a PENDING_IMAGES paths (si no existen)
-│   └── NUNCA: gradientes CSS, divs con colores, iconos como sustituto de fotos
+│   └── No: gradientes CSS, divs con colores ni iconos como sustituto de fotos
 └── NO: Libre de usar cualquier tecnica visual
 ```
 
@@ -428,7 +428,7 @@ Si el MCP no estaba disponible, fallo, o el usuario eligio `skip`:
 
 ### 4.0 Instalar dependencias VEG Motion (si hay VEG activo)
 
-**OBLIGATORIO antes de escribir codigo con animaciones.** Verificar e instalar:
+Antes de escribir código con animaciones, verifica e instala:
 
 ```
 ¿El VEG tiene motion habilitado (motion_level != none)?
@@ -487,7 +487,7 @@ Para cada HTML de diseno:
 3. Respetar:
    - `AppColors` y `AppSpacing` (nunca hardcodear)
    - Responsividad: mobile/tablet/desktop layouts
-   - Clases separadas (NUNCA metodos `_buildX()`)
+   - Clases separadas (no métodos `_buildX()`)
 4. **Si hay VEG Motion**: Aplicar animaciones usando `flutter_animate`:
    - Importar `package:flutter_animate/flutter_animate.dart`
    - Usar `.animate()` chainable para cada tipo de animacion del catalogo
@@ -518,7 +518,7 @@ Para cada HTML de diseno:
    - **Mobile hover enforcement**: Si el proyecto es mobile-first o el VEG target es mobile:
      - Reemplazar `whileHover` → `whileTap` en todos los componentes interactivos
      - Si se necesita hover en desktop: usar media query `@media (hover: hover)` para aplicar condicionalmente
-     - NUNCA dejar `whileHover` sin alternativa `whileTap` en un proyecto responsive
+     - No dejes `whileHover` sin alternativa `whileTap` en un proyecto responsive
 
 #### Google Apps Script
 1. Leer HTML y extraer: estructura, estilos, interacciones

@@ -121,7 +121,7 @@ Característica: UC-XXX — [Nombre del caso de uso]
 
 | Regla | Detalle |
 |-------|---------|
-| Idioma | `# language: es` — SIEMPRE, primera línea |
+| Idioma | `# language: es`, en la primera línea |
 | Tags de Característica | `@US-XX @UC-XXX` |
 | Tags de Escenario | `@AC-XX` y, con contrato, `@pre:AC-XX.preN @post:AC-XX.postN` de su propio criterio (UC-12801) |
 | Un archivo | = Un Use Case |
@@ -150,7 +150,7 @@ Característica: UC-XXX — [Nombre del caso de uso]
 
 ### Flutter Web (Playwright E2E contra CanvasKit web build)
 
-> **IMPORTANTE**: Flutter Web usa Playwright contra web build CanvasKit, NO widget tests.
+> Flutter Web usa Playwright contra el build web de CanvasKit, no widget tests.
 > Los widget tests son AG-04 (unit). AG-09a genera E2E reales en browser.
 > Para Flutter Mobile con native automation, ver sección "Flutter Mobile (Patrol v4)" más abajo.
 > Referencia completa: `architecture/flutter/e2e-testing.md`
@@ -180,7 +180,7 @@ Given('el usuario está autenticado como {string}', async ({ page, testInfo }, a
 
 When('el usuario completa el formulario con {string} = {string}', async ({ page, testInfo }, campo: string, valor: string) => {
   await evidenceStep(page, testInfo, 'AC-XX', 1, `Completar ${campo}`, async () => {
-    // CanvasKit: usar getByRole() semánticos, NUNCA selectores DOM
+    // CanvasKit: getByRole() semánticos; los selectores DOM no sirven (no hay DOM HTML real)
     await page.getByRole('textbox', { name: campo }).click();
     await page.keyboard.type(valor, { delay: 10 });
   });
@@ -204,14 +204,14 @@ npx bddgen && npx playwright test e2e/acceptance/ --reporter=html,json
 ```
 
 **Notas CanvasKit:**
-- Selectores: SIEMPRE `getByRole()` semánticos (CanvasKit no genera DOM HTML real)
-- Input: `click()` + `keyboard.type({ delay: 10 })`, NUNCA `fill()`
-- Navegación: `window.location.hash`, NUNCA `page.goto('/route')` (pierde auth)
-- Tab: NUNCA usar Tab entre campos (pierde primer keystroke)
+- Selectores: `getByRole()` semánticos (CanvasKit no genera DOM HTML real)
+- Input: `click()` + `keyboard.type({ delay: 10 })`, no `fill()`
+- Navegación: `window.location.hash`, no `page.goto('/route')` (pierde auth)
+- Tab: no usar Tab entre campos (pierde la primera pulsación)
 
 ### React (Playwright E2E real con evidenceStep)
 
-> **IMPORTANTE**: React usa Playwright E2E real contra la app corriendo.
+> React usa Playwright E2E real contra la app corriendo.
 > Cada paso captura screenshot automaticamente via `evidenceStep()`.
 > Referencia completa: `architecture/react/e2e-testing.md`
 
@@ -613,7 +613,7 @@ Reglas:
 - `seed_e2e_base()` crea la jerarquía organizacional + usuarios comunes
 - `seed_e2e_auth_users()` crea usuarios en `auth.users` + profiles
 - `cleanup_e2e()` borra TODO con `WHERE id LIKE 'e2e-%'` en orden FK-safe
-- **GOTCHA:** campos varchar en `auth.users` deben ser `''`, NUNCA `NULL`
+- **GOTCHA:** campos varchar en `auth.users` deben ser `''`, no `NULL`
 
 **Firestore Strategy:**
 
@@ -722,7 +722,7 @@ Antes de ejecutar los tests (paso 5), verificar:
 | Python | `pytest tests/acceptance/ --cucumberjson=tests/acceptance/reports/cucumber-report.json` | JSON |
 | GAS | `npx jest tests/acceptance/ --json --outputFile=tests/acceptance/reports/cucumber-report.json` | JSON |
 
-**OBLIGATORIO para Flutter y React**: Usar reporter `html` para generar informe visual con screenshots embebidos.
+En Flutter y React se usa el reporter `html`, que genera el informe visual con screenshots embebidos.
 
 ### 6. Recopilar evidencia
 
@@ -789,10 +789,10 @@ node .quality/scripts/validate-results-json.js .quality/evidence/{feature}/accep
 
 Si el validador falla, corregir results.json ANTES de generar el HTML report.
 
-### 8. Generar HTML Evidence Report (TODOS LOS STACKS — ENFORCED)
+### 8. Generar HTML Evidence Report (todos los stacks)
 
-> **OBLIGATORIO para TODOS los stacks activos** (Flutter Web, Flutter Mobile, React, Python).
-> El hook `e2e-gate.mjs` BLOQUEA el commit si el HTML report no existe.
+> En todos los stacks activos (Flutter Web, Flutter Mobile, React, Python): el hook `e2e-gate.mjs` detiene el commit si
+> el HTML report no existe.
 > Para stacks con UI: embebe screenshots base64. Para Python APIs: embebe response logs JSON.
 
 **Archivo de salida:** `.quality/evidence/{feature}/acceptance/e2e-evidence-report.html`
@@ -985,7 +985,7 @@ node .quality/scripts/api-evidence-generator.js \
   --output .quality/evidence/{feature}/acceptance/e2e-evidence-report.html
 ```
 
-### 8.6. Validar evidence antes de commit (OBLIGATORIO)
+### 8.6. Validar evidence antes de commit
 
 > El hook `e2e-gate.mjs` BLOQUEARÁ el commit si esta validación no pasa.
 > Ejecutar ANTES de commitear para evitar bloqueos.
@@ -1082,7 +1082,7 @@ git commit -m "test(acceptance): add Gherkin scenarios for UC-XXX"
 - [ ] Screenshots capturados por escenario
 - [ ] `results.json` generado desde JSON Cucumber
 - [ ] Evidencia guardada en `.quality/evidence/{feature}/acceptance/`
-- [ ] HTML Evidence Report generado (Flutter/React OBLIGATORIO)
+- [ ] HTML Evidence Report generado (Flutter y React)
 - [ ] Evidencia adjuntada a Trello/Plane/FreeForm (si spec-driven)
 - [ ] Cleanup verificado: 0 datos con prefijo `e2e-` tras ejecución
 - [ ] Commit de acceptance tests + seed + evidence report realizado

@@ -6,8 +6,9 @@
  *         fija un máximo de 150 turnos (`maxTurns: 150`), hereda el modelo (sin `model`) y su cuerpo,
  *         corto, dice la regla «probar es del CI local».
  *
- * AC-07 · la plantilla de fase de /implement (Pasos 2.3, «Phase Task Template», 5.0 y 5.1) lanza cada
- *         fase con `subagent_type: "specbox-fase"` y le pide solo lint, compilación y las pruebas de
+ * AC-07 · /implement (Pasos 2.3, «Phase Task Template», 5.0 y 5.1) lanza cada fase con
+ *         `subagent_type: "specbox-fase"` y un solo encargo, el del 5.0 (UC-15805, I-01), que pide solo
+ *         lint, compilación y las pruebas de
  *         lo que toca (su encargo no dispara el control de lanzamiento), y las reglas globales dicen
  *         que mutación, e2e, aceptación y CI local son de la sesión principal, con el hook de cada parte.
  *
@@ -129,7 +130,12 @@ test('AC-07: la plantilla de fase de /implement lanza con el agente de fase y pi
   for (const titulo of ['### 2.3 ', '### Phase Task Template', '### 5.0 ', '### 5.1 Para cada fase']) {
     assert.match(seccion(skill, titulo), /subagent_type: "specbox-fase"/, `${titulo}: lanza con el agente de fase`);
   }
-  for (const titulo of ['### Phase Task Template', '### 5.0 ', '### 5.1 Para cada fase']) {
+  // Un solo encargo, el del 5.0 (UC-15805, I-01): «Phase Task Template» y 5.1 remiten a él.
+  for (const titulo of ['### Phase Task Template', '### 5.1 Para cada fase']) {
+    assert.equal(bloques(seccion(skill, titulo)).filter((b) => /RULES:/.test(b)).length, 0, `${titulo}: sin encargo propio`);
+    assert.match(seccion(skill, titulo), /5\.0/, `${titulo}: remite al encargo del 5.0`);
+  }
+  for (const titulo of ['### 5.0 ']) {
     const plantillas = bloques(seccion(skill, titulo)).filter((b) => /RULES:/.test(b));
     assert.equal(plantillas.length, 1, `${titulo}: un encargo de fase`);
     const [plantilla] = plantillas;

@@ -75,7 +75,7 @@ Las líneas que van dentro de un bloque de código son ejemplos y no cuentan. Lo
 separados por comas (o entre comillas invertidas, o en una lista debajo de **Ficheros:**); un rango
 de criterios («AC-01 a AC-04») cubre todos los de en medio.
 
-Un plan sin las líneas (`contract_version: 0`) no se entrega: la plantilla de arriba las lleva.
+Un plan sin las líneas (`contract_version: 0`) no se entrega: la plantilla de `reference/plantilla-del-plan.md` las lleva.
 
 1. Crear archivo: `doc/plans/[nombre]_plan.md`
 2. Si no existe `doc/plans/`: crearlo

@@ -1,11 +1,9 @@
 ---
 name: handoff
 description: >
-  Persiste el estado fino de la sesión actual a `.quality/handoff.md` y a Engram
-  como observación estructurada. Use when the user says "handoff", "save state",
-  "guarda contexto", "persistir sesión", "voy a hacer compactación", or before
-  `/clear`. CRITICAL: si Claude está por proponer compactación o el usuario
-  menciona "compactar"/"nueva sesión", invocar este skill ANTES.
+  Persiste el estado de la sesión en `.quality/handoff.md` y en Engram. Use when the user says "handoff", "save
+  state", "guarda contexto", "persistir sesión", "voy a hacer compactación", or before `/clear`, y antes de
+  proponer una compactación o una sesión nueva.
 context: direct
 allowed-tools: Read, Bash(*), Write, Edit
 ---

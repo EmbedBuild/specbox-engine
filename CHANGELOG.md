@@ -2,6 +2,33 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.58.2] - 2026-12-12 — "Recuento"
+
+`specbox ritmo` juntaba en un solo conjunto las UC de todos los proyectos por su identificador: una UC-101 de dos
+tableros contaba una vez y las llamadas por UC salían infladas. Lo encontró el análisis de eficiencia del 11-12, que
+contó 75 UC en una semana donde había 84 (UC-12916, #479).
+
+### Fixed
+
+- **`specbox ritmo` cuenta cada UC por su tablero**: la clave de una UC entregada es su tablero (el `board_id` de la
+  llamada a `complete_uc` o `move_uc`) y su identificador; si la llamada no trae tablero, hace de tablero la carpeta
+  del proyecto. Dos UC-101 de tableros distintos cuentan dos, y una UC que se mueve a revisión desde la carpeta del
+  orquestador y se cierra desde la del satélite cuenta una en la semana y una en cada carpeta con `--by-project`
+  (`packages/specbox-cli/lib/ritmo-worker.mjs`).
+
+### Compatibility
+
+- Una semana sin identificadores repetidos entre tableros da las mismas cifras que antes; una con repetidos da más UC
+  y menos llamadas por UC. La salida (`--json` incluido) no cambia de forma. La CLI nueva llega por npm
+  (`specbox@6.58.2`).
+
+### Tests
+
+- `packages/specbox-cli/test/ritmo.test.mjs`: una prueba nueva con dos tableros que cierran la misma UC-101 y una UC
+  que pasa por dos carpetas (falla antes del arreglo con 2 UC en la semana y pasa después con 3); pruebas de la CLI,
+  0 fallos.
+- CI local del engine en verde (11 bloques).
+
 ## [6.58.1] - 2026-12-11 — "Desglose"
 
 La primera tanda medida con la 6.58.0 (A-plica, Tanda B de US-07) se cortó dos veces en la fase 6 por el tope de

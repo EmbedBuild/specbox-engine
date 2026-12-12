@@ -1,8 +1,8 @@
-version: 6.58.1
-codename: "Desglose"
+version: 6.58.2
+codename: "Recuento"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-11
+release_date: 2026-12-12
 min_claude_code: "1.0.0"
 
 stacks:
@@ -745,8 +745,15 @@ features:
 
   # New (v6.58.1) — Desglose
   - subagent-life-cap-advisor-context
+  # New (v6.58.2) — Recuento
+  - ritmo-uc-per-board
 
 changelog:
+  6.58.2:
+    date: 2026-12-12
+    codename: "Recuento"
+    changes:
+      - "fix: specbox ritmo counts each delivered UC by board and UC id (the board_id of the complete_uc or move_uc call; without it, the project folder): two UC-101 of different boards count two, so a week with repeated ids across projects no longer undercounts UCs and inflates calls per UC (UC-12916, #479)"
   6.58.1:
     date: 2026-12-11
     codename: "Desglose"

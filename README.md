@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.58.1 — "Desglose" (sobre v6.58 "Reparto")<br/>
+  v 6.58.2 — "Recuento" (sobre v6.58 "Reparto")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -27,6 +27,9 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 ---
 
 ## Lo nuevo en v6.58
+
+**v6.58.2 — "Recuento"** arregla `specbox ritmo`: dos UC con el mismo identificador en tableros
+distintos contaban como una, y las llamadas por UC salían infladas. Ahora cuenta cada UC por su tablero.
 
 **v6.58.1 — "Desglose"** arregla el tope de vida de los subagentes: cuando un subagente consultaba al advisor, contaba
 dos veces su contexto y podía cortarlo antes de tiempo. Ahora mide el de su última inferencia.
@@ -1319,7 +1322,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.58.1 — "Desglose" (over v6.58 "Reparto")
+> v 6.58.2 — "Recuento" (over v6.58 "Reparto")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1335,6 +1338,9 @@ A system that turns Claude Code into a serious teammate:
 > The LLM provides speed. SpecBox provides quality and traceability.
 
 ## What's new in v6.58
+
+**v6.58.2 — "Recuento"** fixes `specbox ritmo`: two UCs with the same id on different boards
+counted as one, which inflated calls per UC. It now counts each UC by its board.
 
 **v6.58.1 — "Desglose"** fixes the subagent life cap: when a subagent asked the advisor, its context was counted
 twice and the subagent could be stopped too early. It now measures the context of its last inference.

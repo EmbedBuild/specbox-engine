@@ -6,7 +6,7 @@
   "type": "object",
   "required": [
     "esquema", "modo", "fecha", "orden_version", "relanzada_desde", "ultima", "de", "a", "piezas",
-    "skills", "hooks", "e2e", "operaciones", "hay_cambios", "changelog", "pendientes", "fichero"
+    "skills", "hooks", "e2e", "proyectos", "todas", "operaciones", "hay_cambios", "changelog", "pendientes", "fichero"
   ],
   "properties": {
     "esquema": { "type": "integer", "enum": [1] },
@@ -41,6 +41,30 @@
     "skills": { "type": ["object", "null"] },
     "hooks": { "type": ["object", "null"] },
     "e2e": { "type": ["object", "null"] },
+    "proyectos": {
+      "description": "UC-16005: con --satelites, --todos o --rama, un elemento por proyecto; null con uno solo.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["nombre", "raiz", "antes", "despues", "estado"],
+        "properties": {
+          "nombre": { "type": "string" },
+          "raiz": { "type": ["string", "null"] },
+          "antes": { "type": ["string", "null"] },
+          "despues": { "type": ["string", "null"] },
+          "estado": { "enum": ["actualizar", "actualizado", "al_dia", "saltado", "no_specbox", "error"] },
+          "motivo": { "type": "string" },
+          "cambiados": { "type": "array", "items": { "type": "string" } },
+          "rama": { "type": ["object", "null"] }
+        }
+      }
+    },
+    "todas": {
+      "description": "UC-16005: con --todos, las carpetas que conoce Claude Code y las que ya no existen.",
+      "type": ["object", "null"],
+      "required": ["conocidas", "no_existen"],
+      "properties": { "conocidas": { "type": "integer" }, "no_existen": { "type": "integer" } }
+    },
     "operaciones": {
       "type": "array",
       "items": {
@@ -53,7 +77,8 @@
           "de": { "type": ["string", "null"] },
           "a": { "type": ["string", "null"] },
           "cantidad": { "type": "integer" },
-          "orden": { "type": ["string", "null"] }
+          "orden": { "type": ["string", "null"] },
+          "proyecto": { "type": "string" }
         }
       }
     },
@@ -88,7 +113,8 @@
           "tipo": {
             "enum": [
               "recargar_skills", "recargar_vscode", "extension_en_vscode", "instalar_extension", "instalar_cli",
-              "copia_con_cambios", "copia_error", "settings_invalido", "abrir_pr"
+              "copia_con_cambios", "copia_error", "settings_invalido", "abrir_pr", "subir_rama", "commit_fallido",
+              "proyectos_saltados"
             ]
           }
         }

@@ -30,6 +30,8 @@ export function messages(lang) {
           "  logout   desconecta este ordenador",
           "  actualizar   pone SpecBox al día (copia del engine, skills, CLI, extensión y hooks del proyecto)",
           "           y dice de qué versión a cuál y qué ha hecho (--comprobar: solo dice qué cambiaría; --json).",
+          "           --satelites: el orquestador y sus satélites; --todos: los proyectos SpecBox de esta máquina;",
+          "           --rama: los cambios de cada proyecto en chore/specbox-<versión> con un commit (nunca se suben).",
           "           La primera vez: npx -y specbox@latest actualizar",
           "  hooks [status|update]   compara los hooks del proyecto con los publicados y los",
           "           actualiza sin pisar los que cambiaste (--overwrite <hook> para sustituirlo)",
@@ -76,6 +78,8 @@ export function messages(lang) {
           "  logout   disconnect this computer",
           "  update   brings SpecBox up to date (engine copy, skills, CLI, extension and project hooks)",
           "           and says from which version to which and what it did (--check: only says what would change; --json).",
+          "           --satellites: the orchestrator and its satellites; --all: this machine's SpecBox projects;",
+          "           --branch: each project's changes in chore/specbox-<version> with a commit (never pushed).",
           "           The first time: npx -y specbox@latest update",
           "  hooks [status|update]   compare the project's hooks with the published ones and",
           "           update them without overwriting the ones you changed (--overwrite <hook>)",
@@ -430,12 +434,12 @@ function textosActualizar(es) {
     ? {
       copia: "Copia del engine", extension: "Extensión de VSCode", cli: "CLI instalada", proyecto: "Hooks del proyecto",
       skills: "Skills", hooks: "Hooks", e2e: "Sensores e2e", cambiados: "Ficheros cambiados",
-      changelog: "Changelog", informe: "Informe",
+      changelog: "Changelog", informe: "Informe", proyectos: "Proyectos",
     }
     : {
       copia: "Engine copy", extension: "VSCode extension", cli: "Installed CLI", proyecto: "Project hooks",
       skills: "Skills", hooks: "Hooks", e2e: "E2E sensors", cambiados: "Changed files",
-      changelog: "Changelog", informe: "Report",
+      changelog: "Changelog", informe: "Report", proyectos: "Projects",
     };
   const fila = (clave, texto) => `  ${etiqueta[clave].padEnd(ancho)} ${texto}`;
   const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
@@ -622,14 +626,93 @@ function textosActualizar(es) {
           return es
             ? "Arregla .claude/settings.json (no es JSON válido) y vuelve a lanzar specbox actualizar."
             : "Fix .claude/settings.json (it is not valid JSON) and run specbox update again.";
-        case "abrir_pr":
+        case "abrir_pr": {
+          const nombres = (p.proyectos ?? [p.proyecto]).join(", ");
           return es
-            ? `Abre una PR en ${p.proyecto} con los ficheros cambiados (la orden no hace commits).`
-            : `Open a PR in ${p.proyecto} with the changed files (the command makes no commits).`;
+            ? `Abre una PR en ${nombres} con los ficheros cambiados (la orden no hace commits).`
+            : `Open a PR in ${nombres} with the changed files (the command makes no commits).`;
+        }
+        case "subir_rama":
+          return es
+            ? `Sube la rama ${p.rama} y abre su PR en: ${p.proyectos.join(", ")} (no se ha subido nada).`
+            : `Push the ${p.rama} branch and open its PR in: ${p.proyectos.join(", ")} (nothing was pushed).`;
+        case "commit_fallido":
+          return es
+            ? `El commit falló en ${p.proyectos.map((x) => x.nombre).join(", ")}: los cambios quedan en su rama sin commit.`
+            : `The commit failed in ${p.proyectos.map((x) => x.nombre).join(", ")}: the changes are left uncommitted on its branch.`;
+        case "proyectos_saltados":
+          return es
+            ? `Se saltaron ${p.proyectos.map((x) => x.nombre).join(", ")}: mira el motivo y vuelve a lanzar la orden.`
+            : `${p.proyectos.map((x) => x.nombre).join(", ")} were skipped: check why and run the command again.`;
         default:
           return p.tipo;
       }
     },
+    /** UC-16005 — una línea por proyecto. */
+    filaProyecto: (nombre, texto) => `  ${nombre.padEnd(ancho)} ${texto}`,
+    proyecto(p, hecho, max = Infinity) {
+      const fs = p.ficheros ?? [];
+      const ficheros = `${fs.slice(0, max).join(", ")}${fs.length > max ? (es ? ` y ${fs.length - max} más` : ` and ${fs.length - max} more`) : ""}`;
+      const motivo = {
+        no_existe: es ? "la carpeta no existe" : "the folder does not exist",
+        settings_invalido: es ? ".claude/settings.json no es JSON válido" : ".claude/settings.json is not valid JSON",
+        cambios_sin_commit: es ? `cambios sin commit en ${ficheros}` : `uncommitted changes in ${ficheros}`,
+        otra_rama: es
+          ? `está en la rama ${p.actual ?? "—"}, no en ${p.principal ?? "main"} (--rama sale de la principal)`
+          : `it is on branch ${p.actual ?? "—"}, not ${p.principal ?? "main"} (--branch starts from the main one)`,
+        cambios_ajenos: es
+          ? `tiene cambios sin commit (${(p.ficheros ?? []).length}) y --rama necesita la copia limpia`
+          : `it has uncommitted changes (${(p.ficheros ?? []).length}) and --branch needs a clean copy`,
+        rama_existe: es ? `la rama ${p.rama?.nombre} ya existe` : `the ${p.rama?.nombre} branch already exists`,
+        sin_git: es ? "no es un repo git (--rama lo necesita)" : "not a git repo (--branch needs one)",
+        git: es ? `git: ${p.detalle}` : `git: ${p.detalle}`,
+      }[p.motivo] ?? p.motivo;
+      const objetivo = p.objetivo ?? p.despues;
+      switch (p.estado) {
+        case "actualizado": {
+          const n = p.cambiados?.length ?? 0;
+          const ficheros = es ? `${n} fichero${n === 1 ? "" : "s"}` : `${n} file${n === 1 ? "" : "s"}`;
+          const rama = p.rama?.commit ? (es ? ` · rama ${p.rama.nombre} (${p.rama.commit}, sin subir)` : ` · branch ${p.rama.nombre} (${p.rama.commit}, not pushed)`) : "";
+          return `${p.antes ?? "—"} → ${p.despues} · ${ficheros}${rama}`;
+        }
+        case "actualizar":
+          return `${p.antes ?? "—"} → ${objetivo}`;
+        case "al_dia":
+          return p.antes && objetivo && p.antes !== objetivo
+            ? es ? `${p.antes} (al día con ${objetivo})` : `${p.antes} (up to date with ${objetivo})`
+            : es ? `${p.antes} (al día)` : `${p.antes} (up to date)`;
+        case "no_specbox":
+          return es ? "no es un proyecto SpecBox" : "not a SpecBox project";
+        case "error":
+          return es
+            ? `el commit falló (${p.detalle}): los cambios quedan en la rama ${p.rama?.nombre} sin commit`
+            : `the commit failed (${p.detalle}): the changes are left uncommitted on ${p.rama?.nombre}`;
+        default:
+          return `${hecho ? (es ? "saltado" : "skipped") : es ? "se saltaría" : "would be skipped"}: ${motivo}`;
+      }
+    },
+    resumenProyectos: (lista, todas, hecho) => {
+      const cuenta = (estados) => lista.filter((p) => estados.includes(p.estado)).length;
+      const partes = [
+        [cuenta(["actualizado", "actualizar"]), hecho ? (es ? "actualizados" : "updated") : es ? "por actualizar" : "to update"],
+        [cuenta(["al_dia"]), es ? "al día" : "up to date"],
+        [cuenta(["saltado"]), hecho ? (es ? "saltados" : "skipped") : es ? "se saltarían" : "would be skipped"],
+        [cuenta(["error"]), es ? "con error" : "with errors"],
+        [cuenta(["no_specbox"]), es ? "sin SpecBox" : "without SpecBox"],
+      ].filter(([n]) => n > 0).map(([n, txt]) => `${n} ${txt}`);
+      const deTodas = todas
+        ? es
+          ? ` (de ${todas.conocidas} carpetas que conoce Claude Code${todas.no_existen ? `; ${todas.no_existen} ya no existen` : ""})`
+          : ` (of ${todas.conocidas} folders Claude Code knows${todas.no_existen ? `; ${todas.no_existen} no longer exist` : ""})`
+        : "";
+      return `${lista.length}${partes.length ? `: ${partes.join(" · ")}` : ""}${deTodas}`;
+    },
+    masProyectos: (n, hecho) =>
+      `  ${es ? `y ${n} más` : `and ${n} more`}: ${hecho ? (es ? "ver el informe" : "see the report") : es ? "--json los lista todos" : "--json lists them all"}`,
+    sinSatelites: es
+      ? "SpecBox: esta carpeta no declara satélites (multirepo.satellites en .claude/settings.local.json): --satelites es para el orquestador. No se ha tocado nada."
+      : "SpecBox: this folder declares no satellites (multirepo.satellites in .claude/settings.local.json): --satellites is for the orchestrator. Nothing was touched.",
+    mdColumnasProyecto: es ? ["Proyecto", "Antes", "Después", "Resultado"] : ["Project", "Before", "After", "Result"],
     teQueda: es ? "Te queda:" : "Left to you:",
     teQuedaNada: es ? "Te queda: nada, todo al día." : "Left to you: nothing, all up to date.",
     mdTitulo: (inf) => `SpecBox ${inf.de ?? "—"} → ${inf.a}${inf.modo === "comprobar" ? (es ? " (comprobación)" : " (check)") : ""}`,

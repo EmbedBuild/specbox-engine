@@ -20,8 +20,9 @@
  *   specbox e2e afectadas --uc UC-XXXXX   solo las pruebas e2e de la UC y de lo cambiado (UC-14804)
  *   specbox phpunit afectadas --uc UC-XXXXX   solo las pruebas de PHPUnit de la UC y de lo cambiado, con la
  *                    cobertura por prueba de la última batería con pcov (UC-15401)
- *   specbox actualizar [--comprobar] [--json]   pone SpecBox al día y dice de qué versión a cuál y qué
- *                    ha hecho (US-160): copia del engine, skills, CLI, extensión y hooks del proyecto
+ *   specbox actualizar [--comprobar] [--json] [--satelites|--todos] [--rama]   pone SpecBox al día y dice
+ *                    de qué versión a cuál y qué ha hecho (US-160): copia del engine, skills, CLI, extensión
+ *                    y el proyecto, el orquestador y sus satélites o todos los de la máquina
  *   specbox mutar [--base <rama>]   muta solo el código que cambia la rama y dice qué mutantes
  *                    sobreviven en las líneas cambiadas (UC-14802): Stryker para TS/JS, mutmut para Python,
  *                    Infection para PHP (UC-15302, PHP en SPECBOX_PHP si va en Docker); el código de un
@@ -319,6 +320,9 @@ export async function run(argv, deps = {}) {
           json: opts.json,
           overwrite: opts.overwrite,
           desdeExtension: opts.desdeExtension,
+          satelites: opts.satelites,
+          todos: opts.todos,
+          rama: opts.rama,
           projectRoot: projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd())),
           argv,
         },

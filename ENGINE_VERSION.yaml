@@ -1,5 +1,5 @@
-version: 6.59.0
-codename: "Holgura"
+version: 6.59.1
+codename: "Condición"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-12
@@ -761,7 +761,15 @@ features:
   - uc-lifecycle-on-pr
   - read-skill-references
 
+  # New (v6.59.1) — Condición
+  - hooks-update-realigns-conditions
+
 changelog:
+  6.59.1:
+    date: 2026-12-12
+    codename: "Condición"
+    changes:
+      - "fix: specbox hooks update (and the extension) updates the condition (if) of a SpecBox hook registration that an earlier version published to the template's current one, and keeps a condition the project changed; the package carries settings-history.json with each registration's condition in every tag since 6.20.0 (UC-12917, #489)"
   6.59.0:
     date: 2026-12-12
     codename: "Holgura"

@@ -8,6 +8,14 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.59.1] — "Condición"
+
+- **Updating the project hooks also updates their conditions.**
+  - When a hook registration in `.claude/settings.json` still has the condition an earlier SpecBox version published,
+    it switches to the current one. In 6.59.0, the UC notice moved from `git push` to opening the PR.
+  - A condition you changed yourself stays.
+  - The project hooks view says how many conditions will change.
+
 ## [6.58.1] — "Desglose"
 
 - The bundled `subagent-guard` measures a subagent's context from its last inference: after asking the advisor, a

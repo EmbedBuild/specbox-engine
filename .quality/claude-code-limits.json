@@ -1,0 +1,21 @@
+{
+  "_doc": "Límites de Claude Code que SpecBox respeta (US-158). Cada valor lleva su fuente y la fecha en que se comprobó. Si la documentación cambia, se actualiza aquí y las pruebas siguen solas.",
+  "comprobado": "2026-12-11",
+  "skill": {
+    "max_lineas": 500,
+    "tokens_tras_compactar": 5000,
+    "tokens_tras_compactar_todas": 25000,
+    "fuente": "https://code.claude.com/docs/en/skills.md"
+  },
+  "claude_md": {
+    "max_lineas": 200,
+    "regla": "menos de max_lineas: con max_lineas o más, la prueba falla",
+    "fuente": "https://code.claude.com/docs/en/memory.md"
+  },
+  "memoria_anidada": {
+    "max_tokens": 10000,
+    "presupuesto_estimado": 7000,
+    "regla": "Leer un fichero del clon desde otro proyecto carga su CLAUDE.md y las reglas de .claude/rules cuyo paths casa. max_tokens es el criterio (UC-15804 AC-02); presupuesto_estimado deja margen al estimador de 4 caracteres por token para el CLAUDE.md y todas las reglas juntas.",
+    "fuente": "https://code.claude.com/docs/en/memory.md"
+  }
+}

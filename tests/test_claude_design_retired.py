@@ -84,7 +84,7 @@ def test_uc14202_ac02_the_remote_surface_inventory_names_none():
 #: doc/research, doc/prd, doc/plans, doc/discovery, .quality, tests y las secciones «Lo nuevo en vX» y
 #: «What's new in vX» del README.
 VIGENTE = (
-    ".claude/skills", ".claude/hooks", "templates", "agents", "rules", "docs", "doc/decisions",
+    ".claude/skills", ".claude/hooks", ".claude/rules", "templates", "agents", "rules", "docs", "doc/decisions",
     "doc/runbooks", "doc/guides", "doc/security", "doc/specs", "doc/templates", "server",
     "CLAUDE.md", "README.md",
 )

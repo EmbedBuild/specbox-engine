@@ -263,7 +263,7 @@ function auditSettingsConfiguration() {
     { event: 'PreToolUse', tool: 'Write', hook: 'pipeline-phase-guard', desc: 'Pipeline phase on Write' },
     { event: 'PreToolUse', tool: 'Edit', hook: 'pipeline-phase-guard', desc: 'Pipeline phase on Edit' },
     { event: 'PostToolUse', tool: 'Bash:git commit', hook: 'checkpoint-freshness-guard', desc: 'Checkpoint freshness on commit' },
-    { event: 'PostToolUse', tool: 'Bash:git push', hook: 'uc-lifecycle-guard', desc: 'UC lifecycle on push' },
+    { event: 'PostToolUse', tool: 'Bash:gh pr create', hook: 'uc-lifecycle-guard', desc: 'UC lifecycle on PR' },
   ];
 
   const settingsStr = JSON.stringify(settings);

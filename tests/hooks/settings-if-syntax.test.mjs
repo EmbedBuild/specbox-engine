@@ -77,7 +77,7 @@ const EXPECTED = {
   'e2e-gate': { Bash: { yes: COMMIT, no: [...PUSH, ...OTHER] } },
   'checkpoint-freshness-guard': { Bash: { yes: COMMIT, no: [...PUSH, ...OTHER] } },
   'app-docs-sync-guard': { Bash: { yes: COMMIT, no: [...PUSH, ...OTHER] } },
-  'uc-lifecycle-guard': { Bash: { yes: PUSH, no: [...COMMIT, ...OTHER] } },
+  'uc-lifecycle-guard': { Bash: { yes: ['gh pr create --title x --body y', 'cd repositorios/engine && gh pr create --fill'], no: ['gh pr list', ...PUSH, ...COMMIT, ...OTHER] } },
   'design-system-gate': { Bash: { yes: ['gh pr create --help', 'gh pr create --title x --body y'], no: ['gh pr list', ...PUSH, ...OTHER] } },
   'ci-local-pr-guard': { Bash: { yes: ['gh pr create --title x --body y', 'cd repositorios/engine && gh pr create --fill'], no: ['gh pr list', 'gh pr merge 1', ...PUSH, ...OTHER] } },
   'ci-rounds-guard': {

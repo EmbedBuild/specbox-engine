@@ -16,7 +16,7 @@
  *   Phase 4: Feature Code       → requires Phase 1 (if DB), Phase 3 (if UI)
  *   Phase 5: Apps Script / n8n  → requires Phase 4
  *   Phase 6: Integration / DI   → requires Phase 4
- *   Phase 7: Quality / Tests    → requires Phase 4
+ *   Tests                       → no dependencies: tests go first (rule 4 of /implement, UC-15806)
  *
  * v5.19.0 — Mechanical Enforcement
  */
@@ -77,7 +77,7 @@ if (missingDeps.length > 0) {
     'The SpecBox pipeline requires phases to execute in order.',
     'Complete the prerequisite phases before proceeding.',
     '',
-    'Phase order: DB/Infra → Designs → Design-to-Code → Features → Integration → Tests',
+    'Phase order: DB/Infra → Designs → Design-to-Code → Features → Integration. Tests wait for no phase.',
   ]);
 }
 
@@ -90,6 +90,11 @@ process.exit(0);
  * Returns phase name or null if can't determine.
  */
 function detectPhaseFromPath(path) {
+  // Tests first (UC-15806, K-01): tests/api/x.test.mjs is a test, not feature code.
+  if (/(?:test\/|tests\/|_test\.|\.test\.|\.spec\.|e2e\/|acceptance\/)/.test(path)) {
+    return 'tests';
+  }
+
   // DB/Infra: migrations, schema, SQL, Supabase functions
   if (/(?:migrations?|schema|\.sql|supabase\/functions|prisma|drizzle)/.test(path)) {
     return 'db_infra';
@@ -108,11 +113,6 @@ function detectPhaseFromPath(path) {
   // Integration: DI, providers, routing, app config
   if (/(?:injection|providers?\/|routing|app_router|di\.|container\.)/.test(path)) {
     return 'integration';
-  }
-
-  // Tests
-  if (/(?:test\/|tests\/|_test\.|\.test\.|\.spec\.|e2e\/|acceptance\/)/.test(path)) {
-    return 'tests';
   }
 
   return null;
@@ -135,7 +135,8 @@ function getMissingDependencies(phase, completedPhases, state) {
       ...(isUI ? ['design_to_code'] : []),
     ],
     'integration': ['feature_code'],
-    'tests': ['feature_code'],
+    // Tests go first (rule 4 of /implement); contract-first-guard orders the acceptance ones.
+    'tests': [],
   };
 
   const required = deps[phase] || [];

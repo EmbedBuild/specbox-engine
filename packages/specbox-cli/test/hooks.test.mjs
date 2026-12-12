@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { run } from "../bin/specbox.mjs";
 import { REGISTRY, hooksStatus, loadPackaged, updateHooks } from "../lib/hooks.mjs";
 import { runInternal } from "../lib/internal.mjs";
-import { AGENTS_MANIFEST, ENGINE_ROOT, agentFiles, hookFiles, packAgents, packHooks } from "../scripts/pack-hooks.mjs";
+import { AGENTS_MANIFEST, ENGINE_ROOT, agentFiles, hookFiles, hookSource, packAgents, packHooks } from "../scripts/pack-hooks.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -201,9 +201,11 @@ test("el empaquetado real lleva todos los hooks del engine con su huella exacta"
     const expected = hookFiles(ENGINE_ROOT);
     assert.deepEqual(Object.keys(packaged.files), expected);
     assert.ok(expected.includes("freeform-fragment.mjs") && expected.includes("lib/utils.mjs"));
+    // UC-15806 (K-04): el mapa de propiedad viaja con los hooks.
+    assert.ok(expected.includes("file-ownership.md"));
     assert.ok(!expected.some((p) => p.endsWith(".test.mjs")));
     for (const rel of expected) {
-      assert.equal(packaged.files[rel], sha(readFileSync(join(ENGINE_ROOT, ".claude/hooks", rel))));
+      assert.equal(packaged.files[rel], sha(readFileSync(hookSource(rel))));
       assert.ok(packaged.history[rel].includes(packaged.files[rel]));
     }
     assert.ok(packaged.settingsHooks.PreToolUse.length > 0);

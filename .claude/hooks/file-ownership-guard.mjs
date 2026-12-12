@@ -40,6 +40,7 @@ import { parseOwnershipMap, pathAllowedForAgent, isSuspiciousPath } from './lib/
 import { readActiveAgent } from './lib/execution-context.mjs';
 import { noteWith } from './lib/output.mjs';
 import { enterProjectRoot, relativeToRoot } from './lib/project-root.mjs';
+import { primeraVez } from './lib/aviso-una-vez.mjs';
 
 const SETTINGS_PATH = '.claude/settings.local.json';
 const TASK_ISOLATION_CACHE = '.quality/task_isolation.json';
@@ -125,10 +126,11 @@ if (allowed === true) {
 }
 
 if (allowed === null) {
-  // Unknown agent or empty ownership → fail-open with a hint.
+  // Unknown agent or empty ownership → fail-open with a hint, once per agent and session (UC-15806, K-04).
+  if (!primeraVez(payload?.session_id, `propiedad-sin-mapa-${active.agent}`)) await salir();
   await nota('[file-ownership-guard] Agente sin mapa de propiedad', [
     `${active.agent} no está en el mapa de propiedad (o el mapa está vacío): ${filePath} se permite.`,
-    'Si no es lo esperado, actualiza .claude/skills/implement/file-ownership.md.',
+    'Si no es lo esperado, ejecuta specbox hooks update (instala el mapa) o añade el agente a .claude/skills/implement/file-ownership.md.',
   ]);
 }
 

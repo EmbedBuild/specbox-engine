@@ -17,22 +17,27 @@
 import { readHookInput, fileExists, appendLine, mkdir } from './lib/utils.mjs';
 import { blockWith } from './lib/output.mjs';
 import { enterProjectRoot } from './lib/project-root.mjs';
+import { REGISTRO_ANTIGUO, prepararRegistro, registroDeLecturas } from './lib/lecturas.mjs';
 import { readFileSync, realpathSync } from 'fs';
 import { resolve } from 'path';
 
-const { toolInput, cwd } = readHookInput();
+const { toolInput, cwd, payload } = readHookInput();
 if (!toolInput.file_path) process.exit(0);
 // UC-14805: la ruta, contra la carpeta de la sesión; el registro de lecturas, en la del proyecto
 // (read-tracker escribe en el mismo sitio desde cualquier carpeta).
 const filePath = resolve(cwd, String(toolInput.file_path));
 enterProjectRoot(cwd);
 
-const TRACKER_FILE = '.quality/read_tracker.jsonl';
+// UC-15806 (K-08): the session's record (in the orchestrator's folder when this is a satellite) and the shared
+// one of before, so that what counted still counts. The gate itself does not change.
+const TRACKER_FILE = registroDeLecturas(payload.session_id);
+const TRACKERS = [...new Set([TRACKER_FILE, resolve(REGISTRO_ANTIGUO)])];
 
 // A new file: the agent is writing it, so from now on it knows it.
 if (!fileExists(filePath)) {
   try {
     mkdir('.quality');
+    prepararRegistro(TRACKER_FILE);
     appendLine(TRACKER_FILE, JSON.stringify({ file: filePath, ts: Math.floor(Date.now() / 1000), created: true }));
   } catch { /* no .quality: nothing to record */ }
   process.exit(0);
@@ -63,11 +68,16 @@ function block(file, inSession) {
 }
 
 let tracker = '';
-try {
-  tracker = readFileSync(TRACKER_FILE, 'utf-8');
-} catch {
-  block(filePath, false);
+let anyTracker = false;
+for (const file of TRACKERS) {
+  try {
+    tracker += `${readFileSync(file, 'utf-8')}\n`;
+    anyTracker = true;
+  } catch {
+    // this record does not exist
+  }
 }
+if (!anyTracker) block(filePath, false);
 
 // The same file, whatever the spelling: resolved against the session's folder and through symlinks
 // (on macOS /tmp is /private/tmp). No more matching by basename: any README.md read anywhere counted.

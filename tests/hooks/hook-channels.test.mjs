@@ -150,7 +150,7 @@ const SCENARIOS = {
     ['UC activa sin checkpoint', 'note', () => { const p = repo({ activeUC: true }); try { return run('checkpoint-freshness-guard', p.dir, 'PostToolUse', 'Bash', { command: 'git commit -m x' }); } finally { p.done(); } }],
   ],
   'uc-lifecycle-guard': [
-    ['push sin pasar a revisión', 'note', () => { const p = repo({ activeUC: true }); try { return run('uc-lifecycle-guard', p.dir, 'PostToolUse', 'Bash', { command: 'git push origin feature/UC-1' }); } finally { p.done(); } }],
+    ['PR sin pasar a revisión', 'note', () => { const p = repo({ activeUC: true }); try { return run('uc-lifecycle-guard', p.dir, 'PostToolUse', 'Bash', { command: 'gh pr create --fill' }); } finally { p.done(); } }],
   ],
   'spec-guard': [
     ['código en main', 'block', () => { const p = repo({ branch: 'main' }); try { return run('spec-guard', p.dir, 'PostToolUse', 'Write', { file_path: join(p.dir, 'src/app.ts') }); } finally { p.done(); } }],

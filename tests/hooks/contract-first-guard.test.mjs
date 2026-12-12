@@ -66,10 +66,10 @@ function project({ mode = 'block', marker = {}, contract = null } = {}) {
   return dir;
 }
 
-function hook(script, dir, tool, toolInput) {
+function hook(script, dir, tool, toolInput, extra = {}) {
   const r = spawnSync(process.execPath, [script], {
     cwd: dir,
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: toolInput, cwd: dir }),
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: toolInput, cwd: dir, ...extra }),
     encoding: 'utf8',
     env: { ...process.env, SPECBOX_ENFORCEMENT_POLICY: 'off' },
   });
@@ -387,6 +387,38 @@ test('AC-06: e2e-gate en «warn» deja el commit con la nota', () => {
     const r = commit(dir);
     assert.equal(r.code, 0);
     assert.match(r.note, /Medida contract_first en «warn»: el commit sigue/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── UC-15806 (K-06): los avisos, una vez por UC, sesión y lista ───────────────────────────────
+
+test('UC-15806: en «warn», «CASOS LÍMITE» sale la primera escritura de la sesión, en tres líneas, y no en las siguientes', () => {
+  const dir = project({ mode: 'warn' });
+  try {
+    withPlan(dir);
+    const escribe = (rel, sesion) => hook(GUARD, dir, 'Write', { file_path: join(dir, rel), content: 'x\n' }, { session_id: sesion });
+    const primera = escribe('src/total.ts', 's1');
+    assert.equal(primera.code, 0);
+    assert.match(primera.note, /Faltan los escenarios de 2 casos límite aceptados en el plan de UC-701; el primero: «Dos totales pedidos a la vez»/);
+    assert.ok(primera.note.split('\n').length <= 4, primera.note);
+    assert.equal(escribe('src/otro.ts', 's1').note, '', 'misma sesión y misma lista: calla');
+    assert.match(escribe('src/total.ts', 's2').note, /CASOS LÍMITE/, 'otra sesión lo vuelve a ver');
+    write(dir, SCENARIOS, '# language: es\nCaracterística: Total\n  Escenario: Dos totales a la vez dan el mismo\n');
+    assert.match(escribe('src/total.ts', 's1').note, /Faltan los escenarios de 1 casos límite/, 'con otra lista vuelve a avisar');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('UC-15806: en «warn», «CONTRACT FIRST» sale una vez por sesión y motivo', () => {
+  const dir = project({ mode: 'warn' });
+  try {
+    const escribe = (sesion) => hook(GUARD, dir, 'Write', { file_path: join(dir, 'tests/acceptance/features/UC-701.feature'), content: 'x\n' }, { session_id: sesion });
+    assert.match(escribe('s1').note, /CONTRACT FIRST/);
+    assert.equal(escribe('s1').note, '');
+    assert.match(escribe('s2').note, /CONTRACT FIRST/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

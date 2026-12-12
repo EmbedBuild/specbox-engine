@@ -6,7 +6,7 @@
  * lo devuelve como `active_uc_marker` y este hook lo escribe. `complete_uc` y `release_uc` lo borran
  * si es de esa UC. Con el MCP local el servidor ya lo escribe; repetirlo deja el mismo fichero.
  *
- * UC-12206: también deja lo que mira uc-lifecycle-guard al hacer push: ac_marked.json tras
+ * UC-12206: también deja lo que mira uc-lifecycle-guard al abrir la PR: ac_marked.json tras
  * mark_ac_batch (criterios cumplidos y no cumplidos) y uc_moved_to_review.json tras move_uc a
  * revisión; el marcador guarda los criterios de la UC para saber cuáles faltan.
  *

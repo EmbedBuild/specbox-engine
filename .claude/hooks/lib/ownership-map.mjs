@@ -8,8 +8,19 @@
 // a parser bug).
 
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const DEFAULT_OWNERSHIP_PATH = '.claude/skills/implement/file-ownership.md';
+const PROJECT_OWNERSHIP_PATH = '.claude/skills/implement/file-ownership.md';
+
+/**
+ * The project's map if it has one; if not, the one the hooks package carries (`specbox hooks update` installs it
+ * as .claude/hooks/file-ownership.md, UC-15806 K-04): /implement's skill is installed in ~/.claude, not in the
+ * project, so the project path alone was never there.
+ */
+export function defaultOwnershipPath() {
+  if (existsSync(PROJECT_OWNERSHIP_PATH)) return PROJECT_OWNERSHIP_PATH;
+  return fileURLToPath(new URL('../file-ownership.md', import.meta.url));
+}
 const AGENT_ID_RE = /\b(AG-\d{2}[a-z]?)\b/;
 
 /**
@@ -31,7 +42,7 @@ export function parseOwnershipCell(cell) {
  * @param {string} [path]
  * @returns {Record<string, string[]>}
  */
-export function parseOwnershipMap(path = DEFAULT_OWNERSHIP_PATH) {
+export function parseOwnershipMap(path = defaultOwnershipPath()) {
   if (!existsSync(path)) return {};
   let body;
   try {

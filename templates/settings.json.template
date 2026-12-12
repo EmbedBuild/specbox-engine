@@ -505,7 +505,7 @@
           },
           {
             "type": "command",
-            "if": "Bash(*git push*)",
+            "if": "Bash(*gh pr create*)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/uc-lifecycle-guard.mjs\"",
             "timeout": 10
           }

@@ -231,6 +231,11 @@ deja lanzar una fase sin tipo, con `general-purpose`, `claude` o `fork`, ni un e
 pruebas del CI local; dentro del subagente, `subagent-guard` deniega esas órdenes y `subagent-start` le
 recuerda la regla.
 
+**Si el subagente se corta por su tope** (`subagent-guard`), no lances otro para la misma fase desde cero: pídele con
+`SendMessage` y su id que responda, sin herramientas, con lo que hizo, qué ficheros tocó y lo que falta. Su cuenta
+sigue, así que no puede seguir trabajando. Lanza después un agente de fase nuevo con ese resumen en el encargo, para que
+no repita lo que ya está.
+
 **Despues** del retorno del Task:
 
 1. **Limpieza obligatoria del marcador**: `Write` de `.quality/active_agent.json` con `{}`. Sin

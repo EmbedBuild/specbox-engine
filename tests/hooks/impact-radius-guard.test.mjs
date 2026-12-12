@@ -129,7 +129,9 @@ test('AC-03/AC-04: un cambio interno no pide aprobación ni en «block» y queda
     git(dir, 'add', 'server/a.py');
     const r = commit(dir);
     assert.equal(r.code, 0);
-    assert.match(r.note, /Radio de impacto: código interno — server\/a\.py/);
+    // UC-15806 (K-07, decidido por Jesús el 2026-12-12): sin nada que aprobar no hay aviso; la clase y los
+    // ficheros quedan en el registro.
+    assert.equal(r.note, '');
     const [line] = logLines(dir);
     assert.equal(line.class, 'internal');
     assert.equal(line.needs_approval, false);

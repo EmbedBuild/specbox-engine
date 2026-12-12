@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 /**
- * uc-lifecycle-guard.mjs — PostToolUse hook for git push
- * NOTE to the agent (additionalContext, US-93/UC-9302): pushing a feature branch without having
+ * uc-lifecycle-guard.mjs — PostToolUse hook for gh pr create
+ * NOTE to the agent (additionalContext, US-93/UC-9302): opening the PR of a UC branch without having
  * called move_uc to move the UC to Review. Ensures the board stays in sync.
+ *
+ * UC-15806 (K-14): it warned on every git push, and in /implement and /fix the first push of the branch
+ * comes before the receipts, so the notice came out in the normal order. It now warns when the PR opens,
+ * when the receipts and the move to review should already be there.
  *
  * Also warns if mark_ac_batch hasn't been called (no ACs marked).
  *
@@ -14,20 +18,26 @@
  * v5.19.0 — Compliance Enforcement
  */
 
-import { readHookInput, gitDirForCommand, git, fileExists, readJsonFile } from './lib/utils.mjs';
+import { resolve } from 'node:path';
+import { readHookInput, git, fileExists, readJsonFile } from './lib/utils.mjs';
 import { getProjectConfig, getActiveUC } from './lib/config.mjs';
 import { noteWith } from './lib/output.mjs';
 
 const { toolInput, cwd } = readHookInput();
 const command = String(toolInput.command || '');
 
-// Only check git push commands
-if (!command.includes('git push')) {
+// Only when a PR is opened
+const at = command.search(/\bgh\s+pr\s+create\b/);
+if (at < 0) {
   process.exit(0);
 }
-// The repo the push comes from (`cd <dir> && git push`, `git -C <dir> push`).
+// The repo the PR comes from: the folder of the last `cd <dir>` before `gh pr create`, or the session's.
 try {
-  process.chdir(gitDirForCommand(command, cwd, 'push'));
+  let dir = cwd;
+  for (const m of command.slice(0, at).matchAll(/(?:^|&&|;|\|\|)\s*cd\s+("[^"]+"|'[^']+'|\S+)/g)) {
+    dir = resolve(dir, m[1].replace(/^["']|["']$/g, ''));
+  }
+  process.chdir(dir);
 } catch {
   process.exit(0);
 }
@@ -91,7 +101,7 @@ if (warnings.length > 0) {
   noteWith('PostToolUse', 'UC LIFECYCLE: el board puede no reflejar lo que hay', [
     `Feature: ${feature} · UC: ${activeUC.ucId} · rama: ${branch}`,
     ...warnings.map((w) => `- ${w}`),
-    'El push ya está hecho; pon el board al día ahora.',
+    'La PR ya está abierta; pon el board al día ahora.',
   ]);
 }
 

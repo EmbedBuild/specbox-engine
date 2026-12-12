@@ -36,7 +36,7 @@ const DESCRIPTIONS = {
   'healing-budget-guard': 'Healing budget enforcement (max 8)',
   'pipeline-phase-guard': 'Pipeline phase ordering enforcement',
   'checkpoint-freshness-guard': 'Checkpoint staleness warning on commit',
-  'uc-lifecycle-guard': 'UC lifecycle warning on push',
+  'uc-lifecycle-guard': 'UC lifecycle warning on PR',
   'stripe-safety-guard': 'Stripe anti-patterns in billing code',
   'session-start': 'Injects the handoff when a session starts',
   'pre-read-budget-guard': 'Warns before reading huge files',

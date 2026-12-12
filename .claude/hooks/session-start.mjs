@@ -3,7 +3,7 @@
  * session-start.mjs — SessionStart hook: injects continuity context into the new session.
  *
  * Reads, in order of priority:
- *   1. .quality/handoff.md (if fresh) — full content, capped at MAX_CHARS
+ *   1. .quality/handoff.md — full content if fresh (capped at MAX_CHARS); if stale, one line
  *   2. .quality/active_uc.json — UC en progreso
  *   3. doc/app/app_spec.md — auto-zones (stack, tracking_backend, autopilot), with the
  *      marker attributes in any order (lib/app-spec-zones.mjs, UC-12205)
@@ -93,9 +93,11 @@ function buildContext(decisiones = []) {
   if (resueltas) parts.push(resueltas);
 
   const handoff = readHandoff();
-  if (handoff) {
-    const tag = handoff.stale ? '[STALE]' : '[FRESH]';
-    parts.push(`## SpecBox Handoff ${tag} (age: ${handoff.ageMin}min)\n\nFrom previous session — ${handoff.stale ? 'WARNING: older than 24h, may be outdated.' : 'this is the recovered state.'}\n\n${handoff.content}`);
+  if (handoff && !handoff.stale) {
+    parts.push(`## SpecBox Handoff [FRESH] (age: ${handoff.ageMin}min)\n\nFrom previous session — this is the recovered state.\n\n${handoff.content}`);
+  } else if (handoff) {
+    // UC-15806 (K-02): an old handoff is one line, not its content (about 4 KB a session in S50).
+    parts.push(`## SpecBox Handoff [STALE] (age: ${handoff.ageMin}min)\n\nOlder than 24h: read ${HANDOFF_PATH} only if you are resuming that task.`);
   }
 
   if (!handoff || handoff.stale) {

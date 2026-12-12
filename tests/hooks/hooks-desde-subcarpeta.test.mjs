@@ -255,7 +255,8 @@ test('lo que lee read-tracker en una carpeta lo ve quality-first-guard en otra',
     const write = hooksFor(SETTINGS, 'PreToolUse', 'Edit', { file_path: file });
     const results = write.map((c) => runHook(c, { root, cwd: other, event: 'PreToolUse', tool: 'Edit', input: { file_path: file, old_string: 'hola', new_string: 'adiós' } }));
     for (const r of results) assert.notEqual(r.status, 2, r.stderr);
-    assert.ok(existsSync(join(root, '.quality', 'read_tracker.jsonl')));
+    // UC-15806 (K-08): un registro por sesión, en la raíz del proyecto.
+    assert.ok(existsSync(join(root, '.quality', 'read_tracker', 'prueba.jsonl')));
     assert.equal(existsSync(join(root, 'src', 'deep', '.quality')), false);
     assert.equal(existsSync(join(other, '.quality')), false);
     // Un fichero sin leer sigue detenido, también desde otra carpeta.

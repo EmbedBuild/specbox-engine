@@ -64,13 +64,14 @@ test('spec-guard ve la ruta absoluta en tool_input', () => {
 
 test('uc-lifecycle-guard ve el comando en tool_input', () => {
   // Con el comando leído, en una rama de trabajo de un proyecto spec-driven revisa la UC; sin él,
-  // salía antes de mirar nada. Aquí basta con comprobar que deja de ignorar un git push real.
+  // salía antes de mirar nada. Aquí basta con comprobar que deja de ignorar un gh pr create real
+  // (desde UC-15806 avisa al abrir la PR, no en cada git push).
   const p = specDrivenOnMain();
   try {
     spawnSync('git', ['checkout', '-qb', 'feature/UC-1'], { cwd: p.dir });
     mkdirSync(join(p.dir, '.quality'), { recursive: true });
     writeFileSync(join(p.dir, '.quality/active_uc.json'), JSON.stringify({ uc_id: 'UC-1', feature: 'demo' }));
-    const res = run('uc-lifecycle-guard', { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git push origin feature/UC-1' } }, p.dir);
+    const res = run('uc-lifecycle-guard', { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'gh pr create --fill' } }, p.dir);
     assert.equal(res.status, 0, 'avisa, no bloquea');
     assert.match(JSON.parse(res.stdout).hookSpecificOutput.additionalContext, /UC LIFECYCLE/, 'con el comando real, revisa la UC y avisa al agente');
   } finally {

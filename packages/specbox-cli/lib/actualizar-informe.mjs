@@ -21,13 +21,15 @@ export const ESQUEMA = 1;
 export const MAX_LINEAS = 15;
 export const TITULOS_EN_RESUMEN = 5;
 export const FICHEROS_EN_RESUMEN = 5;
+/** Con varios proyectos, los ficheros de uno saltado que caben en su línea (el .md y el JSON los llevan todos). */
+export const FICHEROS_POR_PROYECTO = 3;
 export const CHANGELOG_URL = (version) => `https://raw.githubusercontent.com/EmbedBuild/specbox-engine/v${version}/CHANGELOG.md`;
 
 const PIEZAS = ["copia", "extension", "cli", "proyecto"];
 
-/** La versión más antigua de las piezas instaladas, o null si no hay ninguna. */
-export function versionDeAntes(piezas) {
-  const versiones = PIEZAS.map((k) => piezas[k]?.antes).filter(Boolean);
+/** La versión más antigua de las piezas instaladas (y de los proyectos), o null si no hay ninguna. */
+export function versionDeAntes(piezas, proyectos = null) {
+  const versiones = [...PIEZAS.map((k) => piezas[k]?.antes), ...(proyectos ?? []).map((p) => p.antes)].filter(Boolean);
   return versiones.length ? versiones.sort(compararVersiones)[0] : null;
 }
 
@@ -72,8 +74,43 @@ export async function titulosDelChangelog({ copia, desde, hasta, run, fetchImpl 
   return { ...base, titulos: leerTitulos(texto, desde, hasta) };
 }
 
+/** Las operaciones de los hooks y la e2e de un proyecto (`de`: { proyecto } con varios proyectos). */
+function operacionesDeProyecto({ hecho, hooks, e2e, de = {} }) {
+  const ops = [];
+  if (hooks) {
+    const r = hooks.resultado;
+    if (hecho && r) {
+      for (const nombre of r.written) ops.push({ pieza: "proyecto", ...de, tipo: "hook_escrito", nombre });
+      for (const k of r.kept) ops.push({ pieza: "proyecto", ...de, tipo: "hook_conservado", nombre: k.path, nuevo: k.new });
+      for (const nombre of r.agents_written) ops.push({ pieza: "proyecto", ...de, tipo: "agente_escrito", nombre });
+      for (const k of r.agents_kept) ops.push({ pieza: "proyecto", ...de, tipo: "agente_conservado", nombre: k.path, nuevo: k.new });
+      const registros = { registros_anadidos: r.settings_added, registros_reescritos: r.settings_rewritten, registros_quitados: r.settings_removed, registros_realineados: r.settings_realigned };
+      for (const [tipo, cantidad] of Object.entries(registros)) if (cantidad) ops.push({ pieza: "proyecto", ...de, tipo, cantidad });
+      if (r.settings_backup) ops.push({ pieza: "proyecto", ...de, tipo: "copia_settings", fichero: r.settings_backup });
+    } else if (!hecho) {
+      for (const nombre of hooks.escribir) ops.push({ pieza: "proyecto", ...de, tipo: "escribir", nombre });
+      for (const nombre of hooks.conservar) ops.push({ pieza: "proyecto", ...de, tipo: "conservar", nombre });
+      const s = hooks.settings;
+      const registros = s.anadir + s.reescribir + s.quitar + s.realinear;
+      if (registros) ops.push({ pieza: "proyecto", ...de, tipo: "registros", cantidad: registros });
+    }
+    for (const nombre of hooks.retirados) ops.push({ pieza: "proyecto", ...de, tipo: "ya_no_se_publica", nombre });
+  }
+  if (e2e) {
+    const r = e2e.resultado;
+    if (hecho && r) {
+      for (const nombre of r.written) ops.push({ pieza: "e2e", ...de, tipo: "sensor_escrito", nombre });
+      for (const k of r.kept) ops.push({ pieza: "e2e", ...de, tipo: "sensor_conservado", nombre: k.path, nuevo: k.new });
+    } else if (!hecho) {
+      for (const nombre of e2e.escribir) ops.push({ pieza: "e2e", ...de, tipo: "escribir", nombre });
+      for (const nombre of e2e.conservar) ops.push({ pieza: "e2e", ...de, tipo: "conservar", nombre });
+    }
+  }
+  return ops;
+}
+
 /** Las operaciones, una por cosa hecha (o que se haría con `--comprobar`), con su código. */
-export function operacionesDelInforme({ modo, piezas, skills, hooks, e2e }) {
+export function operacionesDelInforme({ modo, piezas, skills, hooks, e2e, proyectos = null }) {
   const ops = [];
   const hecho = modo === "actualizar";
   const pc = piezas.copia;
@@ -98,44 +135,23 @@ export function operacionesDelInforme({ modo, piezas, skills, hooks, e2e }) {
     } else if (p.accion === "actualizar") ops.push({ pieza: clave, tipo: "instalar", de: p.antes, a: p.despues });
   }
 
-  if (hooks) {
-    const r = hooks.resultado;
-    if (hecho && r) {
-      for (const nombre of r.written) ops.push({ pieza: "proyecto", tipo: "hook_escrito", nombre });
-      for (const k of r.kept) ops.push({ pieza: "proyecto", tipo: "hook_conservado", nombre: k.path, nuevo: k.new });
-      for (const nombre of r.agents_written) ops.push({ pieza: "proyecto", tipo: "agente_escrito", nombre });
-      for (const k of r.agents_kept) ops.push({ pieza: "proyecto", tipo: "agente_conservado", nombre: k.path, nuevo: k.new });
-      const registros = { registros_anadidos: r.settings_added, registros_reescritos: r.settings_rewritten, registros_quitados: r.settings_removed, registros_realineados: r.settings_realigned };
-      for (const [tipo, cantidad] of Object.entries(registros)) if (cantidad) ops.push({ pieza: "proyecto", tipo, cantidad });
-      if (r.settings_backup) ops.push({ pieza: "proyecto", tipo: "copia_settings", fichero: r.settings_backup });
-    } else if (!hecho) {
-      for (const nombre of hooks.escribir) ops.push({ pieza: "proyecto", tipo: "escribir", nombre });
-      for (const nombre of hooks.conservar) ops.push({ pieza: "proyecto", tipo: "conservar", nombre });
-      const s = hooks.settings;
-      const registros = s.anadir + s.reescribir + s.quitar + s.realinear;
-      if (registros) ops.push({ pieza: "proyecto", tipo: "registros", cantidad: registros });
-    }
-    for (const nombre of hooks.retirados) ops.push({ pieza: "proyecto", tipo: "ya_no_se_publica", nombre });
-  }
-  if (e2e) {
-    const r = e2e.resultado;
-    if (hecho && r) {
-      for (const nombre of r.written) ops.push({ pieza: "e2e", tipo: "sensor_escrito", nombre });
-      for (const k of r.kept) ops.push({ pieza: "e2e", tipo: "sensor_conservado", nombre: k.path, nuevo: k.new });
-    } else if (!hecho) {
-      for (const nombre of e2e.escribir) ops.push({ pieza: "e2e", tipo: "escribir", nombre });
-      for (const nombre of e2e.conservar) ops.push({ pieza: "e2e", tipo: "conservar", nombre });
-    }
+  ops.push(...operacionesDeProyecto({ hecho, hooks, e2e }));
+  for (const p of proyectos ?? []) {
+    const de = { proyecto: p.nombre };
+    if (p.estado === "saltado") ops.push({ pieza: "proyecto", tipo: "saltado", ...de, motivo: p.motivo });
+    ops.push(...operacionesDeProyecto({ hecho: hecho || p.estado !== "actualizar", hooks: p.hooks, e2e: p.e2e, de }));
+    if (p.rama?.commit) ops.push({ pieza: "proyecto", tipo: "rama", ...de, rama: p.rama.nombre, commit: p.rama.commit });
   }
   return ops;
 }
 
 /** Lo que queda en manos de la persona tras actualizar, con su código y sus datos. */
-export function pendientesDelInforme({ piezas, skills, hooks }) {
+export function pendientesDelInforme({ piezas, skills, hooks, proyectos = null }) {
   const out = [];
   const tocoSkills = skills && ["enlazadas", "copiadas", "renovadas", "quitadas"].some((k) => skills[k]?.length);
-  const r = hooks?.resultado;
-  const tocoHooks = r && (r.written.length || r.agents_written.length || r.settings_added || r.settings_rewritten || r.settings_removed || r.settings_realigned);
+  const tocaHooks = (r) => r && (r.written.length || r.agents_written.length || r.settings_added || r.settings_rewritten || r.settings_removed || r.settings_realigned);
+  // Con --rama los cambios quedan en su rama y la copia de trabajo vuelve a la principal: no hay que recargar.
+  const tocoHooks = tocaHooks(hooks?.resultado) || (proyectos ?? []).some((p) => !p.rama?.commit && tocaHooks(p.hooks?.resultado));
   if (tocoSkills || tocoHooks) out.push({ tipo: "recargar_skills" });
   const { copia, extension, cli, proyecto } = piezas;
   if (extension.estado === "actualizada") out.push({ tipo: "recargar_vscode" });
@@ -146,6 +162,16 @@ export function pendientesDelInforme({ piezas, skills, hooks }) {
   if (copia.estado === "error") out.push({ tipo: "copia_error", ruta: copia.ruta });
   if (proyecto.accion === "settings_invalido") out.push({ tipo: "settings_invalido", raiz: proyecto.raiz });
   if (proyecto.cambiados?.length) out.push({ tipo: "abrir_pr", proyecto: basename(proyecto.raiz ?? ""), raiz: proyecto.raiz });
+  // UC-16005: con varios proyectos, una línea por tipo con sus nombres.
+  const lista = proyectos ?? [];
+  const sinRama = lista.filter((p) => p.estado === "actualizado" && !p.rama && p.cambiados?.length).map((p) => p.nombre);
+  const conRama = lista.filter((p) => p.estado === "actualizado" && p.rama?.commit);
+  const saltados = lista.filter((p) => p.estado === "saltado" && !["no_existe", "es_el_engine"].includes(p.motivo)).map((p) => ({ nombre: p.nombre, motivo: p.motivo }));
+  const fallidos = lista.filter((p) => p.estado === "error").map((p) => ({ nombre: p.nombre, rama: p.rama?.nombre ?? null }));
+  if (sinRama.length) out.push({ tipo: "abrir_pr", proyectos: sinRama });
+  if (conRama.length) out.push({ tipo: "subir_rama", rama: conRama[0].rama.nombre, proyectos: conRama.map((p) => p.nombre) });
+  if (fallidos.length) out.push({ tipo: "commit_fallido", proyectos: fallidos });
+  if (saltados.length) out.push({ tipo: "proyectos_saltados", proyectos: saltados });
   return out;
 }
 
@@ -153,10 +179,10 @@ export function pendientesDelInforme({ piezas, skills, hooks }) {
  * El informe. modo: «comprobar» (el plan) o «actualizar» (lo hecho). `datos`: { piezas, skills, hooks, e2e }.
  */
 export function construirInforme({ modo, ultima, orden, relanzadaDesde, datos, changelog, ahora = new Date() }) {
-  const { piezas, skills = null, hooks = null, e2e = null } = datos;
-  const operaciones = operacionesDelInforme({ modo, piezas, skills, hooks, e2e });
-  const pendientes = modo === "actualizar" ? pendientesDelInforme({ piezas, skills, hooks }) : [];
-  const deVersion = versionDeAntes(piezas);
+  const { piezas, skills = null, hooks = null, e2e = null, proyectos = null, todas = null } = datos;
+  const operaciones = operacionesDelInforme({ modo, piezas, skills, hooks, e2e, proyectos });
+  const pendientes = modo === "actualizar" ? pendientesDelInforme({ piezas, skills, hooks, proyectos }) : [];
+  const deVersion = versionDeAntes(piezas, proyectos);
   return {
     esquema: ESQUEMA,
     modo,
@@ -170,9 +196,13 @@ export function construirInforme({ modo, ultima, orden, relanzadaDesde, datos, c
     skills,
     hooks,
     e2e,
+    proyectos,
+    todas,
     operaciones,
     // Lo que se dejó sin tocar (nombres ocupados, ficheros que ya no se publican) no es un cambio.
-    hay_cambios: operaciones.some((o) => !["ocupada", "ya_no_se_publica"].includes(o.tipo)),
+    hay_cambios:
+      operaciones.some((o) => !["ocupada", "ya_no_se_publica", "saltado"].includes(o.tipo)) ||
+      (proyectos ?? []).some((p) => p.estado === "actualizar" || p.estado === "actualizado"),
     changelog,
     pendientes,
     fichero: null,
@@ -199,29 +229,53 @@ export function guardarInforme({ inf, env, md }) {
   return inf.fichero;
 }
 
+/** El orden de los proyectos en el resumen: lo que cambia o falla primero, lo que está al día después. */
+const PESO = { actualizado: 0, actualizar: 0, error: 1, saltado: 2, al_dia: 3, no_specbox: 4 };
+
 /** El resumen del terminal: 15 líneas como mucho (lo pendiente se junta en una si no caben). */
 export function textoDelInforme(inf, t) {
   const a = t.actualizar;
   const hecho = inf.modo === "actualizar";
-  const lineas = [a.cabecera({ version: inf.ultima.version, npm: inf.ultima.npm, etiqueta: inf.ultima.etiqueta, orden: inf.orden_version, desde: inf.relanzada_desde })];
-  for (const clave of PIEZAS) lineas.push(a.fila(clave, hecho ? a.resultado(inf.piezas[clave], clave) : a.estado(inf.piezas[clave], clave)));
+  const varios = Array.isArray(inf.proyectos);
+  const cabeza = [a.cabecera({ version: inf.ultima.version, npm: inf.ultima.npm, etiqueta: inf.ultima.etiqueta, orden: inf.orden_version, desde: inf.relanzada_desde })];
+  for (const clave of varios ? PIEZAS.filter((k) => k !== "proyecto") : PIEZAS) {
+    cabeza.push(a.fila(clave, hecho ? a.resultado(inf.piezas[clave], clave) : a.estado(inf.piezas[clave], clave)));
+  }
   const sk = inf.skills;
-  lineas.push(a.fila("skills", sk ? (hecho ? a.skillsHechas(sk) : a.skills(sk, sk)) : a.sinSkills(inf.piezas.copia)));
-  if (inf.hooks) lineas.push(a.fila("hooks", a.hooks(inf.hooks, !hecho)));
-  if (inf.e2e) lineas.push(a.fila("e2e", a.e2e(inf.e2e, !hecho)));
-  if (hecho && inf.piezas.proyecto.cambiados) lineas.push(a.fila("cambiados", a.cambiados(inf.piezas.proyecto.cambiados, FICHEROS_EN_RESUMEN)));
+  cabeza.push(a.fila("skills", sk ? (hecho ? a.skillsHechas(sk) : a.skills(sk, sk)) : a.sinSkills(inf.piezas.copia)));
+  if (varios) cabeza.push(a.fila("proyectos", a.resumenProyectos(inf.proyectos, inf.todas, hecho)));
+  else {
+    if (inf.hooks) cabeza.push(a.fila("hooks", a.hooks(inf.hooks, !hecho)));
+    if (inf.e2e) cabeza.push(a.fila("e2e", a.e2e(inf.e2e, !hecho)));
+    if (hecho && inf.piezas.proyecto.cambiados) cabeza.push(a.fila("cambiados", a.cambiados(inf.piezas.proyecto.cambiados, FICHEROS_EN_RESUMEN)));
+  }
+  const pie = [];
   if (inf.changelog && inf.changelog.desde && compararVersiones(inf.changelog.desde, inf.changelog.hasta) < 0) {
-    lineas.push(a.fila("changelog", a.changelog(inf.changelog, TITULOS_EN_RESUMEN)));
+    pie.push(a.fila("changelog", a.changelog(inf.changelog, TITULOS_EN_RESUMEN)));
   }
-  if (!hecho) {
-    lineas.push(a.pieComprobar);
-    return lineas.join("\n");
+  let queda = [];
+  if (!hecho) pie.push(a.pieComprobar);
+  else {
+    if (inf.fichero?.md) pie.push(a.fila("informe", inf.fichero.md));
+    const pendientes = inf.pendientes.map((p) => a.pendiente(p));
+    queda = !pendientes.length ? [a.teQuedaNada] : [a.teQueda, ...pendientes.map((p) => `  · ${p}`)];
   }
-  if (inf.fichero?.md) lineas.push(a.fila("informe", inf.fichero.md));
-  const pendientes = inf.pendientes.map((p) => a.pendiente(p));
-  if (!pendientes.length) lineas.push(a.teQuedaNada);
-  else if (lineas.length + 1 + pendientes.length <= MAX_LINEAS) lineas.push(a.teQueda, ...pendientes.map((p) => `  · ${p}`));
-  else lineas.push(`${a.teQueda} ${pendientes.join(" · ")}`);
+  // UC-16005: una línea por proyecto mientras quepa; los demás, en el informe.
+  let filas = [];
+  if (varios) {
+    filas = [...inf.proyectos].sort((x, y) => (PESO[x.estado] ?? 5) - (PESO[y.estado] ?? 5)).map((p) => a.filaProyecto(p.nombre, a.proyecto(p, hecho, FICHEROS_POR_PROYECTO)));
+  }
+  const caben = () => MAX_LINEAS - cabeza.length - pie.length - queda.length;
+  if (filas.length > caben() && queda.length > 2) queda = [`${a.teQueda} ${queda.slice(1).map((l) => l.replace(/^ {2}· /, "")).join(" · ")}`];
+  if (filas.length > caben()) {
+    const resto = filas.length - Math.max(caben() - 1, 0);
+    filas = [...filas.slice(0, Math.max(caben() - 1, 0)), a.masProyectos(resto, hecho)];
+  }
+  const lineas = [...cabeza, ...filas, ...pie, ...queda];
+  if (lineas.length > MAX_LINEAS && queda.length > 1) {
+    const sinQueda = [...cabeza, ...filas, ...pie];
+    return [...sinQueda, `${a.teQueda} ${queda.slice(1).map((l) => l.replace(/^ {2}· /, "")).join(" · ")}`].slice(0, MAX_LINEAS).join("\n");
+  }
   return lineas.slice(0, MAX_LINEAS).join("\n");
 }
 
@@ -239,6 +293,14 @@ export function mdDelInforme(inf, t) {
   if (inf.skills) {
     const nombres = a.skillsNombres(inf.skills);
     if (nombres.length) md.push("", ...nombres);
+  }
+  if (Array.isArray(inf.proyectos)) {
+    md.push("", `## ${a.etiqueta.proyectos}`, "", a.resumenProyectos(inf.proyectos, inf.todas, hecho), "");
+    md.push(`| ${a.mdColumnasProyecto.join(" | ")} |`, `|${a.mdColumnasProyecto.map(() => "---").join("|")}|`);
+    for (const p of inf.proyectos) md.push(`| ${p.nombre} | ${p.antes ?? "—"} | ${p.despues ?? "—"} | ${a.proyecto(p, hecho).replace(/\|/g, "\\|")} |`);
+    for (const p of inf.proyectos.filter((x) => x.cambiados?.length)) {
+      md.push("", `### ${p.nombre}`, "", ...p.cambiados.map((f) => `- \`${f}\``));
+    }
   }
   if (inf.hooks) md.push("", `## ${a.etiqueta.hooks}`, "", a.hooks(inf.hooks, !hecho));
   if (inf.e2e) md.push("", `## ${a.etiqueta.e2e}`, "", a.e2e(inf.e2e, !hecho));

@@ -25,10 +25,14 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import {
   construirInforme, guardarInforme, mdDelInforme, textoDelInforme, titulosDelChangelog, versionDeAntes,
 } from "./actualizar-informe.mjs";
+import {
+  cambiosSinCommit, claudeJsonDe, commitDeSpecbox, comprobarRama, ficherosQueTocaria, prepararRama, proyectosDeLaMaquina,
+  satelitesDe,
+} from "./actualizar-proyectos.mjs";
 import { specboxHome } from "./config.mjs";
 import {
   aplicarSkills, asegurarEtiqueta, cambiosDeSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, moverCopia,
@@ -55,6 +59,13 @@ export function ejecutar(cmd, args, { cwd } = {}) {
 }
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+
+/**
+ * ¿Es el repo del propio engine? Sus `.claude/hooks/` son la fuente de lo que se publica: nunca se
+ * actualizan con la versión publicada, que puede ir por detrás de lo que se está desarrollando.
+ */
+export const esElEngine = (root) =>
+  Boolean(root) && existsSync(join(root, "ENGINE_VERSION.yaml")) && existsSync(join(root, "packages", "specbox-cli", "package.json"));
 
 /** ¿Es un proyecto SpecBox? Su registro de hooks, o un settings.json con hooks en `.claude/hooks/`. */
 export function esProyectoSpecbox(root) {
@@ -196,7 +207,6 @@ export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = nu
     copia: { antes: versionCopia, despues: ultima.version, accion: ajena ? "no_gestionada" : accionDe(versionCopia, ultima.version), ruta: copia },
     extension: { antes: ext.version, despues: ultima.version, accion: accionDe(ext.version, ultima.version), sinCode: ext.sinCode },
     cli: { antes: cli, despues: ultima.version, accion: accionDe(cli, ultima.version) },
-    proyecto: { antes: null, despues: packaged?.version ?? null, accion: "no_specbox", raiz: projectRoot ?? null },
   };
 
   // Las skills, contra la versión en la que quedará la copia (la última, o la suya si no se mueve).
@@ -208,20 +218,51 @@ export function planActualizar({ ultima, projectRoot, packaged, packagedE2e = nu
     skills = { ...cambios, ...ajuste, carpeta: carpetaDeSkills(env) };
   }
 
+  const { pieza, hooks, e2e } = planProyecto({ projectRoot, packaged, packagedE2e, overwrite });
+  piezas.proyecto = pieza;
+  return { piezas, skills, hooks, e2e };
+}
+
+/**
+ * El plan de un proyecto (solo lee): { pieza, hooks, e2e }. La pieza lleva su acción: «actualizar»,
+ * «al_dia», «no_specbox», «settings_invalido» o «engine» (el repo del engine, que no se toca).
+ */
+export function planProyecto({ projectRoot, packaged, packagedE2e = null, overwrite = [] }) {
+  const pieza = { antes: null, despues: packaged?.version ?? null, accion: "no_specbox", raiz: projectRoot ?? null };
   let hooks = null;
   let e2e = null;
-  if (packaged && esProyectoSpecbox(projectRoot)) {
-    if (settingsInvalido(projectRoot)) piezas.proyecto.accion = "settings_invalido";
+  if (esElEngine(projectRoot)) pieza.accion = "engine";
+  else if (packaged && esProyectoSpecbox(projectRoot)) {
+    if (settingsInvalido(projectRoot)) pieza.accion = "settings_invalido";
     else {
       const status = hooksStatus({ projectRoot, packaged });
       hooks = operacionesDeHooks({ status, packaged, projectRoot, overwrite });
       hooks.pendiente = pendiente(hooks);
       e2e = planE2e({ projectRoot, packagedE2e, overwrite });
-      piezas.proyecto.antes = status.installed_version;
-      piezas.proyecto.accion = hooks.pendiente || e2e?.pendiente ? "actualizar" : "al_dia";
+      pieza.antes = status.installed_version;
+      pieza.accion = hooks.pendiente || e2e?.pendiente ? "actualizar" : "al_dia";
     }
   }
-  return { piezas, skills, hooks, e2e };
+  return { pieza, hooks, e2e };
+}
+
+/**
+ * Aplica el plan de un proyecto (UC-16003): solo con algo pendiente, sin commits, con la lista de lo que
+ * cambió. Devuelve { pieza, hooks, e2e } con la pieza en su `estado`.
+ */
+export function aplicarProyecto({ plan, projectRoot, packaged, packagedE2e = null, overwrite = [] }) {
+  const pieza = { ...plan.pieza, objetivo: plan.pieza.despues, estado: plan.pieza.accion };
+  let { hooks, e2e } = plan;
+  if (pieza.accion === "actualizar") {
+    const antes = huellaProyecto(projectRoot, e2e?.dir);
+    if (hooks?.pendiente) hooks = { ...hooks, resultado: updateHooks({ projectRoot, packaged, overwrite }) };
+    if (e2e?.pendiente) e2e = { ...e2e, resultado: updateE2e({ dir: e2e.dir, packaged: packagedE2e, overwrite }) };
+    Object.assign(pieza, { estado: "actualizada", despues: packaged.version, cambiados: cambiadosEntre(antes, huellaProyecto(projectRoot, e2e?.dir)) });
+  } else {
+    pieza.despues = pieza.antes;
+    if (hooks) pieza.cambiados = [];
+  }
+  return { pieza, hooks, e2e };
 }
 
 // ── Cerrojo: dos actualizaciones a la vez (la extensión al abrir VSCode y la orden en un terminal) ──
@@ -294,7 +335,9 @@ export function aplicarActualizacion({
   ultima, plan, projectRoot, packaged, packagedE2e = null, env, run, overwrite = [], desdeExtension = false, symlink,
 }) {
   const copia = copiaGestionada(env);
-  const piezas = Object.fromEntries(Object.entries(plan.piezas).map(([k, p]) => [k, { ...p, objetivo: p.despues, estado: p.accion }]));
+  const piezas = Object.fromEntries(
+    Object.entries(plan.piezas).filter(([k]) => k !== "proyecto").map(([k, p]) => [k, { ...p, objetivo: p.despues, estado: p.accion }]),
+  );
 
   // La copia del engine.
   const pc = piezas.copia;
@@ -324,30 +367,75 @@ export function aplicarActualizacion({
   if (pl.accion !== "actualizar") pl.despues = pl.antes;
   else Object.assign(pl, actualizarCliGlobal({ version: ultima.version, run }));
 
-  // El proyecto (UC-16003): solo con algo pendiente, sin commits, con la lista de lo que cambió.
-  const pp = piezas.proyecto;
-  let { hooks, e2e } = plan;
-  if (pp.accion === "actualizar") {
-    const antes = huellaProyecto(projectRoot, e2e?.dir);
-    if (hooks?.pendiente) hooks = { ...hooks, resultado: updateHooks({ projectRoot, packaged, overwrite }) };
-    if (e2e?.pendiente) e2e = { ...e2e, resultado: updateE2e({ dir: e2e.dir, packaged: packagedE2e, overwrite }) };
-    Object.assign(pp, { estado: "actualizada", despues: packaged.version, cambiados: cambiadosEntre(antes, huellaProyecto(projectRoot, e2e?.dir)) });
-  } else {
-    pp.despues = pp.antes;
-    if (hooks) pp.cambiados = [];
-  }
-
-  return { piezas, skills, hooks, e2e };
+  // El proyecto (UC-16003).
+  const proyecto = aplicarProyecto({ plan: { pieza: plan.piezas.proyecto, hooks: plan.hooks, e2e: plan.e2e }, projectRoot, packaged, packagedE2e, overwrite });
+  piezas.proyecto = proyecto.pieza;
+  return { piezas, skills, hooks: proyecto.hooks, e2e: proyecto.e2e };
 }
 
-/** ¿Algo salió mal? Una pieza en error o una skill que no se pudo enlazar ni quitar. */
-export const hayErrores = (hecho) =>
-  Object.values(hecho.piezas).some((p) => p.estado === "error") || (hecho.skills?.fallos?.length ?? 0) > 0;
+/** El motivo de no poder usar --rama, con la rama como en el resto del informe ({ nombre, commit }). */
+function sinOk({ ok: _, ...motivo }) {
+  return typeof motivo.rama === "string" ? { ...motivo, rama: { nombre: motivo.rama, commit: null } } : motivo;
+}
 
 /**
- * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, input }.
- * deps (inyectables): env, print, printErr, t, fetchImpl, run, relanzar, version, packaged,
- * engineRepoUrl, symlink, ahora (la fecha del informe).
+ * UC-16005 — un proyecto de `--satelites`, `--todos` o `--rama`. Con `comprobar` solo dice qué haría.
+ * `vigilar`: un proyecto con cambios sin commit en los ficheros que se van a escribir se salta. `rama`:
+ * los cambios van a `chore/specbox-<versión>` con un commit (ver actualizar-proyectos.mjs).
+ * Devuelve { nombre, raiz, antes, despues, accion, estado, motivo?, ficheros?, cambiados?, hooks?, e2e?, rama? }.
+ */
+export function procesarProyecto({ nombre, raiz, comprobar, packaged, packagedE2e = null, overwrite = [], rama = false, vigilar = true, version, run }) {
+  if (!existsSync(raiz)) return { nombre, raiz, antes: null, despues: null, accion: "no_existe", estado: "saltado", motivo: "no_existe" };
+  const plan = planProyecto({ projectRoot: raiz, packaged, packagedE2e, overwrite });
+  const fila = { nombre, raiz, antes: plan.pieza.antes, despues: plan.pieza.despues, objetivo: plan.pieza.despues, accion: plan.pieza.accion };
+  if (fila.accion === "no_specbox") return { ...fila, despues: null, estado: "no_specbox" };
+  if (fila.accion === "engine") return { ...fila, despues: null, estado: "saltado", motivo: "es_el_engine" };
+  if (fila.accion === "settings_invalido") return { ...fila, despues: fila.antes, estado: "saltado", motivo: "settings_invalido" };
+  // Lo que haría saltar el proyecto, sin tocar nada: --comprobar lo dice igual que la pasada de verdad.
+  const bloqueo = () => {
+    if (vigilar) {
+      const sucios = cambiosSinCommit({ root: raiz, ficheros: ficherosQueTocaria({ root: raiz, hooks: plan.hooks, e2e: plan.e2e }), run });
+      if (sucios.length) return { motivo: "cambios_sin_commit", ficheros: sucios };
+    }
+    if (rama) {
+      const puede = comprobarRama({ root: raiz, version, run });
+      if (!puede.ok) return sinOk(puede);
+    }
+    return null;
+  };
+  if (fila.accion === "al_dia") {
+    const alDia = { ...fila, estado: "al_dia", hooks: plan.hooks, e2e: plan.e2e };
+    return comprobar ? alDia : { ...alDia, despues: fila.antes, cambiados: [] };
+  }
+  const salta = bloqueo();
+  // Un proyecto saltado se queda en su versión: «despues» es la de antes y «objetivo», la que tendría.
+  if (comprobar) return salta ? { ...fila, despues: fila.antes, estado: "saltado", ...salta, hooks: plan.hooks, e2e: plan.e2e } : { ...fila, estado: fila.accion, hooks: plan.hooks, e2e: plan.e2e };
+  if (salta) return { ...fila, despues: fila.antes, estado: "saltado", ...salta };
+  let preparada = null;
+  if (rama) {
+    preparada = prepararRama({ root: raiz, version, run });
+    if (!preparada.ok) return { ...fila, despues: fila.antes, estado: "saltado", ...sinOk(preparada) };
+  }
+  const hecho = aplicarProyecto({ plan, projectRoot: raiz, packaged, packagedE2e, overwrite });
+  const out = { ...fila, estado: "actualizado", despues: hecho.pieza.despues, cambiados: hecho.pieza.cambiados, hooks: hecho.hooks, e2e: hecho.e2e, rama: null };
+  if (preparada) {
+    const c = commitDeSpecbox({ root: raiz, rama: preparada.rama, vuelta: preparada.vuelta, ficheros: hecho.pieza.cambiados, version, run });
+    if (c.ok) out.rama = c.rama ? { nombre: c.rama, commit: c.commit, ficheros: c.ficheros } : null;
+    else Object.assign(out, { estado: "error", motivo: "commit", detalle: c.detalle, rama: { nombre: c.rama, commit: null } });
+  }
+  return out;
+}
+
+/** ¿Algo salió mal? Una pieza o un proyecto en error, o una skill que no se pudo enlazar ni quitar. */
+export const hayErrores = (hecho) =>
+  Object.values(hecho.piezas).some((p) => p.estado === "error") ||
+  (hecho.skills?.fallos?.length ?? 0) > 0 ||
+  (hecho.proyectos ?? []).some((p) => p.estado === "error");
+
+/**
+ * `specbox actualizar`. opts: { comprobar, json, projectRoot, argv, overwrite, desdeExtension, input,
+ * satelites, todos, rama }. deps (inyectables): env, print, printErr, t, fetchImpl, run, relanzar,
+ * version, packaged, packagedE2e, engineRepoUrl, symlink, ahora (la fecha del informe), claudeJsonPath.
  */
 export async function runActualizar(opts, deps) {
   const env = deps.env ?? process.env;
@@ -376,19 +464,45 @@ export async function runActualizar(opts, deps) {
   const packaged = deps.packaged === undefined ? loadPackaged() : deps.packaged;
   const packagedE2e = deps.packagedE2e === undefined ? loadPackagedE2e() : deps.packagedE2e;
 
+  // UC-16005: varios proyectos (o uno con --rama): la máquina una vez y después cada proyecto.
+  let lista = null;
+  let todas = null;
+  if (opts.todos) {
+    const r = proyectosDeLaMaquina({ claudeJsonPath: deps.claudeJsonPath ?? claudeJsonDe(env) });
+    lista = r.proyectos;
+    todas = { conocidas: r.conocidas, no_existen: r.no_existen };
+  } else if (opts.satelites) {
+    lista = satelitesDe(opts.projectRoot);
+    if (!lista) {
+      deps.printErr(t.actualizar.sinSatelites);
+      return 1;
+    }
+  } else if (opts.rama) lista = [{ nombre: basename(opts.projectRoot ?? ""), raiz: opts.projectRoot }];
+  const varios = lista !== null;
+  const raizMaquina = varios ? null : opts.projectRoot;
+  const conProyectos = (datos, proyectos) =>
+    varios ? { ...datos, piezas: { ...datos.piezas, proyecto: { antes: null, despues: null, accion: "varios", estado: "varios" } }, proyectos, todas } : datos;
+  const proyectosDe = (comprobar) =>
+    lista.map((p) =>
+      procesarProyecto({
+        ...p, comprobar, packaged, packagedE2e, overwrite: opts.overwrite ?? [], rama: Boolean(opts.rama),
+        vigilar: Boolean(opts.satelites || opts.todos), version: ultima.version, run,
+      }),
+    );
+
   // UC-16004: el informe, el mismo en texto, en --json y en el fichero guardado.
   const informe = async (modo, datos) =>
     construirInforme({
       modo, ultima, orden, relanzadaDesde: desde, datos, ahora: deps.ahora?.() ?? new Date(),
       changelog: await titulosDelChangelog({
         copia: datos.piezas.copia.accion === "no_gestionada" ? null : copiaGestionada(env),
-        desde: versionDeAntes(datos.piezas), hasta: ultima.version, run, fetchImpl: deps.fetchImpl,
+        desde: versionDeAntes(datos.piezas, datos.proyectos), hasta: ultima.version, run, fetchImpl: deps.fetchImpl,
       }),
     });
 
   if (opts.comprobar) {
-    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [] });
-    const inf = await informe("comprobar", plan);
+    const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite: opts.overwrite ?? [] });
+    const inf = await informe("comprobar", conProyectos(plan, varios ? proyectosDe(true) : null));
     deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return 0;
   }
@@ -400,11 +514,12 @@ export async function runActualizar(opts, deps) {
   }
   try {
     const overwrite = opts.overwrite ?? [];
-    const plan = planActualizar({ ultima, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite });
-    const hecho = aplicarActualizacion({
-      ultima, plan, projectRoot: opts.projectRoot, packaged, packagedE2e, env, run, overwrite,
+    const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite });
+    const maquina = aplicarActualizacion({
+      ultima, plan, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite,
       desdeExtension: Boolean(opts.desdeExtension), symlink: deps.symlink,
     });
+    const hecho = conProyectos(maquina, varios ? proyectosDe(false) : null);
     const inf = await informe("actualizar", hecho);
     guardarInforme({ inf, env, md: (i) => mdDelInforme(i, t) });
     deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));

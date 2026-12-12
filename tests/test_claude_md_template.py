@@ -36,6 +36,7 @@ from server.claude_md import (
 )
 from server.coordination.scope import CallerScope
 from server.tools.onboarding import _generate_onboarding_files
+from tests._skill_text import skill_text
 
 ENGINE = Path(__file__).resolve().parent.parent
 OLD = (ENGINE / "tests" / "fixtures" / "claude_md" / "proyecto_6_37.md").read_text(encoding="utf-8")
@@ -127,7 +128,9 @@ def test_ac02_every_section_of_the_previous_template_has_a_place():
 
 @pytest.mark.parametrize("path", sorted(DESTINATIONS))
 def test_ac02_each_destination_has_what_it_received(path):
-    text = (ENGINE / path).read_text(encoding="utf-8")
+    skill = re.fullmatch(r"\.claude/skills/([\w-]+)/SKILL\.md", path)
+    # UC-15802: una skill es su SKILL.md y sus referencias.
+    text = skill_text(skill.group(1)) if skill else (ENGINE / path).read_text(encoding="utf-8")
     for needle in DESTINATIONS[path]:
         assert needle in text, f"{path} no trae «{needle}»"
 

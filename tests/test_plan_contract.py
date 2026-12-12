@@ -30,6 +30,7 @@ from server.plan_contract import (
 from server.tools.plan_contract import check_plan_contract
 from server.tools.spec_driven import _batch_comment_chunks, _criterion_links, get_uc, mark_ac
 from tests.test_spec_gate_start_uc import CTX, US, _cleanup, _native_board, pg
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 PLAN = """# Plan: Cobros
@@ -137,7 +138,7 @@ def test_the_plan_template_follows_the_contract():
     assert all(p.criteria and p.files for p in contract.phases) and incomplete_phases(contract) == []
     assert contract.dependencies == []
     assert "check_plan_contract(" in skill
-    implement = (ROOT / ".claude/skills/implement/SKILL.md").read_text()
+    implement = skill_text("implement")
     assert "check_plan_contract(" in implement and re.search(r'"test": "\{fichero de la prueba\}', implement)
 
 

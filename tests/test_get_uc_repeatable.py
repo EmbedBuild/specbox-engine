@@ -20,6 +20,7 @@ import pytest
 
 from server.ac_evidence import NO_REPEATABLE_TEST, repeatable_test
 from tests._native_db import DSN, reachable
+from tests._skill_text import skill_text
 
 PG_OK, PG_SKIP_REASON = reachable()
 pytestmark_pg = pytest.mark.skipif(not PG_OK, reason=PG_SKIP_REASON)
@@ -51,7 +52,7 @@ def test_ac01_ac02_the_rule(done, evidence, expected):
 
 
 def test_ac03_implement_leaves_a_test_receipt_per_acceptance_test():
-    skill = (ROOT / ".claude/skills/implement/SKILL.md").read_text(encoding="utf-8")
+    skill = skill_text("implement")
     section = skill[skill.index("### 8.5.1b"): skill.index("### 8.5.2")]  # UC-12401: antes de fusionar
     assert "Cada AC que cubre una prueba de aceptación lleva un recibo `test`" in section
     assert '"type": "test"' in section and "{scenario}" in section

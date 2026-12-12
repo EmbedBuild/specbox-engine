@@ -25,6 +25,7 @@ import pytest
 from server.riesgo_historia import evaluate_changes, load_patterns, parse_patterns, path_triggers
 from server.tools.riesgo_historia import record_story_risk, story_risk_status
 from tests.test_spec_gate_start_uc import CTX, _cleanup, _native_board, pg
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = load_patterns()["version"]
@@ -335,7 +336,7 @@ def test_the_migration_adds_one_closed_table_and_has_its_twin():
 
 
 def test_implement_runs_the_pass_and_the_assignment_is_limited_to_security_and_data():
-    skill = (ROOT / ".claude/skills/implement/SKILL.md").read_text(encoding="utf-8")
+    skill = skill_text("implement")
     assert "riesgo-historia.mjs" in skill and "record_story_risk" in skill and "encargo-riesgo.md" in skill
     brief = (ROOT / ".claude/skills/implement/reference/encargo-riesgo.md").read_text(encoding="utf-8")
     assert "seguridad" in brief and "datos" in brief

@@ -17,6 +17,7 @@ import {
 } from '../../scripts/design-golden/lib/reviewer.mjs';
 import { checklistReview, fakeRules, fakeRulesWithVerify, makeMiniSet, review } from './fixtures/mini-set.mjs';
 import { computeMetrics } from '../../scripts/design-golden/lib/metrics.mjs';
+import { skillText } from '../hooks/lib/skill-text.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const fixture = (name) => readFileSync(join(repoRoot, 'tests/design-golden/fixtures/reviews', name), 'utf8');
@@ -75,7 +76,7 @@ test('AC-01 · el revisor recibe el encargo de un único fichero, el mismo que u
   const verifyMd = readFileSync(join(SKILL_DIR, 'reference/verify.md'), 'utf8');
   assert.match(verifyMd, /\(reviewer-brief\.md\)/);
   assert.doesNotMatch(verifyMd, /Revisa una pantalla\. No la has diseñado/);
-  assert.doesNotMatch(readFileSync(join(repoRoot, '.claude/skills/implement/SKILL.md'), 'utf8'), /reviewer-brief\.md/);
+  assert.doesNotMatch(skillText('implement'), /reviewer-brief\.md/);
 });
 
 // contract: AC-01.pre1 AC-01.post2

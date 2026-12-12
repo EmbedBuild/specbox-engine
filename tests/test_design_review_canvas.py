@@ -16,12 +16,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
 SKILL_DIR = ENGINE_ROOT / ".claude" / "skills" / "design-review"
 CANVAS = (SKILL_DIR / "scripts" / "canvas.mjs").read_text(encoding="utf-8")
 GATE = (ENGINE_ROOT / ".claude" / "hooks" / "design-gate.mjs").read_text(encoding="utf-8")
-IMPLEMENT = (ENGINE_ROOT / ".claude" / "skills" / "implement" / "SKILL.md").read_text(encoding="utf-8")
+IMPLEMENT = skill_text("implement")
 PLAN = (ENGINE_ROOT / ".claude" / "skills" / "plan" / "SKILL.md").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 

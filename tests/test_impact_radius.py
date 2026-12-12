@@ -26,6 +26,7 @@ from server.impact_radius import classify_path, impact_decision, plan_impact
 from server.tools.enforcement import skip_enforcement, use_enforcement_skip
 from server.tools.preflight import analyze_preflight_decisions_impl
 from tests._native_db import DSN, reachable
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 MOTIVO = "La persona revisó la migración y la aprueba para esta UC."
@@ -93,7 +94,7 @@ def test_the_triage_asks_once_in_every_autopilot_level():
     mjs = (ROOT / ".claude/hooks/lib/autopilot.mjs").read_text()
     line = mjs.split("impact_radius_approval:")[1].split("\n")[0]
     assert "agresivo: 'ask'" in line and "inviolable: true" in line
-    assert "impact_radius_approval" in (ROOT / ".claude/skills/implement/SKILL.md").read_text()
+    assert "impact_radius_approval" in skill_text("implement")
 
 
 # ── La aprobación (FreeForm por contenido) ───────────────────────────

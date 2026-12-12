@@ -24,6 +24,7 @@ import pytest
 from server.ac_evidence import EvidenceError, evidence_comment_text, evidence_from_comments, normalize_evidence
 from server.spec_backend import CommentDTO
 from tests._native_db import DSN, reachable
+from tests._skill_text import skill_text
 
 PG_OK, PG_SKIP_REASON = reachable()
 pytestmark_pg = pytest.mark.skipif(not PG_OK, reason=PG_SKIP_REASON)
@@ -98,7 +99,7 @@ def test_free_text_without_commit_keeps_the_comment_byte_identical():
 
 
 def test_ac03_ac04_implement_records_the_tested_commit_and_links_to_it():
-    skill = (ROOT / ".claude/skills/implement/SKILL.md").read_text(encoding="utf-8")
+    skill = skill_text("implement")
     assert not re.search(r"github\.com/\S*/blob/main/", skill), "un justificante no enlaza a main: main se mueve"
     assert "TESTED_COMMIT=$(git rev-parse HEAD)" in skill
     assert "tested_commit.json" in skill

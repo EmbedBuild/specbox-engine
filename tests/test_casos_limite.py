@@ -19,6 +19,7 @@ import pytest
 
 from server.plan_contract import EDGE_CASE_CLASSES, edge_case_report
 from server.tools.plan_contract import check_plan_contract
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / ".claude/skills/plan/reference/casos-limite.md"
@@ -278,6 +279,6 @@ def test_plan_skill_runs_the_pass_in_the_same_session_and_the_person_decides():
 
 
 def test_implement_skill_writes_the_scenarios_before_the_code():
-    text = IMPLEMENT_SKILL.read_text(encoding="utf-8")
+    text = skill_text("implement")
     assert "edge_cases.accepted" in text
     assert "contract-first-guard" in text

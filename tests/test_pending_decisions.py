@@ -30,6 +30,7 @@ from tests.test_spec_gate_start_uc import (
     _native_board,
     pg,
 )
+from tests._skill_text import skill_text
 
 ENGINE = Path(__file__).resolve().parent.parent
 GOOD = {"id": "ac1", "name": "[AC-01] El cobro queda registrado con su recibo", "state": "backlog", "labels": ["AC"],
@@ -152,7 +153,7 @@ async def test_native_block_leaves_a_marked_uc_unreserved(monkeypatch, tmp_path)
 
 
 def _skill(name: str) -> str:
-    return (ENGINE / ".claude/skills" / name / "SKILL.md").read_text(encoding="utf-8")
+    return skill_text(name)
 
 
 @pytest.mark.parametrize("template", ["PRD Spec-Driven", "PRD Feature (Freeform)", "PRD Tecnico"])

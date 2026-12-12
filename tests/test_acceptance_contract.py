@@ -30,6 +30,7 @@ from server.acceptance_contract import (
     parse_results,
 )
 from server.tools.acceptance_contract import check_acceptance_contract
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -354,7 +355,7 @@ def test_ac05_the_default_follows_the_measurement():
     total = lambda arm, key: sum(r[key] for r in rows if r["arm"] == arm)  # noqa: E731
     wins = total("B", "killed") > total("A", "killed") and total("B", "false_positives") <= total("A", "false_positives")
     template = json.loads((ROOT / "templates/settings.json.template").read_text(encoding="utf-8"))
-    implement = (ROOT / ".claude/skills/implement/SKILL.md").read_text(encoding="utf-8")
+    implement = skill_text("implement")
     if wins:
         assert template["acceptance"]["contract"] is True
         assert MEASURES["contract_first"].new_default == "warn"

@@ -25,6 +25,7 @@ from server.implement_context import (
     write_execution_context,
 )
 from server.tools.implement_context_tools import register_implement_context_tools
+from tests._skill_text import skill_text
 
 ENGINE = Path(__file__).resolve().parents[1]
 SKILL = ENGINE / ".claude" / "skills" / "implement" / "SKILL.md"
@@ -174,7 +175,7 @@ async def test_the_engine_version_defaults_to_the_server_one(server):
 
 
 def test_ac02_the_implement_skill_has_no_engine_python():
-    text = SKILL.read_text(encoding="utf-8")
+    text = skill_text("implement")
     assert not re.search(r"\b(from|import)\s+server\b", text)
     assert "server.implement_context" not in text
     python_blocks = re.findall(r"```python\n(.*?)```", text, re.S)

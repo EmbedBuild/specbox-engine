@@ -13,9 +13,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
-IMPLEMENT = (ENGINE_ROOT / ".claude" / "skills" / "implement" / "SKILL.md").read_text(encoding="utf-8")
+IMPLEMENT = skill_text("implement")
 UIUX = (ENGINE_ROOT / "agents" / "uiux-designer.md").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 

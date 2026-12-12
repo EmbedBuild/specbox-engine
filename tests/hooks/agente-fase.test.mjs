@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pideProbar } from '../../.claude/hooks/lib/encargo-pruebas.mjs';
+import { skillText } from './lib/skill-text.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const AGENT = join(repoRoot, '.claude', 'agents', 'specbox-fase.md');
@@ -123,7 +124,7 @@ test('Paso 8.5.1d: el agente de la revisión por riesgo solo lee, no carga el CL
 });
 
 test('AC-07: la plantilla de fase de /implement lanza con el agente de fase y pide solo lint, compilación y las pruebas de lo que toca', () => {
-  const skill = readFileSync(SKILL, 'utf8');
+  const skill = skillText('implement');
   assert.doesNotMatch(skill, /tests pass \(BLOQUEANTE\)|tests pass BLOCKING/, 'la regla vieja ya no está');
   for (const titulo of ['### 2.3 ', '### Phase Task Template', '### 5.0 ', '### 5.1 Para cada fase']) {
     assert.match(seccion(skill, titulo), /subagent_type: "specbox-fase"/, `${titulo}: lanza con el agente de fase`);

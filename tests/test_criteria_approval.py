@@ -22,6 +22,7 @@ from server.tools.approval import approve_criteria
 from server.tools.spec_driven import find_next_uc, get_uc, start_uc
 from server.tools.spec_mutations import add_ac, delete_ac, update_ac
 from tests.test_spec_gate_start_uc import AT, CTX, US, _cleanup, _native_board, pg
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 UC = {"id": "uc701", "name": "UC-701: Cobrar", "description": "Cobrar con tarjeta", "state": "backlog",
@@ -88,7 +89,7 @@ def test_the_autopilot_never_approves_criteria_and_prd_asks():
     assert "criteria_approval:" in mjs and "agresivo: 'ask'" in mjs.split("criteria_approval:")[1].split("\n")[0]
     prd = (ROOT / ".claude/skills/prd/SKILL.md").read_text()
     assert "approve_criteria(" in prd and "criteria_approval" in prd
-    assert "AC_NOT_APPROVED" in (ROOT / ".claude/skills/implement/SKILL.md").read_text()
+    assert "AC_NOT_APPROVED" in skill_text("implement")
 
 
 # ── FreeForm (AC-01, AC-03, AC-07) ──────────────────────────────────

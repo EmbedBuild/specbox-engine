@@ -29,11 +29,12 @@ from server.tools.prd_format import (
     check_prd_format_content,
     prd_format_version,
 )
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 PRD_SKILL = (ROOT / ".claude/skills/prd/SKILL.md").read_text(encoding="utf-8")
 PLAN_SKILL = (ROOT / ".claude/skills/plan/SKILL.md").read_text(encoding="utf-8")
-IMPLEMENT_SKILL = (ROOT / ".claude/skills/implement/SKILL.md").read_text(encoding="utf-8")
+IMPLEMENT_SKILL = skill_text("implement")
 
 
 def _templates() -> dict[str, str]:

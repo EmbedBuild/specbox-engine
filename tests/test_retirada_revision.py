@@ -26,6 +26,7 @@ from server.tools.enforcement import get_enforcement_policy, set_enforcement_mod
 from server.tools.spec_driven import complete_uc
 from tests.test_closing_evidence import GOOD, UC as UC_IN_REVIEW, _state
 from tests.test_spec_gate_start_uc import AT, CTX, US
+from tests._skill_text import skill_text
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / ".claude" / "skills"
@@ -102,7 +103,7 @@ async def test_ac02_closing_a_uc_without_a_verdict_shows_no_warning():
 # ── AC-01 y AC-03: /implement, /fix y /plan no lanzan revisores ─────
 
 
-IMPLEMENT = _read(".claude/skills/implement/SKILL.md")
+IMPLEMENT = skill_text("implement")
 FIX = _read(".claude/skills/fix/SKILL.md")
 PLAN = _read(".claude/skills/plan/SKILL.md")
 

@@ -321,7 +321,7 @@ Skills are auto-discoverable. Claude will use them when relevant. You can also i
 | /prd | "create PRD", "new feature", "write requirements" | direct | Full | Definition Quality Gate (Paso 2.5) valida AC-XX |
 | /visual-setup | "visual setup", "configure brand", "design system", "brand kit" | direct | Full | v5.14 — Brand Kit + Stitch DS + VEG + Multi-FF |
 | /plan | "plan feature", "technical plan", "analyze for implementation" | direct | Full | VEG generation (Paso 2.5b); edge-case pass per UC in the same session, seven classes from `reference/casos-limite.md`, the person accepts or rejects each one (Paso 4.8, UC-14901) |
-| /implement | "implement plan", "execute plan", "autopilot" | direct | Full | Self-healing + AG-09 + Spec-Code Sync + merge secuencial |
+| /implement | "implement plan", "execute plan", "autopilot" | direct | Full | A core under 500 lines with the step order and the `reference/` file read at each step (UC-15802; `reference/correspondencia.md` maps every 6.58.2 step); phase briefs with files, functions and lines (`scripts/encargo-fase.mjs`); self-healing, Spec-Code Sync and sequential merge |
 | /adapt-ui | "scan UI", "map components", "detect widgets" | fork:Explore | Read-only | |
 | /optimize-agents | "audit agents", "optimize system", "agent score" | fork:Explore | Read-only | |
 | /quality-gate | "check quality", "run gates", "coverage check" | direct | Lint+Read | |

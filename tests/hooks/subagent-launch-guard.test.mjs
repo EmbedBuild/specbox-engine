@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { skillText } from './lib/skill-text.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const HOOK = join(repoRoot, '.claude/hooks/subagent-launch-guard.mjs');
@@ -148,7 +149,7 @@ test('AC-03: el tipo «claude» (el comodín con todas las herramientas) cuenta 
 });
 
 test('AC-07: los encargos de fase de la skill /implement, lanzados con el agente de fase, pasan sin aviso', () => {
-  const skill = readFileSync(join(repoRoot, '.claude/skills/implement/SKILL.md'), 'utf8');
+  const skill = skillText('implement');
   const plantillas = [...skill.matchAll(/^```\n((?:Execute Phase|You are AG-01)[\s\S]*?)^```/gm)].map((m) => m[1]);
   assert.equal(plantillas.length, 3, 'Phase Task Template, 5.0 y 5.1');
   const p = proyecto();

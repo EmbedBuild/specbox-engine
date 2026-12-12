@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._skill_text import skill_text
 
 ENGINE_ROOT = Path(__file__).parent.parent
 SKILL_DIR = ENGINE_ROOT / ".claude" / "skills" / "design-review"
@@ -77,7 +78,7 @@ def test_uc13302_ac06_verify_usa_la_lista_y_calcula_el_veredicto():
     assert "Total: N/40 · Tarea: a/20 · Estética: b/20 · Veredicto: Block | Needs changes | Approve" in reference
     assert "## Lista de comprobación" in reference and "## Observaciones" in reference
     assert "los puntos que no cumplen" in reference, "la ronda de corrección apunta a los puntos que fallan"
-    implement = (ENGINE_ROOT / ".claude" / "skills" / "implement" / "SKILL.md").read_text(encoding="utf-8")
+    implement = skill_text("implement")
     paso = implement[implement.index("### 6.5.3"):implement.index("### 6.5.5")]
     assert "checklist.mjs" in paso and "verdict.mjs" in paso
     assert "arregla los puntos que no cumplen" in paso

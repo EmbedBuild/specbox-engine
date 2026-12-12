@@ -81,6 +81,8 @@ versión, y un informe dice de cuál a cuál y cada operación, sin pisar nada r
 ### Compatibility
 
 - Nada cambia para quien no lance la orden. Los hooks del proyecto siguen igual hasta que se actualizan.
+- La 6.60.0 no cambia hooks, agentes ni plantillas. Un proyecto con los hooks de la 6.59.x sale «al día»: VSCode no
+  le avisa y `--rama` no le crea rama. El aviso sale en los proyectos con hooks anteriores.
 - La primera vez, una CLI anterior no conoce `actualizar`: se lanza como `npx -y specbox@latest actualizar`.
 - Llega por npm (`specbox@6.60.0`) y en la extensión del Marketplace.
 

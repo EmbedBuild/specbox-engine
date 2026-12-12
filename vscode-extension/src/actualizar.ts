@@ -7,6 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { compareSemver } from './install';
 
 /** The part of the CLI report (`lib/actualizar-informe.schema.json`) the extension reads. */
 export interface InformeActualizar {
@@ -40,9 +41,11 @@ export interface Aviso {
 
 /**
  * The notice for a project, or null. Only when the project itself has something to update
- * (`piezas.proyecto.accion === 'actualizar'`): not for the machine (the engine copy has its own
- * notice, US-14), not for a project whose files already match the latest, and not for a version
- * the person postponed in this session. With several folders open, the folder name goes first.
+ * (`piezas.proyecto.accion === 'actualizar'`) and its hooks are of an earlier version (or of none):
+ * not for the machine (the engine copy has its own notice, US-14), not for a project whose files
+ * already match the latest, not for one already on the latest with a hook removed by hand (the
+ * command still updates it), and not for a version the person postponed in this session. With
+ * several folders open, the folder name goes first.
  */
 export function avisoDelProyecto(
 	respuesta: RespuestaActualizar | null,
@@ -53,9 +56,10 @@ export function avisoDelProyecto(
 	const informe = respuesta?.ok ? respuesta.informe : null;
 	if (!informe || informe.piezas.proyecto.accion !== 'actualizar') { return null; }
 	const ultima = informe.ultima.version;
+	const antes = informe.piezas.proyecto.antes;
+	if (antes && compareSemver(antes, ultima) >= 0) { return null; }
 	const clave = `${carpeta.raiz}@${ultima}`;
 	if (pospuestos.has(clave)) { return null; }
-	const antes = informe.piezas.proyecto.antes;
 	const texto = antes
 		? vscode.l10n.t('This project has SpecBox {0} and the latest is {1}.', antes, ultima)
 		: vscode.l10n.t('The SpecBox hooks of this project are not up to date with the latest version, {0}.', ultima);

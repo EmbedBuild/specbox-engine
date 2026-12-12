@@ -110,6 +110,19 @@ test('AC-01: up to date (or only the machine behind) → no notice', async () =>
 	assert.equal(shown.info.length, 0);
 });
 
+test('AC-01: hooks already on the latest (one removed by hand) → no notice; the command still updates them', async () => {
+	reset();
+	await new Actualizador(cliFalsa(() => respuesta({ antes: '6.59.2' })), '6.59.2').avisarAlAbrir();
+	assert.equal(shown.info.length, 0);
+});
+
+test('AC-01: the notice and its buttons exist in Spanish: «Este proyecto tiene SpecBox X y la última es Y» with «Actualizar» and «Más tarde»', () => {
+	const es = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'l10n', 'bundle.l10n.es.json'), 'utf8'));
+	assert.equal(es['This project has SpecBox {0} and the latest is {1}.'].replace('{0}', '6.58.1').replace('{1}', '6.59.2'), 'Este proyecto tiene SpecBox 6.58.1 y la última es 6.59.2.');
+	assert.deepEqual([es.Update, es.Later], ['Actualizar', 'Más tarde']);
+	assert.equal(JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.nls.es.json'), 'utf8'))['command.actualizar.title'], 'SpecBox: Actualizar a la última versión');
+});
+
 test('AC-01: avisoDelProyecto names the folder when several are open, and has a text without a version', () => {
 	vscodeStub.workspace.workspaceFolders = [];
 	const r = respuesta();

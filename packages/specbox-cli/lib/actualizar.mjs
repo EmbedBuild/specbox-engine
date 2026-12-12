@@ -522,15 +522,7 @@ export async function runActualizar(opts, deps) {
     deps.printErr(t.actualizar.enMarcha);
     return 1;
   }
-  // Si alguien corta la orden (la extensión al pasar su tiempo, o Ctrl+C), el cerrojo se suelta: si no,
-  // nadie podría actualizar en 10 minutos. En Windows no llega la señal: queda el plazo de 10 minutos.
-  const alCortar = (codigo) => () => {
-    cerrojo.soltar();
-    process.exit(codigo);
-  };
-  const [porTerm, porInt] = [alCortar(143), alCortar(130)];
-  process.once("SIGTERM", porTerm);
-  process.once("SIGINT", porInt);
+  // Si alguien corta la orden, el cerrojo queda con un pid muerto y la siguiente lo da por abandonado.
   try {
     const overwrite = opts.overwrite ?? [];
     const plan = planActualizar({ ultima, projectRoot: raizMaquina, packaged, packagedE2e, env, run, overwrite, extensionVersion: opts.extensionVersion ?? null });
@@ -544,8 +536,6 @@ export async function runActualizar(opts, deps) {
     deps.print(opts.json ? JSON.stringify(inf) : textoDelInforme(inf, t));
     return hayErrores(hecho) ? 1 : 0;
   } finally {
-    process.removeListener("SIGTERM", porTerm);
-    process.removeListener("SIGINT", porInt);
     cerrojo.soltar();
   }
 }

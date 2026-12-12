@@ -301,6 +301,7 @@ async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDe
 			await vscode.commands.executeCommand('setContext', 'specbox.installed', result.engineInstalled);
 
 			if (!result.engineInstalled) {
+				copiaLibre(); // the wizard prompt below may wait forever for a click
 				const runWizard = vscode.l10n.t('Run Wizard');
 				const installNow = vscode.l10n.t('Install Now');
 				const later = vscode.l10n.t('Later');

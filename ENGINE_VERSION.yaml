@@ -1,5 +1,5 @@
-version: 6.59.1
-codename: "Condición"
+version: 6.59.2
+codename: "Rótulo"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-12
@@ -764,7 +764,16 @@ features:
   # New (v6.59.1) — Condición
   - hooks-update-realigns-conditions
 
+  # New (v6.59.2) — Rótulo
+  - cli-says-hook-conditions-it-changes
+
 changelog:
+  6.59.2:
+    date: 2026-12-12
+    codename: "Rótulo"
+    changes:
+      - "fix: specbox hooks status and hooks update say how many hook conditions from an earlier version switch to the current one, and how many were updated, in Spanish and English; before, status said every hook was up to date and update said 0 written while it changed them (UC-12918, #492)"
+      - "docs: the 6.59.1 CHANGELOG entry says which old regex conditions change: only those with a single candidate in the current template (#491)"
   6.59.1:
     date: 2026-12-12
     codename: "Condición"

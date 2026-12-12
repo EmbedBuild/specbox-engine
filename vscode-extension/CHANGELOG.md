@@ -8,6 +8,11 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.59.2] — "Rótulo"
+
+- The `specbox` CLI says how many hook conditions from an earlier version it switches to the current one, as this
+  extension already did. Nothing changes in the extension itself.
+
 ## [6.59.1] — "Condición"
 
 - **Updating the project hooks also updates their conditions.**

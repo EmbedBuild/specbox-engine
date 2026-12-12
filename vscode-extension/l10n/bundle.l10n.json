@@ -225,5 +225,19 @@
   ".claude/settings.json: {0} hook conditions from an older version will switch to the current one (yours stay)": ".claude/settings.json: {0} hook conditions from an older version will switch to the current one (yours stay)",
   "{0} hook conditions updated to the current version; yours stay.": "{0} hook conditions updated to the current version; yours stay.",
   "Warning: the agent {0} is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.": "Warning: the agent {0} is missing; /implement runs its phases with it. This update installs it, like specbox hooks update.",
-  "{0} SpecBox agents written to .claude/agents.": "{0} SpecBox agents written to .claude/agents."
+  "{0} SpecBox agents written to .claude/agents.": "{0} SpecBox agents written to .claude/agents.",
+  "This project has SpecBox {0} and the latest is {1}.": "This project has SpecBox {0} and the latest is {1}.",
+  "The SpecBox hooks of this project are not up to date with the latest version, {0}.": "The SpecBox hooks of this project are not up to date with the latest version, {0}.",
+  "SpecBox: trust this folder to update SpecBox in it.": "SpecBox: trust this folder to update SpecBox in it.",
+  "SpecBox is already being updated: wait until it finishes.": "SpecBox is already being updated: wait until it finishes.",
+  "SpecBox is already up to date ({0}).": "SpecBox is already up to date ({0}).",
+  "SpecBox: updating to {0}…": "SpecBox: updating to {0}…",
+  "SpecBox is up to date with {0}: the report is open.": "SpecBox is up to date with {0}: the report is open.",
+  "SpecBox was updated with problems: the report says what failed and what to do.": "SpecBox was updated with problems: the report says what failed and what to do.",
+  "Which project do you want to update?": "Which project do you want to update?",
+  "SpecBox could not be updated: Node.js was not found or the update did not answer.": "SpecBox could not be updated: Node.js was not found or the update did not answer.",
+  "SpecBox could not find out the latest version (no connection?). Try again later.": "SpecBox could not find out the latest version (no connection?). Try again later.",
+  "SpecBox could not be updated ({0}).": "SpecBox could not be updated ({0}).",
+  "SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.": "SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.",
+  "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar": "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar"
 }

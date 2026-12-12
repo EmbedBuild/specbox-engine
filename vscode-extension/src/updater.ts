@@ -15,6 +15,17 @@ import {
 	cloneLocalChanges, restoreGeneratedFiles,
 } from './install';
 import { HealthChecker } from './health';
+import { tomarCerrojo } from './actualizar';
+
+/**
+ * UC-16007 — what the updater needs to behave like `specbox actualizar` when it moves the managed
+ * copy: the SpecBox folder where the update lock lives (none in tests: no lock is taken), and the
+ * bundled CLI that links the skills of the new version (`_skills_enlazar`).
+ */
+export interface OpcionesActualizador {
+	specboxHome?: string;
+	enlazarSkills?: (desde: string) => Promise<{ ok?: boolean } | null>;
+}
 
 /**
  * Self-update mechanism + post-update orchestrator (UC-666).
@@ -40,6 +51,7 @@ export class ExtensionUpdater {
 	constructor(
 		private extensionVersion: string,
 		private gitRunner: GitRunner = defaultGitRunner,
+		private opciones: OpcionesActualizador = {},
 	) {}
 
 	/**
@@ -253,7 +265,7 @@ export class ExtensionUpdater {
 			return this.checkRemoteAndOffer(enginePath, localVersion);
 		}
 		if (choice === update) {
-			return this.applyUpgrade(enginePath, tag);
+			return this.applyUpgrade(enginePath, tag, localVersion);
 		}
 		// Later or dismissed (undefined): postpone this version for the session.
 		this.postponedVersions.add(remoteVersion);
@@ -280,7 +292,51 @@ export class ExtensionUpdater {
 	 * the clone) is a warning and nothing is reset. Returns 'reloading' only when the
 	 * upgrade applied and the user chose to reload.
 	 */
-	private async applyUpgrade(enginePath: string, tag: string): Promise<'reloading' | 'noop'> {
+	private async applyUpgrade(enginePath: string, tag: string, desde = ''): Promise<'reloading' | 'noop'> {
+		// UC-16007: the same lock as `specbox actualizar`, only while the copy moves and the skills are
+		// linked; never across the rebuild and its reload prompt.
+		let soltar: (() => void) | null = null;
+		if (this.opciones.specboxHome) {
+			soltar = tomarCerrojo(this.opciones.specboxHome);
+			if (!soltar) {
+				vscode.window.showWarningMessage(
+					vscode.l10n.t('SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.'),
+				);
+				return 'noop';
+			}
+		}
+		try {
+			if (!(await this.moveClone(enginePath, tag))) { return 'noop'; }
+			const applied = this.resolveEngineVersion(enginePath);
+			if (applied && compareSemver(applied, tag.replace(/^v/, '')) === 0) { await this.linkSkills(desde); }
+		} finally {
+			soltar?.();
+		}
+		return this.verifyAndFinish(enginePath, tag.replace(/^v/, ''));
+	}
+
+	/**
+	 * UC-16007 AC-04 — after the copy moved, the Claude Code skills folder gets the new skills linked
+	 * and the retired ones removed, as with `specbox actualizar`. A failure only warns: the copy is
+	 * already updated.
+	 */
+	private async linkSkills(desde: string): Promise<void> {
+		if (!this.opciones.enlazarSkills) { return; }
+		let ok = false;
+		try {
+			ok = (await this.opciones.enlazarSkills(desde))?.ok === true;
+		} catch (err) {
+			console.warn('[specbox] updater: linking the skills failed:', err);
+		}
+		if (!ok) {
+			vscode.window.showWarningMessage(
+				vscode.l10n.t('SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar'),
+			);
+		}
+	}
+
+	/** Put the managed clone on the tag (UC-1403, UC-1405). False when it did not move. */
+	private async moveClone(enginePath: string, tag: string): Promise<boolean> {
 		// UC-1405: what the extension's own rebuild left in the clone (package-lock.json) is put
 		// back before moving; anything else is the person's and blocks the update with its names.
 		const changes = await cloneLocalChanges(enginePath, this.gitRunner);
@@ -291,7 +347,7 @@ export class ExtensionUpdater {
 					enginePath, changes.other.join(', '),
 				),
 			);
-			return 'noop';
+			return false;
 		}
 		if (changes && changes.generated.length > 0) {
 			await restoreGeneratedFiles(enginePath, changes.generated, this.gitRunner);
@@ -307,10 +363,9 @@ export class ExtensionUpdater {
 			vscode.window.showWarningMessage(
 				vscode.l10n.t('SpecBox: could not update the engine ({0}). Continuing with the local copy.', moved.stderr.trim() || `git exited with code ${moved.code}`),
 			);
-			return 'noop';
+			return false;
 		}
-
-		return this.verifyAndFinish(enginePath, tag.replace(/^v/, ''));
+		return true;
 	}
 
 	/**

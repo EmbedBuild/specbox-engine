@@ -139,6 +139,20 @@ cp ~/specbox-engine/templates/settings.json.template .claude/settings.local.json
 
 ## Actualizacion del engine
 
+### Todo de una vez: `specbox actualizar`
+
+Una orden pone al día la copia del engine, las skills de Claude Code, la extensión, la CLI y
+los hooks del proyecto, y dice de qué versión a cuál y qué hizo (US-160):
+
+```bash
+npx -y specbox@latest actualizar --comprobar   # qué cambiaría, sin tocar nada
+npx -y specbox@latest actualizar               # hazlo; --satelites, --todos y --rama para varios proyectos
+```
+
+Lo mismo desde el chat con `/actualizar`, o en VS Code con «SpecBox: Actualizar a la última versión». La
+extensión además avisa al abrir un proyecto que va por detrás de la última versión publicada. El informe
+queda en `~/.specbox/actualizaciones/`.
+
 ### Con extension VSCode
 1. `git pull` en el repositorio del engine
 2. Ejecutar `SpecBox: Install Engine` desde el Command Palette

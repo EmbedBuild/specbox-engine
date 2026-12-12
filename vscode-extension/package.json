@@ -131,6 +131,12 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "specbox.actualizar",
+        "title": "%command.actualizar.title%",
+        "category": "SpecBox",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "specbox.revertMigration",
         "title": "%command.revertMigration.title%",
         "category": "SpecBox"

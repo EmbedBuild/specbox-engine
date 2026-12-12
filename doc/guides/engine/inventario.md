@@ -346,6 +346,14 @@ Skills are auto-discoverable. Claude will use them when relevant. You can also i
 | /app-init | "app init", inicializar documentos canónicos | direct | Full | v5.29 — Crea o refresca `doc/app/app_prd.md` y `app_spec.md`, la fuente que consultan /prd, /plan y /visual-setup |
 | /app-sync | "app sync", "sync app docs" | direct | Full | v5.29 — `--check`, `--repair`, `--review` y `--rebuild-from-tracking` de los documentos canónicos |
 
+**Cada skill cabe en su contexto (UC-15803).** Las que pasaban de 500 líneas (feedback, optimize-agents, plan, prd,
+release, stripe-connect, stripe-standard y visual-setup) son ahora un núcleo con el orden de los pasos y la referencia
+que se lee en cada uno, con el resto movido tal cual a `reference/`. `tests/skills/tamano-skills.test.mjs` comprueba
+cada skill de `.claude/skills`: menos de 500 líneas, su `description:` y, con `when_to_use`, no más de los 1.536
+caracteres que deja el listado del modelo. `scripts/listado-skills.mjs` lee el listado de una sesión (adjunto
+`skill_listing` de su registro) y cuenta las skills de SpecBox que llegan con su descripción. /implement no está en
+ese listado a propósito (`disable-model-invocation`).
+
 ## Hooks
 
 Automatic enforcement — no need to remember running these manually:

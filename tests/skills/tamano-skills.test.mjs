@@ -7,6 +7,10 @@
  * y el detalle en reference/. La correspondencia (reference/correspondencia.md) dice dónde está ahora
  * cada paso de la versión 6.58.2 y las comprobaciones que nombra.
  *
+ * UC-15803: lo mismo vale para cada skill de .claude/skills (menos de 500 líneas, con su description:
+ * y, si tiene orden de pasos, su referencia en cada paso), y description con when_to_use no pasa del
+ * tope del listado de skills (1.536 caracteres), donde el modelo la vería cortada.
+ *
  * Ejecutar: node --test tests/skills/tamano-skills.test.mjs
  */
 
@@ -24,6 +28,8 @@ const limites = JSON.parse(readFileSync(join(repoRoot, '.quality/claude-code-lim
 const MAX_LINEAS = limites.skill.max_lineas;
 /** El orden de pasos termina con margen antes de los tokens que vuelven tras compactar. */
 const TOKENS_ORDEN = limites.skill.tokens_tras_compactar - 500;
+/** description y when_to_use juntos, en caracteres: más allá, el listado del modelo los corta. */
+const MAX_DESCRIPCION = limites.listado_de_skills.max_caracteres_descripcion;
 const INICIO = '<!-- orden-de-pasos -->';
 const FIN = '<!-- /orden-de-pasos -->';
 
@@ -161,13 +167,13 @@ export function revisarCorrespondencia(dir) {
 }
 
 /** La descripción del frontmatter de un SKILL.md (también la de varias líneas, «description: >»), o «». */
-export function descripcion(skillMd) {
+export function descripcion(skillMd, clave = 'description') {
   const fm = skillMd.match(/^---\n([\s\S]*?)\n---/);
   if (!fm) return '';
   const lineasFm = fm[1].split('\n');
-  const k = lineasFm.findIndex((l) => /^description:/.test(l));
+  const k = lineasFm.findIndex((l) => l.startsWith(`${clave}:`));
   if (k < 0) return '';
-  const resto = lineasFm[k].replace(/^description:\s*/, '');
+  const resto = lineasFm[k].slice(clave.length + 1).trim();
   if (!/^[>|][+-]?\s*$/.test(resto)) return resto.replace(/^["']|["']$/g, '').trim();
   const sigue = [];
   for (const l of lineasFm.slice(k + 1)) {
@@ -186,7 +192,10 @@ export function revisarSkills(skillsDir) {
     const texto = readFileSync(ruta, 'utf8');
     const n = lineas(texto);
     if (n >= MAX_LINEAS) problemas.push(`${nombre}: ${n} líneas; el máximo es ${MAX_LINEAS - 1}`);
-    if (!descripcion(texto)) problemas.push(`${nombre}: sin description: en el frontmatter`);
+    const desc = descripcion(texto);
+    if (!desc) problemas.push(`${nombre}: sin description: en el frontmatter`);
+    const largo = [...desc].length + [...descripcion(texto, 'when_to_use')].length;
+    if (largo > MAX_DESCRIPCION) problemas.push(`${nombre}: la descripción tiene ${largo} caracteres; el listado la corta en ${MAX_DESCRIPCION}`);
   }
   return problemas;
 }
@@ -281,7 +290,11 @@ test('una skill sin descripción falla con su nombre, y una larga con el suyo y 
     skill('sin-descripcion', 'name: c\nuser-invocable: true');
     skill('descripcion-vacia', 'name: d\ndescription: >\nuser-invocable: true');
     skill('larga', 'name: e\ndescription: Larga.', MAX_LINEAS);
+    // UC-15803: el listado corta description + when_to_use en 1.536 caracteres (no bytes).
+    skill('justa', `name: f\ndescription: ${'é'.repeat(MAX_DESCRIPCION - 10)}\nwhen_to_use: ${'ñ'.repeat(10)}`);
+    skill('cortada', `name: g\ndescription: ${'á'.repeat(MAX_DESCRIPCION - 10)}\nwhen_to_use: ${'ó'.repeat(11)}`);
     assert.deepEqual(revisarSkills(dir), [
+      `cortada: la descripción tiene ${MAX_DESCRIPCION + 1} caracteres; el listado la corta en ${MAX_DESCRIPCION}`,
       'descripcion-vacia: sin description: en el frontmatter',
       `larga: ${MAX_LINEAS + 4} líneas; el máximo es ${MAX_LINEAS - 1}`,
       'sin-descripcion: sin description: en el frontmatter',

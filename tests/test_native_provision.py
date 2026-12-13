@@ -224,6 +224,53 @@ class TestSeedRole:
             await _cleanup(pool, pid, dev_id)
             await close_pool()
 
+    async def test_member_is_not_a_project_role_and_the_error_names_the_valid_ones(self):
+        """UC-16505 AC-03: production renamed «member» to «developer» (the panel's UC-601
+        migration turned project_members.role into the enum project_admin/developer), so the
+        engine refuses it before the INSERT and says which roles are valid."""
+        from server.coordination.identity import add_project_member
+        from server.db.pool import close_pool
+
+        pool = await self._pool()
+        pid = f"Acme/member-role-{uuid.uuid4().hex[:8]}"
+        dev_id, _ = await _register_dev(pool)
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO projects (project_id, name, backend_type, board_url, meta) "
+                    "VALUES ($1, $1, 'native', '', '{}'::jsonb) ON CONFLICT DO NOTHING",
+                    pid,
+                )
+                with pytest.raises(ValueError) as rechazo:
+                    await add_project_member(conn, project_id=pid, developer_id=dev_id, role="member")
+            assert "'developer'" in str(rechazo.value) and "'project_admin'" in str(rechazo.value)
+            assert await _member_role(pool, pid, dev_id) is None
+        finally:
+            await _cleanup(pool, pid, dev_id)
+            await close_pool()
+
+    async def test_seed_without_a_role_gives_one_production_accepts(self):
+        """UC-16505 AC-03: migrate_project seeds the migrating developer without a role; the
+        default is «developer», which the production enum accepts (it rejected «member»)."""
+        from server.db.pool import close_pool
+        from server.migration.native_handling import seed_native_identity
+
+        pool = await self._pool()
+        pid = f"Acme/default-seed-{uuid.uuid4().hex[:8]}"
+        dev_id, _ = await _register_dev(pool)
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO projects (project_id, name, backend_type, board_url, meta) "
+                    "VALUES ($1, $1, 'native', '', '{}'::jsonb) ON CONFLICT DO NOTHING",
+                    pid,
+                )
+            await seed_native_identity(pool, project_id=pid, developer_id=dev_id)
+            assert await _member_role(pool, pid, dev_id) == "developer"
+        finally:
+            await _cleanup(pool, pid, dev_id)
+            await close_pool()
+
 
 # ═══════════════════════════════════════════════════════════════════════
 # UC-820 — Server-side provision of tenant + membership before the gate
@@ -410,8 +457,8 @@ class TestProvisionNativeProject:
             from server.coordination.identity import add_project_member
 
             async with pool.acquire() as conn:
-                await add_project_member(conn, project_id=pid, developer_id=other_id, role="member")
-            await provision_native_project(pool, project_id=pid, developer_id=other_id, role="member")
+                await add_project_member(conn, project_id=pid, developer_id=other_id, role="developer")
+            await provision_native_project(pool, project_id=pid, developer_id=other_id, role="developer")
             await provision_native_project(
                 pool, project_id=pid, developer_id=owner_id, organization_id=other_org
             )
@@ -720,10 +767,10 @@ class TestSessionNeverJoinsAProject:
         try:
             await NativeBackend(pid, owner_tok).setup_board(pid)
             async with pool.acquire() as conn:
-                await add_project_member(conn, project_id=pid, developer_id=member_id, role="member")
+                await add_project_member(conn, project_id=pid, developer_id=member_id, role="developer")
             await NativeBackend(pid, member_tok).setup_board(pid)
             await NativeBackend(pid, owner_tok).setup_board(pid)
-            assert await _member_role(pool, pid, member_id) == "member"
+            assert await _member_role(pool, pid, member_id) == "developer"
             assert await _member_role(pool, pid, owner_id) == "project_admin"
         finally:
             await _cleanup(pool, pid, owner_id, member_id)

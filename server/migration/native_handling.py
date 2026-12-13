@@ -159,9 +159,9 @@ async def seed_native_identity(
     developer_id: str,
     display_name: str | None = None,
     token: str | None = None,
-    role: str = "member",
+    role: str = "developer",
 ) -> dict[str, Any]:
-    """Register the migrating developer, mint a token, add them as member.
+    """Register the migrating developer, mint a token, add them as a developer.
 
     Called when migrating **into** Native so the imported board has an
     identified owner [AC-08]. Idempotent on ``developer_id`` /
@@ -172,7 +172,8 @@ async def seed_native_identity(
     :data:`server.coordination.identity.VALID_PROJECT_ROLES` and propagated to
     the membership edge. Provisioning a from-scratch migration passes
     ``role="project_admin"`` so the creator can later invite the rest of the
-    team from the panel (decision D2).
+    team from the panel (decision D2). Without a role (``migrate_project``) it is
+    ``developer``, the name production gives it since the panel's UC-601 (UC-16505).
 
     The clear token is never persisted — only its SHA-256 hash lands in
     ``mcp_tokens`` [AC-09/AC-10]. When ``token`` is ``None`` a random

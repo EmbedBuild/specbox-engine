@@ -194,7 +194,7 @@ async def test_native_spends_the_approval_once_and_only_for_members():
     people = []
     async with pool.acquire() as conn:
         await conn.execute("INSERT INTO projects (project_id, name) VALUES ($1, 'Impacto')", project_id)
-        for role in ("project_admin", "member", None):
+        for role in ("project_admin", "developer", None):
             developer_id = f"imp-dev-{uuid.uuid4().hex[:8]}"
             token = f"imp-tok-{uuid.uuid4().hex[:16]}"
             await register_developer(conn, developer_id=developer_id, display_name=developer_id)

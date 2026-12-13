@@ -278,7 +278,12 @@ async def revoke_mcp_token(
 #: creator when the engine auto-provisions a from-scratch native migration
 #: (decision D2 — see :mod:`server.migration.native_handling`). The panel
 #: remains the editor for adding/removing *other* members.
-VALID_PROJECT_ROLES = frozenset({"project_admin", "member"})
+#:
+#: UC-16505: the same two values production accepts. The panel's UC-601 migration turned
+#: ``project_members.role`` into the enum ``panel.project_member_role`` and renamed
+#: ``lead`` → ``project_admin`` and ``member`` → ``developer``; a ``member`` written there is
+#: rejected, so the engine refuses it before the INSERT on any database.
+VALID_PROJECT_ROLES = frozenset({"project_admin", "developer"})
 
 
 async def add_project_member(
@@ -286,7 +291,7 @@ async def add_project_member(
     *,
     project_id: str,
     developer_id: str,
-    role: str = "member",
+    role: str = "developer",
 ) -> None:
     """Associate a developer with a project (authorization edge) [AC-13].
 

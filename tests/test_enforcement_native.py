@@ -39,7 +39,7 @@ async def _pool():
     return pool
 
 
-async def _developer(conn, *, member_of: str | None = None, role: str = "member", name: str = "Persona"):
+async def _developer(conn, *, member_of: str | None = None, role: str = "developer", name: str = "Persona"):
     from server.coordination.identity import add_project_member, register_developer, register_mcp_token
 
     developer_id = f"enf-dev-{uuid.uuid4().hex[:8]}"

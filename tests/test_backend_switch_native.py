@@ -734,6 +734,16 @@ async def test_e2e_freeform_to_native_preserves_states() -> None:
                 developer_id,
             )
         assert member == 1
+        # UC-16505 AC-03: a role the production column accepts. Since the panel's UC-601
+        # migration, project_members.role is the enum panel.project_member_role
+        # ('project_admin', 'developer'): the old 'member' is rejected there.
+        async with pool.acquire() as conn:
+            role = await conn.fetchval(
+                "SELECT role::text FROM project_members WHERE project_id = $1 AND developer_id = $2",
+                pid,
+                developer_id,
+            )
+        assert role in ("project_admin", "developer"), role
     finally:
         async with pool.acquire() as conn:
             await conn.execute("DELETE FROM projects WHERE project_id = $1", pid)

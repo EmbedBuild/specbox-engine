@@ -19,6 +19,12 @@ assertion proves that migration 0024 closes what the platform opens:
 Nothing here survives the module: the AC-02 and new-table checks run inside
 transactions that are rolled back, and the grants the fixture adds are the ones
 0024 revokes.
+
+UC-16505: on the whole Supabase chain (``tests._native_db.on_whole_chain``) the fixture grants
+nothing. ``ALL ON ALL TABLES`` would also open the tables and views of the panel, the portal and
+the site, which 0024 does not know, and leave the database unlike production for the tests that
+follow. There Supabase's defaults and the migrations that close them are already applied, as in
+production, so the assertions check the real thing.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import pytest
 from server.coordination.identity import register_developer, register_mcp_token
 from server.db.migrate import apply_migrations
 from server.db.pool import close_pool, get_pool, init_pool
-from tests._native_db import DSN, reachable
+from tests._native_db import DSN, on_whole_chain, reachable
 
 _PG_OK, _PG_SKIP_REASON = reachable()
 pytestmark = pytest.mark.skipif(not _PG_OK, reason=_PG_SKIP_REASON)
@@ -79,15 +85,16 @@ async def pool():
     pool = await get_pool()
     try:
         await apply_migrations(pool)
-        async with pool.acquire() as conn:
-            for role, options in (("anon", ""), ("authenticated", ""), ("service_role", " BYPASSRLS")):
-                if not await conn.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", role):
-                    await conn.execute(f"CREATE ROLE {role} NOLOGIN{options}")
-            # What Supabase's default privileges give the public roles.
-            await conn.execute("GRANT USAGE ON SCHEMA public TO anon, authenticated")
-            await conn.execute("GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated")
-            await conn.execute("GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated")
-        await apply_migrations(pool)
+        if not await on_whole_chain(pool):
+            async with pool.acquire() as conn:
+                for role, options in (("anon", ""), ("authenticated", ""), ("service_role", " BYPASSRLS")):
+                    if not await conn.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", role):
+                        await conn.execute(f"CREATE ROLE {role} NOLOGIN{options}")
+                # What Supabase's default privileges give the public roles.
+                await conn.execute("GRANT USAGE ON SCHEMA public TO anon, authenticated")
+                await conn.execute("GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated")
+                await conn.execute("GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated")
+            await apply_migrations(pool)
         yield pool
     finally:
         await close_pool()

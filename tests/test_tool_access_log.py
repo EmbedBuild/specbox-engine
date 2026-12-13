@@ -330,7 +330,7 @@ async def test_default_store_choice(tmp_path, monkeypatch):
 
 # ── Postgres-gated: append-only + PostgresStore + operator role ───────
 
-from tests._native_db import DSN, reachable  # noqa: E402
+from tests._native_db import DSN, on_whole_chain, reachable  # noqa: E402
 
 _PG_OK, _PG_SKIP_REASON = reachable()
 pg = pytest.mark.skipif(not _PG_OK, reason=_PG_SKIP_REASON)
@@ -410,13 +410,48 @@ async def test_pg_store_spools_when_db_fails_and_replays_later(pg_pool, tmp_path
     assert await pg_pool.fetchval("SELECT count(*) FROM tool_access_log WHERE tool = $1", tag) == 3
 
 
+async def _panel_account(pool, developer_id: str, role: str) -> uuid.UUID:
+    """A panel account linked to a developer, with its role.
+
+    UC-16505: on the whole Supabase chain ``panel.profiles`` is the panel's own table, whose id is
+    an ``auth.users`` row and whose developer_id is a registered developer. The account is created
+    as an email signup creates it (the panel's trigger writes the profile) and then linked to the
+    developer and given its role. Elsewhere the test keeps its minimal ``panel.profiles``.
+    """
+    from server.coordination.identity import register_developer
+
+    account = uuid.uuid4()
+    if await on_whole_chain(pool):
+        await register_developer(pool, developer_id=developer_id, display_name=developer_id)
+        await pool.execute(
+            "INSERT INTO auth.users (id, email, aud, role, raw_app_meta_data, raw_user_meta_data) "
+            "VALUES ($1, $2, 'authenticated', 'authenticated', '{\"provider\": \"email\"}', '{}')",
+            account,
+            f"{developer_id}@example.invalid",
+        )
+        await pool.execute(
+            "UPDATE panel.profiles SET developer_id = $2, role = $3::panel.app_role WHERE id = $1",
+            account,
+            developer_id,
+            role,
+        )
+    else:
+        await pool.execute("CREATE SCHEMA IF NOT EXISTS panel")
+        await pool.execute("CREATE TABLE IF NOT EXISTS panel.profiles (id uuid PRIMARY KEY, developer_id text, role text NOT NULL)")
+        await pool.execute("INSERT INTO panel.profiles (id, developer_id, role) VALUES ($1, $2, $3)", account, developer_id, role)
+    return account
+
+
 @pg
 async def test_pg_operator_role_comes_from_the_panel_superadmin(pg_pool, monkeypatch):
     monkeypatch.delenv(al.OPERATOR_IDS_ENV, raising=False)
-    await pg_pool.execute("CREATE SCHEMA IF NOT EXISTS panel")
-    await pg_pool.execute("CREATE TABLE IF NOT EXISTS panel.profiles (id uuid PRIMARY KEY, developer_id text, role text NOT NULL)")
     boss, dev = f"boss-{uuid.uuid4().hex[:6]}", f"dev-{uuid.uuid4().hex[:6]}"
-    await pg_pool.execute("INSERT INTO panel.profiles (id, developer_id, role) VALUES ($1, $2, 'superadmin'), ($3, $4, 'developer')", uuid.uuid4(), boss, uuid.uuid4(), dev)
-    assert await al.is_operator(boss, pool=pg_pool) is True
-    assert await al.is_operator(dev, pool=pg_pool) is False
-    assert await al.is_operator("nobody", pool=pg_pool) is False
+    accounts = [await _panel_account(pg_pool, boss, "superadmin"), await _panel_account(pg_pool, dev, "developer")]
+    try:
+        assert await al.is_operator(boss, pool=pg_pool) is True
+        assert await al.is_operator(dev, pool=pg_pool) is False
+        assert await al.is_operator("nobody", pool=pg_pool) is False
+    finally:
+        if await on_whole_chain(pg_pool):
+            await pg_pool.execute("DELETE FROM auth.users WHERE id = ANY($1::uuid[])", accounts)
+            await pg_pool.execute("DELETE FROM developers WHERE developer_id = ANY($1::text[])", [boss, dev])

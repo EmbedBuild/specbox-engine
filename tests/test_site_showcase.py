@@ -10,6 +10,11 @@ Antes de aplicarlas, la transacción da a anon y authenticated lo que Supabase l
 defecto sobre todo objeto nuevo de public (todos los privilegios), así que cada aserción
 de permisos prueba que las migraciones los cierran.
 
+Sobre la cadena entera de Supabase (una instancia de specbox-local con las migraciones de
+engine, cloud y projects, UC-16505) ya están aplicadas, en su última versión: volver a
+ejecutar la primera sobre la segunda falla («cannot drop columns from view»). Entonces no se
+ejecutan, y las aserciones miran la base tal como la deja la cadena, que es la de producción.
+
 UC-7001:
 - AC-01: solo salen las UC y US fijadas del board EmbedBuild/specbox-manager; una UC sin
   fijar no sale, y fijar algo de otro proyecto es imposible.
@@ -174,8 +179,10 @@ async def conn():
                 await connection.execute(
                     "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated"
                 )
-                for migration in MIGRATIONS:
-                    await connection.execute(migration.read_text(encoding="utf-8"))
+                # UC-16505: en la cadena entera ya están (la última crea site_north_star_start).
+                if not await connection.fetchval("SELECT to_regclass('public.site_north_star_start') IS NOT NULL"):
+                    for migration in MIGRATIONS:
+                        await connection.execute(migration.read_text(encoding="utf-8"))
                 await _seed(connection)
                 yield connection
             finally:

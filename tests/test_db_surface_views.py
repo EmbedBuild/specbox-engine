@@ -18,6 +18,13 @@ assertion proves that migration 0023 closes what the platform defaults open:
 
 The grants the fixture adds are exactly the ones 0023 revokes, so running this
 module against a real Supabase leaves no extra privilege behind.
+
+UC-16505: on the whole Supabase chain (a specbox-local instance with the migrations of
+engine, cloud and projects, as in production) ``public`` also holds the three views the site
+reads: site_activity, site_showcase and site_stats. They come from Supabase-only migrations
+(``server/db/migration_twins.yaml``) and are public on purpose (UC-7001): they run with their
+owner's rights and anon and authenticated may SELECT them, nothing else. They are the only
+exception to AC-01; every other view stays closed.
 """
 
 from __future__ import annotations
@@ -57,6 +64,8 @@ TRIGGER_FUNCTIONS = (
 )
 CLOSED_FUNCTIONS = SERVER_CALLABLE_FUNCTIONS + TRIGGER_FUNCTIONS
 PUBLIC_ROLES = ("anon", "authenticated")
+# UC-16505: the site's public views (UC-7001), present only on the whole Supabase chain.
+SITE_PUBLIC_VIEWS = ("site_activity", "site_showcase", "site_stats")
 ALL_TABLE_PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
 
 
@@ -116,7 +125,11 @@ async def _denied_as(conn: asyncpg.Connection, role: str, sql: str) -> None:
 async def test_ac01_every_view_runs_with_the_invoker_rights(pool):
     views = await _public_views(pool)
     assert set(BOARD_VIEWS) <= set(views), f"board views missing: {set(BOARD_VIEWS) - set(views)}"
-    bypassing = sorted(name for name, options in views.items() if not _runs_with_invoker_rights(options))
+    bypassing = sorted(
+        name
+        for name, options in views.items()
+        if not _runs_with_invoker_rights(options) and name not in SITE_PUBLIC_VIEWS
+    )
     assert bypassing == [], f"views evaluated with their owner's rights: {bypassing}"
 
 
@@ -133,13 +146,15 @@ async def test_ac01_public_roles_hold_no_privilege_on_any_view(pool):
         list(PUBLIC_ROLES),
         ALL_TABLE_PRIVILEGES,
     )
-    assert [tuple(row) for row in leaks] == []
+    # The site's public views may only be read (UC-7001): SELECT on them is not a leak.
+    leaks = [tuple(row) for row in leaks if not (row["relname"] in SITE_PUBLIC_VIEWS and row["priv"] == "SELECT")]
+    assert leaks == []
 
 
 async def test_ac01_reading_any_view_with_a_public_role_is_a_permission_error(pool):
     views = await _public_views(pool)
     async with pool.acquire() as conn:
-        for view in sorted(views):
+        for view in sorted(set(views) - set(SITE_PUBLIC_VIEWS)):
             for role in PUBLIC_ROLES:
                 await _denied_as(conn, role, f'SELECT * FROM public."{view}" LIMIT 1')
 

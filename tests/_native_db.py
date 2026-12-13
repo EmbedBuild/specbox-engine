@@ -76,6 +76,20 @@ def reachable() -> tuple[bool, str]:
         )
 
 
+async def on_whole_chain(conn: asyncpg.Connection | asyncpg.Pool) -> bool:
+    """Whether the database carries the whole Supabase chain of the ecosystem (UC-16505).
+
+    The native suite usually runs on a Postgres with only the engine migrations
+    (``server/db/migrations``). A specbox-local instance, like production, carries the whole
+    chain: the engine's ``supabase/migrations`` (Supabase-only ones included), the panel's
+    (cloud) and the portal's (projects), with the panel's own ``panel.profiles`` and the site's
+    public views. The few tests that prepare by hand what that chain already brings skip it there
+    and check the database as the chain leaves it. ``business.projects`` (the portal) marks it:
+    no engine test creates it.
+    """
+    return bool(await conn.fetchval("SELECT to_regclass('business.projects') IS NOT NULL"))
+
+
 #: Prefix of the organizations the tests create, so abandoned ones can be swept.
 TEST_ORG_PREFIX = "test-org-"
 

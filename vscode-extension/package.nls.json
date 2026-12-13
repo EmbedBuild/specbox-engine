@@ -29,6 +29,7 @@
   "configuration.enginePath.description": "Path to the SpecBox Engine repository. Auto-detected if empty.",
   "configuration.autoHealthCheck.description": "Run health check on startup when a SpecBox project is detected.",
   "configuration.mcpAutoStart.description": "Automatically configure MCP servers (SpecBox + Engram) on install.",
+  "configuration.mcpUrl.markdownDescription": "SpecBox MCP server that Claude Code uses in this folder. By default, the one in production. Any other value must be an address on this computer, such as the local MCP of `specbox-local up --servicios` (`http://127.0.0.1:54707/mcp`): the extension then points only this project at it, and the status bar says «SpecBox local». Back to the default, the project uses production again.",
   "command.revertMigration.title": "Revert last migration",
   "command.updateProjectHooks.title": "SpecBox: Update Project Hooks",
   "command.actualizar.title": "SpecBox: Update to the Latest Version"

@@ -239,5 +239,12 @@
   "SpecBox could not find out the latest version (no connection?). Try again later.": "SpecBox could not find out the latest version (no connection?). Try again later.",
   "SpecBox could not be updated ({0}).": "SpecBox could not be updated ({0}).",
   "SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.": "SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.",
-  "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar": "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar"
+  "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar": "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar",
+  "The MCP URL of {0} is not valid ({1}). Use the production one or an address on this computer, such as http://127.0.0.1:54707/mcp. Nothing was changed.": "The MCP URL of {0} is not valid ({1}). Use the production one or an address on this computer, such as http://127.0.0.1:54707/mcp. Nothing was changed.",
+  "The MCP of {0} could not be changed ({1}).": "The MCP of {0} could not be changed ({1}).",
+  "New Claude Code sessions in {0} use the MCP at {1}.": "New Claude Code sessions in {0} use the MCP at {1}.",
+  "{0} is back on the MCP in production.": "{0} is back on the MCP in production.",
+  "SpecBox local": "SpecBox local",
+  "No credential for the local MCP of {0}: connect it with specbox-local conectar {1}": "No credential for the local MCP of {0}: connect it with specbox-local conectar {1}",
+  "{0} uses the local MCP: {1}": "{0} uses the local MCP: {1}"
 }

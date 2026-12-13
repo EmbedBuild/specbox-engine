@@ -6,6 +6,7 @@ import { readJson, writeJson, commandExists } from './util';
 import type { ClaudeConfigResult, SpecboxCli } from './specbox-cli';
 
 import { markDone } from './design';
+import { mcpDeLaCarpeta } from './health';
 // US-VSCODE-ZERO-PY (zero-runtime onboarding): the SpecBox MCP server is consumed
 // exclusively through the free hosted endpoint. The legacy local mode was removed
 // to keep the client onboarding path free of any extra language runtime.
@@ -19,6 +20,157 @@ export const LEGACY_REMOTE_MCP_URLS = ['https://mcp-specbox-engine.jpsdeveloper.
 /** Does this text (an entry, its args) reference the hosted server under any of its names? */
 export function mentionsHostedMcp(text: string): boolean {
 	return [REMOTE_MCP_URL, ...LEGACY_REMOTE_MCP_URLS].some((url) => text.includes(url));
+}
+
+// ---------------------------------------------------------------------------
+// UC-16402 (US-164): the SpecBox MCP of each folder, setting `specbox.mcpUrl`. Production by default; any other value
+// must be an address on this computer (the local MCP of `specbox-local up --servicios`), so a repository cannot point
+// Claude Code at somebody else's server through its .vscode/settings.json. The bundled CLI writes it
+// (`_mcp_proyecto`): the SpecBox-MCP entry with local scope in that project only, never the user one.
+// ---------------------------------------------------------------------------
+
+const PRODUCTION_ORIGINS = [REMOTE_MCP_URL, ...LEGACY_REMOTE_MCP_URLS].map((url) => new URL(url).origin);
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** The CLI's normalisation (normalizarUrlMcp): http(s) only, localhost → 127.0.0.1, no trailing slash, /mcp by default. */
+export function normalizarUrlMcp(valor: unknown): string | null {
+	const texto = String(valor ?? '').trim();
+	if (!/^https?:\/\//i.test(texto)) { return null; }
+	let url: URL;
+	try {
+		url = new URL(texto);
+	} catch {
+		return null;
+	}
+	if (!url.hostname) { return null; }
+	if (url.hostname === 'localhost') { url.hostname = '127.0.0.1'; }
+	const ruta = url.pathname.replace(/\/+$/, '');
+	return `${url.protocol}//${url.host}${ruta || '/mcp'}`;
+}
+
+export type McpDeAjuste =
+	| { modo: 'produccion' }
+	| { modo: 'local'; url: string }
+	| { modo: 'invalida'; valor: string };
+
+/** Empty or the production server (under any of its names) is production; an address on this computer, local. */
+export function clasificarMcpUrl(valor: unknown): McpDeAjuste {
+	const texto = String(valor ?? '').trim();
+	if (!texto) { return { modo: 'produccion' }; }
+	const url = normalizarUrlMcp(texto);
+	if (!url) { return { modo: 'invalida', valor: texto }; }
+	const { origin, hostname } = new URL(url);
+	if (PRODUCTION_ORIGINS.includes(origin)) { return { modo: 'produccion' }; }
+	return LOOPBACK_HOSTS.has(hostname) ? { modo: 'local', url } : { modo: 'invalida', valor: texto };
+}
+
+/** What the extension needs of the bundled CLI (SpecboxCli.call). */
+export interface McpCliLike {
+	call<T>(command: string, input?: unknown, timeoutMs?: number): Promise<T | null>;
+}
+
+interface McpProyectoRespuesta {
+	ok: boolean;
+	modo?: 'local' | 'produccion';
+	reason?: string;
+	manual?: string;
+}
+
+export type ResultadoMcpCarpeta =
+	| { accion: 'nada' }
+	| { accion: 'invalida'; valor: string }
+	| { accion: 'aplicada'; modo: 'local' | 'produccion'; url: string }
+	| { accion: 'fallo'; motivo: string; manual?: string };
+
+/**
+ * One folder's setting, through the CLI. `alCambiar` false is activation: there production does nothing, so a project
+ * pointed at the local MCP with `specbox-local conectar` keeps it (edge case 11). true is the person changing the
+ * setting: production takes the local entry away. An empty value is never sent (edge case 13).
+ */
+export async function aplicarMcpDeCarpeta(
+	cli: McpCliLike,
+	carpeta: string,
+	valor: unknown,
+	alCambiar: boolean,
+): Promise<ResultadoMcpCarpeta> {
+	const ajuste = clasificarMcpUrl(valor);
+	if (ajuste.modo === 'invalida') { return { accion: 'invalida', valor: ajuste.valor }; }
+	if (ajuste.modo === 'produccion' && !alCambiar) { return { accion: 'nada' }; }
+	const url = ajuste.modo === 'local' ? ajuste.url : REMOTE_MCP_URL;
+	const r = await cli.call<McpProyectoRespuesta>('_mcp_proyecto', { project_root: carpeta, mcp_url: url });
+	if (!r) { return { accion: 'fallo', motivo: 'node_missing' }; }
+	if (!r.ok) { return { accion: 'fallo', motivo: r.reason ?? 'error', manual: r.manual }; }
+	return { accion: 'aplicada', modo: ajuste.modo, url };
+}
+
+/** One queue per folder: changes run in order, so the last value of the setting is the one that stays (edge case 12). */
+export class AplicadorMcp {
+	private readonly colas = new Map<string, Promise<unknown>>();
+
+	constructor(private readonly cli: McpCliLike) {}
+
+	aplicar(carpeta: string, valor: unknown, alCambiar: boolean): Promise<ResultadoMcpCarpeta> {
+		const previa = this.colas.get(carpeta) ?? Promise.resolve();
+		const esta = previa.then(() => aplicarMcpDeCarpeta(this.cli, carpeta, valor, alCambiar));
+		this.colas.set(carpeta, esta.catch(() => undefined));
+		return esta;
+	}
+}
+
+/** Each folder's setting, applied. It says what it did when the person changed it, and always when it could not. */
+export async function aplicarMcpDelProyecto(
+	aplicador: AplicadorMcp,
+	carpetas: readonly vscode.WorkspaceFolder[],
+	alCambiar: boolean,
+): Promise<void> {
+	for (const carpeta of carpetas) {
+		const valor = vscode.workspace.getConfiguration('specbox', carpeta.uri).get<string>('mcpUrl', REMOTE_MCP_URL);
+		const r = await aplicador.aplicar(carpeta.uri.fsPath, valor, alCambiar);
+		if (r.accion === 'invalida') {
+			void vscode.window.showWarningMessage(
+				vscode.l10n.t('The MCP URL of {0} is not valid ({1}). Use the production one or an address on this computer, such as http://127.0.0.1:54707/mcp. Nothing was changed.', carpeta.name, r.valor),
+			);
+		} else if (r.accion === 'fallo') {
+			if (r.manual) {
+				void showManualClaudeCommand(r.manual);
+			} else {
+				void vscode.window.showWarningMessage(vscode.l10n.t('The MCP of {0} could not be changed ({1}).', carpeta.name, r.motivo));
+			}
+		} else if (r.accion === 'aplicada' && alCambiar) {
+			void vscode.window.showInformationMessage(markDone(r.modo === 'local'
+				? vscode.l10n.t('New Claude Code sessions in {0} use the MCP at {1}.', carpeta.name, r.url)
+				: vscode.l10n.t('{0} is back on the MCP in production.', carpeta.name)));
+		}
+	}
+}
+
+/** A folder whose Claude Code uses another MCP than production, and whether there is a credential for it. */
+export interface McpLocalCarpeta {
+	carpeta: string;
+	ruta: string;
+	url: string;
+	credencial: boolean;
+}
+
+/**
+ * The folders whose Claude Code uses another MCP than production: the folder's local entry in ~/.claude.json, else
+ * the user one (what Claude Code really uses, not the setting). What the status bar shows (AC-02).
+ */
+export async function mcpLocalDeCarpetas(
+	carpetas: readonly Pick<vscode.WorkspaceFolder, 'name' | 'uri'>[],
+	claudeJson: unknown,
+	credencialPara: (url: string) => Promise<boolean>,
+): Promise<McpLocalCarpeta[]> {
+	const lista: McpLocalCarpeta[] = [];
+	for (const carpeta of carpetas) {
+		const configurada = mcpDeLaCarpeta(claudeJson, carpeta.uri.fsPath);
+		if (!configurada) { continue; }
+		const ajuste = clasificarMcpUrl(configurada);
+		if (ajuste.modo === 'produccion') { continue; }
+		const url = ajuste.modo === 'local' ? ajuste.url : configurada;
+		lista.push({ carpeta: carpeta.name, ruta: carpeta.uri.fsPath, url, credencial: await credencialPara(url) });
+	}
+	return lista;
 }
 
 interface McpServerConfig {

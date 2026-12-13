@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { HealthResult } from './health';
 import { howToConnectUrl } from './constants';
+import type { McpLocalCarpeta } from './mcp';
 
 /**
  * UC-3904 AC-06 — who this computer is connected as: the person, the device,
@@ -45,6 +46,8 @@ export class StatusBarManager {
 	readonly item: vscode.StatusBarItem;
 	private health: HealthResult | null = null;
 	private identity: StatusIdentity | null = null;
+	/** UC-16402 — the folders whose Claude Code uses another MCP than production. */
+	private mcpLocal: McpLocalCarpeta[] = [];
 
 	constructor() {
 		this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
@@ -65,19 +68,26 @@ export class StatusBarManager {
 		this.render();
 	}
 
+	/** UC-16402 AC-02 — while a folder uses another MCP than production, the bar says «SpecBox local». */
+	setMcpLocal(carpetas: McpLocalCarpeta[]): void {
+		this.mcpLocal = carpetas;
+		this.render();
+	}
+
 	private render(): void {
 		const health = this.health;
 		const who = this.identity ? ` · @${this.identity.handle}` : '';
 		const t = vscode.l10n.t;
 		const lines: string[] = [];
+		const marca = this.mcpLocal.length > 0 ? t('SpecBox local') : 'SpecBox';
 
 		// UC-4903 — la palabra del estado siempre visible; los iconos, los nativos de VSCode (única
 		// opción de la barra de estado). Hecho se dice con la marca de terminal del sistema: [x].
 		if (!health) {
-			this.item.text = `$(loading~spin) SpecBox · ${t('checking')}${who}`;
+			this.item.text = `$(loading~spin) ${marca} · ${t('checking')}${who}`;
 			lines.push(t('SpecBox Engine — checking…'));
 		} else if (!health.enginePath) {
-			this.item.text = `$(warning) SpecBox · ${t('not installed')}${who}`;
+			this.item.text = `$(warning) ${marca} · ${t('not installed')}${who}`;
 			this.item.command = 'specbox.onboard';
 			lines.push(`[ ] ${t('SpecBox Engine — not installed. Click to run setup.')}`);
 		} else {
@@ -89,14 +99,21 @@ export class StatusBarManager {
 			if (!health.engram.ok) { issues.push(t('Engram missing')); }
 			if (!health.mcpSpecbox.configured) { issues.push(t('MCP not configured')); }
 			if (!health.mcpEngram.configured) { issues.push(t('Engram MCP not configured')); }
+			for (const local of this.mcpLocal.filter((c) => !c.credencial)) {
+				issues.push(t('No credential for the local MCP of {0}: connect it with specbox-local conectar {1}', local.carpeta, local.ruta));
+			}
 			this.item.command = 'specbox.showStatus';
 			if (issues.length > 0) {
-				this.item.text = `$(alert) SpecBox v${health.engineVersion} · ${t('{0} pending', String(issues.length))}${who}`;
+				this.item.text = `$(alert) ${marca} v${health.engineVersion} · ${t('{0} pending', String(issues.length))}${who}`;
 				lines.push(`SpecBox Engine v${health.engineVersion}`, ...issues.map((i) => `[ ] ${i}`));
 			} else {
-				this.item.text = `[x] SpecBox v${health.engineVersion} · ${t('ready')}${who}`;
+				this.item.text = `[x] ${marca} v${health.engineVersion} · ${t('ready')}${who}`;
 				lines.push(`[x] ${t('SpecBox Engine — all systems operational')}`);
 			}
+		}
+
+		if (this.mcpLocal.length > 0) {
+			lines.push('', ...this.mcpLocal.map((c) => t('{0} uses the local MCP: {1}', c.carpeta, c.url)));
 		}
 
 		if (this.identity) {

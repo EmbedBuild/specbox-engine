@@ -51,6 +51,40 @@ export function missingHookScripts(
 	return [...missing];
 }
 
+type McpServers = Record<string, { url?: unknown } | undefined>;
+
+/**
+ * UC-16402 — the SpecBox MCP URL Claude Code uses in a folder: the folder's local-scope entry in ~/.claude.json (by its
+ * path or its real path, the same keys the CLI writes and removes), else the user one; null without any.
+ */
+export function mcpDeLaCarpeta(
+	claudeJson: unknown,
+	carpeta: string,
+	realpath: (p: string) => string = fs.realpathSync,
+): string | null {
+	const data = claudeJson as { mcpServers?: McpServers; projects?: Record<string, { mcpServers?: McpServers } | undefined> } | null;
+	const claves = new Set([carpeta]);
+	try {
+		claves.add(realpath(carpeta));
+	} catch { /* the folder is gone: its path as it is */ }
+	for (const clave of claves) {
+		const url = data?.projects?.[clave]?.mcpServers?.['SpecBox-MCP']?.url;
+		if (typeof url === 'string' && url) { return url; }
+	}
+	const usuario = data?.mcpServers?.['SpecBox-MCP']?.url;
+	return typeof usuario === 'string' && usuario ? usuario : null;
+}
+
+/** ~/.claude.json as Claude Code reads it (in $CLAUDE_CONFIG_DIR when that is set), or null. */
+export function leerClaudeJson(env: NodeJS.ProcessEnv = process.env): unknown {
+	const ruta = env.CLAUDE_CONFIG_DIR ? path.join(env.CLAUDE_CONFIG_DIR, '.claude.json') : CLAUDE_JSON;
+	try {
+		return JSON.parse(fs.readFileSync(ruta, 'utf-8'));
+	} catch {
+		return null;
+	}
+}
+
 /** A file that exists and can be read (through links, which open their target). */
 export function isReadableFile(p: string): boolean {
 	try {

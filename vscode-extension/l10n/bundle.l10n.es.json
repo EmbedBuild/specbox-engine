@@ -239,5 +239,12 @@
   "SpecBox could not find out the latest version (no connection?). Try again later.": "SpecBox no pudo saber cuál es la última versión (¿sin conexión?). Vuelve a intentarlo más tarde.",
   "SpecBox could not be updated ({0}).": "No se pudo actualizar SpecBox ({0}).",
   "SpecBox: another update is running (specbox actualizar). The engine copy stays as it is; reload the window when it finishes.": "SpecBox: hay otra actualización en marcha (specbox actualizar). La copia del engine se queda como está; recarga la ventana cuando termine.",
-  "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar": "SpecBox: el engine se ha actualizado, pero sus skills no se pudieron enlazar en Claude Code. Ejecuta en una terminal: npx -y specbox@latest actualizar"
+  "SpecBox: the engine was updated, but its skills could not be linked in Claude Code. Run in a terminal: npx -y specbox@latest actualizar": "SpecBox: el engine se ha actualizado, pero sus skills no se pudieron enlazar en Claude Code. Ejecuta en una terminal: npx -y specbox@latest actualizar",
+  "The MCP URL of {0} is not valid ({1}). Use the production one or an address on this computer, such as http://127.0.0.1:54707/mcp. Nothing was changed.": "La URL del MCP de {0} no es válida ({1}). Tiene que ser la de producción o una dirección de este ordenador, como http://127.0.0.1:54707/mcp. No se ha cambiado nada.",
+  "The MCP of {0} could not be changed ({1}).": "No se pudo cambiar el MCP de {0} ({1}).",
+  "New Claude Code sessions in {0} use the MCP at {1}.": "Las sesiones nuevas de Claude Code en {0} usan el MCP de {1}.",
+  "{0} is back on the MCP in production.": "{0} vuelve al MCP de producción.",
+  "SpecBox local": "SpecBox local",
+  "No credential for the local MCP of {0}: connect it with specbox-local conectar {1}": "Sin credencial para el MCP local de {0}: se conecta con specbox-local conectar {1}",
+  "{0} uses the local MCP: {1}": "{0} usa el MCP local: {1}"
 }

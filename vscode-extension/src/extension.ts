@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
 import { InstallManager } from './install';
-import { HealthChecker } from './health';
+import { HealthChecker, leerClaudeJson } from './health';
 import { StatusBarManager } from './statusbar';
 import { OnboardWizard } from './onboard';
-import { McpConfigurator, REMOTE_MCP_URL, removeLegacyLauncherEntry } from './mcp';
+import {
+	AplicadorMcp, McpConfigurator, REMOTE_MCP_URL, aplicarMcpDelProyecto, mcpLocalDeCarpetas, removeLegacyLauncherEntry,
+} from './mcp';
 import { ExtensionUpdater } from './updater';
 import { StatusTreeProvider } from './views/status-tree';
 import { SkillsTreeProvider } from './views/skills-tree';
@@ -19,7 +21,7 @@ import { showAccountNoticeOnce } from './account-notice';
 import { registerRevertCommand } from './migration';
 import { registerActivationUriHandler, maybeEmitActivation } from './activation';
 import { startHeartbeat } from './heartbeat';
-import { SpecboxCli, cloudApiBase } from './specbox-cli';
+import { SpecboxCli, cloudApiBase, type StatusResult } from './specbox-cli';
 import { ensureDeviceConnection, syncRenewal } from './device-connection';
 import { howToConnectUrl, PANEL_DEVICES_URL } from './constants';
 import { IdentityRefresher } from './identity-schedule';
@@ -47,6 +49,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	const cli = new SpecboxCli(context.extensionPath, { cloudApi: cloudApiBase(signInBaseUrl), mcpUrl: REMOTE_MCP_URL });
 	activeCli = cli;
 	const mcpConfig = new McpConfigurator(cli);
+	// UC-16402 — the SpecBox MCP of each folder (`specbox.mcpUrl`), one queue per folder.
+	const aplicadorMcp = new AplicadorMcp(cli);
 	const secrets = new SecretsManager(context);
 	const workspaceFolders = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath);
 	// UC-16007 — «this project is behind» notice and «SpecBox: Update to the Latest Version».
@@ -112,6 +116,19 @@ export async function activate(context: vscode.ExtensionContext) {
 		vscode.commands.registerCommand('specbox.actualizar', () => actualizador.actualizar()),
 		// A folder trusted later gets its notice then (nothing is checked in Restricted Mode).
 		vscode.workspace.onDidGrantWorkspaceTrust(() => { void actualizador.avisarAlAbrir(); }),
+
+		// UC-16402 — the MCP of each folder: applied when the person changes the setting (production then takes the
+		// local entry away), and once trust is granted. Nothing is written in Restricted Mode.
+		vscode.workspace.onDidChangeConfiguration((e) => {
+			const afectadas = (vscode.workspace.workspaceFolders ?? []).filter((f) => e.affectsConfiguration('specbox.mcpUrl', f.uri));
+			if (afectadas.length > 0 && vscode.workspace.isTrusted) {
+				void aplicarMcpDelProyecto(aplicadorMcp, afectadas, true).then(() => refrescarMcpLocal(context, cli.cloudApi));
+			}
+		}),
+		vscode.workspace.onDidGrantWorkspaceTrust(() => {
+			void aplicarMcpDelProyecto(aplicadorMcp, vscode.workspace.workspaceFolders ?? [], false)
+				.then(() => refrescarMcpLocal(context, cli.cloudApi));
+		}),
 
 		vscode.commands.registerCommand('specbox.signIn', async () => {
 			const result = await runSignIn(context, secrets, cli);
@@ -211,7 +228,23 @@ export async function activate(context: vscode.ExtensionContext) {
 	// version bump (the updater's "Update extension?" prompt blocked startup).
 	// We fire them in the background and never await; failures are swallowed so
 	// they can never wedge activation.
-	void runStartupTasks(context, { health, installer, statusBar: statusBar!, statusTree, skillsTree, secrets, cli, actualizador });
+	void runStartupTasks(context, { health, installer, statusBar: statusBar!, statusTree, skillsTree, secrets, cli, actualizador, aplicadorMcp });
+}
+
+/**
+ * UC-16402 AC-02 — tell the status bar which folders use another MCP than production (what Claude Code really uses,
+ * from ~/.claude.json) and whether there is a credential for it (`_status` of the CLI against that URL).
+ */
+async function refrescarMcpLocal(context: vscode.ExtensionContext, cloudApi: string): Promise<void> {
+	try {
+		const lista = await mcpLocalDeCarpetas(vscode.workspace.workspaceFolders ?? [], leerClaudeJson(), async (url) => {
+			const estado = await new SpecboxCli(context.extensionPath, { cloudApi, mcpUrl: url }).call<StatusResult>('_status', undefined, 20_000);
+			return Boolean(estado?.connected);
+		});
+		statusBar?.setMcpLocal(lista);
+	} catch (err) {
+		console.warn('[specbox] local MCP check failed:', err);
+	}
 }
 
 interface StartupDeps {
@@ -223,6 +256,7 @@ interface StartupDeps {
 	secrets: SecretsManager;
 	cli: SpecboxCli;
 	actualizador: Actualizador;
+	aplicadorMcp: AplicadorMcp;
 }
 
 /** UC-16007 — the SpecBox folder of this machine, as the CLI computes it (`specboxHome`). */
@@ -234,7 +268,7 @@ const specboxHome = (): string => process.env.SPECBOX_HOME || path.join(os.homed
  * — each step guards itself and logs on failure.
  */
 async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDeps): Promise<void> {
-	const { health, installer, statusBar: bar, statusTree, skillsTree, secrets, cli, actualizador } = deps;
+	const { health, installer, statusBar: bar, statusTree, skillsTree, secrets, cli, actualizador, aplicadorMcp } = deps;
 
 	// UC-16007 — the «this project is behind» notice. Never awaited by this chain (it waits on
 	// notifications nobody may click), and only once the engine copy is free: right after the
@@ -283,6 +317,17 @@ async function runStartupTasks(context: vscode.ExtensionContext, deps: StartupDe
 	} catch (err) {
 		console.warn('[specbox] device connection check failed:', err);
 	}
+
+	// UC-16402 — a folder set to the local MCP gets it (again) on every start; with the default value nothing is
+	// touched, so a project connected with `specbox-local conectar` stays local. Only in a trusted workspace.
+	try {
+		if (vscode.workspace.isTrusted) {
+			await aplicarMcpDelProyecto(aplicadorMcp, vscode.workspace.workspaceFolders ?? [], false);
+		}
+	} catch (err) {
+		console.warn('[specbox] local MCP setting failed:', err);
+	}
+	void refrescarMcpLocal(context, cli.cloudApi);
 
 	// UC-9602 — put back the skill files an earlier install deleted from the managed engine copy,
 	// before the first health check counts them.

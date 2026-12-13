@@ -8,6 +8,15 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+- **New setting «SpecBox: MCP URL» (`specbox.mcpUrl`), per folder.** By default it is the SpecBox MCP in production.
+  Set it to an address on this computer, such as the local MCP of `specbox-local up --servicios`
+  (`http://127.0.0.1:54707/mcp`), and new Claude Code sessions in that folder use it: only that project, never the
+  others. Back to the default, the project uses production again.
+  - Only production or an address on this computer is accepted, and the setting is ignored in Restricted Mode: a
+    repository cannot point Claude Code at another server through its `.vscode/settings.json`.
+  - While a folder uses another MCP, the status bar says «SpecBox local» and its tooltip gives the folder and the URL.
+    Without a credential for that URL, it is one more pending item.
+
 ## [6.60.0] — "Albarán"
 
 - **The extension tells you when a project is behind.**

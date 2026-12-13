@@ -51,7 +51,10 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "%capabilities.untrustedWorkspaces.description%"
+      "description": "%capabilities.untrustedWorkspaces.description%",
+      "restrictedConfigurations": [
+        "specbox.mcpUrl"
+      ]
     }
   },
   "contributes": {
@@ -298,6 +301,13 @@
           "scope": "application",
           "order": 4,
           "markdownDescription": "%configuration.signInBaseUrl.markdownDescription%"
+        },
+        "specbox.mcpUrl": {
+          "type": "string",
+          "default": "https://mcp.specbox.build/mcp",
+          "scope": "resource",
+          "order": 5,
+          "markdownDescription": "%configuration.mcpUrl.markdownDescription%"
         }
       }
     }

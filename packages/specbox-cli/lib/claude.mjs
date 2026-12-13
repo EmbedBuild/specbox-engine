@@ -13,7 +13,16 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { SERVER_NAME, isLegacyMcpUrl, migrateMcpUrl, serverOrigins, specboxHome } from "./config.mjs";
+import {
+  DEFAULT_CLOUD_API,
+  DEFAULT_MCP_URL,
+  SERVER_NAME,
+  isLegacyMcpUrl,
+  migrateMcpUrl,
+  serverOrigins,
+  specboxHome,
+} from "./config.mjs";
+import { claudeJsonDe } from "./actualizar-proyectos.mjs";
 import { runCommand } from "./store.mjs";
 
 export function quoteArg(value) {
@@ -213,4 +222,146 @@ export function claudeUsesHelper({
   } catch {
     return false;
   }
+}
+
+// ── UC-16401 (US-164): un proyecto apuntado a otro servidor MCP ─────────────────────────────────────────────────
+//
+// Para probar contra un MCP local sin tocar el tablero real: en ESE proyecto, la entrada `SpecBox-MCP` con ámbito
+// local (Claude Code la usa en lugar de la de usuario, que no se toca) y `SPECBOX_MCP_URL` en su
+// `.claude/settings.local.json`, que Claude Code pasa a los hooks y a la CLI. Con el mismo nombre, los hooks que van
+// por `mcp__SpecBox-MCP__*` saltan igual que con producción. Nunca se usa el ámbito de usuario.
+
+/**
+ * La URL de un servidor MCP tal como la guardan la entrada, la variable y el almacén: http o https, `localhost` como
+ * 127.0.0.1, sin barra final y con `/mcp` si no lleva ruta. null si no es una URL http(s).
+ */
+export function normalizarUrlMcp(valor) {
+  const texto = String(valor ?? "").trim();
+  if (!/^https?:\/\//i.test(texto)) return null;
+  let url;
+  try {
+    url = new URL(texto);
+  } catch {
+    return null;
+  }
+  if (!url.hostname) return null;
+  if (url.hostname === "localhost") url.hostname = "127.0.0.1";
+  const ruta = url.pathname.replace(/\/+$/, "");
+  return `${url.protocol}//${url.host}${ruta || "/mcp"}`;
+}
+
+/** ¿Es el servidor de producción, por su nombre de ahora o uno anterior? Vacía también: es la de por defecto. */
+export function esMcpDeProduccion(valor) {
+  if (!String(valor ?? "").trim()) return true;
+  const url = normalizarUrlMcp(valor);
+  return Boolean(url) && serverOrigins(DEFAULT_MCP_URL).includes(new URL(url).origin);
+}
+
+const rutaAjustes = (raiz) => join(raiz, ".claude", "settings.local.json");
+
+/** El `.claude/settings.local.json` del proyecto ({} si no existe). Lanza si no es JSON: no se pisa a ciegas. */
+function leerAjustes(raiz) {
+  const ruta = rutaAjustes(raiz);
+  return existsSync(ruta) ? JSON.parse(readFileSync(ruta, "utf8")) : {};
+}
+
+function escribirAjustes(raiz, ajustes) {
+  mkdirSync(join(raiz, ".claude"), { recursive: true });
+  writeFileSync(rutaAjustes(raiz), `${JSON.stringify(ajustes, null, 2)}\n`);
+}
+
+/** Las claves con las que Claude Code puede guardar la carpeta del proyecto en ~/.claude.json. */
+function clavesDeCarpeta(raiz) {
+  const claves = new Set([raiz]);
+  try {
+    claves.add(realpathSync(raiz));
+  } catch {
+    // la carpeta ya no existe: queda la ruta tal cual
+  }
+  return [...claves];
+}
+
+/**
+ * Apunta el proyecto a `mcpUrl`: la entrada `SpecBox-MCP` con ámbito local (remove + add-json desde la carpeta del
+ * proyecto, como `configureClaudeCode`) y `SPECBOX_MCP_URL` (y `SPECBOX_CLOUD_API`, si viene) en sus ajustes locales,
+ * sin tocar el resto de claves.
+ */
+export function configurarProyecto({ projectRoot, mcpUrl, helperCmd, cloudApi = null, run = runCommand }) {
+  const url = normalizarUrlMcp(mcpUrl);
+  if (!url) return { ok: false, reason: "url_invalida" };
+  const entrada = JSON.stringify({ type: "http", url, headersHelper: helperCmd });
+  const manual = `cd ${quoteArg(projectRoot)} && claude mcp add-json ${SERVER_NAME} '${entrada}' --scope local`;
+  let ajustes;
+  try {
+    ajustes = leerAjustes(projectRoot);
+  } catch {
+    return { ok: false, reason: "ajustes_ilegibles", ruta: rutaAjustes(projectRoot) };
+  }
+  const probe = run("claude", ["--version"]);
+  if (probe.error || probe.status === null) return { ok: false, reason: "claude_missing", manual };
+
+  const opts = { cwd: projectRoot };
+  run("claude", ["mcp", "remove", SERVER_NAME, "--scope", "local"], opts); // puede no existir
+  const added = run("claude", ["mcp", "add-json", SERVER_NAME, entrada, "--scope", "local"], opts);
+  if (added.status !== 0) {
+    return { ok: false, reason: "add_failed", detail: `${added.stderr ?? ""}${added.stdout ?? ""}`.trim(), manual };
+  }
+  const env = { ...(ajustes.env ?? {}), SPECBOX_MCP_URL: url };
+  if (cloudApi) env.SPECBOX_CLOUD_API = String(cloudApi).trim().replace(/\/+$/, "");
+  escribirAjustes(projectRoot, { ...ajustes, env });
+  return { ok: true, url };
+}
+
+/**
+ * Devuelve el proyecto a producción: quita su entrada `SpecBox-MCP` con ámbito local si apunta a otro servidor (una
+ * que ya apuntaba a producción se deja) y las variables que puso `configurarProyecto`. El resto, igual. La entrada se
+ * busca donde la guarda Claude Code: en `CLAUDE_CONFIG_DIR` si está puesto, si no en `~/.claude.json`.
+ */
+export function quitarDeProyecto({
+  projectRoot,
+  run = runCommand,
+  entorno = process.env,
+  claudeJsonPath = claudeJsonDe(entorno),
+  readFile = readFileSync,
+}) {
+  let claudeJson = {};
+  try {
+    claudeJson = JSON.parse(readFile(claudeJsonPath, "utf8"));
+  } catch {
+    // sin ~/.claude.json no hay entrada local que quitar
+  }
+  const local = clavesDeCarpeta(projectRoot)
+    .map((clave) => claudeJson?.projects?.[clave]?.mcpServers?.[SERVER_NAME])
+    .find(Boolean);
+  let quitada = false;
+  if (local && typeof local.url === "string" && !esMcpDeProduccion(local.url)) {
+    const res = run("claude", ["mcp", "remove", SERVER_NAME, "--scope", "local"], { cwd: projectRoot });
+    if (res.error || res.status === null) {
+      return { ok: false, reason: "claude_missing", manual: `cd ${quoteArg(projectRoot)} && claude mcp remove ${SERVER_NAME} --scope local` };
+    }
+    if (res.status !== 0) return { ok: false, reason: "remove_failed", detail: `${res.stderr ?? ""}${res.stdout ?? ""}`.trim() };
+    quitada = true;
+  }
+
+  let ajustes;
+  try {
+    ajustes = leerAjustes(projectRoot);
+  } catch {
+    return { ok: false, reason: "ajustes_ilegibles", ruta: rutaAjustes(projectRoot) };
+  }
+  const env = { ...(ajustes.env ?? {}) };
+  let cambia = false;
+  if (env.SPECBOX_MCP_URL !== undefined && !esMcpDeProduccion(env.SPECBOX_MCP_URL)) {
+    delete env.SPECBOX_MCP_URL;
+    // La API del panel que vino con ese servidor (la local), no la de producción.
+    const cloud = String(env.SPECBOX_CLOUD_API ?? "").trim();
+    if (cloud && cloud.replace(/\/+$/, "") !== DEFAULT_CLOUD_API) delete env.SPECBOX_CLOUD_API;
+    cambia = true;
+  }
+  if (cambia) {
+    const { env: _antes, ...resto } = ajustes;
+    void _antes;
+    escribirAjustes(projectRoot, Object.keys(env).length ? { ...resto, env } : resto);
+  }
+  return { ok: true, quitada, variables: cambia };
 }

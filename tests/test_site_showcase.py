@@ -183,6 +183,9 @@ async def conn():
                 if not await connection.fetchval("SELECT to_regclass('public.site_north_star_start') IS NOT NULL"):
                     for migration in MIGRATIONS:
                         await connection.execute(migration.read_text(encoding="utf-8"))
+                # La fecha de lanzamiento la pone cada prueba: se quita la que haya (el mundo de demo de specbox-local
+                # deja una, como producción). La transacción se deshace y la devuelve (UC-16502).
+                await connection.execute("DELETE FROM site_north_star_start")
                 await _seed(connection)
                 yield connection
             finally:

@@ -29,25 +29,23 @@ jobs:
   native-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: specbox_native
-          POSTGRES_USER: specbox
-          POSTGRES_PASSWORD: specbox_dev_only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U specbox -d specbox_native"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     env:
-      # Throwaway service database of this job, not a secret.
-      SPECBOX_NATIVE_DSN: postgresql://specbox:specbox_dev_only@localhost:5432/specbox_native
+      # Throwaway database of this job, not a secret.
+      SPECBOX_NATIVE_DSN: postgresql://postgres:specbox_dev_only@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+
+      # UC-16205: the same image as the production database (the tag of scripts/ci-local.sh), with pg_cron not
+      # launching the jobs that migrations 0027 and 0031 schedule. A service container cannot take the -c option.
+      - name: Production Postgres
+        run: |
+          docker run -d --name postgres -e POSTGRES_PASSWORD=specbox_dev_only -p 127.0.0.1:5432:5432 \
+            supabase/postgres:17.6.1.136 postgres -D /etc/postgresql -c cron.launch_active_jobs=off
+          for i in $(seq 1 60); do
+            docker exec postgres pg_isready -h 127.0.0.1 -U postgres -d postgres && break
+            sleep 1
+          done
+          test "$(docker exec postgres psql -U postgres -d postgres -Atc 'show cron.launch_active_jobs')" = off
 
       - uses: actions/setup-python@v5
         with:

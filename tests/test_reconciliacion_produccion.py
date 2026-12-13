@@ -12,8 +12,9 @@ Prueba la migración ``0042_reconciliacion_produccion.sql`` contra un Postgres d
 - Casos límite aceptados en el plan de US-161: reaplicada no cambia nada, la función queda sin
   disparador de eventos y anon y authenticated no la ejecutan.
 
-``engine_release`` solo existe en la cadena de ``supabase/migrations`` (tablas del site), y los roles
-de Supabase no existen en la base desechable de las pruebas: las pruebas que los necesitan los crean
+``engine_release`` solo existe en la cadena de ``supabase/migrations`` (tablas del site). Los roles de
+Supabase ya vienen en la imagen de producción con la que prueba el CI local (UC-16205), pero no en el
+Postgres de desarrollo (``docker-compose.dev.yml``): las pruebas que los necesitan los crean si faltan,
 dentro de una transacción que se deshace, así que la base compartida queda como estaba.
 """
 

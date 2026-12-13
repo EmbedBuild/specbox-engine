@@ -115,7 +115,7 @@ async def _developer(conn, *, member_of: str | None = None, name: str = "Persona
     await register_developer(conn, developer_id=developer_id, display_name=name)
     await register_mcp_token(conn, developer_id=developer_id, token=token)
     if member_of:
-        await add_project_member(conn, project_id=member_of, developer_id=developer_id, role="member")
+        await add_project_member(conn, project_id=member_of, developer_id=developer_id, role="developer")
     return developer_id, token
 
 

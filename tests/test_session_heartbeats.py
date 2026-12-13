@@ -80,7 +80,7 @@ async def _pool():
     return pool
 
 
-async def _developer(conn, *, member_of: str | None = None, role: str = "member"):
+async def _developer(conn, *, member_of: str | None = None, role: str = "developer"):
     from server.coordination.identity import add_project_member, register_developer, register_mcp_token
 
     developer_id = f"hb-dev-{uuid.uuid4().hex[:8]}"

@@ -329,8 +329,9 @@ historias, criterios, comentarios y épicas de B con solo nombrarlo. Hallado y r
 `provision_native_project` (lo que ejecutan `setup_board` y, con él, cada `set_auth_token`
 native) solo da rol al crear un proyecto nuevo o al adoptar uno sin miembros. En un proyecto con
 miembros exige que quien abre la sesión ya lo sea: si no, `ForbiddenError` (`FORBIDDEN` en
-`set_auth_token`) sin escribir nada; si lo es, conserva su rol (un `member` no sube a
-`project_admin`). Es la regla D2 (`native_provision_authority`), que hasta ahora solo aplicaba la
+`set_auth_token`) sin escribir nada; si lo es, conserva su rol (un `developer` no sube a
+`project_admin`). Los roles de proyecto son `project_admin` y `developer`, los dos que admite
+producción desde la migración UC-601 del panel; `member` se rechaza (UC-16505). Es la regla D2 (`native_provision_authority`), que hasta ahora solo aplicaba la
 ruta de migración. Tests: `tests/test_native_provision.py::TestSessionNeverJoinsAProject`.
 
 ## Un nombre del cliente no sale de su carpeta (US-107 · UC-10701)

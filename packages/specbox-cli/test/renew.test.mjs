@@ -114,3 +114,27 @@ test("la credencial nueva conserva la API del panel con la que se obtuvo", () =>
   assert.equal(cred.device_name, "Mac");
   assert.equal(Date.parse(cred.expires_at) - Date.parse(cred.renew_after), 14 * DAY);
 });
+
+// UC-16401 (US-164), caso 5 — la credencial de un MCP local (la que guarda `_mcp_proyecto`) no caduca y lleva la API
+// local del panel: ni un año después el ayudante de cabeceras llama a producción para renovarla, y si un día caducara,
+// se renovaría contra la API local, nunca contra la de producción.
+test("una credencial del MCP local nunca se renueva contra producción", async () => {
+  const { headersFor } = await import("../lib/mcp-headers.mjs");
+  const LOCAL = "http://127.0.0.1:54707/mcp";
+  const API_LOCAL = "http://127.0.0.1:54704/api";
+  const home = mkdtempSync(join(tmpdir(), "specbox-renew-local-"));
+  const store = fileStore(home);
+  const env = { CLAUDE_CODE_MCP_SERVER_URL: LOCAL, SPECBOX_HOME: home };
+  store.write(LOCAL, { token: "sbx_local", cloud_api: API_LOCAL });
+  const sinCaducidad = serverReply(200, RENEWED);
+  const unAnoDespues = Date.parse("2027-12-13T10:00:00Z");
+  const h = await headersFor({ env, store, fetchImpl: sinCaducidad.fetchImpl, now: unAnoDespues, cwd: home });
+  assert.equal(h.Authorization, "Bearer sbx_local");
+  assert.deepEqual(sinCaducidad.calls, [], "sin caducidad no se llama a nadie");
+
+  store.write(LOCAL, { token: "sbx_local", cloud_api: API_LOCAL, expires_at: "2027-01-01T00:00:00.000Z" });
+  const caducada = serverReply(200, RENEWED);
+  await headersFor({ env, store, fetchImpl: caducada.fetchImpl, now: unAnoDespues, cwd: home });
+  assert.ok(caducada.calls.length > 0);
+  assert.ok(caducada.calls.every((c) => c.url.startsWith(`${API_LOCAL}/`)), caducada.calls.map((c) => c.url).join(", "));
+});

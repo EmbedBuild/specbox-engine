@@ -28,12 +28,25 @@
  *                npx y la entrada; entonces responde la relanzada.
  *   _skills_enlazar {desde} → ajusta los enlaces de skills de Claude Code contra la copia gestionada, como
  *                `specbox actualizar` (UC-16007): para cuando la extensión mueve la copia con su aviso de siempre
+ *   _mcp_proyecto {project_root, mcp_url, cloud_api?, credential?} → apunta ese proyecto a otro servidor MCP (uno
+ *                local, UC-16401) o lo devuelve al de producción (mcp_url de producción o vacía): {ok, modo, url,
+ *                credencial} o {ok: false, reason}. Solo el ámbito local de Claude Code; nunca imprime el token
  */
 import { createHash } from "node:crypto";
-import { delimiter, dirname } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { ejecutar, runActualizar } from "./actualizar.mjs";
-import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } from "./claude.mjs";
-import { CLIENT } from "./config.mjs";
+import {
+  claudeUsesHelper,
+  configureClaudeCode,
+  configurarProyecto,
+  esMcpDeProduccion,
+  helperCommand,
+  normalizarUrlMcp,
+  quitarDeProyecto,
+  stableNodePath,
+} from "./claude.mjs";
+import { CLIENT, accountFor } from "./config.mjs";
 import { aplicarSkills, carpetaDeSkills, copiaGestionada, esEnlace, hayCopia, planSkills, versionDeCopia } from "./copia-gestionada.mjs";
 import { deviceId, hostLabel } from "./device.mjs";
 import { hooksStatus, loadPackaged, updateHooks } from "./hooks.mjs";
@@ -131,6 +144,61 @@ export async function runInternal(command, ctx) {
       const stored = { ...credential, cloud_api: credential.cloud_api ?? config.cloudApi, updated_at: new Date().toISOString() };
       store.write(account, stored);
       out({ ok: true, store: store.kind, ...credentialMeta(stored), claude: connectClaude() });
+      return 0;
+    }
+
+    case "_mcp_proyecto": {
+      // UC-16401 (US-164): solo en ese proyecto. La entrada de usuario (producción) y su credencial no se tocan.
+      const entrada = await readInput();
+      const raiz = typeof entrada?.project_root === "string" ? entrada.project_root : "";
+      let esCarpeta = false;
+      try {
+        esCarpeta = Boolean(raiz) && statSync(raiz).isDirectory();
+      } catch {
+        esCarpeta = false;
+      }
+      if (!esCarpeta) {
+        out({ ok: false, reason: "sin_proyecto" });
+        return 1;
+      }
+      if (esMcpDeProduccion(entrada.mcp_url)) {
+        const r = quitarDeProyecto({ projectRoot: raiz, run: deps.runCommand, ...(deps.claudeJsonPath ? { claudeJsonPath: deps.claudeJsonPath } : {}) });
+        out(r.ok ? { ok: true, modo: "produccion", quitada: r.quitada } : r);
+        return r.ok ? 0 : 1;
+      }
+      const url = normalizarUrlMcp(entrada.mcp_url);
+      if (!url) {
+        out({ ok: false, reason: "url_invalida" });
+        return 1;
+      }
+      // El ayudante que ya usa Claude Code se deja como está (lo pone al día la extensión con `_configure`); solo se
+      // instala si falta.
+      const instalado = join(home, "bin", "mcp-headers.mjs");
+      const ayudante = existsSync(instalado) ? instalado : (deps.installHelper ?? installHelper)(home);
+      const cloudApi = entrada.cloud_api ?? entrada.credential?.cloud_api ?? null;
+      const r = configurarProyecto({
+        projectRoot: raiz,
+        mcpUrl: url,
+        helperCmd: helperCommand(ayudante, deps.nodePath ?? stableNodePath()),
+        cloudApi,
+        run: deps.runCommand,
+      });
+      if (!r.ok) {
+        out(r);
+        return 1;
+      }
+      let credencial = false;
+      if (entrada.credential?.token) {
+        // Sin caducidad: nunca se renueva; y si un día se renovara, iría a su API (la local), no a la de producción.
+        store.write(accountFor(url), {
+          token: String(entrada.credential.token),
+          cloud_api: cloudApi,
+          client: CLIENT,
+          updated_at: new Date().toISOString(),
+        });
+        credencial = true;
+      }
+      out({ ok: true, modo: "local", url, credencial });
       return 0;
     }
 

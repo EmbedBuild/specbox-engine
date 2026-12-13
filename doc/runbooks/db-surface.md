@@ -24,9 +24,10 @@ nunca se imprime.
 ## Dónde se ejecuta
 
 - **CI del engine** (`.github/workflows/db-surface-check.yml`): en cada PR o push a `main`
-  que toque `server/db/**`, `supabase/migrations/**` o las pruebas de superficie. Monta un
-  Postgres 16 como lo entrega Supabase (roles `anon`, `authenticated`, `service_role` y
-  privilegios por defecto que les dan todo sobre tablas, secuencias y funciones nuevas),
+  que toque `server/db/**`, `supabase/migrations/**` o las pruebas de superficie. Monta la
+  imagen de la base de producción (`supabase/postgres` 17.6, desde UC-16205), que trae los
+  roles `anon`, `authenticated` y `service_role` y los privilegios por defecto que les dan
+  todo sobre tablas, secuencias y funciones nuevas,
   aplica las migraciones del engine y ejecuta la comprobación sobre `public` y las pruebas
   `tests/test_db_surface_*.py`. Con las migraciones solo hasta la 0022 (el estado previo al
   hotfix del 2026-09-28) la comprobación falla con 36 hallazgos; con la 0023 y la 0024 sale

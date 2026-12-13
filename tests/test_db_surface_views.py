@@ -210,6 +210,11 @@ async def test_ac02_lifecycle_triggers_fire_for_a_writer_without_execute(pool):
         await tr.start()
         try:
             await conn.execute(f"CREATE ROLE {writer} NOLOGIN BYPASSRLS")
+            # Since Postgres 16 a creator that is not superuser (postgres in the production image, UC-16205) only
+            # gets ADMIN OPTION on the new role: it needs the membership before SET ROLE. By name: in that image
+            # `GRANT <role> TO CURRENT_USER` crashes the server process (segmentation fault).
+            me = await conn.fetchval("SELECT quote_ident(current_user)")
+            await conn.execute(f"GRANT {writer} TO {me}")
             await conn.execute(f"GRANT USAGE ON SCHEMA public TO {writer}")
             await conn.execute(f"GRANT SELECT, UPDATE ON use_cases TO {writer}")
             await conn.execute(f"GRANT SELECT, INSERT ON uc_state_transitions TO {writer}")

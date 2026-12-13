@@ -6,7 +6,7 @@
 #   secretos      gitleaks sobre el árbol y el historial
 #   dependencias  uv sync --extra dev (lo necesitan python, native, migraciones e inventario)
 #   python        la suite de pytest sin las pruebas de Postgres
-#   native        pruebas native_db contra un Postgres 16 desechable (Docker)              ← native-tests.yml
+#   native        pruebas native_db contra un Postgres desechable de producción (Docker)  ← native-tests.yml
 #   migraciones   una versión por migración y la superficie de la base en un Postgres limpio ← db-surface-check.yml
 #   inventario    el inventario que publica el site, contra el tools/list real              ← site-inventory.yml
 #   extension     extensión de VS Code: dependencias, compilar, textos y pruebas            ← oauth-e2e.yml
@@ -19,6 +19,8 @@
 # Requisitos: uv, node ≥ 22, npm, docker y gitleaks. Las pruebas en Windows (extension-windows.yml) y la
 # comprobación semanal de los dos nombres del MCP (mcp-hosts.yml) siguen en GitHub, a mano o programadas.
 # Cada bloque con Postgres o con la imagen usa sus propios contenedores, con nombre y puerto propios, y los borra al acabar.
+# El Postgres de native y migraciones es la imagen de la base de producción (UC-16205), CI_POSTGRES_IMAGEN; la primera
+# vez se baja (unos 1,75 GB) antes de lanzar los bloques. CI_POSTGRES_ESPERA: los segundos que espera a que responda (60).
 # Avance: bash scripts/ci-local/lib.sh estado · registros en $TMPDIR/ci-local/<copia>/ (CI_LOCAL_LOGS lo cambia)
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,25 +38,48 @@ CI_LIMITE_python=1800
 CI_LIMITE_native=1800
 CI_LIMITE_contenedor=1500
 
-# ── Postgres desechable: el mismo servicio que levantaban los workflows ───────────────────────────
+# ── Postgres desechable: la misma imagen que la base de producción (UC-16205) ─────────────────────────
+# La etiqueta es la del servicio db de infra/supabase/docker-compose.yml del orquestador, copiada aquí para que el engine
+# clonado solo funcione igual (tests/test_ci_local_postgres.py comprueba que es la misma en los dos workflows y, con el
+# orquestador al lado, en producción).
+CI_POSTGRES_IMAGEN="${CI_POSTGRES_IMAGEN:-supabase/postgres:17.6.1.136}"
+CI_POSTGRES_ESPERA="${CI_POSTGRES_ESPERA:-60}"
 PG_CONTENEDOR=""
+
+pg_imagen() { # la baja una vez antes de lanzar los bloques: su descarga no cuenta en el límite de ninguno
+  docker image inspect "$CI_POSTGRES_IMAGEN" >/dev/null 2>&1 && return 0
+  echo "Bajando $CI_POSTGRES_IMAGEN, la imagen de Postgres de producción (unos 1,75 GB, solo la primera vez)…"
+  docker pull -q "$CI_POSTGRES_IMAGEN" >/dev/null
+}
+
 pg_arrancar() { # $1 = sufijo del contenedor → exporta SPECBOX_NATIVE_DSN
   PG_CONTENEDOR="ci-engine-$1-$$"
   docker rm -f "$PG_CONTENEDOR" >/dev/null 2>&1
-  docker run -d --rm --name "$PG_CONTENEDOR" \
-    -e POSTGRES_DB=specbox_native -e POSTGRES_USER=specbox -e POSTGRES_PASSWORD=specbox_dev_only \
-    -p 127.0.0.1::5432 postgres:16-alpine >/dev/null || return 1
-  local i
-  for i in $(seq 1 60); do
+  # La orden de la imagen (postgres -D /etc/postgresql) con pg_cron sin lanzar tareas: las migraciones 0027 y 0031
+  # programan dos, como en producción, y la que cierra sesiones cada 5 minutos cambiaría filas de una prueba en marcha.
+  docker run -d --rm --name "$PG_CONTENEDOR" -e POSTGRES_PASSWORD=specbox_dev_only \
+    -p 127.0.0.1::5432 "$CI_POSTGRES_IMAGEN" postgres -D /etc/postgresql -c cron.launch_active_jobs=off >/dev/null || return 1
+  local i listo="" cron puerto
+  for i in $(seq 1 "$CI_POSTGRES_ESPERA"); do
     # Por TCP: durante la inicialización el servidor temporal solo escucha en el socket local.
-    docker exec "$PG_CONTENEDOR" pg_isready -h 127.0.0.1 -U specbox -d specbox_native >/dev/null 2>&1 && break
+    docker exec "$PG_CONTENEDOR" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1 && { listo=1; break; }
     sleep 1
   done
-  local puerto
+  if [ -z "$listo" ]; then
+    echo "Postgres no respondió en $CI_POSTGRES_ESPERA s ($CI_POSTGRES_IMAGEN). Lo último de su registro:"
+    docker logs --tail 20 "$PG_CONTENEDOR" 2>&1
+    return 1
+  fi
+  cron="$(docker exec "$PG_CONTENEDOR" psql -U postgres -d postgres -Atc 'show cron.launch_active_jobs' 2>&1)"
+  if [ "$cron" != off ]; then
+    echo "pg_cron lanzaría sus tareas en la base de las pruebas (cron.launch_active_jobs: $cron)"
+    return 1
+  fi
   puerto="$(docker port "$PG_CONTENEDOR" 5432/tcp | head -1 | sed 's/.*://')"
   [ -n "$puerto" ] || return 1
-  export SPECBOX_NATIVE_DSN="postgresql://specbox:specbox_dev_only@127.0.0.1:$puerto/specbox_native"
-  echo "Postgres desechable $PG_CONTENEDOR en el puerto $puerto"
+  # El usuario postgres en la base postgres, como en producción (cron.database_name de la imagen).
+  export SPECBOX_NATIVE_DSN="postgresql://postgres:specbox_dev_only@127.0.0.1:$puerto/postgres"
+  echo "Postgres desechable $PG_CONTENEDOR ($CI_POSTGRES_IMAGEN) en el puerto $puerto"
 }
 pg_parar() { [ -n "$PG_CONTENEDOR" ] && docker rm -f "$PG_CONTENEDOR" >/dev/null 2>&1; true; }
 
@@ -75,7 +100,9 @@ native() {
   return "$rc"
 }
 
-superficie_base() { # la base como la entrega Supabase y después las migraciones del engine (db-surface-check.yml)
+superficie_base() { # las migraciones del engine sobre la base como la entrega Supabase (db-surface-check.yml)
+  # La imagen de producción ya trae anon, authenticated y service_role con los privilegios por defecto que les dan todo
+  # sobre lo nuevo de public (UC-16205): antes había que crearlos a mano sobre un Postgres 16.
   uv run python - <<'EOF'
 import asyncio
 import os
@@ -84,23 +111,10 @@ import asyncpg
 
 from server.db.migrate import apply_migrations
 
-SUPABASE_DEFAULTS = """
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-END $$;
-GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
-"""
-
 
 async def main() -> None:
     conn = await asyncpg.connect(os.environ["SPECBOX_NATIVE_DSN"])
     try:
-        await conn.execute(SUPABASE_DEFAULTS)
         applied = await apply_migrations(conn)
         print(f"{len(applied)} migrations applied, last {applied[-1]}")
     finally:
@@ -224,6 +238,9 @@ command -v uv >/dev/null 2>&1 || ci_abortar "falta uv (https://docs.astral.sh/uv
 command -v node >/dev/null 2>&1 || ci_abortar "falta node ≥ 22"
 if ci_elegido native || ci_elegido migraciones || ci_elegido contenedor || ci_elegido cli; then
   docker info >/dev/null 2>&1 || ci_abortar "Docker no responde: arranca Docker Desktop o elige bloques sin Docker"
+fi
+if ci_elegido native || ci_elegido migraciones; then
+  pg_imagen || ci_abortar "no se pudo bajar $CI_POSTGRES_IMAGEN: mira la conexión y docker pull $CI_POSTGRES_IMAGEN"
 fi
 
 ci_correr secretos & P_SECRETOS=$!

@@ -107,10 +107,16 @@ python -m pytest tests/test_native_*.py
 
 Las pruebas que usan Postgres (UC-5901) son las de los módulos que pasan por
 `tests/_native_db.py`; `tests/conftest.py` les pone el marcador `native_db`, así que
-`python -m pytest -m native_db tests` las corre todas (461 hoy, ~35 s contra un Postgres 16
-limpio) y un módulo nuevo entra solo con usar el helper. Antes de cada PR se pasan en local con
-el bloque `native` de `bash scripts/ci-local.sh`, contra un `postgres:16-alpine` desechable con
-puerto propio. `.github/workflows/native-tests.yml` hace lo mismo en GitHub, pero solo a mano:
+`python -m pytest -m native_db tests` las corre todas (719 el 2026-12-13, ~65 s) y un módulo nuevo
+entra solo con usar el helper. Antes de cada PR se pasan en local con el bloque `native` de
+`bash scripts/ci-local.sh`, contra un Postgres desechable con puerto propio y la misma imagen que
+la base de producción (`supabase/postgres` 17.6, desde UC-16205): el usuario `postgres`, que ahí
+no es superusuario, en la base `postgres` y con pg_cron sin lanzar sus tareas
+(`cron.launch_active_jobs=off`). La primera vez el CI baja la imagen, unos 1,75 GB, antes de
+lanzar los bloques. Dos trampas de esa imagen: un rol creado en una prueba necesita
+`GRANT <rol> TO postgres` antes de `SET ROLE`, y `GRANT <rol> TO CURRENT_USER` tumba el proceso
+del servidor (fallo de segmento). El Postgres de desarrollo de arriba sigue en la 16.
+`.github/workflows/native-tests.yml` hace lo mismo en GitHub, pero solo a mano:
 desde US-121 ya no es un check obligatorio para fusionar. Tres reglas que las sostienen:
 
 - **La pool no sobrevive a la prueba que la abrió.** `server/db/pool.py` es un singleton por
@@ -475,8 +481,8 @@ tenants por PostgREST.
   el site enseña) y `business.project_specs`
   (puerta de lectura del portal, filtra por `business.is_project_member`). Las entradas que no
   encuentran nada se informan como `unused` sin fallar.
-- CI: `.github/workflows/db-surface-check.yml` monta Postgres 16 como Supabase (roles y
-  privilegios por defecto), aplica las migraciones y ejecuta la comprobación y
+- CI: `.github/workflows/db-surface-check.yml` (y el bloque `migraciones` del CI local) monta
+  la imagen de la base de producción, que trae los roles y los privilegios por defecto de Supabase, aplica las migraciones y ejecuta la comprobación y
   `tests/test_db_surface_*.py`. Con las migraciones hasta la 0022 falla con 36 hallazgos (las 6
   vistas, 13 tablas sin RLS, 3 funciones, 14 tablas escribibles); con la 0023 y la 0024, limpia.
 - Producción se comprueba desde dentro del contenedor del MCP (el DSN no sale del servidor) con

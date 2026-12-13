@@ -3,7 +3,8 @@ name: DB surface check
 # UC-4003 (US-40) — every change to the engine's schema runs the surface check
 # against a database set up the way Supabase ships it: the anon, authenticated
 # and service_role roles, and default privileges that hand them ALL on every new
-# table, sequence and function of public. The check fails on any view without
+# table, sequence and function of public: since UC-16205 it is the production
+# image itself (supabase/postgres), which ships them. The check fails on any view without
 # security_invoker, table without row-level security, function executable by
 # anon, or table of public writable by a public role that
 # server/db/surface_allowlist.yaml does not approve with a reason.
@@ -34,24 +35,22 @@ jobs:
   surface:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: specbox_native
-          POSTGRES_USER: specbox
-          POSTGRES_PASSWORD: specbox_dev_only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U specbox -d specbox_native"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     env:
-      SPECBOX_NATIVE_DSN: postgresql://specbox:specbox_dev_only@localhost:5432/specbox_native
+      SPECBOX_NATIVE_DSN: postgresql://postgres:specbox_dev_only@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+
+      # UC-16205: the same image as the production database (the tag of scripts/ci-local.sh), with pg_cron not
+      # launching the jobs that migrations 0027 and 0031 schedule. A service container cannot take the -c option.
+      - name: Production Postgres
+        run: |
+          docker run -d --name postgres -e POSTGRES_PASSWORD=specbox_dev_only -p 127.0.0.1:5432:5432 \
+            supabase/postgres:17.6.1.136 postgres -D /etc/postgresql -c cron.launch_active_jobs=off
+          for i in $(seq 1 60); do
+            docker exec postgres pg_isready -h 127.0.0.1 -U postgres -d postgres && break
+            sleep 1
+          done
+          test "$(docker exec postgres psql -U postgres -d postgres -Atc 'show cron.launch_active_jobs')" = off
 
       - uses: actions/setup-python@v5
         with:
@@ -65,6 +64,8 @@ jobs:
       - name: One version per migration
         run: uv run python -m server.db.migration_twins
 
+      # The production image already ships anon, authenticated and service_role with the default privileges that
+      # hand them ALL on every new table, sequence and function of public (UC-16205).
       - name: Database as Supabase ships it, then the engine migrations
         run: |
           uv run python - <<'EOF'
@@ -75,23 +76,10 @@ jobs:
 
           from server.db.migrate import apply_migrations
 
-          SUPABASE_DEFAULTS = """
-          DO $$ BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-          END $$;
-          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
-          """
-
 
           async def main() -> None:
               conn = await asyncpg.connect(os.environ["SPECBOX_NATIVE_DSN"])
               try:
-                  await conn.execute(SUPABASE_DEFAULTS)
                   applied = await apply_migrations(conn)
                   print(f"{len(applied)} migrations applied, last {applied[-1]}")
               finally:

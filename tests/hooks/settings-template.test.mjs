@@ -92,6 +92,18 @@ test('los CI completos por UC (UC-15704): ci-rounds-guard antes de cada orden de
   }
 });
 
+test('la guardia de migraciones (UC-16503): migration-guard antes de psql, supabase db push y migration up, y de apply_migration', () => {
+  for (const regs of [engine, template]) {
+    const keys = regs.filter((r) => r.name === 'migration-guard').map((r) => r.key).sort();
+    assert.deepEqual(keys, [
+      'PreToolUse | Bash | Bash(*psql*) | migration-guard | 10',
+      'PreToolUse | Bash | Bash(*supabase db push*) | migration-guard | 10',
+      'PreToolUse | Bash | Bash(*supabase migration up*) | migration-guard | 10',
+      'PreToolUse | mcp__.*[Ss]upabase.*__apply_migration |  | migration-guard | 10',
+    ]);
+  }
+});
+
 test('cada hook registrado existe en .claude/hooks', () => {
   for (const name of new Set([...names(engine), ...names(template)])) {
     assert.ok(existsSync(join(hooksDir, `${name}.mjs`)), `${name}.mjs`);

@@ -51,6 +51,7 @@ const DESCRIPTIONS = {
   'subagent-start': 'Records when each subagent starts (UC-15703)',
   'subagent-launch-guard': 'With an active UC, phase work goes to the phase agent and its brief does not launch the local CI tests (UC-15701)',
   'ci-rounds-guard': 'Counts full local CI runs per UC and repo; the fourth after three reds needs a person (UC-15704)',
+  'migration-guard': 'With a declared local environment, a migration reaches production only through its rehearsed apply command (UC-16503)',
 };
 
 /** Ayudantes que no se registran en settings.json: los llama /implement. */

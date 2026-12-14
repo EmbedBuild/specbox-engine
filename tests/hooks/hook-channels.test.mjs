@@ -312,6 +312,19 @@ const SCENARIOS = {
       return run('ci-rounds-guard', p.dir, 'PreToolUse', 'Bash', { command: 'bash scripts/ci-local.sh' }, { CLAUDE_PROJECT_DIR: p.dir });
     }],
   ],
+  // UC-16503: con el entorno local declarado, un .sql a producción por otra vía que «aplicar» no corre (exit 2);
+  // sin declaración, nada; con la declaración rota, una nota.
+  'migration-guard': [
+    ['un .sql a producción por ssh', 'block', (p) => {
+      p.write('.claude/entorno-local.json', JSON.stringify({ ensayar: 'x/local ensayar', aplicar: 'x/local aplicar', destinos: ['vps-inventado'] }));
+      return run('migration-guard', p.dir, 'PreToolUse', 'Bash', { command: "ssh vps-inventado 'psql -U postgres' < supabase/migrations/1_x.sql" }, { CLAUDE_PROJECT_DIR: p.dir });
+    }],
+    ['sin entorno local declarado', 'silent', (p) => run('migration-guard', p.dir, 'PreToolUse', 'Bash', { command: "ssh vps-inventado 'psql -U postgres' < supabase/migrations/1_x.sql" }, { CLAUDE_PROJECT_DIR: p.dir })],
+    ['la declaración rota', 'note', (p) => {
+      p.write('.claude/entorno-local.json', '{');
+      return run('migration-guard', p.dir, 'PreToolUse', 'Bash', { command: "ssh vps-inventado 'psql -U postgres' < supabase/migrations/1_x.sql" }, { CLAUDE_PROJECT_DIR: p.dir }, { session_id: 'canales' });
+    }],
+  ],
 };
 
 /** Una llamada de un subagente con su transcripción y los umbrales `tope` en settings.local.json (UC-15703). */

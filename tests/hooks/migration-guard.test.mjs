@@ -104,6 +104,13 @@ const OTRAS_VIAS = [
   ['riesgo 5: PGOPTIONS fuera de ssh no llega al psql remoto', `PGOPTIONS='-c default_transaction_read_only=on' ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`],
   ['riesgo 5: la marca en un comentario', `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG} # default_transaction_read_only=on`],
   ['riesgo 5: la marca en un comentario con psql directo', `psql "postgresql://u:secreto@db.inventado.example:5432/postgres" -f ${MIG} # default_transaction_read_only=on`],
+  // UC-16506 (2026-12-14): solo cuenta el host de la URL, no «localhost» o «127.0.0.1» en otra parte.
+  ['UC-16506: localhost en los parámetros de la URL', 'supabase db push --db-url "postgresql://u:secreto@db.inventado.example:5432/postgres?application_name=localhost"'],
+  ['UC-16506: localhost como usuario de la URL', 'supabase db push --db-url "postgresql://localhost:secreto@db.inventado.example:5432/postgres"'],
+  ['UC-16506: 127.0.0.1 como contraseña de la URL', 'supabase migration up --db-url postgresql://u:127.0.0.1@db.inventado.example/postgres'],
+  ['UC-16506: host local con el host de verdad en los parámetros', 'supabase db push --db-url "postgresql://u:secreto@127.0.0.1:5432/postgres?host=db.inventado.example"'],
+  ['UC-16506: sin host y con el host en los parámetros', 'supabase db push --db-url "postgresql://u:secreto@/postgres?host=db.inventado.example"'],
+  ['UC-16506: --remote con localhost detrás de otro valor', 'supabase migration up --remote=refinventado123:localhost'],
 ];
 
 for (const [nombre, orden] of OTRAS_VIAS) {
@@ -163,6 +170,9 @@ const PASAN = [
   ['supabase migration up (local por defecto)', 'supabase migration up'],
   ['supabase db push --local', 'supabase db push --local'],
   ['supabase db push a una URL local', 'supabase db push --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres'],
+  ['UC-16506: supabase db push a localhost, entre comillas y con parámetros', 'supabase db push --db-url "postgresql://postgres:postgres@localhost:54322/postgres?sslmode=disable"'],
+  ['UC-16506: supabase migration up a [::1]', 'supabase migration up --db-url=postgresql://postgres@[::1]:54322/postgres'],
+  ['UC-16506: supabase db push con la base local en los parámetros', 'supabase db push --db-url "postgresql://postgres@localhost/postgres?host=127.0.0.1&port=54322"'],
   ['una orden que no aplica nada', 'git log --oneline -3'],
   ['un mensaje de commit que habla de la otra vía', `git commit -m "migration-guard: bloquea ssh vps-inventado psql -f ${MIG}"`],
   ['el cuerpo de una PR que habla de la otra vía', `gh pr create --title x --body "ssh vps-inventado 'psql' < ${MIG}"`],

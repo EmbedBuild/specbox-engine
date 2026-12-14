@@ -277,7 +277,33 @@ function expandir(palabras, prof = 0) {
 // ── El juicio ─────────────────────────────────────────────────────────────────────────────────────────────
 
 const SOLO_LECTURA = /default_transaction_read_only\s*=\s*['"]?(on|true|yes|1)\b/i;
-const LOCAL = /(^|[@/=:\s])(127\.0\.0\.1|localhost|\[?::1\]?|0\.0\.0\.0)([:/\s]|$)/i;
+const HOST_LOCAL = /^(127\.0\.0\.1|localhost|::1|0\.0\.0\.0)$/i;
+
+/**
+ * Si el valor de `--db-url` o `--remote` lleva a esta máquina (UC-16506). Solo cuentan los hosts: el de la URL y los
+ * `host`/`hostaddr` de sus parámetros, que libpq usa también; «localhost» en el usuario, la contraseña u otro parámetro
+ * no cuenta. Sin esquema vale un host suelto, con su puerto y su base. Lo que no se entiende, o una URL sin host (iría
+ * a PGHOST), cuenta como remoto: el lado seguro.
+ */
+function apuntaALocal(valor) {
+  const v = String(valor ?? '').trim().replace(/^(['"])(.*)\1$/, '$2');
+  const local = (h) => HOST_LOCAL.test(h.trim().replace(/^\[(.*)\]$/, '$1'));
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+    const suelto = /^(\[[^\]]*\]|[^:/?#@[\]]+)(:\d+)?(\/[^?#]*)?$/.exec(v);
+    return Boolean(suelto) && local(suelto[1]);
+  }
+  let url;
+  try {
+    url = new URL(v);
+  } catch {
+    return false;
+  }
+  const hosts = [url.hostname, ...url.searchParams.getAll('host'), ...url.searchParams.getAll('hostaddr')]
+    .flatMap((h) => h.split(','))
+    .map((h) => h.trim())
+    .filter(Boolean);
+  return hosts.length > 0 && hosts.every(local);
+}
 const OBJETOS = [
   'table', 'schema', 'index', 'unique', 'function', 'procedure', 'view', 'materialized', 'policy', 'trigger', 'type',
   'extension', 'role', 'sequence', 'publication', 'subscription', 'event', 'domain', 'rule', 'aggregate', 'operator',
@@ -416,8 +442,8 @@ function supabaseRemoto(palabras, destinos) {
   if (resto.includes('--local')) return '';
   const url = valor('--db-url');
   const remote = valor('--remote');
-  if (url !== null) return LOCAL.test(url) ? '' : sub;
-  if (remote !== null) return remote && LOCAL.test(remote) ? '' : sub;
+  if (url !== null) return apuntaALocal(url) ? '' : sub;
+  if (remote !== null) return apuntaALocal(remote) ? '' : sub;
   if (resto.includes('--linked') || destinoDe(resto, destinos)) return sub;
   // Sin destino: la CLI de antes de la 3 llevaba `db push` al proyecto enlazado; `migration up` va a la local.
   return sub === 'db push' ? sub : '';

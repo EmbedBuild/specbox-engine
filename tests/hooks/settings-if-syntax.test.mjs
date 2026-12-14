@@ -86,6 +86,19 @@ const EXPECTED = {
       no: ['gh pr create --fill', 'npm test', ...COMMIT, ...PUSH, ...OTHER],
     },
   },
+  'migration-guard': {
+    Bash: {
+      yes: [
+        "ssh vps 'docker exec -i base psql -U postgres' < supabase/migrations/1_x.sql",
+        'cat a.sql | psql postgresql://u@db.x/postgres',
+        'cd repositorios/cloud && psql -f supabase/migrations/1_x.sql',
+        'supabase db push',
+        'npx supabase db push --remote',
+        'supabase migration up --linked',
+      ],
+      no: ['infra/local/specbox-local aplicar supabase/migrations/1_x.sql', 'bash scripts/ci-local.sh', 'supabase start', 'supabase migration new x', ...COMMIT, ...PUSH, ...OTHER],
+    },
+  },
   'spec-guard': {
     Write: { yes: ['src/app.ts', 'lib/util.dart', 'src/features/a/b.tsx'], no: ['docs/nota.md', 'README.md', 'test/src.ts'] },
     Edit: { yes: ['src/app.ts', 'lib/util.dart'], no: ['docs/nota.md'] },

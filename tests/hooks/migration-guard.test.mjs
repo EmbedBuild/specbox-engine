@@ -1,0 +1,325 @@
+/**
+ * UC-16503 (US-165): migration-guard bloquea una migración que va a producción sin ensayo.
+ *
+ * Un proyecto que declara su entorno local (`.claude/entorno-local.json`: las órdenes `ensayar` y `aplicar` y los
+ * destinos de producción) solo aplica migraciones con su orden `aplicar`, que exige el recibo del ensayo. Cualquier
+ * otra vía que lleve un fichero `.sql` a producción sin solo lectura, `supabase db push|migration up` contra el
+ * remoto, `apply_migration` del MCP de Supabase o un cambio de estructura por `-c` queda bloqueada, y el mensaje dice
+ * cómo ensayarla y aplicarla. Sin declaración, el hook no dice nada.
+ *
+ * Los destinos de estas pruebas son inventados: el engine es público y no lleva ninguno real.
+ *
+ * Ejecutar: node --test tests/hooks/migration-guard.test.mjs
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { juzgarOrden, juzgarHerramienta, leerEntornoLocal, tramos } from '../../.claude/hooks/lib/migraciones-a-produccion.mjs';
+
+const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
+const HOOK = join(repoRoot, '.claude/hooks/migration-guard.mjs');
+
+const DECLARACION = {
+  ensayar: 'infra/local/specbox-local ensayar',
+  aplicar: 'infra/local/specbox-local aplicar',
+  destinos: ['vps-inventado', 'db.inventado.example', 'refinventado123'],
+};
+
+/** Un proyecto git temporal, con la declaración si se pide. */
+function proyecto({ declaracion = DECLARACION, texto } = {}) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'migration-guard-')));
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  const escribir = (rel, contenido) => {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), contenido);
+  };
+  if (texto !== undefined) escribir('.claude/entorno-local.json', texto);
+  else if (declaracion) escribir('.claude/entorno-local.json', JSON.stringify(declaracion, null, 2));
+  return { dir, escribir, fin: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+function lanzar(p, { command, tool = 'Bash', input, cwd = p.dir, sesion = 'sesion-1', env = {} } = {}) {
+  const payload = {
+    hook_event_name: 'PreToolUse',
+    tool_name: tool,
+    tool_input: input ?? { command },
+    cwd,
+    session_id: sesion,
+  };
+  const res = spawnSync(process.execPath, [HOOK], {
+    cwd,
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 20000,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: p.dir, ...env },
+  });
+  return { code: res.status, stdout: res.stdout || '', stderr: res.stderr || '' };
+}
+
+const MIG = 'supabase/migrations/20990101000000_prueba.sql';
+
+// ── La otra vía: cada forma bloquea (AC-01, casos 36 y 39) ─────────────────────────────────────────────────
+
+const OTRAS_VIAS = [
+  ['un .sql por la entrada de ssh', `ssh vps-inventado 'docker exec -i base psql -U postgres -f -' < ${MIG}`],
+  ['un .sql con -f en la orden remota', `ssh vps-inventado "docker exec base psql -U postgres -f /tmp/${'20990101000000_prueba.sql'}"`],
+  ['un .sql con --file= y un DSN de producción', `psql "postgresql://u:secreto@db.inventado.example:5432/postgres" --file=${MIG}`],
+  ['un .sql por una tubería hasta ssh … psql', `cat ${MIG} | ssh vps-inventado 'docker exec -i base psql -U postgres'`],
+  ['\\i dentro de -c', `ssh vps-inventado "docker exec base psql -U postgres -c '\\i /tmp/prueba.sql'"`],
+  ['un .sql fuera de migrations/', `ssh vps-inventado 'docker exec -i base psql -U postgres' < scripts/arreglo.sql`],
+  ['supabase db push --remote', 'supabase db push --remote'],
+  ['supabase db push al proyecto enlazado (sin destino: las versiones de antes van al remoto)', 'npx supabase db push'],
+  ['supabase db push con una URL de producción', 'supabase db push --db-url "postgresql://u:secreto@db.inventado.example:5432/postgres"'],
+  ['supabase migration up --linked', 'supabase migration up --linked'],
+  ['supabase migration up --remote=<ref>', 'pnpm supabase migration up --remote=refinventado123'],
+  ['estructura por -c: ALTER TABLE', `ssh vps-inventado "docker exec base psql -U postgres -c 'ALTER TABLE t ADD COLUMN c int'"`],
+  ['estructura por -c: create index', `ssh vps-inventado "docker exec base psql -U postgres -c 'create index i on t (c)'"`],
+  ['estructura por -c: DROP TABLE', `ssh vps-inventado "docker exec base psql -U postgres -c 'DROP TABLE IF EXISTS t'"`],
+  ['estructura por -c: grant', `ssh vps-inventado "docker exec base psql -U postgres -c 'grant select on t to anon'"`],
+  ['estructura por -c: REVOKE', `ssh vps-inventado "docker exec base psql -U postgres --command='REVOKE ALL ON t FROM anon'"`],
+  ['por la cadena de conexión del pooler (usuario postgres.<ref>)', `psql "postgresql://postgres.refinventado123:secreto@aws-0-x.pooler.example:6543/postgres" -f ${MIG}`],
+  ['estructura dentro de un DO $$ … $$', `ssh vps-inventado "docker exec base psql -U postgres -c 'DO \\$\\$ BEGIN CREATE TABLE t (id int); END \\$\\$'"`],
+  ['una tubería dentro de la orden remota', `ssh vps-inventado "cat /tmp/prueba.sql | docker exec -i base psql -U postgres"`],
+  ['con 2>&1 y otra etapa detrás', `ssh vps-inventado 'docker exec -i base psql -U postgres -f -' < ${MIG} 2>&1 | tail -5`],
+  ['sh -c dentro de docker exec dentro de ssh', `ssh vps-inventado "docker exec base sh -c 'psql -U postgres -f /tmp/prueba.sql'"`],
+  ['bash -c con el ssh dentro', `bash -c "ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}"`],
+  ['scp y después psql -f en el servidor', `scp ${MIG} vps-inventado:/tmp/ && ssh vps-inventado 'docker exec base psql -U postgres -f /tmp/prueba.sql'`],
+];
+
+for (const [nombre, orden] of OTRAS_VIAS) {
+  test(`AC-01 bloquea la otra vía: ${nombre}`, () => {
+    const p = proyecto();
+    try {
+      const r = lanzar(p, { command: orden });
+      assert.equal(r.code, 2, `${nombre}: tenía que bloquear (${r.stderr})`);
+      assert.match(r.stderr, /infra\/local\/specbox-local ensayar/, 'el mensaje dice cómo ensayarla');
+      assert.match(r.stderr, /infra\/local\/specbox-local aplicar/, 'el mensaje dice cómo aplicarla');
+      assert.doesNotMatch(r.stderr, /secreto/, 'el mensaje no repite la orden: podría llevar una contraseña');
+      assert.equal(r.stdout.trim(), '');
+    } finally {
+      p.fin();
+    }
+  });
+}
+
+test('AC-01 el mensaje lleva la ruta de la migración en las dos órdenes', () => {
+  const p = proyecto();
+  try {
+    const r = lanzar(p, { command: `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}` });
+    assert.equal(r.code, 2);
+    assert.ok(r.stderr.includes(`infra/local/specbox-local ensayar ${MIG}`), r.stderr);
+    assert.ok(r.stderr.includes(`infra/local/specbox-local aplicar ${MIG}`), r.stderr);
+    assert.match(r.stderr, /vps-inventado/, 'dice a qué destino de producción iba');
+  } finally {
+    p.fin();
+  }
+});
+
+test('AC-01 apply_migration del MCP de Supabase queda bloqueado', () => {
+  const p = proyecto();
+  try {
+    for (const tool of ['mcp__supabase__apply_migration', 'mcp__claude_ai_Supabase__apply_migration']) {
+      const r = lanzar(p, { tool, input: { project_id: 'refinventado123', name: 'prueba', query: 'create table t (id int)' } });
+      assert.equal(r.code, 2, tool);
+      assert.match(r.stderr, /apply_migration/);
+      assert.match(r.stderr, /specbox-local ensayar/);
+    }
+  } finally {
+    p.fin();
+  }
+});
+
+// ── Lo que pasa (AC-02, casos 37 y 39) ────────────────────────────────────────────────────────────────────
+
+const PASAN = [
+  ['la orden aplicar', `infra/local/specbox-local aplicar repositorios/specbox-engine/${MIG}`],
+  ['la orden aplicar desde un satélite', `../../infra/local/specbox-local aplicar ${MIG}`],
+  ['la orden aplicar con bash y una variable delante', `SPECBOX_LOCAL_VPS=vps-inventado bash infra/local/specbox-local aplicar ${MIG}`],
+  ['una lectura en solo lectura con un .sql', `ssh vps-inventado "docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' base psql -U postgres -At" < ensayo/leer-registro.sql`],
+  ['un cambio de datos por -c (renombrar un proyecto)', `ssh vps-inventado "docker exec base psql -U postgres -c \\"UPDATE public.projects SET name = 'Nuevo' WHERE project_id = 'x/y'\\""`],
+  ['una consulta con «drop» dentro de un texto', `ssh vps-inventado "docker exec base psql -U postgres -c \\"select * from t where nombre = 'drop table'\\""`],
+  ['un .sql a la base local', `psql postgresql://postgres@127.0.0.1:54701/postgres -f ${MIG}`],
+  ['un .sql a otro servidor que no es de producción', `ssh vps-inventado-pruebas 'docker exec -i base psql -U postgres' < ${MIG}`],
+  ['supabase migration up (local por defecto)', 'supabase migration up'],
+  ['supabase db push --local', 'supabase db push --local'],
+  ['supabase db push a una URL local', 'supabase db push --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres'],
+  ['una orden que no aplica nada', 'git log --oneline -3'],
+  ['un mensaje de commit que habla de la otra vía', `git commit -m "migration-guard: bloquea ssh vps-inventado psql -f ${MIG}"`],
+  ['el cuerpo de una PR que habla de la otra vía', `gh pr create --title x --body "ssh vps-inventado 'psql' < ${MIG}"`],
+  ['una lectura en solo lectura con la tubería dentro de ssh', `ssh vps-inventado "cat /tmp/leer.sql | PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres"`],
+];
+
+for (const [nombre, orden] of PASAN) {
+  test(`AC-02 pasa: ${nombre}`, () => {
+    const p = proyecto();
+    try {
+      const r = lanzar(p, { command: orden });
+      assert.equal(r.code, 0, `${nombre}: no tenía que bloquear (${r.stderr})`);
+      assert.equal(`${r.stdout}${r.stderr}`.trim(), '', `${nombre}: no tenía que decir nada`);
+    } finally {
+      p.fin();
+    }
+  });
+}
+
+test('AC-02 con las dos vías, un bloqueo para la otra y ninguno para aplicar', () => {
+  const p = proyecto();
+  try {
+    const vias = {
+      otra: `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`,
+      aplicar: `infra/local/specbox-local aplicar ${MIG}`,
+    };
+    const bloqueos = Object.fromEntries(Object.entries(vias).map(([via, command]) => [via, lanzar(p, { command }).code === 2 ? 1 : 0]));
+    assert.deepEqual(bloqueos, { otra: 1, aplicar: 0 });
+  } finally {
+    p.fin();
+  }
+});
+
+test('caso 32: aplicar seguida de otra vía no se cuela', () => {
+  const p = proyecto();
+  try {
+    const r = lanzar(p, { command: `infra/local/specbox-local aplicar ${MIG} && ssh vps-inventado 'docker exec -i base psql -U postgres' < scripts/otra.sql` });
+    assert.equal(r.code, 2, r.stderr);
+    assert.ok(r.stderr.includes('scripts/otra.sql'), 'el mensaje habla del tramo que bloquea');
+  } finally {
+    p.fin();
+  }
+});
+
+test('caso 38: rutas con espacios entre comillas y relativas desde un satélite', () => {
+  const p = proyecto();
+  try {
+    const ruta = '../../repositorios/mi carpeta/supabase/migrations/20990101000000_prueba.sql';
+    const r = lanzar(p, { command: `ssh vps-inventado 'docker exec -i base psql -U postgres' < "${ruta}"` });
+    assert.equal(r.code, 2, r.stderr);
+    assert.ok(r.stderr.includes(ruta), 'la ruta sale entera en el mensaje');
+  } finally {
+    p.fin();
+  }
+});
+
+test('desde un satélite anidado sin declaración, vale la del proyecto (CLAUDE_PROJECT_DIR)', () => {
+  const p = proyecto();
+  try {
+    const sat = join(p.dir, 'repositorios', 'satelite');
+    mkdirSync(sat, { recursive: true });
+    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: sat });
+    const r = lanzar(p, { command: `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`, cwd: sat });
+    assert.equal(r.code, 2, r.stderr);
+  } finally {
+    p.fin();
+  }
+});
+
+test('límite conocido: el SQL de un heredoc no se mira (la decisión 9 habla de ficheros y de -c)', () => {
+  const p = proyecto();
+  try {
+    const r = lanzar(p, { command: "ssh vps-inventado 'docker exec -i base psql -U postgres' <<'SQL'\nCREATE TABLE t (id int);\nSQL" });
+    assert.equal(r.code, 0, r.stderr);
+  } finally {
+    p.fin();
+  }
+});
+
+// ── Sin declaración y con la declaración rota (AC-03, casos 33 y 34) ────────────────────────────────────
+
+test('AC-03 sin entorno local declarado, ninguna vía bloquea ni dice nada', () => {
+  const p = proyecto({ declaracion: null });
+  try {
+    for (const [nombre, orden] of OTRAS_VIAS) {
+      const r = lanzar(p, { command: orden });
+      assert.equal(r.code, 0, nombre);
+      assert.equal(`${r.stdout}${r.stderr}`.trim(), '', `${nombre}: sin declaración no hay texto`);
+    }
+    const mcp = lanzar(p, { tool: 'mcp__supabase__apply_migration', input: { name: 'x', query: 'create table t (id int)' } });
+    assert.equal(mcp.code, 0);
+    assert.equal(`${mcp.stdout}${mcp.stderr}`.trim(), '');
+  } finally {
+    p.fin();
+  }
+});
+
+test('caso 34: con la declaración mal escrita avisa una vez por sesión y no bloquea', () => {
+  for (const texto of ['{ "ensayar": ', JSON.stringify({ ensayar: 'x ensayar', aplicar: 'x aplicar' }), JSON.stringify({ ...DECLARACION, destinos: [] })]) {
+    const p = proyecto({ texto });
+    try {
+      const orden = `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`;
+      const primera = lanzar(p, { command: orden });
+      assert.equal(primera.code, 0, primera.stderr);
+      assert.equal(primera.stderr.trim(), '');
+      const nota = JSON.parse(primera.stdout).hookSpecificOutput;
+      assert.equal(nota.hookEventName, 'PreToolUse');
+      assert.match(nota.additionalContext, /entorno-local\.json/);
+      const segunda = lanzar(p, { command: orden });
+      assert.equal(segunda.code, 0);
+      assert.equal(`${segunda.stdout}${segunda.stderr}`.trim(), '', 'la segunda vez de la sesión, nada');
+    } finally {
+      p.fin();
+    }
+  }
+});
+
+// ── Las piezas puras ──────────────────────────────────────────────────────────────────────────────────────
+
+test('tramos: una tubería es un tramo; ; && || & y los saltos de línea separan; el heredoc va con el suyo', () => {
+  const t = tramos("cat a.sql | ssh h 'psql -f -' && echo 'x; y' ; ls\npsql <<'SQL'\nselect 1;\nSQL\necho fin");
+  assert.equal(t.length, 5);
+  assert.equal(t[0].etapas.length, 2);
+  assert.deepEqual(t[0].etapas[1], ['ssh', 'h', 'psql -f -']);
+  assert.deepEqual(t[1].etapas[0], ['echo', 'x; y']);
+  assert.deepEqual(t[3].heredocs, ['select 1;\n']);
+  assert.deepEqual(t[4].etapas[0], ['echo', 'fin']);
+});
+
+test('juzgarOrden no juzga una orden sin destino de producción ni el tramo de aplicar', () => {
+  assert.equal(juzgarOrden(`psql -h 127.0.0.1 -f ${MIG}`, DECLARACION), null);
+  assert.equal(juzgarOrden(`infra/local/specbox-local aplicar ${MIG}`, DECLARACION), null);
+  const j = juzgarOrden(`ssh vps-inventado psql < ${MIG}`, DECLARACION);
+  assert.equal(j.destino, 'vps-inventado');
+  assert.equal(j.migracion, MIG);
+});
+
+test('juzgarHerramienta solo mira apply_migration del MCP de Supabase', () => {
+  assert.ok(juzgarHerramienta('mcp__supabase__apply_migration', { name: 'x' }));
+  assert.equal(juzgarHerramienta('mcp__supabase__execute_sql', { query: 'select 1' }), null);
+  assert.equal(juzgarHerramienta('mcp__SpecBox-MCP__start_uc', {}), null);
+});
+
+test('leerEntornoLocal: sin fichero, roto o válido', () => {
+  const sin = proyecto({ declaracion: null });
+  const roto = proyecto({ texto: '[]' });
+  const bien = proyecto();
+  try {
+    assert.equal(leerEntornoLocal([sin.dir]).estado, 'sin');
+    assert.equal(leerEntornoLocal([roto.dir]).estado, 'rota');
+    const ok = leerEntornoLocal([sin.dir, bien.dir]);
+    assert.equal(ok.estado, 'ok');
+    assert.equal(ok.raiz, bien.dir);
+    assert.deepEqual(ok.declaracion.destinos, DECLARACION.destinos);
+  } finally {
+    sin.fin();
+    roto.fin();
+    bien.fin();
+  }
+});
+
+test('el coste: una orden que no aplica nada sale enseguida y en silencio', () => {
+  const p = proyecto();
+  try {
+    const t0 = Date.now();
+    const r = lanzar(p, { command: 'psql --version' });
+    const ms = Date.now() - t0;
+    assert.equal(r.code, 0);
+    assert.equal(`${r.stdout}${r.stderr}`.trim(), '');
+    assert.ok(ms < 3000, `tardó ${ms} ms`);
+  } finally {
+    p.fin();
+  }
+});

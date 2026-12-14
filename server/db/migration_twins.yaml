@@ -43,3 +43,10 @@ supabase_only:
       accepted the pinned use case in site_showcase and the private table
       site_north_star_start. Goes after 20261004000029_site_showcase.sql;
       tests/test_site_showcase.py applies both, in order, inside a transaction it rolls back.
+
+  - file: 20261214000043_specbox_aplicadas.sql
+    reason: >-
+      Production registro, not board schema (UC-16504): supabase_migrations.specbox_aplicadas, the
+      migrations of the ecosystem chain applied to the production database, written over ssh by the
+      orchestrator's specbox-local (registro iniciar, aplicar). A self-hosted board does not need it;
+      tests/test_specbox_aplicadas.py applies it inside a transaction it rolls back.

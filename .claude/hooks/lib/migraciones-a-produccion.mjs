@@ -63,15 +63,18 @@ export function leerEntornoLocal(raices) {
 // ── La orden partida en tramos ────────────────────────────────────────────────────────────────────────────
 
 /**
- * La orden en tramos: [{ etapas: [[palabras]], heredocs: [cuerpo] }]. Las palabras llevan las comillas resueltas
- * (en las dobles, `\` solo escapa `$`, `` ` ``, `"`, `\` y el salto de línea, como en bash). `$(…)` queda dentro de su
- * palabra. `<` es una palabra suelta (`<x.sql` da `<` y `x.sql`), y `2>&1` o `&>` no separan.
+ * La orden en tramos: [{ etapas: [[palabras]], heredocs: [cuerpo], subst: [orden] }]. Las palabras llevan las comillas
+ * resueltas (en las dobles, `\` solo escapa `$`, `` ` ``, `"`, `\` y el salto de línea, como en bash). `$(…)` y las
+ * comillas invertidas quedan dentro de su palabra y, además, su orden va en `subst` para juzgarla aparte. `<` es una
+ * palabra suelta (`<x.sql` da `<` y `x.sql`), `2>&1` o `&>` no separan, y un `#` al empezar una palabra abre un
+ * comentario hasta el final de la línea.
  */
 export function tramos(texto) {
   const salida = [];
   let palabras = [];
   let etapas = [];
   let heredocs = [];
+  let subst = [];
   let pendientes = [];
   let cur = '';
   let hay = false;
@@ -87,17 +90,30 @@ export function tramos(texto) {
   };
   const finTramo = () => {
     finEtapa();
-    if (etapas.length || heredocs.length) salida.push({ etapas, heredocs });
+    if (etapas.length || heredocs.length || subst.length) salida.push({ etapas, heredocs, subst });
     etapas = [];
     heredocs = [];
+    subst = [];
   };
+  /** `$(…)` desde `i` (en el `$`): el índice tras su `)`. Su orden va a `subst`. */
   const saltarSubst = (i) => {
     let prof = 0;
     for (let j = i + 1; j < texto.length; j += 1) {
       if (texto[j] === '(') prof += 1;
-      else if (texto[j] === ')' && --prof === 0) return j + 1;
+      else if (texto[j] === ')' && --prof === 0) {
+        subst.push(texto.slice(i + 2, j));
+        return j + 1;
+      }
     }
+    subst.push(texto.slice(i + 2));
     return texto.length;
+  };
+  /** Comillas invertidas desde `i`: el índice tras la que cierra. Su orden va a `subst`. */
+  const saltarInvertidas = (i) => {
+    let j = i + 1;
+    while (j < texto.length && texto[j] !== '`') j += texto[j] === '\\' ? 2 : 1;
+    subst.push(texto.slice(i + 1, Math.min(j, texto.length)));
+    return Math.min(j + 1, texto.length);
   };
   for (let i = 0; i < texto.length; ) {
     const c = texto[i];
@@ -123,11 +139,26 @@ export function tramos(texto) {
           j = k;
           continue;
         }
+        if (texto[j] === '`') {
+          const k = saltarInvertidas(j);
+          cur += texto.slice(j, k);
+          j = k;
+          continue;
+        }
         cur += texto[j];
         j += 1;
       }
       hay = true;
       i = j + 1;
+    } else if (c === '`') {
+      const k = saltarInvertidas(i);
+      cur += texto.slice(i, k);
+      hay = true;
+      i = k;
+    } else if (c === '#' && !hay) {
+      // Un comentario: hasta el final de la línea, sin el salto.
+      const e = texto.indexOf('\n', i);
+      i = e < 0 ? texto.length : e;
     } else if (c === '\\' && i + 1 < texto.length) {
       if (sig !== '\n') {
         cur += sig;
@@ -217,9 +248,13 @@ const EJECUTAN = new Set([
   'timeout', 'xargs', 'exec', 'command', 'nice',
 ]);
 
-/** El programa de una etapa: la primera palabra que no es una variable (`PGOPTIONS=… psql`). */
+/** Palabras de bash que van delante de una orden sin ser su programa (`if ssh …`, `do psql …`, `! ssh …`). */
+const RESERVADAS = new Set(['if', 'then', 'elif', 'else', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done']);
+const esVariable = (x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x);
+
+/** El programa de una etapa: la primera palabra que no es una variable (`PGOPTIONS=… psql`) ni una reservada. */
 function programa(palabras) {
-  const p = palabras.find((x) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(x)) ?? '';
+  const p = palabras.find((x) => !esVariable(x) && !RESERVADAS.has(x)) ?? '';
   return basename(p);
 }
 
@@ -258,6 +293,27 @@ const ESTRUCTURA = [
 
 const esPsql = (p) => !/\s/.test(p) && basename(p) === 'psql';
 const esSql = (p) => /\.sql$/i.test(p) && p.length > 4;
+/** Un fichero que no se ve en la orden: una variable (`"$f"`, `$MIG`) o un glob (`2099*`). Con psql, cuenta. */
+const esFicheroOculto = (p) => p !== '-' && /[$*?[]/.test(p) && !/\s/.test(p);
+const esMigracion = (p) => esSql(p) || esFicheroOculto(p);
+
+/**
+ * La solo lectura de una etapa que lleva psql: `default_transaction_read_only=on` en un `PGOPTIONS=` delante de psql,
+ * o en el `-e`/`--env` de su `docker exec`. Una marca fuera de esa etapa (antes de `ssh`, que no la reenvía, o en un
+ * comentario) no cuenta.
+ */
+function soloLecturaEn(palabras) {
+  const i = palabras.findIndex(esPsql);
+  const antes = palabras.slice(0, i < 0 ? palabras.length : i);
+  return antes.some((p, k) => SOLO_LECTURA.test(p) && (/^PGOPTIONS=/.test(p) || /^--env=PGOPTIONS=/.test(p) || (['-e', '--env'].includes(antes[k - 1]) && /^PGOPTIONS=/.test(p))));
+}
+
+/** Las etapas que llevan psql directamente: la propia, o las de dentro de sus comillas (ssh, bash -c, docker exec). */
+function etapasDePsql(palabras, prof = 0) {
+  if (palabras.some(esPsql)) return [palabras];
+  if (prof >= 4) return [];
+  return anidados(palabras).flatMap((t) => t.etapas.flatMap((e) => etapasDePsql(e, prof + 1)));
+}
 
 /**
  * El SQL sin textos entre comillas simples ni comentarios: «drop table» dentro de un texto no es estructura. Los
@@ -294,10 +350,10 @@ function sqlDeLaEtapa(palabras) {
   for (let i = 0; i < palabras.length; i += 1) {
     const p = palabras[i];
     const sigue = palabras[i + 1] ?? '';
-    if ((p === '-f' || p === '--file' || p === '<') && esSql(sigue)) return sigue;
-    if (p.startsWith('--file=') && esSql(p.slice(7))) return p.slice(7);
-    if (/^-f./.test(p) && esSql(p.slice(2))) return p.slice(2);
-    if (/^\d?<./.test(p) && p.indexOf('<') >= 0 && !p.startsWith('<<') && esSql(p.slice(p.indexOf('<') + 1))) return p.slice(p.indexOf('<') + 1);
+    if ((p === '-f' || p === '--file' || p === '<') && esMigracion(sigue)) return sigue;
+    if (p.startsWith('--file=') && esMigracion(p.slice(7))) return p.slice(7);
+    if (/^-f./.test(p) && esMigracion(p.slice(2))) return p.slice(2);
+    if (/^\d?<./.test(p) && p.indexOf('<') >= 0 && !p.startsWith('<<') && esMigracion(p.slice(p.indexOf('<') + 1))) return p.slice(p.indexOf('<') + 1);
   }
   for (const c of argumentosC(palabras)) {
     const m = c.match(/\\(?:ir?|include(?:_relative)?)\s+['"]?([^\s'"]+\.sql)\b/i);
@@ -328,12 +384,13 @@ const ENVOLTORIOS = new Set(['bash', 'sh', 'zsh', 'env', 'time', 'nohup', 'exec'
 
 /** Si el tramo es la orden `aplicar` declarada (con variables, bash o env delante, y desde cualquier carpeta). */
 function esAplicar(tramo, declaracion) {
-  if (tramo.etapas.length !== 1) return false;
+  // Con una sustitución dentro (`aplicar "$(…)"`), lo de dentro corre antes: no es la orden aplicar sola.
+  if (tramo.etapas.length !== 1 || tramo.subst.length) return false;
   const [programa, ...args] = ordenDeclarada(declaracion.aplicar);
   if (!programa) return false;
   const palabras = tramo.etapas[0];
   let i = 0;
-  while (i < palabras.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(palabras[i]) || ENVOLTORIOS.has(palabras[i]) || (i > 0 && ENVOLTORIOS.has(palabras[i - 1]) && palabras[i].startsWith('-')))) i += 1;
+  while (i < palabras.length && (esVariable(palabras[i]) || RESERVADAS.has(palabras[i]) || ENVOLTORIOS.has(palabras[i]) || (i > 0 && ENVOLTORIOS.has(palabras[i - 1]) && palabras[i].startsWith('-')))) i += 1;
   const p = palabras[i] ?? '';
   if (!(norm(p) === norm(programa) || p.endsWith(`/${norm(programa)}`))) return false;
   return args.every((a, k) => palabras[i + 1 + k] === a);
@@ -395,8 +452,12 @@ function juzgarTramo(tramo, declaracion, destinoDeFuera, prof) {
   if (destino && todas.some(esPsql)) {
     for (let k = 0; k < etapas.length; k += 1) {
       const e = etapas[k];
-      if (!e.some(esPsql) || e.some((p) => SOLO_LECTURA.test(p))) continue;
-      const migracion = sqlDeLaEtapa(e) || etapas.slice(0, k).flat().find(esSql) || '';
+      if (!e.some(esPsql)) continue;
+      const conPsql = etapasDePsql(tramo.etapas[k]);
+      if (conPsql.length && conPsql.every(soloLecturaEn)) continue;
+      // Lo que entra por la tubería: un .sql, una variable o un glob de una etapa anterior (no su programa).
+      const deAntes = tramo.etapas.slice(0, k).flatMap((x) => x.slice(1)).find(esMigracion);
+      const migracion = sqlDeLaEtapa(e) || deAntes || '';
       if (migracion) {
         return { via: 'sql', migracion, destino, motivo: `esta orden lleva ${migracion} a producción (${destino}) sin solo lectura y sin pasar por la orden aplicar.` };
       }
@@ -409,6 +470,13 @@ function juzgarTramo(tramo, declaracion, destinoDeFuera, prof) {
   if (prof < 4) {
     for (const e of tramo.etapas) {
       for (const dentro of anidados(e)) {
+        const juicio = juzgarTramo(dentro, declaracion, destino, prof + 1);
+        if (juicio) return juicio;
+      }
+    }
+    // Lo que va en `$(…)` o entre comillas invertidas corre antes que su orden, sea cual sea el programa.
+    for (const orden of tramo.subst) {
+      for (const dentro of tramos(orden)) {
         const juicio = juzgarTramo(dentro, declaracion, destino, prof + 1);
         if (juicio) return juicio;
       }
@@ -434,6 +502,6 @@ export function lineasDeBloqueo(juicio, entorno) {
     `Ensáyala:  ${declaracion.ensayar} ${mig}`,
     `Aplícala:  ${declaracion.aplicar} ${mig}`,
     `Las dos, desde ${raiz}.`,
-    "Para leer producción sin tocarla, en solo lectura: PGOPTIONS='-c default_transaction_read_only=on'.",
+    "Para leer producción sin tocarla, en solo lectura: PGOPTIONS='-c default_transaction_read_only=on' delante del psql, dentro de la orden remota (o con docker exec -e).",
   ];
 }

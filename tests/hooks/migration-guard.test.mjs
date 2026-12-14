@@ -90,6 +90,20 @@ const OTRAS_VIAS = [
   ['sh -c dentro de docker exec dentro de ssh', `ssh vps-inventado "docker exec base sh -c 'psql -U postgres -f /tmp/prueba.sql'"`],
   ['bash -c con el ssh dentro', `bash -c "ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}"`],
   ['scp y después psql -f en el servidor', `scp ${MIG} vps-inventado:/tmp/ && ssh vps-inventado 'docker exec base psql -U postgres -f /tmp/prueba.sql'`],
+  // Hallazgos de la revisión por riesgo de US-165 (2026-12-14).
+  ['riesgo 2: dentro de $(…)', `salida=$(ssh vps-inventado 'docker exec -i base psql -U postgres -f -' < ${MIG})`],
+  ['riesgo 2: $(…) como argumento de aplicar', `infra/local/specbox-local aplicar "$(ssh vps-inventado 'docker exec base psql -U postgres -f /tmp/prueba.sql')"`],
+  ['riesgo 2: entre comillas invertidas', `salida=\`ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}\``],
+  ['riesgo 3: detrás de if', `if ssh vps-inventado 'docker exec -i base psql -U postgres -f -' < ${MIG}; then echo ok; fi`],
+  ['riesgo 3: detrás de !', `! ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`],
+  ['riesgo 3: dentro de { … }', `{ ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}; }`],
+  ['riesgo 3: en el cuerpo de un while', `while true; do ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}; break; done`],
+  ['riesgo 4: un for con -f "$f"', 'for f in supabase/migrations/*.sql; do psql "postgresql://u:secreto@db.inventado.example:5432/postgres" -f "$f"; done'],
+  ['riesgo 4: una variable por la entrada', `ssh vps-inventado 'docker exec -i base psql -U postgres' < "$MIG"`],
+  ['riesgo 4: un glob sin extensión por la tubería', "cat supabase/migrations/2099* | ssh vps-inventado 'docker exec -i base psql -U postgres'"],
+  ['riesgo 5: PGOPTIONS fuera de ssh no llega al psql remoto', `PGOPTIONS='-c default_transaction_read_only=on' ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG}`],
+  ['riesgo 5: la marca en un comentario', `ssh vps-inventado 'docker exec -i base psql -U postgres' < ${MIG} # default_transaction_read_only=on`],
+  ['riesgo 5: la marca en un comentario con psql directo', `psql "postgresql://u:secreto@db.inventado.example:5432/postgres" -f ${MIG} # default_transaction_read_only=on`],
 ];
 
 for (const [nombre, orden] of OTRAS_VIAS) {
@@ -153,6 +167,9 @@ const PASAN = [
   ['un mensaje de commit que habla de la otra vía', `git commit -m "migration-guard: bloquea ssh vps-inventado psql -f ${MIG}"`],
   ['el cuerpo de una PR que habla de la otra vía', `gh pr create --title x --body "ssh vps-inventado 'psql' < ${MIG}"`],
   ['una lectura en solo lectura con la tubería dentro de ssh', `ssh vps-inventado "cat /tmp/leer.sql | PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres"`],
+  ['una lectura con PGOPTIONS en la orden remota, delante de psql', `ssh vps-inventado "PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres" < ${MIG}`],
+  ['una lectura con env PGOPTIONS delante de psql', `env PGOPTIONS='-c default_transaction_read_only=on' psql "postgresql://u@db.inventado.example/postgres" -f "$LECTURA"`],
+  ['una lectura con -e PGOPTIONS de docker exec y una variable', `ssh vps-inventado "docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' base psql -U postgres -At" < "$LECTURA"`],
 ];
 
 for (const [nombre, orden] of PASAN) {

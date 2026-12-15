@@ -1,7 +1,8 @@
 """The Stitch MCP schema the client is checked against (US-84 · UC-8408).
 
 ``mcp_tools_schema.json`` is a snapshot of ``tools/list`` from
-https://stitch.googleapis.com/mcp. ``tests/test_stitch_contract.py`` validates
+https://stitch.googleapis.com/mcp/v1, the version the client is pinned to
+(UC-12919). ``tests/test_stitch_contract.py`` validates
 the arguments every :class:`server.stitch_client.StitchClient` method sends
 against it, so a call the API would reject fails in CI instead of in front of
 a developer.
@@ -27,7 +28,7 @@ from typing import Any
 
 import httpx
 
-STITCH_MCP_URL = "https://stitch.googleapis.com/mcp"
+STITCH_MCP_URL = "https://stitch.googleapis.com/mcp/v1"  # same as server.stitch_client (UC-12919)
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[1]
     / ".quality"

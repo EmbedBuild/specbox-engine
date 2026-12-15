@@ -1,6 +1,6 @@
 {
-  "endpoint": "https://stitch.googleapis.com/mcp",
-  "fetched_at": "2026-12-04T23:15:19Z",
+  "endpoint": "https://stitch.googleapis.com/mcp/v1",
+  "fetched_at": "2026-12-15T22:07:08Z",
   "tool_count": 18,
   "tools": [
     {
@@ -1593,6 +1593,11 @@
               "screenshot": {
                 "$ref": "#/$defs/File",
                 "description": "Optional. The screenshot of the screen."
+              },
+              "sourceUri": {
+                "description": "Output only. The project-relative VFS path of the screen's backing HTML file (for example, \"screens/home/index.html\") on DESIGN_V2 projects. Callers can pass this path directly to BatchGetFiles / `file get`, while `html_code.name` remains the file resource name for DownloadFile.",
+                "readOnly": true,
+                "type": "string"
               },
               "theme": {
                 "$ref": "#/$defs/DesignTheme",
@@ -5400,6 +5405,10 @@
               "A design that is not tied to a specific device."
             ]
           },
+          "githubRepositoryId": {
+            "description": "Optional. The workspace service ID of the GitHub repository connected to this project. Empty when none is connected. A project has at most one, while several projects may name the same repository. Set through UpdateProject with update_mask \"github_repository_id\": a new value replaces the previous one and an empty value disconnects. Only the owner can change it, and only a CONSUMER_3P project with a workspace can have one. Ignored on CreateProject and not carried over by CopyProject. The server neither checks that the repository is in the project's workspace nor changes the repositories of that workspace.",
+            "type": "string"
+          },
           "localOnlySldrPath": {
             "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
             "type": "string"
@@ -5468,7 +5477,7 @@
             ]
           },
           "readTime": {
-            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
+            "description": "Output only. The time the caller last read (viewed) the project when populated by list endpoints. Unset when the caller has no recorded view, except on `should_fetch_shared_projects` listings where it temporarily falls back to `share_time`.",
             "format": "date-time",
             "readOnly": true,
             "type": "string"
@@ -5480,6 +5489,12 @@
             },
             "readOnly": true,
             "type": "array"
+          },
+          "shareTime": {
+            "description": "Output only. The time the project was explicitly shared with the caller when listing shared projects (`should_fetch_shared_projects`).",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
           },
           "sharingSettings": {
             "$ref": "#/$defs/SharingSettings",
@@ -5518,7 +5533,7 @@
             ]
           },
           "workspaceId": {
-            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace. Clients cannot change it afterwards. It only changes server-side, when a GitHub repository of another organization is attached to a project in the owner's personal workspace (see `UpdateProjectRequest.github_repository_id`).",
             "type": "string",
             "x-google-immutable": true
           }
@@ -7216,6 +7231,11 @@
               "screenshot": {
                 "$ref": "#/$defs/File",
                 "description": "Optional. The screenshot of the screen."
+              },
+              "sourceUri": {
+                "description": "Output only. The project-relative VFS path of the screen's backing HTML file (for example, \"screens/home/index.html\") on DESIGN_V2 projects. Callers can pass this path directly to BatchGetFiles / `file get`, while `html_code.name` remains the file resource name for DownloadFile.",
+                "readOnly": true,
+                "type": "string"
               },
               "theme": {
                 "$ref": "#/$defs/DesignTheme",
@@ -9117,6 +9137,11 @@
                 "$ref": "#/$defs/File",
                 "description": "Optional. The screenshot of the screen."
               },
+              "sourceUri": {
+                "description": "Output only. The project-relative VFS path of the screen's backing HTML file (for example, \"screens/home/index.html\") on DESIGN_V2 projects. Callers can pass this path directly to BatchGetFiles / `file get`, while `html_code.name` remains the file resource name for DownloadFile.",
+                "readOnly": true,
+                "type": "string"
+              },
               "theme": {
                 "$ref": "#/$defs/DesignTheme",
                 "description": "Optional. The theme used to generate the screen."
@@ -9402,10 +9427,6 @@
         },
         "description": "Response message for GenerateScreenFromText.",
         "properties": {
-          "conversationId": {
-            "description": "The conversation ID in which the screen generation turn ran (populated for DESIGN_V2 projects).",
-            "type": "string"
-          },
           "outputComponents": {
             "description": "The generated output components (populated for V1 projects).",
             "items": {
@@ -9416,17 +9437,6 @@
           "projectId": {
             "description": "The project ID of the generated screen. This is the same as the input project ID.",
             "type": "string"
-          },
-          "responseText": {
-            "description": "The markdown text response from the agent for this turn (populated for DESIGN_V2 projects).",
-            "type": "string"
-          },
-          "screens": {
-            "description": "The screens created or updated during this turn (populated for DESIGN_V2 projects). Uses v1.Screen while `output_components` (which transitively embeds v1.Screen) remains on this message so MCP JSON schema generation does not collide on `{Screen=[v1.Screen, mcp.Screen]}`.",
-            "items": {
-              "$ref": "#/$defs/Screen"
-            },
-            "type": "array"
           },
           "sessionId": {
             "description": "The session ID of the generated screen (populated for V1 projects).",
@@ -11092,6 +11102,11 @@
               "screenshot": {
                 "$ref": "#/$defs/File",
                 "description": "Optional. The screenshot of the screen."
+              },
+              "sourceUri": {
+                "description": "Output only. The project-relative VFS path of the screen's backing HTML file (for example, \"screens/home/index.html\") on DESIGN_V2 projects. Callers can pass this path directly to BatchGetFiles / `file get`, while `html_code.name` remains the file resource name for DownloadFile.",
+                "readOnly": true,
+                "type": "string"
               },
               "theme": {
                 "$ref": "#/$defs/DesignTheme",
@@ -12858,6 +12873,10 @@
               "A design that is not tied to a specific device."
             ]
           },
+          "githubRepositoryId": {
+            "description": "Optional. The workspace service ID of the GitHub repository connected to this project. Empty when none is connected. A project has at most one, while several projects may name the same repository. Set through UpdateProject with update_mask \"github_repository_id\": a new value replaces the previous one and an empty value disconnects. Only the owner can change it, and only a CONSUMER_3P project with a workspace can have one. Ignored on CreateProject and not carried over by CopyProject. The server neither checks that the repository is in the project's workspace nor changes the repositories of that workspace.",
+            "type": "string"
+          },
           "localOnlySldrPath": {
             "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
             "type": "string"
@@ -12926,7 +12945,7 @@
             ]
           },
           "readTime": {
-            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
+            "description": "Output only. The time the caller last read (viewed) the project when populated by list endpoints. Unset when the caller has no recorded view, except on `should_fetch_shared_projects` listings where it temporarily falls back to `share_time`.",
             "format": "date-time",
             "readOnly": true,
             "type": "string"
@@ -12938,6 +12957,12 @@
             },
             "readOnly": true,
             "type": "array"
+          },
+          "shareTime": {
+            "description": "Output only. The time the project was explicitly shared with the caller when listing shared projects (`should_fetch_shared_projects`).",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
           },
           "sharingSettings": {
             "$ref": "#/$defs/SharingSettings",
@@ -12976,7 +13001,7 @@
             ]
           },
           "workspaceId": {
-            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace. Clients cannot change it afterwards. It only changes server-side, when a GitHub repository of another organization is attached to a project in the owner's personal workspace (see `UpdateProjectRequest.github_repository_id`).",
             "type": "string",
             "x-google-immutable": true
           }
@@ -14329,7 +14354,7 @@
         "description": "Request message for ListProjects.",
         "properties": {
           "filter": {
-            "description": "Optional. A filter to apply to the list of projects, following a subset of AIP-160. This service supports filtering on the `view` field. Supported filters: * `view=owned`: Lists only projects owned by the user. This is the default behavior if no filter is specified. * `view=shared`: Lists only projects shared with the user. Example: `view=owned`",
+            "description": "Optional. A filter to apply to the list of projects. This service supports filtering on the `view` field. Supported filters: * `view=owned`: Lists only projects owned by the user. This is the default behavior if no filter is specified. * `view=shared`: Lists only projects shared with the user. Example: `view=owned`",
             "type": "string"
           },
           "pageSize": {
@@ -14338,7 +14363,7 @@
             "type": "integer"
           },
           "pageToken": {
-            "description": "Optional. A page token returned as `next_page_token` by a previous `list_projects` call. Pass it, with the same `filter`, to fetch the next page. Leave empty to fetch the first page.",
+            "description": "Optional. A page token returned as `next_page_token` by a previous list call. Pass it, with the same `filter`, to fetch the next page. Leave empty to fetch the first page.",
             "type": "string"
           }
         },
@@ -15534,6 +15559,10 @@
                   "A design that is not tied to a specific device."
                 ]
               },
+              "githubRepositoryId": {
+                "description": "Optional. The workspace service ID of the GitHub repository connected to this project. Empty when none is connected. A project has at most one, while several projects may name the same repository. Set through UpdateProject with update_mask \"github_repository_id\": a new value replaces the previous one and an empty value disconnects. Only the owner can change it, and only a CONSUMER_3P project with a workspace can have one. Ignored on CreateProject and not carried over by CopyProject. The server neither checks that the repository is in the project's workspace nor changes the repositories of that workspace.",
+                "type": "string"
+              },
               "localOnlySldrPath": {
                 "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
                 "type": "string"
@@ -15602,7 +15631,7 @@
                 ]
               },
               "readTime": {
-                "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
+                "description": "Output only. The time the caller last read (viewed) the project when populated by list endpoints. Unset when the caller has no recorded view, except on `should_fetch_shared_projects` listings where it temporarily falls back to `share_time`.",
                 "format": "date-time",
                 "readOnly": true,
                 "type": "string"
@@ -15614,6 +15643,12 @@
                 },
                 "readOnly": true,
                 "type": "array"
+              },
+              "shareTime": {
+                "description": "Output only. The time the project was explicitly shared with the caller when listing shared projects (`should_fetch_shared_projects`).",
+                "format": "date-time",
+                "readOnly": true,
+                "type": "string"
               },
               "sharingSettings": {
                 "$ref": "#/$defs/SharingSettings",
@@ -15652,7 +15687,7 @@
                 ]
               },
               "workspaceId": {
-                "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+                "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace. Clients cannot change it afterwards. It only changes server-side, when a GitHub repository of another organization is attached to a project in the owner's personal workspace (see `UpdateProjectRequest.github_repository_id`).",
                 "type": "string",
                 "x-google-immutable": true
               }
@@ -15904,11 +15939,11 @@
         "description": "Response message for ListProjects.",
         "properties": {
           "nextPageToken": {
-            "description": "A token to fetch the next page of projects. Pass it as `page_token` in the next `list_projects` call. Empty when there are no more projects.",
+            "description": "A token to fetch the next page of projects. Pass it as `page_token` in the next list call. Empty when there are no more projects.",
             "type": "string"
           },
           "projects": {
-            "description": "The projects for the given user, sorted by update time from the most recent to the least recent. Adding a new session to an existing project is considered as an update to the project. Projects are returned in a lightweight view: `screen_instances` and `design_theme.design_md` are omitted. Use `get_project` for full project details and `list_screens` for its screens.",
+            "description": "The projects for the given user, sorted by update time from the most recent to the least recent. Projects are returned in a lightweight summary view.",
             "items": {
               "$ref": "#/$defs/Project"
             },
@@ -19670,6 +19705,10 @@
               "A design that is not tied to a specific device."
             ]
           },
+          "githubRepositoryId": {
+            "description": "Optional. The workspace service ID of the GitHub repository connected to this project. Empty when none is connected. A project has at most one, while several projects may name the same repository. Set through UpdateProject with update_mask \"github_repository_id\": a new value replaces the previous one and an empty value disconnects. Only the owner can change it, and only a CONSUMER_3P project with a workspace can have one. Ignored on CreateProject and not carried over by CopyProject. The server neither checks that the repository is in the project's workspace nor changes the repositories of that workspace.",
+            "type": "string"
+          },
           "localOnlySldrPath": {
             "description": "Optional. Cloudtop-local path to a .sldr or ActorConfig file used as replace_config_override for conversations in this project.",
             "type": "string"
@@ -19738,7 +19777,7 @@
             ]
           },
           "readTime": {
-            "description": "Output only. The time the project was last read when listing recently viewed projects, or the time the project was shared with the caller when listing shared projects.",
+            "description": "Output only. The time the caller last read (viewed) the project when populated by list endpoints. Unset when the caller has no recorded view, except on `should_fetch_shared_projects` listings where it temporarily falls back to `share_time`.",
             "format": "date-time",
             "readOnly": true,
             "type": "string"
@@ -19750,6 +19789,12 @@
             },
             "readOnly": true,
             "type": "array"
+          },
+          "shareTime": {
+            "description": "Output only. The time the project was explicitly shared with the caller when listing shared projects (`should_fetch_shared_projects`).",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
           },
           "sharingSettings": {
             "$ref": "#/$defs/SharingSettings",
@@ -19788,7 +19833,7 @@
             ]
           },
           "workspaceId": {
-            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace.",
+            "description": "Optional. Immutable. The workspace ID associated with this project. Empty for standalone projects. May be supplied on CreateProject if the caller has admin or maintainer permission on the workspace. Clients cannot change it afterwards. It only changes server-side, when a GitHub repository of another organization is attached to a project in the owner's personal workspace (see `UpdateProjectRequest.github_repository_id`).",
             "type": "string",
             "x-google-immutable": true
           }

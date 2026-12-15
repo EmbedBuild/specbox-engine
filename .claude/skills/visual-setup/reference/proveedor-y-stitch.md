@@ -121,6 +121,47 @@ Si `veg.providers` incluye `"claude_design"`:
 
 > Saltar este paso si `veg.providers == ["claude_design"]` (solo Claude Design).
 
+### 3.0 Proyecto Canvas (el camino normal) (US-168 · UC-16801)
+
+Se usa cuando:
+- el proyecto no tiene Stitch configurado;
+- ya tiene uno Canvas (`stitch.projectType: "canvas"`): se reutiliza y solo se pone al día su DESIGN.md;
+- tiene uno antiguo y la persona lo quiere pasar a Canvas. El antiguo no se borra ni se cambia: queda en
+  `stitch.legacyProjectId` y Google lo actualiza desde su web.
+
+Trabaja con la herramienta oficial de Google y su sesión: no hace falta clave de API de Stitch. Los pasos
+3.1 a 3.6 son el camino antiguo, solo para un proyecto que sigue con `stitch.projectId` sin
+`stitch.projectType: "canvas"`.
+
+1. **Generar el DESIGN.md** con lo de 3.7, hasta escribirlo en `doc/design/DESIGN.md` y con sus avisos: sin
+   tokens del sistema sale del Brand Kit y se enseña `notice.message`. Las dos llamadas del final de 3.7
+   (`stitch_upload_design_md` y `stitch_create_design_system_from_design_md`) no se hacen: son del camino
+   antiguo.
+2. **Dejar el proyecto Canvas con ese DESIGN.md**, desde la raíz del proyecto:
+
+   ```bash
+   node .claude/skills/design-review/scripts/stitch.mjs proyecto --design-md doc/design/DESIGN.md --title "{Nombre del Producto}"
+   ```
+
+   Crea el proyecto o reutiliza el que haya, guarda el DESIGN.md, comprueba que el de Stitch es idéntico y
+   apunta el proyecto en `.claude/settings.local.json` (MERGE). Repetirlo no crea otro.
+3. **Según la salida:**
+
+   | Salida | Qué hacer |
+   |---|---|
+   | 0 | Enseñar el proyecto, su enlace (`proyecto.url`) y los `avisos`. Si viene `antiguo`, enseñar también `antiguo.url`: desde ahí se actualiza el proyecto antiguo en la web de Stitch |
+   | 2 | No se ha creado nada ni ha cambiado la configuración. Enseñar `motivo` y la `orden` exacta, y esperar a que la persona la lance: `npm install -g @google/stitch@latest` (falta o es anterior a la 0.14.1), `stitch login` (abre su navegador) o `stitch enable canvas`. Después, repetir el punto 2 |
+   | 1 | Enseñar el error y parar. No crear el proyecto por otra vía |
+
+4. **Confirmar** y seguir en el Paso 4:
+
+   ```
+   Stitch configurado (proyecto Canvas):
+   ├── Proyecto: "{proyecto.titulo}" ({creado | reutilizado}) → {proyecto.url}
+   ├── DESIGN.md: idéntico al del proyecto ({design_md.huella, 8 primeros})
+   └── Proyecto antiguo: {antiguo.url, para actualizarlo en la web | no había}
+   ```
+
 ### 3.1 Verificar API Key de Stitch
 
 La clave **no pasa por la conversación** (UC-11301): el ayudante de cabeceras de SpecBox la

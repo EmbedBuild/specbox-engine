@@ -1,7 +1,9 @@
 """Async MCP client for Google Stitch (Streamable HTTP transport).
 
-Communicates with https://stitch.googleapis.com/mcp using the MCP
-JSON-RPC protocol over HTTP. Handles long timeouts for screen generation
+Communicates with https://stitch.googleapis.com/mcp/v1 using the MCP
+JSON-RPC protocol over HTTP. The version is pinned (UC-12919): Google is
+moving ``/mcp`` to the v2 (Canvas projects, other tool names), and every
+call below uses the v1 tools. Handles long timeouts for screen generation
 (up to 5 minutes) and API key authentication.
 
 The Stitch MCP exposes 18 tools (tools/list on 2026-12-04, saved in
@@ -41,7 +43,8 @@ from .stitch_enums import DEFAULT_MODEL, current_theme
 
 logger = structlog.get_logger(__name__)
 
-STITCH_MCP_URL = "https://stitch.googleapis.com/mcp"
+# Pinned to the v1 (UC-12919): /mcp will switch to the v2, whose tools are not these.
+STITCH_MCP_URL = "https://stitch.googleapis.com/mcp/v1"
 STITCH_REST_BASE = "https://stitch.googleapis.com"
 # Backwards-compat alias — used by older callers.
 STITCH_BASE_URL = STITCH_MCP_URL
@@ -69,8 +72,7 @@ def screen_resource(project_id: str, screen_id: str) -> str:
     sid = screen_id.strip().strip("/")
     if sid.startswith("projects/"):
         return sid
-    if sid.startswith("screens/"):
-        sid = sid[len("screens/"):]
+    sid = sid.removeprefix("screens/")
     return f"{project_resource(project_id)}/screens/{sid}"
 
 

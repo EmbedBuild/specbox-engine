@@ -35,7 +35,7 @@ source: items.json (FreeformBackend)
 > 
 > 1. `specbox-engine` (este repo): renombre del término a nivel SQL (tabla, índices, columna `claimed_at`), Python (módulo, clases, errores, tools MCP, payloads, tests), docs (CLAUDE.md, READMEs, PRDs/plans históricos referenciados desde código activo), evidencia de tracking. **Backwards compatibility:** las tools MCP antiguas `claim_uc` / `release_uc` se mantienen como alias deprecados durante v5.35–v5.36 emitiendo warning, y se eliminan en v5.37. El payload de error mantiene también el campo viejo (`already_claimed` ⇄ `already_reserved`) durante el mismo periodo.
 > 
-> 2. `specbox-control-panel` (repo hermano en `/Users/jesusperezsanchez/Desktop/Proyectos/0_jps_iautomat/embed.build/repositorios/specbox-control-panel`): renombre del término en SQL (la API leerá la tabla renombrada, no hay tablas propias del panel para claims), API (endpoints, plugins, schemas), UI (ruta `/claims` → `/reservations`, `ClaimsPage`, `ClaimsIcon`, sidebar, breadcrumbs, copy en español, mock data, tipos), tracking (UC-005, UC-114, UC-125, descripciones, ACs), brand/VEG si menciona el término, tests E2E.
+> 2. `specbox-control-panel` (repo hermano): renombre del término en SQL (la API leerá la tabla renombrada, no hay tablas propias del panel para claims), API (endpoints, plugins, schemas), UI (ruta `/claims` → `/reservations`, `ClaimsPage`, `ClaimsIcon`, sidebar, breadcrumbs, copy en español, mock data, tipos), tracking (UC-005, UC-114, UC-125, descripciones, ACs), brand/VEG si menciona el término, tests E2E.
 > 
 > **Estrategia de release**
 > 

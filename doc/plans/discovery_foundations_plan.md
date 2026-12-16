@@ -322,7 +322,7 @@ Backwards compatibility total con proyectos v5.x: `discovery.gate_mode=off` defa
 **Sub-fases**:
 
 1. **`/prd` Paso 0 nuevo: detección y herencia** [AG-03]
-   - Modificar `.claude/skills/prd/SKILL.md` (NOTA: si el SKILL.md viene del repo central /Users/jesusperezsanchez/.claude/skills/prd/SKILL.md, hay que decidir si se modifica ahí o se crea override local en `.claude/skills/`).
+   - Modificar `.claude/skills/prd/SKILL.md` (NOTA: si el SKILL.md viene del repo central ~/.claude/skills/prd/SKILL.md, hay que decidir si se modifica ahí o se crea override local en `.claude/skills/`).
    - **DECISIÓN PENDIENTE durante implement**: ¿modificamos el global o creamos local override? Recomendación: local override en `.claude/skills/prd/SKILL.md` para no afectar otros proyectos hasta que v6.0 sea estable.
    - Paso 0 nuevo: detecta `doc/discovery/<feature_name>/icp_jtbd.md`. Si existe y verdict=READY_FOR_PRD, lee y pre-rellena "Audience" + "Success Criteria" del PRD.
    - Cubre **AC-01, AC-02**.

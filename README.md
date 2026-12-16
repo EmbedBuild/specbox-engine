@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.60.0 — "Albarán" (sobre v6.59 "Holgura")<br/>
+  v 6.61.0 — "Caballete" (sobre v6.60 "Albarán")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,27 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.61
+
+**v6.61.0 — "Caballete"** diseña con Google Stitch de principio a fin, con el cupo de tu cuenta de Google:
+
+- **Proyecto nuevo**: `/visual-setup` deja un proyecto de Stitch con tu sistema de diseño, y `/plan` encarga cada
+  pantalla a su agente, con su brief y su dirección. El HTML queda en tu repo a 1440 y a 390.
+- **Corregir y comentar**: `/design-review` corrige una pantalla sin que cambien las demás, y atiende los comentarios
+  que dejas en el lienzo de Stitch.
+- **Migrar desde Claude Design**, feature a feature: primero dice qué pasaría, después sube cada lámina con sus estados,
+  y con `--volver` la deja como estaba.
+- **`/stitch-loop`** conecta tu repo a Loop, la parte de Stitch que mira el código y propone mejoras, y las trae al
+  tablero como UC en pendiente. Espera a que Google dé acceso a tu cuenta.
+- **Migraciones ensayadas**: en un proyecto con entorno local, el hook `migration-guard` no deja que una migración sin
+  ensayar llegue a producción.
+- **MCP local**: la CLI y la extensión apuntan un proyecto a un MCP de tu ordenador, solo ese.
+
+La guía paso a paso está en [doc/runbooks/stitch-canvas.md](doc/runbooks/stitch-canvas.md). Un proyecto que no usa
+Stitch no cambia.
 
 ---
 
@@ -1368,7 +1389,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.60.0 — "Albarán" (over v6.59 "Holgura")
+> v 6.61.0 — "Caballete" (over v6.60 "Albarán")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1382,6 +1403,27 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.61
+
+**v6.61.0 — "Caballete"** designs with Google Stitch from start to finish, using your Google account's quota:
+
+- **New project**: `/visual-setup` leaves a Stitch project with your design system, and `/plan` hands each screen to
+  its agent, with its brief and its direction. The HTML stays in your repo at 1440 and 390.
+- **Correct and comment**: `/design-review` corrects one screen without changing the others, and handles the comments
+  you leave on the Stitch canvas.
+- **Migrate from Claude Design**, feature by feature: first it says what would happen, then it uploads each artboard
+  with its states, and `--volver` puts it back as it was.
+- **`/stitch-loop`** connects your repo to Loop, the part of Stitch that reads the code and proposes improvements, and
+  brings them to the board as pending UCs. It waits for Google to give your account access.
+- **Rehearsed migrations**: in a project with a local environment, the `migration-guard` hook does not let a migration
+  that was not rehearsed reach production.
+- **Local MCP**: the CLI and the extension point one project, and only that one, at an MCP on your computer.
+
+The step-by-step guide is in [doc/runbooks/stitch-canvas.md](doc/runbooks/stitch-canvas.md) (in Spanish). A project
+that does not use Stitch does not change.
+
+---
 
 ## What's new in v6.60
 

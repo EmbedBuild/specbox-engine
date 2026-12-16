@@ -2,6 +2,95 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.61.0] - 2026-12-16 — "Caballete"
+
+SpecBox diseña con Google Stitch de principio a fin: un proyecto nuevo nace con su sistema de diseño en Stitch y sus
+pantallas las dibuja el agente de Stitch, con el cupo de la cuenta de Google. Un proyecto que ya diseña en el lienzo de
+Claude Design se lleva a Stitch feature a feature, sin perder nada y pudiendo volver (US-168). Loop, la parte de Stitch
+que mira el código, se conecta al tablero, a la espera de que Google abra el acceso a cada cuenta (US-169). Además,
+un proyecto se puede apuntar a un MCP local, y un hook no deja que una migración sin ensayar llegue a producción (EP-25).
+
+### Added
+
+- **Un proyecto Canvas de Stitch con el sistema del proyecto** (UC-16801, #513). `/visual-setup` lo crea, guarda su
+  `DESIGN.md` y comprueba que vuelve idéntico. Usa la herramienta oficial de Google, `@google/stitch` 0.14.1 o posterior.
+  Si falta la herramienta o la sesión, no crea nada y da la orden exacta.
+- **Las pantallas, con el agente de Stitch** (UC-16802, #514).
+  - `/plan` le encarga cada pantalla con su brief y su dirección, y deja el HTML en el disco a 1440 y a 390.
+  - Un encargo que se corta no se repite: se espera y se recoge.
+  - `/design-review verify` mide los colores y las fuentes que no son del sistema y las cifras sin fuente.
+- **Corregir una pantalla y atender sus comentarios** (UC-16803, #515). Las demás pantallas no cambian: si el agente
+  toca una, se restaura. `/design-review comments` lee los comentarios del lienzo de Stitch, los contesta y los resuelve.
+- **Migrar de Claude Design a Stitch** con `stitch-migrar.mjs`, feature a feature.
+  - `--comprobar` dice qué pasaría con cada pantalla, lámina y estado sin tocar nada (UC-16804, #516).
+  - La migración sube las láminas y sus estados con sus fuentes e imágenes. La feature cambia de proveedor solo cuando
+    ha subido todo (UC-16805, #517).
+  - `--volver` la deja otra vez en Claude Design, sin borrar nada en Stitch (UC-16806, #518).
+- **Guía de Stitch**, `doc/runbooks/stitch-canvas.md`: proyecto nuevo, migración y qué hacer cuando algo falla. Con los
+  dos proveedores activos, una feature nueva usa el primero de `veg.providers` (UC-16807, #519).
+- **Skill `/stitch-loop`**, que conecta un repo a Loop y trae sus mejoras al tablero.
+  - `conectar` deja el repo en su espacio de Stitch y crea el primer loop, siempre solo para proponer. Sin acceso a
+    Loop, lo dice y no cambia nada (UC-16901, #520).
+  - `traer` crea una UC en pendiente por mejora, con su satélite, sin repetirlas. `descartar` la quita de Stitch y
+    del tablero (UC-16902, #521).
+- **Hook `migration-guard`**: en un proyecto que declara su entorno local en `.claude/entorno-local.json`, a producción
+  solo llega una migración ensayada, por la orden que declara el proyecto. Sin esa declaración no hace nada (UC-16503,
+  #509, #510; UC-16506, #511).
+- **Un proyecto, contra un MCP local.** La CLI lo apunta solo en ese proyecto (UC-16401, #504), y la extensión, con el
+  ajuste `specbox.mcpUrl`; la barra de estado dice «SpecBox local» (UC-16402, #505).
+- **`get_us` dice de qué mejora de Loop sale cada UC** (`stitch_insight`), solo en las que vienen de una (UC-16902, #521).
+- **Base de datos**: la migración `0042` lleva al repo lo que solo estaba en producción (UC-16102, #502), y producción
+  lleva el registro de las migraciones aplicadas (UC-16504, #508).
+
+### Changed
+
+- El CI local prueba con la misma imagen de Postgres que producción, `supabase/postgres:17.6.1.136` (UC-16205, #503).
+- `/visual-setup` explica qué es cada proveedor visual hoy y qué cupo gasta (UC-16807, #519).
+
+### Fixed
+
+- El cliente de Stitch fija la versión 1 de su MCP (`/mcp/v1`). Google prepara el paso de `/mcp` a la 2, con
+  herramientas de otros nombres, y ese día habrían dejado de funcionar las tools `stitch_*` (UC-12919, #512).
+- El rol por defecto de un miembro de proyecto es `developer`, el que admite la base. `member` se rechaza con los roles
+  válidos en el mensaje (UC-16505, #506).
+
+### Security
+
+- Una migración solo llega a producción ensayada y por la orden del proyecto: `migration-guard` mira también dentro de
+  `$(…)`, de las variables y de las tuberías, y solo da por local una base cuyo host lo es.
+- Un repositorio no puede apuntar Claude Code a otro servidor: `specbox.mcpUrl` solo admite producción o este ordenador,
+  y se ignora en el modo restringido.
+- Lo que propone Loop es texto de fuera: entra citado en la UC, sin caracteres invisibles y marcado como dato.
+  `descartar` solo alcanza los espacios conectados al proyecto.
+
+### Decisions
+
+- SpecBox usa la herramienta oficial de Google y no su MCP v2 para los proyectos Canvas. Los proyectos antiguos de
+  Stitch siguen por la API de antes hasta que se migran.
+- Del HTML migrado solo cambia una cosa: cada `@import` local pasa a `<link>`, porque el lienzo de Stitch no carga los
+  relativos.
+- Un espacio de Loop por repo, porque una mejora no dice de qué repo es.
+
+### Compatibility
+
+- Nada cambia para un proyecto que no use Stitch, ni para uno antiguo de Stitch hasta que se migra. La plantilla sigue
+  con `providers: ["stitch"]`.
+- Stitch pide Node 20 o posterior, la herramienta `@google/stitch` y una sesión (`stitch login`).
+- Loop es experimental y depende de que Google dé acceso a la cuenta. Sus respuestas no se han visto aún con datos
+  reales, así que la primera conexión puede pedir ajustes.
+- `migration-guard` llega a cada proyecto con `specbox actualizar` y no actúa hasta que el proyecto lo declara.
+
+### Tests
+
+- Todo en verde en el CI local: 2.839 pruebas de Python, 761 con Postgres, 39 de migraciones, 1.151 de hooks, skills y
+  guías, 310 de la CLI y 283 de la extensión.
+- Stitch: `tests/design-review/stitch.test.mjs` (97) y `stitch-migrar.test.mjs` (45), con una herramienta simulada.
+  Además, con una cuenta real: una pantalla nueva, dos correcciones, un comentario y una feature migrada de 8 láminas
+  y 14 estados, con sus 22 páginas idénticas a las originales.
+- Loop: `tests/stitch-loop/loop.test.mjs` (36), con la herramienta simulada. Con una cuenta real solo se ha probado la
+  respuesta sin acceso.
+- `migration-guard`: `tests/hooks/migration-guard.test.mjs` (77).
+
 ## [6.60.0] - 2026-12-12 — "Albarán"
 
 Hasta ahora cada pieza de SpecBox se ponía al día por su lado. La extensión movía la copia gestionada a la etiqueta

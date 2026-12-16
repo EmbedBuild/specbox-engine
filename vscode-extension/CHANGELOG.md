@@ -8,6 +8,8 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.61.0] — "Caballete"
+
 - **New setting «SpecBox: MCP URL» (`specbox.mcpUrl`), per folder.** By default it is the SpecBox MCP in production.
   Set it to an address on this computer, such as the local MCP of `specbox-local up --servicios`
   (`http://127.0.0.1:54707/mcp`), and new Claude Code sessions in that folder use it: only that project, never the
@@ -16,6 +18,8 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
     repository cannot point Claude Code at another server through its `.vscode/settings.json`.
   - While a folder uses another MCP, the status bar says «SpecBox local» and its tooltip gives the folder and the URL.
     Without a credential for that URL, it is one more pending item.
+- **The Skills view lists `/stitch-loop`.** It connects the repository to Loop, from Google Stitch, and brings the
+  improvements it proposes to the board.
 
 ## [6.60.0] — "Albarán"
 

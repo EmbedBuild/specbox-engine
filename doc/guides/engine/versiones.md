@@ -11,7 +11,7 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 - [Sensores, e2e locales y mutación (v6.54.0)](#sensores-e2e-locales-y-mutación-v6540)
 - [Laravel como stack (v6.56.0, v6.56.1, v6.57.0)](#laravel-como-stack-v6560-v6561-v6570)
 - [Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)](#proveedor-visual-stitch-y-el-lienzo-de-claude-design-v6550)
-- [Stitch con su agente (US-168)](#stitch-con-su-agente-us-168)
+- [Stitch con su agente y Loop (v6.61.0)](#stitch-con-su-agente-y-loop-v6610)
 - [Acceptance Engine (v3.8)](#acceptance-engine-v38)
 - [Maestro Flutter E2E (v5.28.0)](#maestro-flutter-e2e-v5280)
 - [Visual Experience Generation — VEG (v3.9)](#visual-experience-generation--veg-v39)
@@ -206,7 +206,7 @@ claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro d
   permisos, al inventario remoto o a la documentación vigente (con fichero y línea).
 - ADR: `doc/decisions/veg_visual_provider.md` · guía: `doc/runbooks/claude-design-veg.md`.
 
-## Stitch con su agente (US-168)
+## Stitch con su agente y Loop (v6.61.0)
 
 Stitch pasa a ser un proveedor con lienzo y agente propios. Trabaja con la herramienta oficial de Google
 (`stitch`, 0.14.1 o posterior) y su sesión, sin clave de API, y gasta el cupo de la cuenta de Stitch:
@@ -219,6 +219,10 @@ Stitch pasa a ser un proveedor con lienzo y agente propios. Trabaja con la herra
   feedback.
 - **`/design-review migrar`** pasa una feature de Claude Design a Stitch, y con `--volver` la devuelve.
 - **Un proyecto antiguo** (sin `stitch.projectType`) sigue por la API de antes hasta que se migra.
+- **`/stitch-loop`** (US-169) conecta un repo a Loop: un espacio de Stitch por repo, en `stitch.loop.workspaces`, y
+  loops que solo proponen. `traer` crea una UC en pendiente por mejora en la historia «Mejoras de Loop», y `get_us` la
+  reconoce por `stitch_insight`. `descartar` la quita de Stitch y del tablero. Sin ver aún con datos reales: depende de
+  que Google dé acceso a la cuenta.
 - **Límites**: Stitch no da el nombre de quien comenta, y el cupo lo pone Google: si se acaba, la misma orden
   sigue por donde iba.
 - ADR: `doc/decisions/veg_visual_provider.md` · guía: `doc/runbooks/stitch-canvas.md`.

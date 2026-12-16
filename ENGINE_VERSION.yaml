@@ -1,8 +1,8 @@
-version: 6.60.0
-codename: "Albarán"
+version: 6.61.0
+codename: "Caballete"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-12
+release_date: 2026-12-16
 min_claude_code: "1.0.0"
 
 stacks:
@@ -777,7 +777,34 @@ features:
   - vscode-update-notice-and-command
   - vscode-updater-links-skills
 
+  # New (v6.61.0) — Caballete
+  - stitch-canvas-project-from-design-md
+  - stitch-agent-screens
+  - stitch-screen-corrections-and-comments
+  - stitch-migration-from-claude-design
+  - stitch-migration-back
+  - skill-stitch-loop
+  - hook-migration-guard
+  - project-scoped-local-mcp
+  - vscode-mcp-url-setting
+
 changelog:
+  6.61.0:
+    date: 2026-12-16
+    codename: "Caballete"
+    changes:
+      - "feat: /visual-setup leaves a Stitch Canvas project with the DESIGN.md of the project's design system, checked byte for byte, through Google's official @google/stitch tool; without the tool or a session it creates nothing and gives the exact command (UC-16801, #513)"
+      - "feat: /plan hands each screen to the Stitch agent with its brief and direction and keeps the HTML in the repo at 1440 and 390; an interrupted turn is collected, never sent twice; verify measures colors and fonts outside the system and figures without a source (UC-16802, #514)"
+      - "feat: /design-review corrects a Stitch screen without changing the others, and reads, answers and resolves the comments on the Stitch canvas (UC-16803, #515)"
+      - "feat: stitch-migrar.mjs moves a feature from the Claude Design canvas to Stitch: --comprobar says what would happen without touching anything, the migration uploads every artboard and state and switches the provider only when all of it is up, and --volver puts it back without deleting anything in Stitch (UC-16804, UC-16805, UC-16806, #516, #517, #518)"
+      - "docs: the Stitch guide (doc/runbooks/stitch-canvas.md) covers a new project, the migration and what to do when something fails; /visual-setup says what each provider is and which quota it uses (UC-16807, #519)"
+      - "feat: /stitch-loop connects a repo to Stitch Loop, always with loops that only propose, brings its insights to the board as backlog UCs without repeating them, and dismisses them in both places; get_us says which insight a UC comes from (UC-16901, UC-16902, #520, #521)"
+      - "feat: migration-guard hook: in a project that declares its local environment, only a rehearsed migration reaches production, through the project's own command (UC-16503, UC-16506, #509, #510, #511)"
+      - "feat: the CLI and the VSCode extension (specbox.mcpUrl) point one project at a local MCP, only that project, and the status bar says so (UC-16401, UC-16402, #504, #505)"
+      - "feat: migration 0042 brings to the repo what only production had, and production keeps the register of applied migrations (UC-16102, UC-16504, #502, #508)"
+      - "fix: the Stitch client pins v1 of its MCP (/mcp/v1) ahead of Google's cutover of /mcp to v2, which renames the tools (UC-12919, #512)"
+      - "fix: the default project role is developer, the one the database accepts; member is rejected with the valid roles (UC-16505, #506)"
+      - "test: local CI runs on production's Postgres image (UC-16205, #503)"
   6.60.0:
     date: 2026-12-12
     codename: "Albarán"

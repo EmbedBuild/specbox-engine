@@ -674,6 +674,7 @@
   },
   "stitch": {
     "projectId": "{STITCH_PROJECT_ID}",
+    "_projectType_note": "/visual-setup 3.0 writes projectType: 'canvas' here when it creates the Canvas project (Google's canvas and agent, with the session of the stitch CLI: no API key). Do not add it by hand: without it, the project is of the previous kind and keeps working as before, with the keys below. US-168.",
     "deviceType": "DESKTOP",
     "modelId": "GEMINI_3_8_FLASH",
     "contract": "native_v2",
@@ -698,7 +699,7 @@
   "veg": {
     "enabled": true,
     "providers": ["stitch"],
-    "_providers_note": "Visual provider(s) for the VEG. Allowed: 'stitch' (text-to-mockup candidates, default) and 'claude_design' (the canvas inside Claude: a Design artifact with the project's design system published as a Design System artifact by /visual-setup 2.9.3). Use ['claude_design'] or ['stitch','claude_design']. /visual-setup recommends 'claude_design' when the project has its system tokens (design-system.tokens.json) and 'stitch' when it does not. A project without this key behaves exactly like Stitch-only. Both produce candidates, never production values (D18). US-29, US-92, US-142.",
+    "_providers_note": "Visual provider(s) for the VEG. Allowed: 'stitch' (default: Google's own canvas and agent, with the project's DESIGN.md; it spends the Stitch account's quota, not Claude's) and 'claude_design' (the canvas inside Claude: a Design artifact with the project's design system published as a Design System artifact by /visual-setup 2.9.3; it spends the Claude subscription). With both, a new feature uses the first one: ['stitch', 'claude_design'] or ['claude_design', 'stitch']; a feature with its own record (stitch.json or claude-design.json) keeps its provider. With the system tokens (design-system.tokens.json) either works; without them, 'stitch'. A project without this key behaves exactly like Stitch-only. Both produce candidates, never production values (D18). US-29, US-92, US-142, US-168.",
     "claude_design": {
       "designSystem": null,
       "_note": "Address of the project's design system published as an artifact of type Design System. /visual-setup 2.9.3 writes it after publishing the system from the tokens; /plan 6.0b installs it in each feature's canvas. It uses the Claude login of the session on this machine: no API key and no service account. There is no programmatic delete: a system or a canvas is removed by hand in Claude."

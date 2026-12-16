@@ -36,17 +36,27 @@ quedan como están: ningún paso las lee.
 
 ```
 ¿Qué proveedor visual quieres para este proyecto?
-├── [1] Claude Design — lienzo dentro de Claude con el sistema de diseño del proyecto publicado
-│        como Artifact (sus tokens y, si se compilan, sus componentes). RECOMENDADO con tokens.
-├── [2] Stitch — text-to-mockup. Útil en fase temprana sin código.
-└── [3] Ambos — Claude Design preferido cuando hay sistema; Stitch fallback.
+├── [1] Claude Design — un lienzo dentro de Claude, con el sistema de diseño del proyecto publicado
+│        como Artifact (sus tokens y, si se compilan, sus componentes). Gasta la suscripción de Claude.
+├── [2] Stitch — lienzo y agente propios, de Google, con el DESIGN.md del sistema.
+│        Gasta el cupo de la cuenta de Stitch, no el de Claude.
+└── [3] Ambos — una feature nueva usa el primero de `veg.providers`; una que ya tiene registro sigue
+         con el suyo.
 ```
 
-- **Con tokens del sistema** (2.9.1): recomendar **Claude Design** (JR-CD.6).
+- **Con tokens del sistema** (2.9.1) valen los dos. Recomendar **Claude Design** si se quiere el
+  sistema con sus componentes compilados, y **Stitch** si se quiere que el diseño no gaste el plan de
+  Claude.
 - **Sin tokens del sistema**: recomendar **Stitch** y explicar que Claude Design queda `pending`
   hasta que existan (no bloquea).
+- **Con «Ambos»**, preguntar cuál va primero: `["claude_design","stitch"]` o `["stitch","claude_design"]`.
+  El registro de una feature es `stitch.json` o `claude-design.json`, en `doc/design/{feature}/`. Pasar
+  una de un proveedor a otro es una migración: `/design-review migrar <feature>`.
 - Escribir el resultado en `veg.providers` con **MERGE** (no sobrescribir el resto del
   JSON), p. ej. `["claude_design"]`, `["stitch"]` o `["stitch","claude_design"]`.
+
+Los dos casos con Stitch, el proyecto nuevo y la migración, están paso a paso en la guía del engine:
+https://github.com/EmbedBuild/specbox-engine/blob/main/doc/runbooks/stitch-canvas.md
 
 ### 2.9.3 Publicar el sistema del proyecto para el lienzo (US-92 · UC-9204)
 

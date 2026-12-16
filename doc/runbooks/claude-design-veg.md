@@ -1,19 +1,21 @@
 # Claude Design como proveedor visual del VEG
 
-> US-92 · US-142 · Engine ≥ v6.55. Qué es el lienzo de Claude Design, en qué se diferencia de Stitch,
+> US-92 · US-142 · US-168 · Engine ≥ v6.55. Qué es el lienzo de Claude Design, en qué se diferencia de Stitch,
 > cómo activarlo y cómo traer sus pantallas al proyecto.
-> ADR: `doc/decisions/veg_visual_provider.md`.
+> ADR: `doc/decisions/veg_visual_provider.md`. La guía de Stitch: [Diseñar con Stitch](stitch-canvas.md).
 
 ## TL;DR
 
 El VEG diseña con el proveedor que elijas por proyecto en `.claude/settings.local.json` →
 `veg.providers`:
 
-- **`stitch`** (por defecto) — de texto a maqueta. Útil en fase temprana, sin sistema de diseño.
+- **`stitch`** (por defecto) — **lienzo y agente propios**, de Google, con el DESIGN.md del sistema. Gasta el
+  cupo de la cuenta de Stitch, no el de Claude.
 - **`claude_design`** — el **lienzo dentro de Claude**: un Artifact del tipo Design, con dos artboards
-  por pantalla (1440 y 390 px) y el sistema de diseño del proyecto instalado. Recomendado cuando el
-  proyecto tiene sus tokens.
+  por pantalla (1440 y 390 px) y el sistema de diseño del proyecto instalado. Gasta la
+  suscripción de Claude. Recomendado cuando hay tokens y se quieren los componentes compilados.
 
+Con los dos, una feature nueva usa el primero de la lista; una que ya tiene registro sigue con el suyo.
 Un proyecto **sin** `veg.providers` sigue con Stitch. Los dos dan **candidatos**: la fuente de
 producción son los tokens del sistema (D18).
 
@@ -21,11 +23,11 @@ producción son los tokens del sistema (D18).
 
 | Eje | Stitch | Claude Design |
 |---|---|---|
-| **Entrada** | Un prompt por pantalla, con el DESIGN.md | El sistema del proyecto publicado como Artifact del tipo Design System |
-| **Salida** | El HTML de cada pantalla | Un lienzo por feature, con dos artboards por pantalla |
-| **Cuándo encaja** | Fase temprana, sin tokens | Proyecto con `design-system.tokens.json` |
-| **Cuenta** | Clave de Stitch del proyecto | El login de claude.ai de tu máquina, sin claves |
-| **Coste** | Stitch MCP gratis | Tu suscripción de Claude |
+| **Entrada** | El DESIGN.md del sistema y, por pantalla, su brief y su dirección | El sistema del proyecto publicado como Artifact del tipo Design System |
+| **Salida** | Cada pantalla a 1440 y 390 px, en el lienzo del proyecto y en el disco | Un lienzo por feature, con dos artboards por pantalla |
+| **Cuándo encaja** | Con tokens o sin ellos; si no se quiere gastar el plan de Claude | Proyecto con `design-system.tokens.json`, sobre todo con componentes compilados |
+| **Cuenta** | La sesión de Google de la herramienta `stitch`; en un proyecto antiguo, su clave de API | El login de claude.ai de tu máquina, sin claves |
+| **Coste** | El cupo de tu cuenta de Stitch | Tu suscripción de Claude |
 
 ## Activarlo
 
@@ -36,8 +38,8 @@ El **Paso 2.9** de `/visual-setup`:
 1. **2.9.1** busca `design-system.tokens.json` en `doc/design/`, `src/styles/tokens/`,
    `apps/web/src/styles/tokens/`, `web/src/styles/tokens/`, `packages/tokens/dist/` y la raíz (en un
    satélite, en el orquestador).
-2. **2.9.2** te ofrece *Claude Design / Stitch / Ambos*: con tokens recomienda Claude Design; sin
-   ellos, Stitch.
+2. **2.9.2** te ofrece *Claude Design / Stitch / Ambos*: con tokens valen los dos
+   y te ayuda a elegir; sin ellos recomienda Stitch. Con *Ambos* te pregunta cuál va primero.
 3. **2.9.3** publica el sistema del proyecto como Artifact del tipo Design System (los tokens y, si
    aceptas compilarlos, los componentes) y guarda su dirección.
 
@@ -47,7 +49,7 @@ El **Paso 2.9** de `/visual-setup`:
 // .claude/settings.local.json
 {
   "veg": {
-    "providers": ["claude_design"],   // o ["stitch"], o ["stitch","claude_design"]
+    "providers": ["claude_design"],   // o ["stitch"], o los dos: gana el primero
     "claude_design": {
       "designSystem": null             // /visual-setup 2.9.3 escribe aquí la dirección del sistema
     }
@@ -55,7 +57,7 @@ El **Paso 2.9** de `/visual-setup`:
 }
 ```
 
-Valores admitidos de `providers`: `["stitch"]`, `["claude_design"]` y `["stitch","claude_design"]`.
+Valores admitidos de `providers`: `["stitch"]`, `["claude_design"]` y los dos, en cualquier orden.
 `veg.claude_design` no guarda ninguna credencial.
 
 ## Precondiciones

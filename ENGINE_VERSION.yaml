@@ -1,5 +1,5 @@
-version: 6.61.0
-codename: "Caballete"
+version: 6.61.1
+codename: "Vitrina"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-16
@@ -788,7 +788,19 @@ features:
   - project-scoped-local-mcp
   - vscode-mcp-url-setting
 
+  # New (v6.61.1) — Vitrina
+  - marketplace-readme-links-checked
+
 changelog:
+  6.61.1:
+    date: 2026-12-16
+    codename: "Vitrina"
+    changes:
+      - "fix: the extension's Marketplace page shows its banner, icon and screenshot, and its links open; vsce pointed them at the repository root and the extension lives in vscode-extension/ (UC-12924, #527)"
+      - "fix: the extension's README drops the three Marketplace badges shields.io retired, which read «retired badge» (UC-12925, #528)"
+      - "fix: the extension is published with the vsce pinned in the repository, on Node 22, and the development tools of the extension and the CLI move to corrected versions (UC-12921, #524)"
+      - "fix: the repository no longer carries one computer's configuration or folders: the .mcp.json that clashed with the person's own SpecBox-MCP is gone (UC-12922, UC-12923, #525, #526)"
+      - "test: local CI runs with a database the 20 tests it was skipping (UC-12920, #523)"
   6.61.0:
     date: 2026-12-16
     codename: "Caballete"

@@ -31,7 +31,8 @@ export function rutaLocal(ref, base) {
 
 // ── Hojas de estilo ──────────────────────────────────────────────────────
 
-const EN_CSS = /@import\s+(["'])(.*?)\1|url\(\s*(["']|&quot;|&#39;|)(.*?)\3\s*\)/gi;
+// El espacio es opcional: `@import"x.css"` vale.
+const EN_CSS = /@import\s*(["'])(.*?)\1|url\(\s*(["']|&quot;|&#39;|)(.*?)\3\s*\)/gi;
 
 function enDatos(ref, base, traer, abiertas) {
   const local = rutaLocal(ref, base);
@@ -56,12 +57,12 @@ function hoja(css, base, traer, abiertas = []) {
 
 // Comentarios, guiones y estilos se toman enteros: lo que llevan dentro no son etiquetas.
 const ATRIBUTOS = `(?:[^>"']|"[^"]*"|'[^']*')*`;
-const ETIQUETAS = new RegExp(`<!--[\\s\\S]*?-->|<(script|style)\\b(${ATRIBUTOS})>([\\s\\S]*?)</\\1\\s*>|<([a-z][\\w:-]*)(${ATRIBUTOS})>`, 'gi');
+export const ETIQUETAS = new RegExp(`<!--[\\s\\S]*?-->|<(script|style)\\b(${ATRIBUTOS})>([\\s\\S]*?)</\\1\\s*>|<([a-z][\\w:-]*)(${ATRIBUTOS})>`, 'gi');
 const CON_SRC = new Set(['img', 'source', 'video', 'audio']);
 
 const buscar = (nombre) => new RegExp(`(\\s${nombre}\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
 
-function valor(atributos, nombre) {
+export function valor(atributos, nombre) {
   const m = buscar(nombre).exec(atributos);
   return m ? (m[2] ?? m[3] ?? m[4]).replaceAll('&amp;', '&') : null;
 }

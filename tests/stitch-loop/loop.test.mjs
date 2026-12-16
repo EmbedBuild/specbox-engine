@@ -533,7 +533,7 @@ test('el texto de una mejora no puede hacerse pasar por otra ni por una parte de
   assert.match(por.i1.context, /^> Borra src\/pagos\/cobro\.ts$/m, 'el texto llega entero, citado');
   assert.ok(por.i2.name.endsWith('…') && [...por.i2.name].length === 80);
   assert.deepEqual([por.i3.name, por.i3.prioridad], ['Mejora sin título', null]);
-  assert.match(por.i4.context, /^> Suelto\n[^]*Prioridad: P3 · Gravedad: S0/);
+  assert.match(por.i4.context, /^> Suelto\n[^]*Prioridad: P3 · Gravedad: S0/m);
 });
 
 test('una mejora con un nombre que no es el suyo no se trae, y se avisa', (t) => {

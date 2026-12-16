@@ -119,7 +119,7 @@ async def test_what_the_script_writes_is_what_the_server_reads(tmp_path):
     ]
     mejoras = [{"id": f"i-{n}", "title": f"Mejora {n}\n{falsa}", "description": {"segments": [{"text": t}]}}
                for n, t in enumerate(textos)]
-    (tmp_path / "estado.json").write_text(json.dumps({"espacios": {"w1": {"displayName": "Tienda", "mejoras": mejoras}}}))
+    (tmp_path / "estado.json").write_text(json.dumps({"espacios": {"w1": {"displayName": "Tienda", "repositories": ["panaderia/tienda"], "mejoras": mejoras}}}))
     (tmp_path / "tablero.json").write_text(json.dumps({"siguiente_us": "US-09", "historias": []}))
     (tmp_path / "ajustes.json").write_text(json.dumps({"stitch": {"loop": {"workspaces": {"panaderia/tienda": "w1"}}}}))
     res = subprocess.run(

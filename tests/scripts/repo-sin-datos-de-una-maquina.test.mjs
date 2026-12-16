@@ -5,6 +5,9 @@
  *   tiene configurado la persona: el que había apuntaba a un programa que ya no existe.
  * - AC-02: ningún script lleva una carpeta personal. El que había listaba proyectos con la de cada uno.
  *
+ * UC-12923: ningún fichero, tampoco un registro antiguo o el tablero congelado, lleva la carpeta personal
+ * de quien pasa el CI.
+ *
  * Ejecutar: node --test tests/scripts/repo-sin-datos-de-una-maquina.test.mjs
  */
 
@@ -46,6 +49,7 @@ test('AC-02: ningún script lleva una carpeta personal', () => {
   assert.deepEqual(dondeSale('-P', patron, '--', ...SCRIPTS, ...PRUEBAS), []);
 });
 
-test('AC-02: ningún script, tampoco una prueba, lleva la carpeta personal de quien pasa el CI', { skip: !homedir().startsWith('/Users/') && 'solo en un Mac' }, () => {
-  assert.deepEqual(dondeSale('-F', `${homedir()}/`, '--', ...SCRIPTS), []);
+// --cached: lo que va al commit, sin los ficheros que los hooks reescriben en local y nadie añade.
+test('UC-12923: ningún fichero, tampoco una prueba, lleva la carpeta personal de quien pasa el CI', { skip: !homedir().startsWith('/Users/') && 'solo en un Mac' }, () => {
+  assert.deepEqual(dondeSale('--cached', '-F', `${homedir()}/`), []);
 });

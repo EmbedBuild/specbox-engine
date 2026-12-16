@@ -104,6 +104,19 @@ propone qué hacer con cada uno y pregunta antes de tocar nada. Para leerlos sin
 node .claude/skills/design-review/scripts/stitch.mjs comentarios --feature ventas
 ```
 
+## Loop
+
+Loop es la parte de Stitch que mira el código y propone mejoras. Desde SpecBox **solo propone**: no abre ramas
+ni PR. Hace falta que Google dé acceso a la cuenta. Se usa en Claude Code:
+
+- `/stitch-loop conectar` deja el repo en Loop y crea su primer objetivo. Se hace una vez en cada repo.
+- `/stitch-loop traer` enseña las mejoras, pregunta y las crea como UC en pendiente, en la historia «Mejoras de
+  Loop». Repetirlo no las duplica. En el orquestador trae las de todos los satélites conectados.
+- `/stitch-loop descartar UC-XXXX` descarta la mejora en Stitch, sin vuelta atrás, y archiva su UC.
+
+Nadie ha visto aún estos datos con una cuenta con acceso: las formas salen de la herramienta de Google. Si algo
+no encaja, sale un aviso o un error, y el tablero no cambia.
+
 ## Cupo agotado
 
 Sale «Stitch no admite más encargos ahora», con las pantallas que faltan. Lo hecho no se pierde. Cuando vuelva

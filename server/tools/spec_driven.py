@@ -216,6 +216,19 @@ def _get_uc_id(item: ItemDTO) -> str:
     return parsed_id
 
 
+# UC-16902: the line `stitch-loop/scripts/loop.mjs` writes at the end of a UC that comes from a Loop
+# insight. Same strict shape on both sides (tests/test_stitch_loop_board.py compares them).
+_STITCH_INSIGHT_RE = re.compile(
+    r"^Mejora de Stitch: (workspaces/{0}/insights/{0})\r?$".format(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,63}"), re.M
+)
+
+
+def _stitch_insight_of(description: str | None) -> str | None:
+    """The Loop insight a UC comes from (`workspaces/W/insights/I`), or None. The last line wins."""
+    found = _STITCH_INSIGHT_RE.findall(description or "")
+    return found[-1] if found else None
+
+
 def _clean_name(name: str, prefix_id: str) -> str:
     """Remove the prefix ID from a name (e.g., 'US-01: Name' -> 'Name')."""
     if prefix_id and name.startswith(prefix_id):
@@ -1253,6 +1266,7 @@ async def get_us(
 
     Returns:
         Full US detail with child UCs, attachments, and progress.
+        A UC made from a Stitch Loop insight also carries `stitch_insight` (UC-16902).
     """
     backend = await get_session_backend(ctx, items_content=items_content)
     try:
@@ -1276,6 +1290,7 @@ async def get_us(
             actor = _extract_meta_str(uc_item, "actor")
 
             ac_total, ac_done = counts[uc_item.id]
+            insight = _stitch_insight_of(uc_item.description)
 
             use_cases.append(
                 {
@@ -1287,6 +1302,8 @@ async def get_us(
                     "satellite": uc_item.meta.get("satellite") or None,
                     "ac_total": ac_total,
                     "ac_done": ac_done,
+                    # UC-16902: only when the UC comes from a Loop insight.
+                    **({"stitch_insight": insight} if insight else {}),
                 }
             )
 

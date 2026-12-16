@@ -134,11 +134,12 @@ export const SKILL_DEFAULTS: Record<string, SkillDefaults> = {
 		example: '/design-review brief participants',
 	},
 	'stitch-loop': {
-		whatItDoes: 'Connects the project repository to Loop, from Google Stitch: its own Stitch workspace and a first loop with the objective you choose. Loop only proposes improvements.',
+		whatItDoes: 'Connects the project repository to Loop, from Google Stitch: its own Stitch workspace and a first loop with the objective you choose. Loop only proposes improvements; traer brings them to the board as pending UCs and descartar removes one from the board and from Stitch.',
 		whenToUse: [
 			'You want Stitch to look at the repository and propose improvements.',
+			'Loop has found improvements and you want them on the board, or one of them is not worth doing.',
 		],
-		command: '/stitch-loop conectar',
+		command: '/stitch-loop conectar|traer|descartar UC-XXXX',
 		example: '/stitch-loop conectar',
 	},
 	'switch-backend': {

@@ -20,6 +20,7 @@ import pytest
 
 from server.tools.board_operations import delete_uc
 from server.tools.spec_driven import _stitch_insight_of, get_us, import_spec
+from tests import _native_db  # noqa: F401  (le da la marca native_db: sin ella, el CI se salta la de Postgres)
 from tests.test_spec_gate_start_uc import CTX, _cleanup, _native_board, pg
 
 ROOT = Path(__file__).resolve().parent.parent

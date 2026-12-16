@@ -54,3 +54,6 @@ doc/tracking/items.json.bak-*
 # Conjunto dorado del revisor de diseño: las variantes con defecto se regeneran con
 # `node scripts/design-golden/golden.mjs build`; se versiona su registro (variantes.json)
 doc/research/design-review-benchmark/golden/variantes/
+
+# MCP de Claude Code en el ámbito del proyecto: taparía el SpecBox-MCP que tiene configurado la persona (UC-12922)
+/.mcp.json

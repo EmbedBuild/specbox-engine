@@ -43,6 +43,10 @@
     "url": "https://github.com/EmbedBuild/specbox-engine/issues"
   },
   "homepage": "https://github.com/EmbedBuild/specbox-engine#readme",
+  "vsce": {
+    "baseContentUrl": "https://github.com/EmbedBuild/specbox-engine/blob/HEAD/vscode-extension",
+    "baseImagesUrl": "https://github.com/EmbedBuild/specbox-engine/raw/HEAD/vscode-extension"
+  },
   "activationEvents": [
     "workspaceContains:ENGINE_VERSION.yaml",
     "workspaceContains:.claude/settings.json"

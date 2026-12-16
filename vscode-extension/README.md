@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.es.md">Español</a>
+  <strong>English</strong> · <a href="https://github.com/EmbedBuild/specbox-engine/blob/HEAD/vscode-extension/README.es.md">Español</a>
 </p>
 
 <p align="center">
@@ -324,5 +324,5 @@ Note: `install.sh` does not configure MCP servers. See [Getting Started](https:/
 <p align="center">
   <strong>SpecBox Engine by JPS</strong><br/>
   <sub>Agentic programming system for Claude Code</sub><br/>
-  <a href="https://github.com/EmbedBuild/specbox-engine">GitHub</a> · <a href="https://github.com/EmbedBuild/specbox-engine/blob/main/docs/getting-started.md">Docs</a> · <a href="https://github.com/EmbedBuild/specbox-engine/issues">Issues</a> · <a href="CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/EmbedBuild/specbox-engine">GitHub</a> · <a href="https://github.com/EmbedBuild/specbox-engine/blob/main/docs/getting-started.md">Docs</a> · <a href="https://github.com/EmbedBuild/specbox-engine/issues">Issues</a> · <a href="https://github.com/EmbedBuild/specbox-engine/blob/HEAD/vscode-extension/CHANGELOG.md">Changelog</a>
 </p>

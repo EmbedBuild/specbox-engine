@@ -12,7 +12,7 @@ La US-VSCODE-MARKETPLACE (v6.2.0) abrió la puerta de la instalación en un clic
 
 Esta US integra **GitHub OAuth en la extensión** apoyándose en el sistema de auth de Supabase ya en producción en `cloud.specbox.build`. Al primer activate de la extensión, el usuario ve una notificación con dos opciones: **"Sign in with GitHub"** (camino feliz, recomendado, queda registrado en Supabase como dev activo) o **"Continuar en modo local (FreeForm)"** (escape persistente, sin auth, conserva el principio v5.29).
 
-**Hallazgo de inspección del repo `specbox_cloud`** (clonado en `~/Desktop/Proyectos/0_jps_iautomat/embed.build/repositorios/specbox_cloud`): el cloud ya tiene en producción Supabase Auth nativo con GitHub OAuth, plugin Fastify `auth.ts` con JWT JWKS + cache 30s (mismo TTL que `authenticate_and_authorize_cached` del engine — ya alineado), endpoints `POST /api/mcp-tokens` y `POST /api/mcp-tokens/:id/revoke`, tablas `panel.profiles`, `developers`, `github_identities`, `mcp_tokens`, `audit_log`. Lo único que falta para cerrar el flow de la extensión es: (a) un endpoint **self-service** que un developer normal pueda llamar para emitirse a sí mismo un mcp_token (el actual `POST /api/mcp-tokens` requiere `requireSuperAdmin`), y (b) una **página web** que sirva de pasarela entre el browser de OAuth y el loopback de la extensión.
+**Hallazgo de inspección del repo `specbox_cloud`**: el cloud ya tiene en producción Supabase Auth nativo con GitHub OAuth, plugin Fastify `auth.ts` con JWT JWKS + cache 30s (mismo TTL que `authenticate_and_authorize_cached` del engine — ya alineado), endpoints `POST /api/mcp-tokens` y `POST /api/mcp-tokens/:id/revoke`, tablas `panel.profiles`, `developers`, `github_identities`, `mcp_tokens`, `audit_log`. Lo único que falta para cerrar el flow de la extensión es: (a) un endpoint **self-service** que un developer normal pueda llamar para emitirse a sí mismo un mcp_token (el actual `POST /api/mcp-tokens` requiere `requireSuperAdmin`), y (b) una **página web** que sirva de pasarela entre el browser de OAuth y el loopback de la extensión.
 
 Por tanto, la US se divide en dos:
 - **Esta US** (US-VSCODE-GITHUB-OAUTH en `specbox-engine`) cubre el lado consumidor: loopback, SecretStorage, notification onboarding, sidebar, MCP UNAUTHENTICATED graceful, tests E2E, docs.
@@ -392,7 +392,7 @@ CLAUDE.md                                 # MOD (sección "Native Default OAuth 
 
 ## Dependencias cross-repo (no externas — workspace local)
 
-- **`EmbedBuild/specbox_cloud`** (clonado en `~/Desktop/Proyectos/0_jps_iautomat/embed.build/repositorios/specbox_cloud`): implementar la US paralela **US-AUTH-VSCODE-SELF-SERVICE-TOKEN** que crea:
+- **`EmbedBuild/specbox_cloud`**: implementar la US paralela **US-AUTH-VSCODE-SELF-SERVICE-TOKEN** que crea:
   - `POST /api/mcp-tokens/issue-for-self` en `apps/api/src/routes/` — endpoint Fastify que un developer autenticado por JWT (NO requireSuperAdmin) puede llamar para emitirse a sí mismo un mcp_token con `name="vscode-<hostname>"`. Reusa `issueMcpToken()` de `lib/tokens.ts`.
   - `apps/web/src/routes/vscode/issue-token.tsx` — página Vite/React que: (1) detecta si hay sesión Supabase activa, (2) si no, dispara `supabase.auth.signInWithOAuth({provider: 'github'})` preservando `return_to`+`state`, (3) llama al endpoint nuevo, (4) redirige a `return_to?mcp_token=<clear>&state=<csrf>`.
   - Validation suite Vitest (apps/api) + Playwright (apps/web).

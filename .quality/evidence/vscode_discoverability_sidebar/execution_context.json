@@ -4,7 +4,7 @@
   "branch": "feature/us-vscode-discoverability",
   "stack": "typescript-vscode-extension",
   "project_name": "specbox-engine",
-  "project_root_absolute": "/Users/jesusperezsanchez/Desktop/Proyectos/0_jps_iautomat/jpsdeveloper/specbox-engine",
+  "project_root_absolute": "/Users/me/specbox-engine",
   "engine_version": "6.5.0",
   "target_engine_version": "6.6.0",
   "uc_id": "UC-701",

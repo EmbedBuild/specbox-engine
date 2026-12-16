@@ -4,7 +4,7 @@
   "branch": "feature/uc-102-native-postgres-schema",
   "stack": "python",
   "project_name": "specbox-engine",
-  "project_root_absolute": "/Users/jesusperezsanchez/Desktop/Proyectos/0_jps_iautomat/jpsdeveloper/specbox-engine",
+  "project_root_absolute": "/Users/me/specbox-engine",
   "engine_version": "5.33.0",
   "uc_id": "UC-102",
   "us_id": "US-NATIVE-BACKEND",

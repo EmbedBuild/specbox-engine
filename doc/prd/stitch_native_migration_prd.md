@@ -404,7 +404,7 @@ documentación en `CLAUDE.md`.
 Manual smoke test del mantenedor con la API key real:
 
 ```bash
-cd ~/Desktop/Proyectos/0_jps_iautomat/jpsdeveloper/specbox-control-panel  # u otro proyecto
+cd ~/proyectos/specbox-control-panel  # u otro proyecto
 export STITCH_API_KEY="..."
 /visual-setup --migrate-stitch
 # Debe detectar caso D (proyecto tiene screens), pedir MIGRATE-RETROACTIVE,

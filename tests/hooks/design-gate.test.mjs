@@ -178,6 +178,25 @@ test('UC-9202 AC-02: una pantalla importada del lienzo satisface la puerta igual
   }
 });
 
+test('UC-16802 AC-06: una vista de un proyecto Canvas de Stitch satisface la puerta igual que la del lienzo de Claude', () => {
+  const p = project();
+  try {
+    const pagina = '<!doctype html><html><body><h1>Propuestas</h1></body></html>\n';
+    const banner = (ancho) => `<!-- specbox:design-role=candidate · diseño candidato · proveedor=stitch · proyecto=https://stitch.google.com/projects/88 · pantalla=listado · ancho=${ancho} · importado=2026-01-01T00:00:00.000Z -->\n`;
+    p.write('doc/design/propuestas/listado.html', banner(1440) + pagina);
+    p.write('doc/design/propuestas/listado-390.html', banner(390) + pagina);
+    p.write('doc/design/propuestas/stitch/listado.html', pagina);
+    p.write('doc/design/propuestas/stitch.json', '{"version":1,"proveedor":"stitch"}\n');
+    const r = afterWrite(p, p.write('app/propuestas/page.tsx', '// Generated from: doc/design/propuestas/listado.html\nexport default function P() { return null }\n'));
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
+    const r2 = afterWrite(p, p.write('app/propuestas/page.tsx', 'export default function P() { return null }\n'));
+    assert.equal(r2.status, 0);
+    assert.match(JSON.parse(r2.stdout).hookSpecificOutput.additionalContext, /Generated from: doc\/design\/propuestas\//);
+  } finally {
+    p.done();
+  }
+});
+
 test('UC-9202: la fuente del lienzo sola (.dc.html) no cuenta como diseño, porque necesita el motor', () => {
   const p = project();
   try {

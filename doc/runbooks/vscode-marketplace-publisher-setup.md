@@ -12,7 +12,7 @@
 |-----------|:------:|------|
 | Cuenta Microsoft (Outlook, Hotmail, etc.) | obligatorio | Si no tienes, regístrate en https://outlook.com |
 | Acceso admin al repo `EmbedBuild/specbox-engine` | obligatorio | Para añadir secrets en GitHub Actions |
-| Node.js 18+ instalado localmente | obligatorio | `node --version` |
+| Node.js 22+ instalado localmente (lo pide `vsce` 4) | obligatorio | `node --version` |
 | `vsce` CLI | opcional (lo instalamos en el paso 3) | `vsce --version` |
 | `gh` CLI autenticado | recomendado | `gh auth status` |
 
@@ -53,7 +53,7 @@ El Marketplace de VSCode usa Azure DevOps como sistema de identidad para los pub
 ```bash
 # Instala vsce globalmente
 npm install -g @vscode/vsce
-vsce --version    # debe mostrar 3.x
+vsce --version    # debe mostrar 4.x
 
 # Registra el publisher en local (vincula tu PAT con el nombre 'EmbedBuild')
 vsce login EmbedBuild

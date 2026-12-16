@@ -27,6 +27,13 @@
 //   Sin `anchorId`, no está sobre un marco. `comentariosCortados: true` pone isTruncated, y
 //   `repliesTruncated: true` en un hilo, que ni `get comment` las da todas.
 //
+// Loop (UC-16901), con las formas del paquete: nadie las ha visto aún con datos reales.
+//   espacios: {"w1": {"displayName": "…", "repositories": ["o/r"], "isDefault": false, "loops": []}}
+//   `loopAcceso: false` es una cuenta sin acceso: no ve espacios, y solo falla al crear uno.
+//   `espaciosCortados` y `loopsCortados` ponen isTruncated. `reposSinApp: ["o/r"]` son los que la app de GitHub
+//   de Stitch no puede leer: añadirlos da el mismo código que no tener acceso. Con `altaCallada: true`, añadir
+//   un repo dice que sí y no lo añade. `autonomiaDelServidor` es la que deja Stitch, se pida la que se pida.
+//
 // Para una orden nueva: su fila en ORDENES, con las opciones que admite y la función que devuelve `data`.
 
 import { createHash } from 'node:crypto';
@@ -47,11 +54,22 @@ const INICIAL = {
   nodos: {},
   comentarios: {},
   comentariosCortados: false,
+  loopAcceso: true,
+  espacios: {},
+  espaciosCortados: false,
+  loopsCortados: false,
+  reposSinApp: [],
+  altaCallada: false,
+  autonomiaDelServidor: null,
+  plantillas: [
+    { templateId: 'menos-friccion', title: 'Menos fricción', description: 'Pasos de más.', objective: 'Quitar pasos al hacer un pedido', autonomyLevel: 'SUBMIT_ASSETS', emoji: 'x' },
+    { templateId: 'accesible', title: 'Para todo el mundo', description: 'Accesibilidad.', objective: 'Que se pueda usar con teclado', autonomyLevel: 'CREATE_ASSETS', emoji: 'y' },
+  ],
   fallos: {},
   antes: {},
 };
 const MIME = { '.md': 'text/markdown', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.txt': 'text/plain' };
-const SIN_VALOR = new Set(['json', 'wait']);
+const SIN_VALOR = new Set(['json', 'wait', 'templates', 'no-cache']);
 
 class Fallo extends Error {
   constructor(code, message = `Fallo simulado: ${code}`, remediation) {
@@ -328,6 +346,76 @@ Object.assign(ORDENES, {
       const h = elHilo(id, project);
       h.resolved = true;
       return { resource: 'comment', ...hilo(project, h) };
+    },
+  },
+});
+
+// ── Loop: espacios, plantillas y loops (UC-16901) ────────────────────────
+
+function elEspacio(id) {
+  if (!id) throw new Fallo('MISSING_WORKSPACE', 'Workspace required.', "Run 'stitch find workspaces' to list them.");
+  const e = estado.espacios[id];
+  if (!e) throw new Fallo('RESOURCE_NOT_FOUND', `Workspace '${id}' not found.`);
+  return e;
+}
+
+function espacio(id) {
+  const { displayName, repositories = [], isDefault = false } = elEspacio(id);
+  return {
+    name: `workspaces/${id}`, id, displayName, isDefault, description: 'Larga.',
+    repositories: repositories.map((r, i) => ({ id: `${id}-${i}`, url: `https://github.com/${r}`, displayName: r.split('/')[1], owner: r.split('/')[0] })),
+  };
+}
+
+const conCampos = (o, fields) => (fields ? Object.fromEntries(fields.split(',').filter((f) => f in o).map((f) => [f, o[f]])) : o);
+
+Object.assign(ORDENES, {
+  'find workspaces': {
+    opciones: ['fields', 'limit'],
+    // La guía del paquete dice que el espacio por defecto no sale; aquí sale, que es el peor caso.
+    hacer: (_, { fields }) => {
+      const items = estado.loopAcceso ? Object.keys(estado.espacios).map((id) => conCampos(espacio(id), fields)) : [];
+      return { resource: 'workspaces', items, returnedCount: items.length, isTruncated: estado.espaciosCortados };
+    },
+  },
+  'get workspace': { opciones: [], hacer: ([id]) => espacio(id) },
+  'create workspace': {
+    opciones: ['name'],
+    hacer: (_, { name }) => {
+      if (!name) throw new Fallo('VALIDATION_ERROR', 'displayName is required.');
+      if (!estado.loopAcceso) throw new Fallo('PERMISSION_DENIED', 'The caller does not have permission.');
+      const id = `w${estado.siguiente++}`;
+      estado.espacios[id] = { displayName: name, repositories: [], loops: [] };
+      return espacio(id);
+    },
+  },
+  'edit workspace': {
+    opciones: ['add-repo'],
+    hacer: ([id], { 'add-repo': repo }) => {
+      const e = elEspacio(id);
+      if (estado.reposSinApp.includes(repo)) throw new Fallo('PERMISSION_DENIED', 'The caller does not have permission.');
+      if (!estado.altaCallada) (e.repositories ??= []).push(repo);
+      return espacio(id);
+    },
+  },
+  'find loops': {
+    opciones: ['workspace', 'fields', 'limit'],
+    hacer: (_, { workspace, fields }) => {
+      const items = (elEspacio(workspace).loops ?? []).map((l) => conCampos(l, fields));
+      return { resource: 'loops', items, returnedCount: items.length, isTruncated: estado.loopsCortados };
+    },
+  },
+  'create loop': {
+    opciones: ['workspace', 'template', 'autonomy-level'],
+    hacer: (_, { workspace, templates, template, 'autonomy-level': pedida }) => {
+      const e = elEspacio(workspace);
+      if (templates) return { templates: estado.plantillas };
+      const p = estado.plantillas.find((x) => x.templateId === template);
+      if (!p) throw new Fallo('VALIDATION_ERROR', `Unknown template '${template}'.`);
+      const id = `g${estado.siguiente++}`;
+      const loop = { name: `workspaces/${workspace}/goals/${id}`, id, objective: p.objective, autonomyLevel: estado.autonomiaDelServidor ?? pedida ?? p.autonomyLevel };
+      (e.loops ??= []).push(loop);
+      return loop;
     },
   },
 });

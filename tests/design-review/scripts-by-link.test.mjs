@@ -23,6 +23,7 @@ const SCRIPTS = [
   'design-review/scripts/checklist.mjs',
   'design-review/scripts/verdict.mjs',
   'visual-setup/scripts/ds-artifact.mjs',
+  'stitch-loop/scripts/loop.mjs',
 ];
 
 function run(path) {

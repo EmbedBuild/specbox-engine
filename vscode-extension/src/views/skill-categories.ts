@@ -48,6 +48,7 @@ const SKILL_TO_CATEGORY: Record<string, SkillCategory> = {
 	'adapt-ui': 'visual',
 	'check-designs': 'visual',
 	'design-review': 'visual',
+	'stitch-loop': 'visual',
 	// Tracking
 	'switch-backend': 'tracking',
 	'app-init': 'tracking',

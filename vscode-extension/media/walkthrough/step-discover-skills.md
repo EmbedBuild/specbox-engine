@@ -8,7 +8,7 @@ Click the **SpecBox** icon on the activity bar (the left rail) to expand the sid
 
 - **Pipeline** — the spec-driven workflow (`/prd` → `/plan` → `/implement` → `/feedback`), and `/fix` for a small bug with its UC and criterion
 - **Quality** — `/audit`, `/compliance`, `/quality-gate`, `/acceptance-check`
-- **Visual** — `/visual-setup`, `/adapt-ui`, `/check-designs`
+- **Visual** — `/visual-setup`, `/adapt-ui`, `/check-designs`, `/stitch-loop`
 - **Tracking** — `/switch-backend`, `/app-init`, `/app-sync`, `/queue-review`
 - **Stripe** — `/stripe-connect`, `/stripe-standard`, `/stripe-switch-account`
 - **Lifecycle** — `/actualizar`, `/release`, `/handoff`, `/discovery`, `/quickstart`, `/manual-test`, `/optimize-agents`, `/explore`

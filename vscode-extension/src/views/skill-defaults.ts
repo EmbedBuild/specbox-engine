@@ -133,6 +133,14 @@ export const SKILL_DEFAULTS: Record<string, SkillDefaults> = {
 		command: '/design-review brief|direction|verify <screen> · import|comments <feature>',
 		example: '/design-review brief participants',
 	},
+	'stitch-loop': {
+		whatItDoes: 'Connects the project repository to Loop, from Google Stitch: its own Stitch workspace and a first loop with the objective you choose. Loop only proposes improvements.',
+		whenToUse: [
+			'You want Stitch to look at the repository and propose improvements.',
+		],
+		command: '/stitch-loop conectar',
+		example: '/stitch-loop conectar',
+	},
 	'switch-backend': {
 		whatItDoes: 'Migrates a project between tracking backends (FreeForm, Trello, Plane, Native) preserving US/UC/AC/comments/state.',
 		whenToUse: [

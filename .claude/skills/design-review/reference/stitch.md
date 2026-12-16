@@ -81,25 +81,7 @@ Las reglas son las de [canvas.md](canvas.md): cambia cómo se lee, se corrige y 
 
 ## Migrar una feature desde Claude Design
 
-Antes de migrar, mira qué pasaría (UC-16804). Solo lee: no cambia ningún fichero ni llama a Stitch.
-
-```bash
-node .claude/skills/design-review/scripts/stitch-migrar.mjs --comprobar [--feature <f>] [--texto]
-```
-
-Sin `--feature`, salen todas las que tienen `claude-design.json`. Con `--texto`, una línea por pantalla. En
-el JSON, de cada feature:
-
-- `pantallas`: cada una con su brief, su dirección, sus verificaciones y sus artboards. En cada artboard y
-  en cada estado, `sube` dice si subiría y `motivo`, por qué no. No salen las opciones descartadas.
-- `acciones`: qué pasaría con cada cosa. Los documentos y el lienzo de Claude no cambian.
-- `avisos`: lo que se queda fuera porque falta un fichero en la carpeta de la feature, o porque una hoja
-  entra con `layer()` o `supports()`, o desde otra hoja. **Enséñalos a la persona.** Casi siempre se arreglan repitiendo
-  `/design-review import <feature>`.
-- `proveedor`: solo cambia a `stitch` si suben todos los artboards que siguen en el lienzo.
-- `mensaje`: la feature ya está en Stitch, o no tiene artboards importados y antes hay que importarlos.
-
-Salida 0: aunque haya artboards que no suben. 1: error de uso, de configuración o de registro (`errores`).
+Va en [migrar-a-stitch.md](migrar-a-stitch.md): comprobar, migrar y mirar el resultado.
 
 ## Límites
 

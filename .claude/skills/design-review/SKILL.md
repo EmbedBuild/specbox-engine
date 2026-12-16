@@ -37,7 +37,7 @@ sale» ni se rellena con datos inventados.
 | `verify <pantalla>` | Reglas deterministas a 1440, 1024, 768, 390 y 320 px, con zoom al 200 %, datos de peor caso, la accesibilidad de axe-core si el proyecto la tiene, la pantalla tras cada interacción del brief y las marcas de «Lo que se rehúsa» (aviso de plantilla con 3 o más); capturas a 1440 y 390; veredicto solo con lo medido | `doc/design/{feature}/{pantalla}.verify.md` | [reference/verify.md](reference/verify.md) |
 | `import <feature> [artboard…]` | Trae los artboards aprobados de un lienzo de Claude Design, congelados y con su origen | `doc/design/{feature}/{artboard}.html`, `canvas/`, `canvas.html`, `claude-design.json` | [reference/canvas.md](reference/canvas.md) |
 | `comments <feature>` | Convierte los comentarios del lienzo en correcciones o en feedback del AC afectado | el lienzo, `.quality/evidence/{feature}/feedback/`, `claude-design.json` o `stitch.json` | [reference/canvas.md](reference/canvas.md) o [reference/stitch.md](reference/stitch.md) |
-| `migrar <feature>` | Dice qué pasaría al llevar una feature de Claude Design a Stitch, sin cambiar nada (`scripts/stitch-migrar.mjs --comprobar`) | nada | [reference/stitch.md](reference/stitch.md) |
+| `migrar <feature>` | Lleva una feature de Claude Design a Stitch: primero dice qué pasaría (`scripts/stitch-migrar.mjs --comprobar`) y, con un sí, la sube | el proyecto de Stitch, `stitch.json` | [reference/migrar-a-stitch.md](reference/migrar-a-stitch.md) |
 
 Referencias compartidas, que se cargan solo cuando hacen falta:
 - [reference/surfaces.md](reference/surfaces.md): reglas por superficie (Operate, Persuade, Read).

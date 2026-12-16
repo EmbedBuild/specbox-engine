@@ -6,6 +6,8 @@
 - AC-02: el encargo no fija modelo.
 - AC-03: un turno que se pasa de tiempo no se reenvía.
 - AC-06: la puerta de diseños de /implement cuenta las vistas de Stitch.
+
+UC-16805: en una feature migrada, las pantallas nuevas se encargan a Stitch y las migradas se corrigen.
 """
 
 from tests._skill_text import skill_text
@@ -34,6 +36,11 @@ def test_el_proveedor_lo_decide_la_feature_antes_de_disenar():
     ):
         assert fila in QUIEN
     assert "es una migración, no un ajuste" in QUIEN
+
+
+def test_uc16805_en_una_feature_migrada_lo_nuevo_se_encarga_y_lo_migrado_se_corrige():
+    assert "En una feature ya migrada a Stitch, las pantallas nuevas van por 6.0c" in QUIEN
+    assert "esas se corrigen con `stitch.mjs corregir`" in QUIEN
 
 
 def test_ac01_cada_pantalla_con_brief_y_direccion_en_una_conversacion():

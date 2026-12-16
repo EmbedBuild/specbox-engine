@@ -2,6 +2,45 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.61.1] - 2026-12-16 — "Vitrina"
+
+La página de la extensión en el Marketplace, que es también la que enseña VSCode, salía con las imágenes rotas y tres
+insignias que decían «retired badge». Al empaquetar, `vsce` convierte las rutas relativas del README en enlaces a la
+raíz del repositorio, y la extensión vive en `vscode-extension/`. Esta versión la arregla y trae otros cuatro arreglos
+del repositorio hechos desde la 6.61.0.
+
+### Fixed
+
+- **La página de la extensión enseña su banner, su icono y su captura, y sus enlaces abren** (UC-12924, #527).
+  - La clave `vsce` de `vscode-extension/package.json` da la base de las imágenes y de los enlaces.
+  - Los dos enlaces escritos en HTML, que `vsce` no convierte, llevan su dirección completa.
+- **Fuera las tres insignias del Marketplace** (versión, instalaciones y valoración), que shields.io retiró (UC-12925,
+  #528). La cabecera del Marketplace ya enseña esos datos. Se van del README en inglés y del README en español.
+- **El repositorio deja de llevar configuración y carpetas de un ordenador** (UC-12922, UC-12923, #525, #526). Entre
+  ellas, un `.mcp.json` que definía un segundo SpecBox-MCP y chocaba con el de la persona al abrir Claude Code en el
+  clon.
+- **El CI local pasa con base de datos las 20 pruebas que se saltaba** (UC-12920, #523).
+
+### Security
+
+- La extensión se publica con la `vsce` fijada en `package-lock.json`, y no con la última que haya ese día: la
+  herramienta que recibe el permiso de publicar es siempre la que se ha probado (UC-12921, #524).
+- Las herramientas de desarrollo de la extensión y de la CLI pasan a versiones corregidas. Ninguna de las dos instala
+  dependencias en el ordenador de quien las usa.
+
+### Compatibility
+
+- Nada cambia en lo que hacen el engine, la extensión, la CLI ni el MCP. No hay nada que poner al día en los proyectos.
+- La página se ve bien a partir de esta versión: el Marketplace enseña el README que va dentro de cada paquete.
+
+### Tests
+
+- `vscode-extension/tests/marketplace-readme.test.mjs`: pasa el README por el mismo conversor que usa `vsce` y exige
+  que cada imagen y cada enlace a este repositorio exista en él. Antes del arreglo daba 7 rotos.
+- `vscode-extension/tests/readme-badges.test.mjs`: ningún README lleva insignias retiradas.
+- `tests/scripts/publicar-extension.test.mjs`, `tests/scripts/repo-sin-datos-de-una-maquina.test.mjs` y
+  `tests/test_native_db_marca.py`: los otros arreglos.
+
 ## [6.61.0] - 2026-12-16 — "Caballete"
 
 SpecBox diseña con Google Stitch de principio a fin: un proyecto nuevo nace con su sistema de diseño en Stitch y sus

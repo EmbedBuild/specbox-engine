@@ -8,6 +8,13 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.61.1] — "Vitrina"
+
+- **This page shows its images again.** The banner, the icon and the screenshot were broken, and some links led nowhere.
+- The version, installs and rating badges are gone: the service that drew them retired them, and the Marketplace
+  already shows that information at the top of the page.
+- Nothing changes in what the extension does.
+
 ## [6.61.0] — "Caballete"
 
 - **New setting «SpecBox: MCP URL» (`specbox.mcpUrl`), per folder.** By default it is the SpecBox MCP in production.

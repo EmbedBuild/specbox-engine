@@ -42,6 +42,21 @@ node <skill>/scripts/verify.mjs <URL o fichero.html> \
   de diseño (`--tokens`, o donde los buscan los ganchos del engine) va en `pedidas` como «pedida por el
   brief» y no cuenta. `sin_detector` dice qué entradas no se miden: las mira la persona al aceptar. Las marcas no
   cambian el veredicto.
+- **Sistema de diseño (UC-16802):** `sistema` en el informe lleva los colores (`colores_fuera`) y las
+  fuentes (`fuentes_fuera`) de la pantalla que no están en los tokens del proyecto (`--tokens`, o donde
+  los buscan los ganchos del engine), en todos los anchos. Mira lo que se pinta, no el código: texto,
+  fondo, bordes, degradados y formas SVG, sin lo transparente ni lo oculto. Cada valor trae sus
+  propiedades, un selector de ejemplo, sus anchos y las veces.
+  - El color se compara sin su transparencia y con 2 de margen por canal, lo que se mueve al redondear.
+    Un token translúcido (un velo negro) no da por bueno ese mismo color opaco.
+  - Una fuente genérica (`sans-serif`, `system-ui`) es de fuera si los tokens no la nombran. Una fuente
+    de iconos, también.
+  - `fuentes_sin_cargar` avisa de una fuente del sistema que la pantalla pide y no se ha cargado.
+    `colores_sin_leer` lista los que no se pudieron comparar: con alguno ahí, un 0 no es seguro.
+  - Sin tokens, «sistema sin medir» con el motivo, nunca un 0. Si los tokens solo traen colores o solo
+    fuentes, la otra mitad va a `null`.
+  - No mira sombras, imágenes, `::before` y `::after`, iconos traídos con `<use>` ni lo que solo aparece
+    tras una interacción. No entra en los hallazgos ni cambia el veredicto.
 - **Destino:** la URL de la pantalla con el servidor de desarrollo levantado (el `webServer` o la
   `baseURL` de `playwright.config`), o el fichero HTML del candidato. Con un fichero, cada hallazgo
   lleva la línea donde está el elemento.
@@ -158,7 +173,17 @@ con `hasTouch`, o con `medirPantalla(url, { playwright })`, que abre los dos nav
 un contexto táctil para los anchos de 480 px o menos. Medido con la página de prueba de los sensores:
 los cinco anchos en los dos navegadores, con el arranque, en menos de 1 s (mediana de 3).
 
-### Después de una corrección: `dato-sin-fuente`
+### Cifras sin fuente: `dato-sin-fuente`
+
+En la primera pasada, con `--sources` y sin `--previous`, `dato_sin_fuente` lista cada cifra visible de la
+pantalla que no está en las fuentes (UC-16802):
+
+```bash
+node <skill>/scripts/verify.mjs <destino> --out <dir> --name {pantalla} \
+  --sources doc/design/{feature}/{pantalla}.brief.md,doc/prd/{feature}/prd.md
+```
+
+Después de una corrección, con `--previous`, solo las que no estaban antes ni aparecen en las fuentes:
 
 ```bash
 node <skill>/scripts/verify.mjs <destino> --out <dir> --name {pantalla}-r1 \
@@ -166,9 +191,12 @@ node <skill>/scripts/verify.mjs <destino> --out <dir> --name {pantalla}-r1 \
   --sources doc/design/{feature}/{pantalla}.brief.md,doc/prd/{feature}/prd.md
 ```
 
-`dato_sin_fuente` lista las cifras visibles que no estaban antes de la corrección ni aparecen en las
-fuentes. En la prueba, el diseñador inventó un participante y unos recuentos para cumplir la crítica:
-cada cifra de esa lista es un defecto del criterio 1 hasta que alguien diga de dónde sale.
+En la prueba, el diseñador inventó un participante y unos recuentos para cumplir la crítica: cada cifra
+de esa lista es un defecto del criterio 1 hasta que alguien diga de dónde sale.
+
+La salida escribe «dato-sin-fuente: 0» cuando se ha medido y no hay ninguna. Sin `--sources` ni
+`--previous` no se mide. Si en la primera pasada no existe ninguna de las fuentes, tampoco:
+`dato_sin_fuente_motivo` lo dice. En Flutter sigue haciendo falta `--previous`.
 
 ## 2. El veredicto, solo con lo medido
 
@@ -243,6 +271,7 @@ En `doc/design/{feature}/`, junto al brief y la dirección:
 - Peor caso, listas por tres: nada nuevo | a {ancho}: desborda · N elementos sobresalen
 - Accesibilidad: sin medir | N reglas con fallos (los graves y críticos ya están en los hallazgos)
 - Marcas de «Lo que se rehúsa»: N (R-NN: detalle; …) | pantalla de plantilla: N marcas · pedidas por el brief: R-NN («frase»)
+- Sistema de diseño: sin medir | N colores y N fuentes fuera (valor en `selector`; …) · fuentes sin cargar: ninguna | lista
 
 ## Interacciones
 | Punto | Interacción | Acción y elemento | Capturas | Hallazgos nuevos |

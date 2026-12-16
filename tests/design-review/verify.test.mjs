@@ -39,6 +39,8 @@ import {
   worstCaseWidths,
   zoomOnly,
 } from '../../.claude/skills/design-review/scripts/verify.mjs';
+import { fullChecklist } from '../../.claude/skills/design-review/scripts/checklist.mjs';
+import { computeMeasuredVerdict } from '../../.claude/skills/design-review/scripts/verdict.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const script = join(repoRoot, '.claude/skills/design-review/scripts/verify.mjs');
@@ -80,6 +82,11 @@ test('cifras: se normalizan los separadores y se detectan las nuevas sin fuente'
   const antes = numbersIn('Tres propuestas: 4.800 €');
   const despues = numbersIn('Tres propuestas: 4.800 € · 12 participantes · 81 %');
   assert.deepEqual(numbersWithoutSource(antes, despues, 'El brief dice que la tasa es del 81 %'), ['12']);
+});
+
+test('UC-16802 AC-05: una fecha ISO de las fuentes vale para el día sin cero de la pantalla', () => {
+  const pantalla = numbersIn('Semana del 9 nov · 7 criterios · 0,5 puntos');
+  assert.deepEqual(numbersWithoutSource([], pantalla, '2026-11-09: 0 · media 0,5'), ['7']);
 });
 
 // UC-13401 · funciones puras de los anchos y el zoom.
@@ -531,6 +538,79 @@ test('dato-sin-fuente: tras una corrección, las cifras nuevas que no están en 
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+// UC-16802 · dato-sin-fuente en la primera pasada y el sistema de diseño.
+const enCarpeta = async (fn) => {
+  const out = mkdtempSync(join(tmpdir(), 'verify-'));
+  try { await fn(out); } finally { rmSync(out, { recursive: true, force: true }); }
+};
+// Lanzado desde la carpeta vacía: sin node_modules ni tokens que encontrar.
+const orden = (out, name, ...args) => {
+  const res = spawnSync(process.execPath, [script, join(fixtures, 'limpia.html'), '--out', out, '--name', name, '--widths', '1440,390',
+    '--no-axe', '--playwright', process.env.SPECBOX_PLAYWRIGHT || '', ...args], { encoding: 'utf8', cwd: out });
+  assert.equal(res.status, 0, res.stderr);
+  return { stdout: res.stdout, r: JSON.parse(readFileSync(join(out, `${name}-verify.json`), 'utf8')) };
+};
+
+test('UC-16802 AC-05: con --sources y sin --previous, lista solo las cifras que no están en las fuentes', needsPlaywright, () => enCarpeta((out) => {
+  writeFileSync(join(out, 'brief.md'), '# Brief\n\n- Reforma cocina: 4.800 €\n');
+  const { r, stdout } = orden(out, 'primera', '--sources', join(out, 'brief.md'));
+  assert.deepEqual(r.dato_sin_fuente, ['2150€']);
+  assert.equal(r.resumen.dato_sin_fuente, 1);
+  assert.match(stdout, /dato-sin-fuente: 1 \(2150€\)/);
+  // Con todo en las fuentes da 0, y la salida lo dice: no es lo mismo que no medirlo.
+  writeFileSync(join(out, 'brief.md'), '4.800 € y 2.150 €');
+  const cero = orden(out, 'cero', '--sources', join(out, 'brief.md'));
+  assert.deepEqual(cero.r.dato_sin_fuente, []);
+  assert.match(cero.stdout, /dato-sin-fuente: 0$/m);
+}));
+
+test('UC-16802 AC-05: sin ninguna fuente que leer no se calcula, y el informe dice por qué', needsPlaywright, () => enCarpeta((out) => {
+  const { r, stdout } = orden(out, 'rota', '--sources', join(out, 'no-existe.md'));
+  assert.equal(r.dato_sin_fuente, undefined);
+  assert.match(r.dato_sin_fuente_motivo, /^dato-sin-fuente sin medir: no existe ninguna de las fuentes/);
+  assert.match(stdout, /dato-sin-fuente sin medir/);
+  // Sin --sources ni --previous, como siempre: no se calcula ni se menciona.
+  const nada = orden(out, 'nada');
+  assert.equal('dato_sin_fuente' in nada.r || 'dato_sin_fuente_motivo' in nada.r, false);
+  assert.doesNotMatch(nada.stdout, /dato-sin-fuente/);
+}));
+
+test('UC-16802 AC-05: con --previous sigue contando solo las cifras nuevas, con fuentes o sin ellas', needsPlaywright, () => enCarpeta((out) => {
+  writeFileSync(join(out, 'antes.json'), JSON.stringify({ numeros: ['4800€'] }));
+  assert.deepEqual(orden(out, 'a', '--previous', join(out, 'antes.json')).r.dato_sin_fuente, ['2150€']);
+  const { r } = orden(out, 'b', '--previous', join(out, 'antes.json'), '--sources', join(out, 'no-existe.md'));
+  assert.deepEqual(r.dato_sin_fuente, ['2150€']);
+  assert.equal(r.dato_sin_fuente_motivo, undefined);
+}));
+
+test('UC-16802 AC-04: el informe lleva los colores y las fuentes de fuera, y el veredicto no cambia', needsPlaywright, () => enCarpeta((out) => {
+  const tokens = join(out, 'mis.tokens.json');
+  writeFileSync(tokens, JSON.stringify({
+    color: { tokens: ['#1e2329', '#ffffff', '#d5d9dd'].map((value) => ({ value })) }, type: { families: { sans: 'Inventada, serif' } },
+  }));
+  const con = orden(out, 'con', '--tokens', tokens);
+  assert.equal(con.r.sistema.medido, true);
+  assert.deepEqual(con.r.sistema.colores_fuera, [
+    { valor: '#59616a', propiedades: ['color'], selector: 'main > p.secundario', anchos: [1440, 390], veces: 1 },
+  ]);
+  assert.deepEqual(con.r.sistema.fuentes_fuera.map((f) => f.valor), ['Georgia']);
+  assert.deepEqual(con.r.resumen.sistema, { colores_fuera: 1, fuentes_fuera: 1 });
+  assert.match(con.stdout, /sistema de diseño: 1 color fuera \(#59616a en main > p\.secundario\) · 1 fuente fuera \(Georgia en /);
+
+  // Sin tokens: «sin medir», nunca un 0.
+  const sin = orden(out, 'sin');
+  assert.equal(sin.r.sistema.medido, false);
+  assert.match(sin.r.sistema.motivo, /^sistema sin medir: el proyecto no tiene tokens/);
+  assert.equal(sin.r.resumen.sistema, 'sin medir');
+  assert.match(sin.stdout, /sistema sin medir/);
+  assert.match(orden(out, 'ruta', '--tokens', join(out, 'otra.json')).r.sistema.motivo, /^sistema sin medir: no existe /);
+
+  // Lo de fuera es una medida aparte: mismos hallazgos y mismo veredicto que sin medirlo.
+  const lista = fullChecklist(readFileSync(join(fixtures, 'verdict/brief.md'), 'utf8'), 'web');
+  assert.deepEqual(con.r.hallazgos, sin.r.hallazgos);
+  assert.deepEqual(computeMeasuredVerdict({ lista, verify: con.r }), computeMeasuredVerdict({ lista, verify: sin.r }));
+}));
 
 test('sin Playwright: lo dice y sale con código 2, sin instalar nada', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'sin-pw-'));

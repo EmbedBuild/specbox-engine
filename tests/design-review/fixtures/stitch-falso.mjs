@@ -9,7 +9,8 @@
 //
 // Casos que una prueba prepara en estado.json, por `<verbo recurso>` y en cola (uno por llamada):
 //   fallos: {"get project": [null, {"code": "NETWORK_ERROR"}]}   la primera va bien y la segunda falla.
-//           Un fallo también puede ser {"crudo": "texto", "salida": 1} o {"cuelga": <ms>}.
+//           Un fallo también puede ser {"crudo": "texto", "salida": 1} o {"cuelga": <ms>}. Con
+//           {"code": "TIMEOUT", "hecho": true} la orden se hace y lo que se corta es la respuesta.
 //   antes:  {"save file": [{"ruta": "DESIGN.md", "contenido": "…"}]}   alguien guarda justo antes.
 //
 // Turnos del agente (UC-16802), en cola, uno por `create message`. Sin guion, el agente guarda una página en
@@ -18,11 +19,18 @@
 //             "falla": "TIMEOUT", "consultas": 2, "llega": false}]
 //   `falla` corta la espera con el turno en marcha: sigue ACTIVE durante `consultas` lecturas de la
 //   conversación y después guarda y contesta. Con `llega: false`, el mensaje no llega a Stitch.
+//   Un fichero a null es uno que el agente borra, con su marco.
+//
+// Comentarios del lienzo (UC-16803), por proyecto:
+//   comentarios: {"88": [{"id": "T1", "anchorId": "node_1", "authorId": "1001", "content": "…", "resolved": false,
+//                         "replies": [{"authorId": "1002", "agentId": "ext-…", "content": "…"}]}]}
+//   Sin `anchorId`, no está sobre un marco. `comentariosCortados: true` pone isTruncated, y
+//   `repliesTruncated: true` en un hilo, que ni `get comment` las da todas.
 //
 // Para una orden nueva: su fila en ORDENES, con las opciones que admite y la función que devuelve `data`.
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 
 const INICIAL = {
@@ -37,6 +45,8 @@ const INICIAL = {
   conversaciones: {},
   turnos: [],
   nodos: {},
+  comentarios: {},
+  comentariosCortados: false,
   fallos: {},
   antes: {},
 };
@@ -184,6 +194,11 @@ function ponerMarco(proyecto, ruta, { size, title, after }) {
 function terminarTurno(c) {
   const { ficheros, respuesta = 'Hecho.', error } = c.turno;
   for (const [ruta, texto] of Object.entries(ficheros)) {
+    if (texto === null) {
+      rmSync(enDisco(c.projectId, ruta), { force: true });
+      estado.nodos[c.projectId] = (estado.nodos[c.projectId] ?? []).filter((n) => n.sourceUri !== ruta);
+      continue;
+    }
     escribir(c.projectId, ruta, texto);
     if (ruta.endsWith('.html')) ponerMarco(c.projectId, ruta, { size: '1440x1024', title: 'Del agente' });
   }
@@ -241,6 +256,81 @@ Object.assign(ORDENES, {
   },
 });
 
+// ── Comentarios (UC-16803) ───────────────────────────────────────────────
+
+const EN_LA_LISTA = 5; // respuestas que trae `find comments`
+
+function comentario(hilo, { id, authorId, agentId, content, createTime }) {
+  return { id, commentId: id, name: `${hilo}/comments/${id}`, threadId: hilo.split('/').pop(), authorId, ...(agentId ? { agentId } : {}), content, createTime, updateTime: createTime };
+}
+
+// Las respuestas que prepara una prueba pueden venir sin id ni fecha.
+const respuestasDe = (h) => (h.replies ?? []).map((r, i) => ({ id: `${h.id}-r${i + 1}`, createTime: new Date(1.8e12 + (i + 1) * 60_000).toISOString(), ...r }));
+
+function hilo(proyecto, h, tope = Infinity) {
+  const name = `projects/${proyecto}/threads/${h.id}`;
+  const todas = respuestasDe(h).map((r) => comentario(name, r));
+  const replies = todas.slice(Math.max(0, todas.length - tope));
+  const createTime = new Date(1.8e12).toISOString();
+  return {
+    id: h.id, threadId: h.id, name, projectId: proyecto, ...(h.anchorId ? { anchorId: h.anchorId } : {}), coordinateX: 12, coordinateY: 24,
+    resolved: h.resolved ?? false, replyCount: todas.length, rootComment: comentario(name, { createTime, ...h, id: `${h.id}-0` }),
+    recentReplies: todas.slice(-EN_LA_LISTA), replies, createTime, updateTime: createTime,
+  };
+}
+
+function elHilo(id, proyecto) {
+  elProyecto(proyecto);
+  const h = estado.comentarios[proyecto]?.find((x) => x.id === id);
+  if (!h) throw new Fallo('RESOURCE_NOT_FOUND', `Comment '${id}' not found.`);
+  return h;
+}
+
+Object.assign(ORDENES, {
+  'find nodes': {
+    opciones: ['type', 'project'],
+    hacer: (_, { type, project }) => {
+      elProyecto(project);
+      const items = (estado.nodos[project] ?? []).filter((n) => !type || n.type === type);
+      return { resource: 'node', items, returnedCount: items.length, isTruncated: false };
+    },
+  },
+  'find comments': {
+    opciones: ['filter', 'project'],
+    hacer: (_, { filter, project }) => {
+      elProyecto(project);
+      const items = (estado.comentarios[project] ?? []).filter((h) => filter !== 'active' || !h.resolved).map((h) => hilo(project, h, EN_LA_LISTA));
+      return { resource: 'comment', items, returnedCount: items.length, isTruncated: estado.comentariosCortados, filter };
+    },
+  },
+  'get comment': {
+    opciones: ['project'],
+    hacer: ([id], { project }) => {
+      const h = elHilo(id, project);
+      return { resource: 'comment', ...hilo(project, h), ...(h.repliesTruncated ? { repliesTruncated: true } : {}) };
+    },
+  },
+  'reply comment': {
+    opciones: ['content', 'project'],
+    hacer: ([id, texto], { content = texto, project }) => {
+      const h = elHilo(id, project);
+      if (!content) throw new Fallo('INVALID_ARGUMENTS', 'Missing reply content.');
+      h.replies = respuestasDe(h);
+      const n = estado.siguiente++;
+      h.replies.push({ id: `c-${n}`, authorId: '1001', agentId: 'ext-claude-code-v1', content, createTime: new Date(1.8e12 + n * 1e6).toISOString() });
+      return { resource: 'comment', ...comentario(`projects/${project}/threads/${id}`, h.replies.at(-1)) };
+    },
+  },
+  'resolve comment': {
+    opciones: ['project'],
+    hacer: ([id], { project }) => {
+      const h = elHilo(id, project);
+      h.resolved = true;
+      return { resource: 'comment', ...hilo(project, h) };
+    },
+  },
+});
+
 // `status` es la única que responde sin el envoltorio success/data.
 function status() {
   if (!estado.authenticated) return { authenticated: false, experiments: estado.experiments, canvas: { present: false } };
@@ -261,9 +351,9 @@ function separar(args, admitidas) {
   for (let i = 0; i < args.length; i++) {
     if (!args[i].startsWith('--')) sueltos.push(args[i]);
     else {
-      const nombre = args[i].slice(2);
+      const [, nombre, , pegado] = /^--([^=]+)(=([^]*))?$/.exec(args[i]);
       if (!SIN_VALOR.has(nombre) && !admitidas.includes(nombre)) throw new Fallo('INVALID_ARGUMENTS', `Unknown option '--${nombre}'.`);
-      opciones[nombre] = SIN_VALOR.has(nombre) ? true : args[++i];
+      opciones[nombre] = SIN_VALOR.has(nombre) ? true : pegado ?? args[++i];
     }
   }
   return { sueltos, opciones };
@@ -286,7 +376,7 @@ if (fallo?.cuelga) {
   process.exitCode = fallo.salida ?? 0;
 } else {
   try {
-    if (fallo) throw new Fallo(fallo.code, fallo.message, fallo.remediation);
+    if (fallo && !fallo.hecho) throw new Fallo(fallo.code, fallo.message, fallo.remediation);
     if (clave === '--version') console.log(estado.version);
     else if (clave === 'status') imprimir(status());
     else {
@@ -295,6 +385,7 @@ if (fallo?.cuelga) {
       const { sueltos, opciones } = separar(argv.slice(2), orden.opciones);
       if (antes) escribir(opciones.project, antes.ruta, antes.contenido);
       const data = orden.hacer(sueltos, opciones);
+      if (fallo) throw new Fallo(fallo.code, fallo.message, fallo.remediation);
       guardarEstado();
       imprimir({ success: true, data });
     }

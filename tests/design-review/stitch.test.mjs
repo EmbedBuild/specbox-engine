@@ -18,10 +18,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { proveedorDe } from '../../.claude/skills/design-review/scripts/lib/proveedor.mjs';
+import { comentarios, resolver } from '../../.claude/skills/design-review/scripts/lib/stitch-comentarios.mjs';
 import { corregir, encargo, textoEncargo } from '../../.claude/skills/design-review/scripts/lib/stitch-pantallas.mjs';
 import { autocontener, rutaLocal, vista } from '../../.claude/skills/design-review/scripts/lib/stitch-vista.mjs';
 import { binario, comprobar, esAnterior, llamar, sha256 } from '../../.claude/skills/design-review/scripts/lib/stitch-cli.mjs';
@@ -555,8 +556,13 @@ function conPantallas(t, pantallas = ['Resumen', 'Pedidos'], { estado = {}, conf
     hay: (f) => existsSync(join(carpeta, f)),
     poner: (f, c) => writeFileSync(join(carpeta, f), c),
     registro: () => JSON.parse(readFileSync(join(carpeta, 'stitch.json'), 'utf8')),
+    // Los bytes de todo lo que hay en la carpeta de la feature, por ruta.
+    disco: () => Object.fromEntries(readdirSync(carpeta, { recursive: true, withFileTypes: true }).filter((d) => d.isFile())
+      .map((d) => join(d.parentPath, d.name)).sort().map((f) => [relative(carpeta, f).split(sep).join('/'), readFileSync(f, 'latin1')])),
     encargo: (mas = {}) => encargo({ ...comun, screens: 'pantallas.json', espera, ...mas }),
     corregir: (mas = {}) => corregir({ ...comun, pantalla: 'resumen', cambios: `doc/design/${F}/x.brief.md`, espera, ...mas }),
+    comentarios: (mas = {}) => comentarios({ feature: F, raiz: e.raiz, ...mas }),
+    resolver: (mas = {}) => resolver({ feature: F, raiz: e.raiz, hilo: 'T1', tipo: 'diseño', respuesta: 'Título más corto.', ...mas }),
     mensajes: () => e.llamadas().filter((a) => a[0] === 'create' && a[1] === 'message'),
   };
 }
@@ -874,4 +880,302 @@ test('la vista: rutas, guiones con defer, charset y lo que no son etiquetas', ()
   assert.equal(de('<head><meta charset="utf-8"></head>'), '<head><meta charset="utf-8"></head>');
   assert.equal(de('\uFEFF<!doctype html><head lang="es"></head>'), '<!doctype html><head lang="es"><meta charset="utf-8"></head>');
   assert.equal(de('<!doctype html><p>'), '<!doctype html><meta charset="utf-8"><p>');
+});
+
+// ── UC-16803: correcciones y comentarios ─────────────────────────────────
+//
+// - AC-01: una corrección va a la conversación de su feature y señala solo su pantalla; en el disco, las
+//   demás no cambian.
+// - AC-02: los hilos abiertos del lienzo salen con su pantalla, su autor y su texto.
+// - AC-03: un hilo atendido queda resuelto con una respuesta que dice qué se cambió.
+
+const enS = (nombre) => `screens/${F}/${nombre}.html`;
+const sinLoDe = (disco, slug) => Object.fromEntries(Object.entries(disco).filter(([f]) => f !== 'stitch.json' && !new RegExp(`^(stitch/)?${slug}(-390)?\\.html$`).test(f)));
+
+test('AC-01 una correccion va a la conversacion de su feature, senala solo su pantalla y no toca los ficheros de las demas', async (t) => {
+  const e = conPantallas(t, ['Resumen', 'Pedidos', 'Clientes']);
+  await e.encargo();
+  const antes = e.disco();
+  const r = e.lanzar(['corregir', '--feature', F, '--pantalla', 'resumen', '--cambios', `doc/design/${F}/x.brief.md`, '--design-md', 'DESIGN.md']);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(JSON.parse(r.out).avisos, []);
+  const orden = e.mensajes().at(-1);
+  assert.equal(orden[orden.indexOf('--conversation') + 1], e.registro().conversacion.id);
+  assert.equal(e.veces('create conversation'), 1);
+  assert.deepEqual(orden[2].match(/screens\/[^`]+/g), [enS('resumen')]);
+  assert.ok(!/pedidos\.html|clientes\.html|«Pedidos»|«Clientes»/.test(orden[2]));
+  const despues = e.disco();
+  for (const f of ['resumen.html', 'resumen-390.html', 'stitch/resumen.html']) assert.notEqual(despues[f], antes[f], f);
+  assert.deepEqual(sinLoDe(despues, 'resumen'), sinLoDe(antes, 'resumen'));
+  assert.equal(Object.keys(sinLoDe(antes, 'resumen')).length, 10, 'las vistas y las copias de las otras dos, y los dos textos');
+});
+
+test('restaura las pantallas que la correccion no pedia tocar', async (t) => {
+  const e = conPantallas(t, ['Resumen', 'Pedidos', 'Clientes']);
+  await e.encargo();
+  // Alguien ha editado Pedidos en Stitch: se vuelve a esa versión, no a la del registro.
+  e.ponerEnStitch('88', pagina('EDITADA-A-MANO'), enS('pedidos'));
+  const de390 = e.enStitch('88', enS('pedidos-390'));
+  const clientes = e.enStitch('88', enS('clientes'));
+  const antes = e.disco();
+  e.cambiarEstado({ turnos: [{ ficheros: { [enS('resumen')]: pagina('CORREGIDA'), [enS('pedidos')]: pagina('DEL-AGENTE'), [enS('pedidos-390')]: pagina('OTRA-390'), [enS('clientes')]: null } }] });
+  const res = await e.corregir();
+  assert.equal(res.hechas.length, 1);
+  assert.equal(String(e.enStitch('88', enS('resumen'))), pagina('CORREGIDA'));
+  assert.equal(String(e.enStitch('88', enS('pedidos'))), pagina('EDITADA-A-MANO'));
+  assert.ok(e.enStitch('88', enS('pedidos-390')).equals(de390));
+  assert.ok(e.enStitch('88', enS('clientes')).equals(clientes), 'la que borró el agente vuelve');
+  const nodo = e.leerEstado().nodos['88'].find((n) => n.sourceUri === enS('clientes'));
+  assert.equal(e.registro().pantallas.clientes.marcos[1440], nodo.id, 'con su marco');
+
+  const despues = sinLoDe(e.disco(), 'resumen');
+  const descartadas = Object.keys(despues).filter((f) => f.startsWith('stitch/.descartado/'));
+  assert.equal(descartadas.length, 2);
+  assert.ok(descartadas.every((f) => !f.includes(':')), 'el nombre vale en Windows');
+  assert.equal(despues[descartadas.find((f) => /\/pedidos-\d{4}-/.test(f))], pagina('DEL-AGENTE'));
+  for (const f of descartadas) {
+    assert.ok(res.avisos.some((a) => a.includes(`doc/design/${F}/${f}`)), f);
+    delete despues[f];
+  }
+  assert.equal(res.avisos.length, 3);
+  assert.ok(res.avisos.some((a) => /«Clientes».*borrado/.test(a)));
+  assert.deepEqual(despues, sinLoDe(antes, 'resumen'), 'en el disco no cambia nada de las demás, ni queda .antes');
+});
+
+test('restaura tambien si la ejecucion se corta y se retoma', async (t) => {
+  const e = conPantallas(t);
+  await e.encargo();
+  const pedidos = e.enStitch('88', enS('pedidos'));
+  const guion = { ficheros: { [enS('resumen')]: pagina('CORREGIDA'), [enS('pedidos')]: pagina('DEL-AGENTE') } };
+  e.cambiarEstado({ turnos: [{ ...guion, falla: 'TIMEOUT', consultas: 1 }] });
+  await assert.rejects(e.corregir({ espera: { cada: 1, tope: 1, dormir: async () => {} } }), (err) => err.code === 'SIGUE_EN_STITCH');
+  assert.ok(e.hay('stitch/.antes/pedidos.html'));
+  // El segundo corte llega con Pedidos ya restaurada: el aviso no se pierde.
+  e.cambiarEstado({ fallos: { 'add node': [{ code: 'NETWORK_ERROR' }] } });
+  await assert.rejects(e.corregir(), /Repite la misma orden/);
+  assert.ok(e.enStitch('88', enS('pedidos')).equals(pedidos));
+  e.ponerEnStitch('88', pagina('EDITADA-LUEGO'), enS('pedidos'));
+  const res = await e.corregir();
+  assert.equal(e.mensajes().length, 3, 'dos encargos y una sola corrección');
+  assert.match(res.avisos.join(), /«Pedidos».*\.descartado\/pedidos-/);
+  assert.equal(String(e.enStitch('88', enS('pedidos'))), pagina('EDITADA-LUEGO'), 'lo que se edita después del turno no se toca');
+  assert.equal(e.hay('stitch/.antes'), false);
+  assert.equal(e.registro().turno, null);
+});
+
+test('sin la copia de antes no restaura a ciegas, y un turno apuntado sin copias se recoge igual', async (t) => {
+  const e = conPantallas(t);
+  await e.encargo();
+  const corta = { cada: 1, tope: 1, dormir: async () => {} };
+  const cortado = { falla: 'TIMEOUT', consultas: 1, ficheros: { [enS('resumen')]: pagina('UNA'), [enS('pedidos')]: pagina('DEL-AGENTE') } };
+  e.cambiarEstado({ turnos: [cortado] });
+  await assert.rejects(e.corregir({ espera: corta }));
+  rmSync(join(e.raiz, 'doc', 'design', F, 'stitch', '.antes'), { recursive: true });
+  const res = await e.corregir();
+  assert.match(res.avisos.join(), /«Pedidos».*no se puede restaurar/);
+  assert.equal(String(e.enStitch('88', enS('pedidos'))), pagina('DEL-AGENTE'));
+
+  e.cambiarEstado({ turnos: [{ ...cortado, ficheros: { [enS('resumen')]: pagina('DOS') } }] });
+  await assert.rejects(e.corregir({ espera: corta }));
+  const registro = e.registro();
+  delete registro.turno.antes;
+  e.poner('stitch.json', JSON.stringify(registro));
+  assert.equal((await e.corregir()).hechas.length, 1);
+});
+
+test('un encargo que no llega o se queda sin cupo no deja copias', async (t) => {
+  const e = conPantallas(t);
+  await e.encargo();
+  const lleno = { code: 'RATE_LIMITED' };
+  e.cambiarEstado({ fallos: { 'create message': [lleno, lleno, lleno] } });
+  await assert.rejects(e.corregir(), (err) => err.code === 'SIN_CUPO');
+  assert.equal(e.hay('stitch/.antes'), false);
+  e.cambiarEstado({ turnos: [{ falla: 'NETWORK_ERROR', llega: false }] });
+  await assert.rejects(e.corregir(), (err) => err.code === 'NO_LLEGO');
+  assert.equal((await e.corregir()).hechas.length, 1);
+  assert.equal(e.hay('stitch/.antes'), false);
+});
+
+const PERSONA = { authorId: '1001' };
+const DE_STITCH = { authorId: '1001', agentId: 'stitch-agente' };
+
+// Las pantallas ya hechas y unos hilos en su lienzo. `hilos` recibe los marcos de cada pantalla.
+async function conHilos(t, hilos, estado = {}) {
+  const e = conPantallas(t);
+  await e.encargo();
+  const { resumen, pedidos } = e.registro().pantallas;
+  const lista = hilos({ resumen: resumen.marcos, pedidos: pedidos.marcos });
+  e.cambiarEstado({ comentarios: { 88: lista.map((h, i) => ({ id: `T${i + 1}`, ...PERSONA, content: `Texto ${i + 1}`, ...h })) }, ...estado });
+  const base = e.llamadas().length;
+  return {
+    ...e,
+    desde: () => e.llamadas().slice(base),
+    hilo: (id) => e.leerEstado().comentarios[88].find((h) => h.id === id),
+    contestar: (id, reply) => {
+      const todos = e.leerEstado().comentarios;
+      todos[88].find((h) => h.id === id).replies.push(reply);
+      e.cambiarEstado({ comentarios: todos });
+    },
+    reabrir: (id) => {
+      const todos = e.leerEstado().comentarios;
+      todos[88].find((h) => h.id === id).resolved = false;
+      e.cambiarEstado({ comentarios: todos });
+    },
+  };
+}
+
+test('AC-02 cada hilo abierto sale con su pantalla, su autor y su texto, y leerlos no cambia nada', async (t) => {
+  const e = await conHilos(t, ({ resumen, pedidos }) => [
+    { anchorId: resumen[1440], content: 'El total no se ve.', replies: [{ authorId: '1002', content: 'De acuerdo.' }] },
+    { anchorId: pedidos[390], ...DE_STITCH, content: 'La tabla se corta.' },
+    { anchorId: resumen[1440], content: 'Ya resuelto.', resolved: true },
+  ]);
+  const antes = e.disco();
+  const r = e.lanzar(['comentarios', '--feature', F]);
+  assert.equal(r.code, 0, r.err);
+  const res = JSON.parse(r.out);
+  assert.deepEqual([res.feature, res.proyecto, res.otras_features, res.avisos], [F, { id: '88', url: 'https://stitch.google.com/projects/88' }, 0, []]);
+  assert.deepEqual(res.hilos.map(({ fecha, respuestas, ...h }) => h), [
+    { id: 'T1', pantalla: 'resumen', titulo: 'Resumen', ancho: 1440, fichero: enS('resumen'), autor: { tipo: 'persona', id: '1001' }, texto: 'El total no se ve.', reabierto: false },
+    { id: 'T2', pantalla: 'pedidos', titulo: 'Pedidos', ancho: 390, fichero: enS('pedidos-390'), autor: { tipo: 'agente', id: 'stitch-agente' }, texto: 'La tabla se corta.', reabierto: false },
+  ]);
+  assert.ok(res.hilos.every((h) => Date.parse(h.fecha)));
+  assert.deepEqual(res.hilos[0].respuestas.map((x) => [x.autor, x.texto]), [[{ tipo: 'persona', id: '1002' }, 'De acuerdo.']]);
+  assert.deepEqual(e.disco(), antes);
+  assert.deepEqual(e.desde().map((a) => a.slice(0, 2).join(' ')).filter((o) => !/^(--version|status)/.test(o)), ['find comments']);
+});
+
+test('un comentario suelto sale como general', async (t) => {
+  const e = await conHilos(t, () => [{ content: 'Me gusta el tono.' }]);
+  const { hilos: [h] } = e.comentarios();
+  assert.deepEqual([h.pantalla, h.titulo, h.ancho, h.fichero, h.texto], ['general', null, null, null, 'Me gusta el tono.']);
+  assert.equal(e.veces('find nodes'), 0);
+  assert.equal(e.resolver({ pantalla: 'pedidos' }).pantalla, 'pedidos', 'la persona puede decir de qué pantalla es');
+});
+
+test('un hilo con seis respuestas las trae todas y en orden; con cinco no hace falta otra llamada', async (t) => {
+  const replies = (n) => Array.from({ length: n }, (_, i) => ({ ...PERSONA, content: `R${i + 1}` }));
+  const e = await conHilos(t, ({ resumen }) => [{ anchorId: resumen[1440], replies: replies(6) }, { anchorId: resumen[1440], replies: replies(5) }]);
+  const { hilos, avisos } = e.comentarios();
+  assert.deepEqual(hilos.map((h) => h.respuestas.map((x) => x.texto).join()), ['R1,R2,R3,R4,R5,R6', 'R1,R2,R3,R4,R5']);
+  assert.deepEqual(avisos, []);
+  assert.equal(e.veces('get comment'), 1);
+});
+
+test('si Stitch no da todos los hilos o todas las respuestas, lo avisa con el enlace', async (t) => {
+  const replies = Array.from({ length: 6 }, (_, i) => ({ ...PERSONA, content: `R${i}` }));
+  const e = await conHilos(t, ({ resumen }) => [{ anchorId: resumen[1440], replies, repliesTruncated: true }], { comentariosCortados: true });
+  const { hilos, avisos } = e.comentarios();
+  assert.equal(hilos.length, 1);
+  assert.equal(avisos.length, 2);
+  assert.ok(avisos.every((a) => a.includes('https://stitch.google.com/projects/88')));
+  assert.ok(avisos.some((a) => a.includes('T1')));
+});
+
+test('un hilo de otra feature no sale y se cuenta; uno de la carpeta sin registrar o sin marco, si', async (t) => {
+  const e = await conHilos(t, () => ['otra', 'prima', 'suelta', 'copia', 'borrado'].map((anchorId) => ({ anchorId })));
+  const { nodos } = e.leerEstado();
+  const nodo = (id, sourceUri) => ({ id, sourceUri, type: 'screen', title: `Título ${id}`, width: 1440, height: 1024 });
+  nodos[88].push(nodo('otra', 'screens/compras/resumen.html'), nodo('prima', `screens/${F}-2/resumen.html`), nodo('suelta', enS('suelta')), nodo('copia', enS('resumen-390')));
+  e.cambiarEstado({ nodos });
+  const { hilos, otras_features: otras, avisos } = e.comentarios();
+  assert.equal(otras, 2);
+  assert.deepEqual(hilos.map((h) => [h.id, h.pantalla, h.ancho, h.fichero]), [
+    ['T3', null, 1440, enS('suelta')],
+    ['T4', 'resumen', 390, enS('resumen-390')],
+    ['T5', null, null, null],
+  ]);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /T5/);
+  assert.equal(e.veces('find nodes'), 1);
+  for (const [hilo, error] of [['T1', /otra feature/], ['T99', /no existe/]]) assert.throws(() => e.resolver({ hilo }), error);
+  assert.equal(e.veces('reply comment') + e.veces('resolve comment'), 0);
+  assert.equal(e.registro().comentarios, undefined);
+});
+
+test('AC-03 un hilo atendido queda resuelto con una respuesta que dice que se cambio', async (t) => {
+  const e = await conHilos(t, ({ resumen, pedidos }) => [{ anchorId: resumen[390] }, { anchorId: pedidos[1440] }]);
+  const texto = '- El total va arriba.\n- El título es más corto.';
+  const r = e.lanzar(['resolver', '--feature', F, '--hilo', 'T1', '--tipo', 'diseño', `--respuesta=${texto}`]);
+  assert.equal(r.code, 0, r.err);
+  const { resolved, replies } = e.hilo('T1');
+  assert.deepEqual([resolved, replies.map((x) => x.content)], [true, [texto]]);
+  assert.deepEqual(e.desde().find((a) => a[0] === 'reply').slice(0, 4), ['reply', 'comment', 'T1', `--content=${texto}`], 'en una sola opción');
+  const { tratado, ...apuntado } = e.registro().comentarios.T1;
+  assert.ok(Date.parse(tratado));
+  assert.deepEqual(apuntado, { tipo: 'diseño', pantalla: 'resumen', ucs: ['UC-1'], accion: texto, respuesta: replies[0].id, resuelto: true });
+  assert.deepEqual(JSON.parse(r.out), { hilo: 'T1', ...apuntado, tratado });
+
+  e.resolver({ hilo: 'T2', tipo: 'alcance', feedback: 'FB-001', respuesta: 'Registrado como FB-001.' });
+  assert.deepEqual([e.registro().comentarios.T2.feedback, e.hilo('T2').resolved], ['FB-001', true]);
+  assert.deepEqual(e.comentarios().hilos, []);
+});
+
+test('un hilo tratado no vuelve a salir hasta que alguien contesta', async (t) => {
+  const e = await conHilos(t, ({ resumen }) => [{ anchorId: resumen[1440] }]);
+  e.resolver();
+  e.reabrir('T1');
+  const callado = e.comentarios();
+  assert.deepEqual(callado.hilos, []);
+  assert.match(callado.avisos.join(), /T1.*reabierto sin contestar/);
+  e.resolver();
+  assert.deepEqual([e.hilo('T1').resolved, e.hilo('T1').replies.length], [true, 1], 'repetirla lo cierra sin contestar otra vez');
+  e.reabrir('T1');
+  e.contestar('T1', { id: 'r-9', authorId: '1002', content: 'Sigue largo.', createTime: '2099-01-01T00:00:00.000Z' });
+  const { hilos: [h], avisos } = e.comentarios();
+  assert.deepEqual([h.reabierto, h.respuestas.at(-1).texto, avisos], [true, 'Sigue largo.', []]);
+  e.resolver({ respuesta: 'Ahora cabe en una línea.' });
+  assert.equal(e.hilo('T1').replies.length, 3);
+  assert.equal(e.registro().comentarios.T1.accion, 'Ahora cabe en una línea.');
+});
+
+test('resolver cortado tras contestar no contesta dos veces', async (t) => {
+  const red = { code: 'NETWORK_ERROR' };
+  const casos = [
+    ['se corta al resolver', { 'resolve comment': [red] }, true, 1],
+    ['la respuesta llego y se corto', { 'reply comment': [{ code: 'TIMEOUT', hecho: true }] }, false, 1],
+    ['la respuesta no llego', { 'reply comment': [{ code: 'TIMEOUT' }] }, false, 2],
+    ['llego, pero tampoco se pudo mirar', { 'reply comment': [{ ...red, hecho: true }], 'get comment': [null, red] }, true, 1],
+    ['no llega a la segunda', { 'reply comment': [red, red] }, true, 3],
+  ];
+  for (const [caso, fallos, corta, envios] of casos) {
+    const e = await conHilos(t, ({ resumen }) => [{ anchorId: resumen[1440] }], { fallos });
+    if (corta) assert.throws(() => e.resolver(), /Repite la misma orden/, caso);
+    if (fallos['resolve comment']) assert.match(e.comentarios().avisos.join(), /T1.*sigue abierto.*«resolver»/);
+    e.resolver();
+    const { resolved, replies } = e.hilo('T1');
+    assert.deepEqual([resolved, replies.length], [true, 1], caso);
+    assert.equal(e.veces('reply comment'), envios, caso);
+    assert.deepEqual([e.registro().comentarios.T1.respuesta, e.registro().comentarios.T1.resuelto], [replies[0].id, true], caso);
+  }
+});
+
+test('resolver comprueba todo antes de llamar a Stitch', async (t) => {
+  const e = await conHilos(t, ({ resumen }) => [{ anchorId: resumen[1440] }]);
+  for (const [mas, error] of [
+    [{ tipo: 'alcance' }, /--feedback/],
+    [{ tipo: 'alcance', feedback: ' ' }, /--feedback/],
+    [{ tipo: 'duda' }, /«duda»/],
+    [{ respuesta: ' \n' }, /--respuesta/],
+    [{ respuesta: undefined }, /--respuesta/],
+    [{ hilo: undefined }, /--hilo/],
+    [{ hilo: '--all' }, /--hilo/],
+    [{ pantalla: 'no-hay' }, /no-hay/],
+  ]) assert.throws(() => e.resolver(mas), error);
+  assert.equal(e.lanzar(['resolver', '--feature', F, '--hilo', 'T1', '--tipo', 'alcance', '--respuesta', 'Vale.']).code, 1);
+  assert.deepEqual(e.desde(), []);
+});
+
+test('los comentarios piden pantallas en Stitch y sesion', async (t) => {
+  const vacia = conPantallas(t);
+  for (const orden of [vacia.comentarios, vacia.resolver]) assert.throws(() => orden(), /no tiene pantallas en Stitch/);
+  vacia.poner('claude-design.json', '{}');
+  assert.throws(() => vacia.comentarios(), /Claude Design/);
+  assert.deepEqual(vacia.llamadas(), []);
+  const e = await conHilos(t, () => [{}], { authenticated: false });
+  for (const orden of [['comentarios'], ['resolver', '--hilo', 'T1', '--tipo', 'diseño', '--respuesta', 'Vale.']]) {
+    const r = e.lanzar([...orden, '--feature', F]);
+    assert.equal(r.code, 2, r.err);
+    assert.equal(JSON.parse(r.out).orden, 'stitch login');
+  }
 });

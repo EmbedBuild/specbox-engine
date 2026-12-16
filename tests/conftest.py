@@ -24,7 +24,11 @@ from server.trello_client import TrelloClient
 # helper ``tests/_native_db.py`` (DSN, reachability probe, fixtures). Its tests
 # get the ``native_db`` marker, so ``pytest -m native_db`` runs exactly the
 # Postgres-backed suite — the one ``.github/workflows/native-tests.yml`` runs
-# on every PR — and a new module joins it just by using the helper.
+# on every PR — and a new module joins it just by using the helper. A module
+# that borrows the Postgres guard of another test module does not use the
+# helper, so that guard carries the marker itself (``pg`` in
+# ``test_spec_gate_start_uc.py``); ``test_native_db_marca.py`` fails when a
+# guarded test has no marker (UC-12920).
 
 _NATIVE_DB_EXPORTS = (
     native_db,

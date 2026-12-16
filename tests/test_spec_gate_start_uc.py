@@ -214,7 +214,16 @@ async def test_add_ac_returns_the_gate_of_its_uc():
 from tests._native_db import DSN, reachable  # noqa: E402
 
 _PG_OK, _PG_SKIP_REASON = reachable()
-pg = pytest.mark.skipif(not _PG_OK, reason=_PG_SKIP_REASON)
+_sin_postgres = pytest.mark.skipif(not _PG_OK, reason=_PG_SKIP_REASON)
+
+
+def pg(prueba):
+    """La prueba necesita Postgres: se salta sin él y va al bloque ``native`` del CI local.
+
+    Lleva la marca ``native_db`` puesta porque otros ficheros importan esta guarda de aquí, y
+    ``tests/conftest.py`` solo marca los que usan ``tests/_native_db.py`` (UC-12920).
+    """
+    return pytest.mark.native_db(_sin_postgres(prueba))
 
 
 class _StatefulCtx:

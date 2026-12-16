@@ -178,13 +178,14 @@ function apuntarMensaje(c, sender, type, text) {
   c.mensajes.push({ id, messageId: id, conversationId: c.id, projectId: c.projectId, sender, type, text, createTime: new Date(1.8e12 + estado.siguiente * 1000).toISOString() });
 }
 
-function ponerMarco(proyecto, ruta, { size, title, after }) {
+function ponerMarco(proyecto, ruta, { size, title, after, at }) {
   enDisco(proyecto, ruta);
   const nodos = (estado.nodos[proyecto] ??= []);
   let nodo = nodos.find((n) => n.sourceUri === ruta);
   if (!nodo) {
     const [width, height] = size.split('x').map(Number);
-    nodo = { id: `node_${estado.siguiente++}`, sourceUri: ruta, type: 'screen', title, width, height, ...(after ? { after } : {}) };
+    const [x, y] = at?.split(',').map(Number) ?? [];
+    nodo = { id: `node_${estado.siguiente++}`, sourceUri: ruta, type: 'screen', title, width, height, ...(at ? { x, y } : {}), ...(after ? { after } : {}) };
     nodos.push(nodo);
   }
   return nodo;
@@ -247,7 +248,7 @@ Object.assign(ORDENES, {
     },
   },
   'add node': {
-    opciones: ['type', 'size', 'title', 'after', 'project'],
+    opciones: ['type', 'size', 'title', 'after', 'at', 'project'],
     hacer: ([ruta], { project, ...o }) => {
       elProyecto(project);
       if (!existsSync(enDisco(project, ruta))) throw new Fallo('RESOURCE_NOT_FOUND', `File '${ruta}' not found.`);

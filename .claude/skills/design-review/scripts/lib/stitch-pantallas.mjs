@@ -8,7 +8,7 @@
 // si el agente las toca, se restauran en Stitch.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as dormir } from 'node:timers/promises';
 
 import { BANNER_MARK } from '../canvas.mjs';
@@ -39,9 +39,20 @@ export const slugDe = (nombre) => String(nombre ?? '').normalize('NFD').replace(
 export const enStitch = (feature, slug) => `screens/${feature}/${slug}.html`;
 export const copia390 = (slug) => `${slug}-390`;
 
+// El ancho y el nombre de cada página de una pantalla, la de 1440 primero. La de 390 es una copia de la de 1440, salvo en una migrada de
+// Claude Design con su propio diseño de móvil: su ruta va en `movil` (UC-16805).
+export function nombresDe({ registro }, slug) {
+  const movil = registro.pantallas[slug]?.movil;
+  return [[1440, slug], [390, movil ? basename(movil, '.html') : copia390(slug)]];
+}
+
+// El nombre exacto manda: una pantalla migrada puede llamarse `Main`.
+export const pantallaDe = ({ registro }, nombre) => (Object.hasOwn(registro.pantallas, nombre ?? '') ? nombre : slugDe(nombre));
+
+const UNA_PAGINA = 'Una sola página HTML fluida que funcione de 1440 a 390 px sin scroll horizontal. A 390 px se reordena en una columna; no se encoge el escritorio.';
 const REGLAS = [
   'El sistema de diseño es el DESIGN.md de este proyecto. Úsalo tal cual: solo sus colores del tema claro, con los valores de su tabla, y solo sus familias de fuente. No lo cambies, no crees otro y no añadas colores ni fuentes.',
-  'Una sola página HTML fluida que funcione de 1440 a 390 px sin scroll horizontal. A 390 px se reordena en una columna; no se encoge el escritorio.',
+  UNA_PAGINA,
   'Iconos en SVG dentro de la página, sin fuentes de iconos.',
   'Solo datos del brief, tal como están: no calcules cifras nuevas a partir de ellos (restas, mitades, porcentajes o marcas de un eje). Si la pantalla necesita un dato que el brief no da, escribe `[DATO REAL: qué falta]` en su sitio. No inventes cifras, fechas ni nombres.',
   'Textos en español de España.',
@@ -65,10 +76,17 @@ ${direccion.trim()}
 `;
 }
 
-export function textoCorreccion({ feature, slug, titulo, cambios }) {
-  return `Corrige la pantalla «${titulo}», que está en el fichero \`${enStitch(feature, slug)}\`, y guárdala en ese mismo fichero.
+const DOS_PAGINAS = 'No juntes las dos páginas en una: cada una conserva su ancho y su disposición.';
 
-${enLista(['Haz solo los cambios de la lista. Todo lo demás se queda como está.', ...REGLAS])}
+export function textoCorreccion({ feature, slug, titulo, movil, cambios }) {
+  const pagina = `\`${enStitch(feature, slug)}\``;
+  const encargo = movil
+    ? `Corrige la pantalla «${titulo}». Son dos páginas: ${pagina}, la de escritorio a 1440 px, y \`${movil}\`, la de móvil a 390 px. Haz cada cambio en las dos, salvo que diga que es solo de una, y guarda cada una en su mismo fichero.`
+    : `Corrige la pantalla «${titulo}», que está en el fichero ${pagina}, y guárdala en ese mismo fichero.`;
+  const reglas = movil ? REGLAS.map((r) => (r === UNA_PAGINA ? DOS_PAGINAS : r)) : REGLAS;
+  return `${encargo}
+
+${enLista(['Haz solo los cambios de la lista. Todo lo demás se queda como está.', ...reglas])}
 
 # Cambios
 
@@ -158,7 +176,7 @@ function leerPantallas(c, screens) {
   });
 }
 
-const vistasDe = (c, slug) => [slug, copia390(slug)].map((nombre) => `${c.carpeta}/${nombre}.html`);
+const vistasDe = (c, slug) => nombresDe(c, slug).map(([, nombre]) => `${c.carpeta}/${nombre}.html`);
 
 function sinFicherosAjenos(c, lista) {
   const ajenos = lista.filter((p) => !c.registro.pantallas[p.slug]?.vista).flatMap((p) => vistasDe(c, p.slug))
@@ -289,20 +307,39 @@ function ponerMarco(c, ruta, ancho, titulo, tras) {
   return llamar(['add', 'node', ruta, '--type', 'screen', '--size', MARCOS[ancho], '--title', titulo, ...(tras ? ['--after', tras] : []), '--project', c.id]).id;
 }
 
-// Deja en el disco la copia y las dos vistas de una página, y en Stitch la de 390 con su marco.
-function guardarPantalla(c, slug, { bytes, huella }) {
+// Lo que hay en Stitch de una pantalla, o null si no está. `marca` cambia si cambia cualquiera de sus páginas.
+function leerPantalla(c, slug) {
+  const { movil: ruta } = c.registro.pantallas[slug];
+  const pagina = leerFichero(c.id, enStitch(c.feature, slug));
+  if (!pagina || !ruta) return pagina && { ...pagina, marca: pagina.huella };
+  const movil = leerFichero(c.id, ruta);
+  return { ...pagina, movil, marca: `${pagina.huella} ${movil?.huella}` };
+}
+
+// Deja en el disco la copia y las dos vistas de una pantalla, y en Stitch sus marcos y, si no tiene la suya,
+// la página de 390.
+function guardarPantalla(c, slug, { bytes, huella, movil }) {
   const p = c.registro.pantallas[slug];
-  const html = autocontener(bytes.toString('utf8'), p.fichero, traerDe(c));
-  escribir(c, `stitch/${slug}.html`, bytes);
-  const local = escribir(c, `stitch/${copia390(slug)}.html`, bytes);
-  const ruta390 = enStitch(c.feature, copia390(slug));
-  guardarFichero({ id: c.id, ruta: ruta390, local });
+  const { turno } = c.registro;
+  if (turno?.tipo === 'encargo' && turno.pantalla === slug) delete p.movil; // rehecha entera, en una sola página
+  const nombres = nombresDe(c, slug);
+  const ruta390 = enStitch(c.feature, nombres[1][1]);
+  const traer = traerDe(c);
+  const html = {};
+  for (const [ancho, nombre] of nombres) {
+    const pagina = ancho === 390 && p.movil ? movil?.bytes : bytes;
+    if (!pagina) continue;
+    html[ancho] = autocontener(pagina.toString('utf8'), enStitch(c.feature, nombre), traer);
+    const local = escribir(c, `stitch/${nombre}.html`, pagina);
+    if (ancho === 390 && !p.movil) guardarFichero({ id: c.id, ruta: ruta390, local });
+  }
+  if (!html[390]) c.avisos.add(`«${p.titulo}»: su página de móvil, ${ruta390}, ya no está en Stitch. La vista del disco se queda como estaba.`);
   const marco = ponerMarco(c, p.fichero, 1440, p.titulo);
-  const marcos = { 1440: marco, 390: ponerMarco(c, ruta390, 390, `${p.titulo} · 390`, marco) };
+  const marcos = { 1440: marco, 390: html[390] ? ponerMarco(c, ruta390, 390, `${p.titulo} · 390`, marco) : p.marcos?.[390] };
   const actualizado = ahora();
-  const huellas = {};
-  for (const [ancho, nombre] of [[1440, slug], [390, copia390(slug)]]) {
-    const contenido = vista(html, { proyecto: c.registro.proyecto.url, pantalla: slug, ancho, importado: actualizado });
+  const huellas = { ...p.vista };
+  for (const [ancho, nombre] of nombres.filter(([a]) => html[a])) {
+    const contenido = vista(html[ancho], { proyecto: c.registro.proyecto.url, pantalla: slug, ancho, importado: actualizado });
     escribir(c, `${nombre}.html`, contenido);
     huellas[ancho] = sha256(contenido);
   }
@@ -328,7 +365,7 @@ function guardarAntes(c, slug) {
   borrarAntes(c);
   const antes = {};
   for (const pantalla of Object.keys(c.registro.pantallas).filter((s) => s !== slug && estaHecha(c, s))) {
-    for (const [ancho, nombre] of [[1440, pantalla], [390, copia390(pantalla)]]) {
+    for (const [ancho, nombre] of nombresDe(c, pantalla)) {
       const fichero = leerFichero(c.id, enStitch(c.feature, nombre));
       if (!fichero) continue;
       escribir(c, `${ANTES}/${nombre}.html`, fichero.bytes);
@@ -376,8 +413,8 @@ export function recoger(c, respuesta) {
   }
   restaurar(c);
   for (const [slug, previa] of Object.entries(turno.previas)) {
-    const fichero = leerFichero(c.id, pantallas[slug].fichero);
-    if (fichero && fichero.huella !== previa) guardarPantalla(c, slug, fichero);
+    const fichero = leerPantalla(c, slug);
+    if (fichero && fichero.marca !== previa) guardarPantalla(c, slug, fichero);
     else if (slug === turno.pantalla) {
       const que = fichero ? 'La página no ha cambiado' : 'El agente no ha guardado la página';
       const motivo = `${que}. Dice: ${respuesta.replace(/\s+/g, ' ').trim() || '(nada)'}`.slice(0, 300);
@@ -414,7 +451,7 @@ export async function turno(c, { slug, tipo, texto }) {
   guardarFichero({ id: c.id, ruta: 'DESIGN.md', local: resolve(c.raiz, c.designMd) });
   // También las demás pendientes: el agente puede guardar varias en un turno.
   const miradas = new Set([slug, ...Object.keys(registro.pantallas).filter((s) => !estaHecha(c, s))]);
-  const previas = Object.fromEntries([...miradas].map((s) => [s, leerFichero(c.id, registro.pantallas[s].fichero)?.huella ?? null]));
+  const previas = Object.fromEntries([...miradas].map((s) => [s, leerPantalla(c, s)?.marca ?? null]));
   const antes = guardarAntes(c, slug);
   const huella = huellaDe(texto);
   registro.turno = { pantalla: slug, tipo, huella, iguales: iguales(mensajes, huella).length, enviado: ahora(), previa: previas[slug], previas, antes };
@@ -504,7 +541,7 @@ export async function encargo({ screens, solo, rehacer, ...comun }) {
         const texto = textoEncargo({ feature: c.feature, slug, titulo, opcion, ...textos });
         if (huellaDe(texto) === atendido) continue;
         // Hecha, pero alguien borró sus vistas: están en Stitch, no hace falta otro turno.
-        const guardada = slug !== otraVez && estaHecha(c, slug) ? leerFichero(c.id, enStitch(c.feature, slug)) : null;
+        const guardada = slug !== otraVez && estaHecha(c, slug) ? leerPantalla(c, slug) : null;
         if (guardada) guardarPantalla(c, slug, guardada);
         else await turno(c, { slug, tipo: 'encargo', texto });
       }
@@ -515,9 +552,10 @@ export async function encargo({ screens, solo, rehacer, ...comun }) {
 
 export async function corregir({ pantalla, cambios, ...comun }) {
   const c = abrir(comun);
-  const slug = slugDe(pantalla);
+  const slug = pantallaDe(c, pantalla);
   if (!estaHecha(c, slug)) throw fail(`«${pantalla ?? ''}» no es una pantalla hecha de «${c.feature}»: encárgala antes.`, 'PANTALLAS');
-  const texto = textoCorreccion({ feature: c.feature, slug, titulo: c.registro.pantallas[slug].titulo, cambios: leerTexto(c.raiz, cambios, 'Los cambios (--cambios)') });
+  const { titulo, movil } = c.registro.pantallas[slug];
+  const texto = textoCorreccion({ feature: c.feature, slug, titulo, movil, cambios: leerTexto(c.raiz, cambios, 'Los cambios (--cambios)') });
   await conStitch(c, [slug], async () => {
     if (await reanudar(c) !== huellaDe(texto)) await turno(c, { slug, tipo: 'correccion', texto });
   });

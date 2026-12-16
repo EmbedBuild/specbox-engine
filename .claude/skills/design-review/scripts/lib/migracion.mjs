@@ -1,13 +1,17 @@
-// Lo que hay en el lienzo de Claude Design de una feature y lo que pasaría al migrarla a Stitch
-// (UC-16804). Solo lee el disco: no llama a Stitch.
+// Migrar una feature del lienzo de Claude Design a Stitch: lo que hay y lo que pasaría, leyendo solo el
+// disco (UC-16804), y la subida (UC-16805), que en la carpeta de la feature solo escribe `stitch.json`.
 
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
 import { MANIFEST, viewName } from '../canvas.mjs';
 import { carpetaDe, leerRegistro, proveedorDe } from './proveedor.mjs';
-import { enStitch } from './stitch-pantallas.mjs';
-import { SETTINGS, fail } from './stitch-proyecto.mjs';
+import { ORDENES, comprobar, llamar, sha256 } from './stitch-cli.mjs';
+import { enStitch, guardarRegistro } from './stitch-pantallas.mjs';
+import {
+  SETTINGS, SIN_SESION, comoFalta, esCanvas, esId, fail, falta, guardarFichero, leerConfiguracion, leerFichero, leerProyecto, urlProyecto,
+} from './stitch-proyecto.mjs';
 import { ETIQUETAS, rutaLocal, valor } from './stitch-vista.mjs';
 
 // ── Lo que carga una vista ───────────────────────────────────────────────
@@ -71,6 +75,43 @@ export function dependencias(html, vista, traer) {
     mirarCss(valor(atributos, 'style') ?? '', vista);
   }
   return { locales: [...locales], faltan: [...faltan], externas: [...externas], sinEnlace: [...sinEnlace] };
+}
+
+// ── La copia que sube ────────────────────────────────────────────────────
+
+// Lo que puede ir delante de un @import sin anularlo.
+const DELANTE = /(?:\s|\/\*[\s\S]*?\*\/|@(?:charset|layer)\b[^;{]*;)*/iy;
+const UN_IMPORT = /@import\s*(?:url\(\s*(["']?)(.*?)\1\s*\)|(["'])(.*?)\3)([^;{]*)(?:;|$)/iy;
+
+const enAtributo = (texto) => texto.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+
+// La página con cada @import local del principio de un <style> en un <link> justo delante: el lienzo de
+// Stitch no carga los @import relativos. No cambia nada más.
+export function copiaParaStitch(html) {
+  return html.replace(ETIQUETAS, (todo, bloque, atributos, css) => {
+    if (bloque?.toLowerCase() !== 'style') return todo;
+    const apertura = `<${bloque}${atributos}>`;
+    let [enlaces, quedan, i] = ['', '', 0];
+    const tomar = (patron) => {
+      patron.lastIndex = i;
+      const m = patron.exec(css);
+      i += m?.[0].length ?? 0;
+      return m;
+    };
+    for (;;) {
+      quedan += tomar(DELANTE)[0];
+      const m = tomar(UN_IMPORT);
+      if (!m) break;
+      const [, , enUrl, , enTexto, cola] = m;
+      if (!rutaLocal(enUrl ?? enTexto, '') || /\b(?:layer|supports)\b/i.test(cola)) {
+        quedan += m[0];
+        continue;
+      }
+      const media = [valor(atributos, 'media'), cola.trim()].filter(Boolean).join(' and ');
+      enlaces += `<link rel="stylesheet" href="${enAtributo(enUrl ?? enTexto)}"${media ? ` media="${enAtributo(media)}"` : ''}>`;
+    }
+    return enlaces + apertura + quedan + css.slice(i) + todo.slice(apertura.length + css.length);
+  });
 }
 
 // ── Inventario ───────────────────────────────────────────────────────────
@@ -162,6 +203,10 @@ export function inventario(feature, raiz = process.cwd()) {
 
 // ── Lo que pasaría ───────────────────────────────────────────────────────
 
+const YA_ESTA = 'Esta feature ya está en Stitch: no hay nada que migrar.';
+const sinDiseno = (carpeta) => fail(`${carpeta} no tiene ningún diseño que migrar: no está su ${MANIFEST}.`, 'SIN_DISENO');
+const sinImportar = (feature) => `Esta feature tiene lienzo pero ningún artboard importado: antes, /design-review import ${feature}`;
+
 const seguir = (proveedor, porque) => ({ actual: proveedor, despues: proveedor, accion: `sigue en ${proveedor}: ${porque}` });
 
 export function comprobacion({ feature, raiz = process.cwd(), settings = SETTINGS }) {
@@ -169,15 +214,15 @@ export function comprobacion({ feature, raiz = process.cwd(), settings = SETTING
   const { proveedor } = proveedorDe({ feature, raiz, settings });
   const resultado = { feature, mensaje: null, proveedor: null, pantallas: [], acciones: [], avisos: [], totales: null };
   if (proveedor === 'stitch' && leerRegistro(feature, raiz)) {
-    return { ...resultado, mensaje: 'Esta feature ya está en Stitch: no hay nada que migrar.', proveedor: seguir('stitch', 'ya está') };
+    return { ...resultado, mensaje: YA_ESTA, proveedor: seguir('stitch', 'ya está') };
   }
-  if (!existsSync(join(raiz, carpeta, MANIFEST))) throw fail(`${carpeta} no tiene ningún diseño que migrar: no está su ${MANIFEST}.`, 'SIN_DISENO');
+  if (!existsSync(join(raiz, carpeta, MANIFEST))) throw sinDiseno(carpeta);
 
   const todas = inventario(feature, raiz);
   if (!todas.length) {
     return {
       ...resultado,
-      mensaje: `Esta feature tiene lienzo pero ningún artboard importado: antes, /design-review import ${feature}`,
+      mensaje: sinImportar(feature),
       proveedor: seguir(proveedor, 'no hay nada que subir'),
     };
   }
@@ -221,5 +266,250 @@ export function comprobacion({ feature, raiz = process.cwd(), settings = SETTING
       estados: estados.filter((s) => s.sube).length,
       no_suben: [...artboards, ...estados].filter((x) => !x.sube).map(noSube),
     },
+  };
+}
+
+// ── Migrar (UC-16805) ────────────────────────────────────────────────────
+
+const HUECO = 100; // px entre marcos y entre filas
+const BAJO_LO_QUE_HAY = 400;
+const CORTAN = new Set([...SIN_SESION, 'RATE_LIMITED']); // con esto fallarían también los demás
+
+// Un artboard y sus estados: cada uno es un fichero y un marco.
+function piezasDe(a, feature, deLaPantalla) {
+  const titulo = a.titulo ?? deLaPantalla;
+  const pieza = ({ vista, sube, motivo }) => ({
+    id: a.id, titulo, ancho: a.ancho, alto: altoMarco(a.ancho, a.alto), vista, sube, motivo, fichero: vista ? destino(feature, vista) : null,
+  });
+  return [pieza(a), ...a.estados.map((s) => ({ ...pieza(s), estado: s.estado, titulo: `${titulo} · ${s.estado}` }))];
+}
+
+// Una fila del lienzo por artboard de escritorio, con el suyo de 390 y los estados de los dos.
+function filasDe(pantallas, feature) {
+  return pantallas.flatMap((p) => {
+    const vivos = p.artboards.filter((a) => !a.retirado);
+    const moviles = new Set(vivos.filter((a) => a.ancho === 390));
+    const escritorios = vivos.filter((a) => !moviles.has(a));
+    const parejas = escritorios.map((a) => {
+      // El de 390 de la primera pantalla de un lienzo no lleva el nombre del suyo, que es Main.dc.html.
+      const suyo = [...moviles].find((m) => escritorios.length === 1 || m.id === a.id.replace(/\.dc\.html$/, '-390.dc.html'));
+      moviles.delete(suyo);
+      return [a, suyo];
+    });
+    return [...parejas, ...[...moviles].map((m) => [undefined, m])].map((pareja) => {
+      const [deEscritorio, deMovil] = pareja.map((a) => (a ? piezasDe(a, feature, p.titulo) : []));
+      const [[escritorio, ...estados], [movil, ...estadosMovil]] = [deEscritorio, deMovil];
+      const { ucs, brief, direccion } = p;
+      return {
+        escritorio, movil, piezas: [escritorio, movil, ...estados, ...estadosMovil].filter(Boolean),
+        datos: { titulo: escritorios.length > 1 ? escritorio?.titulo : p.titulo, ucs, brief, direccion },
+      };
+    });
+  });
+}
+
+const apuntado = (registro, { id, estado }) => (estado === undefined ? registro?.artboards?.[id] : registro?.artboards?.[id]?.estados?.[estado]);
+
+// La posición se apunta antes de subir nada: en un reintento, los marcos ya puestos no mueven a los demás.
+function colocar(c, filas) {
+  const sinSitio = filas.map((f) => f.piezas.filter((p) => !apuntado(c.registro, p))).filter((piezas) => piezas.length);
+  if (!sinSitio.length) return;
+  const { items } = llamar(['find', 'nodes', '--type', 'screen', '--project', c.id]);
+  const puestos = Object.values(c.registro.artboards).flatMap((a) => [a, ...Object.values(a.estados)]);
+  const fondos = [...(items ?? []).map((n) => Number(n.y ?? 0) + Number(n.height ?? 0)), ...puestos.map((a) => a.y + a.alto)];
+  let y = fondos.length ? Math.ceil(Math.max(...fondos)) + BAJO_LO_QUE_HAY : 0;
+  for (const piezas of sinSitio) {
+    let x = 0;
+    for (const { id, estado, titulo, ancho, alto, fichero } of piezas) {
+      const nuevo = { fichero, titulo, ancho, alto, huella_disco: null, huella: null, marco: null, x, y, subido: null };
+      if (estado === undefined) c.registro.artboards[id] = { ...nuevo, estados: {} };
+      else c.registro.artboards[id].estados[estado] = nuevo;
+      x += ancho + HUECO;
+    }
+    y += Math.max(...piezas.map((p) => p.alto)) + HUECO;
+  }
+  guardarRegistro(c);
+}
+
+// Deja un fichero en Stitch si falta o si el que hay es el que subió la migración. Uno que alguien haya
+// cambiado allí no se pisa.
+function subirFichero(c, ruta, bytes, apuntada) {
+  const huella = sha256(bytes);
+  const hay = leerFichero(c.id, ruta);
+  if (hay?.huella === huella) return { huella, bytes: bytes.length };
+  if (hay && !apuntada) throw fail(`en Stitch ya hay otro ${ruta} que no ha puesto esta migración, y no se pisa: bórralo allí y repite`, 'OCUPADO');
+  if (hay && hay.huella !== apuntada) return { huella: hay.huella, bytes: hay.bytes.length, editado: true };
+  const carpeta = mkdtempSync(join(tmpdir(), 'specbox-migrar-'));
+  try {
+    const local = join(carpeta, 'fichero');
+    writeFileSync(local, bytes);
+    guardarFichero({ id: c.id, ruta, local });
+  } finally {
+    rmSync(carpeta, { recursive: true, force: true });
+  }
+  return { huella, bytes: bytes.length, guardado: true, faltaba: !hay };
+}
+
+// Lo que carga una vista, una vez cada fichero por feature.
+function subirLoQueCarga(c, html, vista) {
+  for (const local of dependencias(html, vista, c.traer).locales) {
+    if (c.cargados.has(local)) continue;
+    const ruta = `screens/${c.feature}/${local}`;
+    const r = subirFichero(c, ruta, c.traer(local), c.registro.ficheros[local]);
+    if (r.editado) c.avisos.push(`${ruta} ha cambiado en Stitch desde que se subió: se queda el de Stitch.`);
+    else c.registro.ficheros[local] = r.huella;
+    c.cargados.add(local);
+  }
+}
+
+// Sube una pieza y pone su marco. Devuelve false si ya estaba todo.
+function subirPieza(c, p) {
+  const a = apuntado(c.registro, p);
+  const disco = c.traer(p.vista);
+  const html = disco.toString('utf8');
+  subirLoQueCarga(c, html, p.vista);
+  const r = subirFichero(c, p.fichero, Buffer.from(copiaParaStitch(html)), a.huella);
+  if (r.editado) c.avisos.push(`${p.fichero} ha cambiado en Stitch desde que se subió: se queda el de Stitch.`);
+  else Object.assign(a, { huella_disco: sha256(disco), huella: r.huella });
+  Object.assign(a, { fichero: p.fichero, titulo: p.titulo, ancho: p.ancho, alto: p.alto });
+  c.hechas.set(p.fichero, { ...r, vista: sha256(disco) });
+  if (a.subido && a.marco && !r.guardado) return false;
+  if (!a.marco || r.faltaba) {
+    const nodo = llamar(['add', 'node', p.fichero, '--type', 'screen', '--size', `${p.ancho}x${p.alto}`, '--title', p.titulo, '--at', `${a.x},${a.y}`, '--project', c.id]);
+    a.marco = nodo.id;
+    // Stitch da el marco que ya tuviera el fichero, sin cambiarlo.
+    if (Number(nodo.width) !== p.ancho) c.avisos.push(`El marco de ${p.fichero} ya existía y mide ${nodo.width} px de ancho, no ${p.ancho}: cámbialo en el lienzo.`);
+  }
+  a.subido = new Date().toISOString();
+  return true;
+}
+
+// Sube las piezas en orden y apunta cada una. Un fallo no para las demás, salvo que sea de sesión o de cupo.
+function subirTodas(c, piezas, designMd) {
+  const r = { subidos: [], ya_estaban: [], no_subidos: [], corte: null };
+  const intentar = (que, hacer) => {
+    const artboardFallido = que.estado !== undefined && r.no_subidos.some((n) => n.id === que.id && n.estado === undefined);
+    let motivo = r.corte ? `no se ha intentado: ${r.corte.message}` : artboardFallido ? SIN_SU_ARTBOARD : null;
+    try {
+      if (!motivo) hacer();
+    } catch (e) {
+      if (!e.code) throw e;
+      if (CORTAN.has(e.code)) r.corte = e;
+      motivo = e.message;
+    }
+    if (motivo) r.no_subidos.push({ ...que, motivo });
+  };
+  if (designMd) intentar({ id: 'DESIGN.md', titulo: null }, () => guardarFichero({ id: c.id, ruta: 'DESIGN.md', local: designMd }));
+  for (const p of piezas) {
+    const que = quien(p);
+    intentar(que, () => {
+      const nueva = subirPieza(c, p);
+      r[nueva ? 'subidos' : 'ya_estaban'].push({ ...que, fichero: p.fichero, marco: apuntado(c.registro, p).marco });
+    });
+    guardarRegistro(c);
+  }
+  return r;
+}
+
+const quien = ({ id, estado, titulo }) => ({ id, ...(estado === undefined ? {} : { estado }), titulo });
+
+// Cada artboard de escritorio subido es una pantalla hecha: así la encuentran `corregir` y `comentarios`.
+function apuntarPantallas(c, filas) {
+  for (const { escritorio, movil, datos } of filas) {
+    const anchos = [[1440, escritorio], [390, movil]].filter(([, p]) => p && c.hechas.has(p.fichero));
+    if (!anchos.length) continue;
+    if (!escritorio || !apuntado(c.registro, escritorio)?.subido) {
+      c.avisos.push(`${movil.fichero} no tiene su artboard de 1440 en Stitch: está en el lienzo, pero \`corregir\` no lo encuentra.`);
+      continue;
+    }
+    const slug = basename(escritorio.vista, '.html');
+    const pagina = c.hechas.get(escritorio.fichero);
+    const p = c.registro.pantallas[slug] ??= {};
+    if (pagina) {
+      Object.assign(p, {
+        ...datos, estado: 'hecha', motivo: null, origen: 'claude_design', fichero: escritorio.fichero, huella: pagina.huella, bytes: pagina.bytes,
+        actualizado: new Date().toISOString(),
+      });
+    }
+    for (const [ancho, pieza] of anchos) {
+      p.marcos = { ...p.marcos, [ancho]: apuntado(c.registro, pieza).marco };
+      p.vista = { ...p.vista, [ancho]: c.hechas.get(pieza.fichero).vista };
+    }
+    // Con su propio diseño de móvil: al corregirla, no se pisa con una copia de la de escritorio.
+    if (movil && c.hechas.has(movil.fichero)) p.movil = movil.fichero;
+  }
+}
+
+function proyectoCanvas(previo, { feature, raiz, settings }) {
+  const { projectId: id, projectType } = leerConfiguracion(resolve(raiz, settings)).stitch ?? {};
+  if (!esId(id) || projectType !== 'canvas') throw fail(`${settings} no tiene un proyecto Canvas de Stitch. Créalo antes con «stitch.mjs proyecto».`, 'SIN_PROYECTO');
+  const suyo = previo?.proyecto?.id ?? id;
+  if (suyo !== id) throw fail(`La migración de «${feature}» está en el proyecto ${suyo} de Stitch y la configuración apunta a ${id}. Corrige stitch.projectId en ${settings}.`, 'OTRO_PROYECTO');
+  return id;
+}
+
+// Sube la feature a Stitch y, si ha subido todo, la deja allí. Con algo sin subir sigue donde estaba, y la
+// misma orden sube lo que falta. Devuelve el informe, sin HTML.
+export function migrar({ feature, raiz = process.cwd(), settings = SETTINGS, designMd, sinLosQueFaltan = false }) {
+  const carpeta = carpetaDe(feature);
+  const { proveedor: de } = proveedorDe({ feature, raiz, settings });
+  const previo = leerRegistro(feature, raiz);
+  const enSuSitio = previo?.proveedor === 'stitch';
+  const conLienzo = existsSync(join(raiz, carpeta, MANIFEST));
+  if (!conLienzo && !enSuSitio) throw sinDiseno(carpeta);
+
+  const filas = conLienzo && (!enSuSitio || previo.artboards) ? filasDe(inventario(feature, raiz), feature) : [];
+  if (!filas.length && !enSuSitio) throw fail(sinImportar(feature), 'SIN_ARTBOARDS');
+  // Una vez migrada manda Stitch: solo queda por subir lo que se dejó fuera.
+  const piezas = filas.flatMap((f) => f.piezas).filter((p) => !enSuSitio || !apuntado(previo, p)?.subido);
+  const suben = piezas.filter((p) => p.sube);
+  const faltan = piezas.filter((p) => !p.sube).map((p) => ({ ...quien(p), motivo: p.motivo }));
+  if (enSuSitio && !suben.length) {
+    return {
+      feature, estado: 'ya migrada', mensaje: YA_ESTA, proveedor: 'stitch', proyecto: previo.proyecto ?? null,
+      subidos: [], ya_estaban: [], no_subidos: faltan, avisos: [],
+    };
+  }
+  if (!suben.length) throw fail(`No sube ningún artboard de «${feature}»: ${faltan.map((f) => `${f.id}, ${f.motivo}`).join('; ')}.`, 'NINGUNO');
+  const local = designMd === undefined ? null : resolve(raiz, designMd);
+  if (local && !(existsSync(local) && readFileSync(local, 'utf8').trim())) throw fail(`${designMd} no existe o está vacío.`, 'DESIGN_MD');
+
+  const id = proyectoCanvas(previo, { feature, raiz, settings });
+  const herramienta = comprobar();
+  if (!herramienta.ok) throw falta(herramienta);
+  const proyecto = { id, url: urlProyecto(id) };
+  const c = {
+    feature, carpeta, raiz, id, traer: lector(join(raiz, carpeta)), avisos: [], cargados: new Set(), hechas: new Map(),
+    registro: { version: 1, proyecto, conversacion: null, turno: null, pantallas: {}, historial: [], ficheros: {}, artboards: {}, ...previo },
+  };
+  try {
+    if (!esCanvas(leerProyecto(id))) throw fail(`El proyecto ${id} de ${settings} no existe, no es de esta cuenta o no es de tipo Canvas. No se ha subido nada.`, 'CANVAS_NO_VALE');
+    colocar(c, filas);
+  } catch (e) {
+    throw comoFalta(e, herramienta.version);
+  }
+
+  const { corte, no_subidos: fallos, ...hecho } = subirTodas(c, suben, local);
+  // Un estado sin su fichero se avisa, pero no impide el cambio: es lo que dice --comprobar.
+  const completa = !fallos.length && (enSuSitio || sinLosQueFaltan || faltan.every((f) => f.estado !== undefined));
+  if (completa) {
+    apuntarPantallas(c, filas);
+    const estados = suben.filter((p) => p.estado !== undefined).length;
+    Object.assign(c.registro, { proveedor: 'stitch', proyecto, sin_subir: faltan });
+    c.registro.historial.push({ fecha: new Date().toISOString(), accion: 'migrada', detalle: `${suben.length - estados} artboards y ${estados} estados`, de, a: 'stitch' });
+    guardarRegistro(c);
+  }
+  return {
+    feature,
+    estado: completa ? 'migrada' : 'sin terminar',
+    mensaje: completa
+      ? 'La feature está en Stitch. Su lienzo de Claude no ha cambiado.'
+      : `La feature sigue en ${enSuSitio ? 'Stitch, con algo sin subir' : 'Claude Design'}. Arregla lo que falta y repite la orden: sube solo eso.`,
+    proveedor: completa || enSuSitio ? 'stitch' : de,
+    proyecto,
+    ...hecho,
+    no_subidos: [...fallos, ...faltan],
+    avisos: c.avisos,
+    ...(SIN_SESION.has(corte?.code) ? { orden: ORDENES.entrar } : {}),
   };
 }

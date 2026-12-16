@@ -110,6 +110,9 @@ node .claude/skills/design-review/scripts/stitch.mjs proveedor --feature {featur
 primero de `veg.providers`. Cambiar una feature de proveedor es una migración, no un ajuste de `/plan`.
 Cuando 6.0b dice «se sigue con Stitch» y el proyecto es Canvas, se sigue en 6.0c.
 
+En una feature ya migrada a Stitch, las pantallas nuevas van por 6.0c, sin meter en `<pantallas.json>` las
+migradas (`origen: "claude_design"` en `stitch.json`): esas se corrigen con `stitch.mjs corregir`.
+
 ### 6.0a Stitch Config Gate (si hay pantallas)
 
 ```

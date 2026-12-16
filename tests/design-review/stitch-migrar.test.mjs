@@ -5,6 +5,8 @@
  *   pasaría con cada uno, sin cambiar ningún fichero ni llamar a Stitch.
  * - AC-02: avisa de cada artboard al que le falta un fichero y deja fuera de la subida solo esos.
  *
+ * UC-16805: migrar la feature. Sus pruebas llevan «UC-16805» delante del criterio.
+ *
  * Nunca se lanza la herramienta de verdad: SPECBOX_STITCH_BIN apunta a la simulada.
  *
  * Ejecutar: node --test tests/design-review/stitch-migrar.test.mjs
@@ -18,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { dependencias, inventario } from '../../.claude/skills/design-review/scripts/lib/migracion.mjs';
+import { copiaParaStitch, dependencias, inventario } from '../../.claude/skills/design-review/scripts/lib/migracion.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const FALSO = join(aqui, 'fixtures', 'stitch-falso.mjs');
@@ -344,12 +346,310 @@ test('sin ninguna feature con lienzo lo dice y sale con 0', (t) => {
   assert.match(r.out, /Ninguna feature de doc\/design tiene claude-design\.json/);
 });
 
-test('migrar y volver todavía no están: sin --comprobar sale el uso', (t) => {
+test('volver todavía no está: sale el uso, como sin argumentos', (t) => {
   const e = preparar(t);
-  for (const args of [['--feature', 'ventas'], ['--volver', '--feature', 'ventas'], []]) {
+  for (const args of [['--volver', '--feature', 'ventas'], []]) {
     const r = e.lanzar(...args);
     assert.equal(r.code, 1, args.join(' '));
     assert.match(r.err, /Uso: node stitch-migrar\.mjs --comprobar/);
     assert.equal(r.out, '');
+  }
+});
+
+// ── UC-16805 · Migrar ────────────────────────────────────────────────────
+
+const ENLACE = '<link rel="stylesheet" href="fonts/abc123.css">';
+const deshacer = (html) => html.replace(ENLACE, '').replace('<style data-specbox-from="ds/base.css">\n', '$&@import"fonts/abc123.css";');
+
+test('UC-16805 AC-01: la copia para Stitch cambia el @import local por su <link> y ni un byte más', () => {
+  const original = vista('<p>Ñandú €</p>\r\n', '.a{content:"@import"}\n');
+  const copia = copiaParaStitch(original);
+  assert.ok(copia.includes(`${ENLACE}<style data-specbox-from="ds/base.css">\n\n.a{`), copia);
+  assert.ok(copia.startsWith(AVISO), 'el <link> comentado no se toca');
+  assert.equal(deshacer(copia), original);
+});
+
+test('UC-16805 AC-01: cada forma de @import da su <link>, en orden y con su media', () => {
+  const casos = [
+    ['<style>/* a; */ @import url(a.css);\n@import \'b.css\' screen and (min-width: 1px);@import url( "c.css?x=1&y" ) ;.x{}</style >',
+      '<link rel="stylesheet" href="a.css"><link rel="stylesheet" href="b.css" media="screen and (min-width: 1px)"><link rel="stylesheet" href="c.css?x=1&amp;y"><style>/* a; */ \n.x{}</style >'],
+    ['<style media="print">@import"a.css"</style>', '<link rel="stylesheet" href="a.css" media="print"><style media="print"></style>'],
+    ['<style>@import"https://x.invalid/a.css";@layer base;@import"b.css";</style>', '<link rel="stylesheet" href="b.css"><style>@import"https://x.invalid/a.css";@layer base;</style>'],
+    ['<STYLE>@charset "utf-8";@IMPORT"a.css";</STYLE>', '<link rel="stylesheet" href="a.css"><STYLE>@charset "utf-8";</STYLE>'],
+  ];
+  for (const [html, copia] of casos) assert.equal(copiaParaStitch(html), copia);
+});
+
+test('UC-16805 AC-01: lo que no es un @import del principio de un <style> se queda igual', () => {
+  for (const html of [
+    '<style>.a{}@import"a.css";</style>', '<style>/* @import"a.css"; */.a{}</style>', '<!-- <style>@import"a.css";</style> -->',
+    '<script>const c = \'<style>@import"a.css";\';</script>', '<style>@import"a.css" layer(x);@import"b.css" supports(display: grid);</style>',
+    '<style>@import"a.css"\n.a{color:red}</style>', '<style>@import"data:text/css,";</style>', '<link rel="stylesheet" href="a.css"><p>@import"a.css";</p>',
+  ]) assert.equal(copiaParaStitch(html), html);
+});
+
+const STITCH = join(dirname(SCRIPT), 'stitch.mjs');
+const FUENTE = { 'canvas/resumen-b.dc.html': '<x-dc>fuente</x-dc>', 'canvas.html': '<p>lienzo</p>' };
+const copiaDe = (f) => ({ registro: f.registro, ficheros: { ...f.ficheros, ...FUENTE } });
+
+// Un proyecto Canvas simulado, con lo que ya haya en él.
+function conProyecto(t, { features = { ventas: VENTAS }, estado = {} } = {}) {
+  const e = preparar(t, Object.fromEntries(Object.entries(features).map(([n, f]) => [n, copiaDe(f)])));
+  const poner = (cambios) => e.escribir('stitch/estado.json', JSON.stringify({ ...JSON.parse(readFileSync(join(e.raiz, 'stitch/estado.json'), 'utf8')), ...cambios }));
+  poner({ proyectos: { 88: { title: 'P', projectType: 'DESIGN_V2' } }, ...estado });
+  e.escribir('.claude/settings.local.json', JSON.stringify({ stitch: { projectId: '88', projectType: 'canvas' }, veg: { providers: ['claude_design'] } }));
+  const enStitch = (ruta) => join(e.raiz, 'stitch/ficheros/88/screens/ventas', ruta);
+  return {
+    ...e,
+    poner,
+    enStitch,
+    migrar: (code, ...args) => {
+      const r = e.lanzar('--feature', 'ventas', ...args);
+      assert.equal(r.code, code, r.err + r.out);
+      return args.includes('--texto') ? r.out : JSON.parse(r.out);
+    },
+    stitch: (...args) => {
+      const r = spawnSync(process.execPath, [STITCH, ...args], {
+        cwd: e.raiz, encoding: 'utf8', env: { ...process.env, SPECBOX_STITCH_BIN: FALSO, STITCH_FALSO_DIR: join(e.raiz, 'stitch'), SPECBOX_STITCH_ESPERA: '1,50' },
+      });
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      return JSON.parse(r.stdout);
+    },
+    registro: () => JSON.parse(readFileSync(join(e.raiz, BRIEFS, 'stitch.json'), 'utf8')),
+    leer: (f) => readFileSync(join(e.raiz, BRIEFS, f), 'utf8'),
+    mensajes: () => readFileSync(join(e.raiz, 'stitch/llamadas.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a[0] === 'create' && a[1] === 'message').map((a) => a[2]),
+    nodos: () => JSON.parse(readFileSync(join(e.raiz, 'stitch/estado.json'), 'utf8')).nodos?.[88] ?? [],
+    // Las escrituras en Stitch desde la última vez que se miró.
+    escrituras: () => {
+      const log = join(e.raiz, 'stitch/llamadas.jsonl');
+      const lineas = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+      rmSync(log, { force: true });
+      return lineas.filter(([verbo]) => !['get', 'find', 'status', '--version'].includes(verbo)).map(([verbo, , ruta]) => `${verbo} ${ruta.replace('screens/ventas/', '')}`);
+    },
+    disco: () => e.arbol().filter(([ruta, , c]) => ruta.startsWith('doc/') && c !== 'carpeta' && !ruta.endsWith('stitch.json')),
+  };
+}
+
+// Una corrección en la que el agente guarda estos ficheros.
+function corregir(e, pantalla, ficheros, cambios = 'Más aire.') {
+  e.poner({ turnos: [{ ficheros }] });
+  e.escribir('DESIGN.md', '# Sistema');
+  e.escribir('cambios.md', cambios);
+  return e.stitch('corregir', '--feature', 'ventas', '--pantalla', pantalla, '--cambios', 'cambios.md', '--design-md', 'DESIGN.md');
+}
+
+const ids = (lista) => lista.map((x) => (x.estado ? `${x.id}@${x.estado}` : x.id));
+const TODOS = ['resumen-b.dc.html', 'resumen-b-390.dc.html', 'resumen-b.dc.html@vacio', 'resumen-b.dc.html@error', 'pedidos-a.dc.html', 'pedidos-a-390.dc.html'];
+
+test('UC-16805 AC-01: guarda cada artboard con su título, su ancho, sus fuentes y sus imágenes', (t) => {
+  const e = conProyecto(t, { estado: { nodos: { 88: [{ id: 'node_1', sourceUri: 'otra.html', type: 'screen', width: 10, height: 500, x: 0, y: 100 }] } } });
+  const r = e.migrar(0);
+  assert.deepEqual([r.estado, ids(r.subidos), r.no_subidos, r.avisos], ['migrada', TODOS, [], []]);
+  assert.equal(r.proyecto.url, 'https://stitch.google.com/projects/88');
+  for (const f of ['fonts/abc123.css', 'assets/papel.png', 'assets/logo.png']) assert.deepEqual(readFileSync(e.enStitch(f)), readFileSync(join(e.raiz, BRIEFS, f)), f);
+  for (const f of ['resumen-b', 'resumen-b-390', 'resumen-b@vacio', 'resumen-b@error', 'pedidos-a', 'pedidos-a-390']) {
+    const subido = readFileSync(e.enStitch(`${f}.html`), 'utf8');
+    assert.ok(subido.includes(ENLACE), f);
+    assert.equal(deshacer(subido), readFileSync(join(e.raiz, BRIEFS, `${f}.html`), 'utf8'), f);
+  }
+  assert.deepEqual(e.nodos().slice(1).map((n) => [n.title, n.width, n.height, n.x, n.y]), [
+    ['resumen-b · 1440 px', 1440, 1217, 0, 1000], ['resumen-b-390 · 390 px', 390, 2267, 1540, 1000],
+    ['resumen-b · 1440 px · vacio', 1440, 1217, 2030, 1000], ['resumen-b · 1440 px · error', 1440, 1217, 3570, 1000],
+    ['pedidos-a · 1440 px', 1440, 884, 0, 3367], ['pedidos-a-390 · 390 px', 390, 884, 1540, 3367],
+  ]);
+  assert.ok(!JSON.stringify(r).includes('<'), 'el informe no lleva HTML');
+});
+
+test('los estados suben junto a su pantalla', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  const { estados, ...a } = e.registro().artboards['resumen-b.dc.html'];
+  const nodo = e.nodos().find((n) => n.sourceUri === 'screens/ventas/resumen-b@vacio.html');
+  assert.deepEqual([nodo.title, nodo.width, nodo.height, nodo.y], ['resumen-b · 1440 px · vacio', a.ancho, a.alto, a.y]);
+  assert.deepEqual([estados.vacio.marco, estados.vacio.fichero], [nodo.id, nodo.sourceUri]);
+  assert.ok(estados.error.subido && estados.error.huella && estados.error.huella_disco);
+});
+
+test('UC-16805 AC-02: las pantallas nuevas van a Stitch y las demás features siguen en el lienzo de Claude', (t) => {
+  const e = conProyecto(t, { features: { ventas: VENTAS, cobros: VENTAS } });
+  e.migrar(0);
+  assert.equal(e.stitch('proveedor', '--feature', 'ventas').proveedor, 'stitch');
+  assert.equal(e.stitch('proveedor', '--feature', 'cobros').proveedor, 'claude_design');
+  const { pantallas, historial } = e.registro();
+  const { huella, vista: huellas, bytes, actualizado, ...p } = pantallas['resumen-b'];
+  assert.deepEqual(p, {
+    titulo: 'Resumen · B', ucs: ['UC-1'], brief: `${BRIEFS}/resumen.brief.md`, direccion: `${BRIEFS}/resumen.direction.md`, estado: 'hecha', motivo: null,
+    origen: 'claude_design', fichero: 'screens/ventas/resumen-b.html', movil: 'screens/ventas/resumen-b-390.html', marcos: { 1440: e.nodos()[0].id, 390: e.nodos()[1].id },
+  });
+  assert.equal(bytes, statSync(e.enStitch('resumen-b.html')).size);
+  assert.ok(huella && huellas[1440] && huellas[390] && actualizado);
+  assert.deepEqual(historial.map(({ fecha, ...h }) => h), [{ accion: 'migrada', detalle: '4 artboards y 2 estados', de: 'claude_design', a: 'stitch' }]);
+
+  e.escribir('pantallas.json', JSON.stringify([{ titulo: 'Cobros', brief: `${BRIEFS}/resumen.brief.md`, direccion: `${BRIEFS}/resumen.direction.md` }]));
+  e.escribir('DESIGN.md', '# Sistema');
+  e.escribir('cambios.md', 'Más aire.');
+  assert.deepEqual(e.stitch('encargo', '--feature', 'ventas', '--screens', 'pantallas.json', '--design-md', 'DESIGN.md').hechas.map((h) => h.slug), ['cobros']);
+  assert.deepEqual(e.stitch('corregir', '--feature', 'ventas', '--pantalla', 'pedidos-a', '--cambios', 'cambios.md', '--design-md', 'DESIGN.md').hechas.map((h) => h.slug), ['pedidos-a']);
+});
+
+test('UC-16805 AC-03 y AC-04: los documentos, las vistas, el lienzo y su registro quedan idénticos', (t) => {
+  const e = conProyecto(t);
+  e.escribir('DESIGN.md', '# Sistema');
+  const antes = e.disco();
+  assert.ok(['resumen.brief.md', 'resumen.direction.md', 'resumen.verify.md', 'claude-design.json', 'canvas/resumen-b.dc.html'].every((f) => antes.some(([ruta]) => ruta === `${BRIEFS}/${f}`)));
+  e.migrar(0, '--design-md', 'DESIGN.md');
+  assert.deepEqual(e.disco(), antes);
+  assert.equal(readFileSync(join(e.raiz, 'stitch/ficheros/88/DESIGN.md'), 'utf8'), '# Sistema');
+});
+
+test('UC-16805 AC-05: si la subida falla a medias sigue con Claude Design y nombra lo que no subió', (t) => {
+  const e = conProyecto(t, { estado: { fallos: { 'add node': [null, { code: 'NETWORK_ERROR' }] } } });
+  const r = e.migrar(1);
+  assert.deepEqual([r.estado, r.proveedor, ids(r.no_subidos)], ['sin terminar', 'claude_design', ['resumen-b-390.dc.html']]);
+  assert.equal(r.no_subidos[0].titulo, 'resumen-b-390 · 390 px');
+  assert.match(r.no_subidos[0].motivo, /NETWORK_ERROR/);
+  assert.equal(e.registro().proveedor, undefined);
+  assert.equal(e.stitch('proveedor', '--feature', 'ventas').proveedor, 'claude_design');
+});
+
+test('UC-16805 AC-05: con la sesión caducada o sin cupo para, y nombra también lo que no ha intentado', (t) => {
+  for (const [code, orden] of [['AUTH_FAILED', 'stitch login'], ['RATE_LIMITED', undefined]]) {
+    const e = conProyecto(t, { estado: { fallos: { 'add node': [null, { code }] } } });
+    const r = e.migrar(1);
+    assert.deepEqual([ids(r.subidos), ids(r.no_subidos), r.orden], [TODOS.slice(0, 1), TODOS.slice(1), orden]);
+    assert.match(r.no_subidos.at(-1).motivo, /^no se ha intentado: /);
+  }
+});
+
+test('el reintento sube solo lo que falta', (t) => {
+  const e = conProyecto(t, { estado: { fallos: { 'add node': [null, { code: 'NETWORK_ERROR' }] } } });
+  e.migrar(1);
+  const sitios = e.registro().artboards;
+  e.escrituras();
+  // Mientras tanto cambia uno en el disco y alguien borra otro en Stitch.
+  e.escribir(`${BRIEFS}/pedidos-a.html`, vista('<p>Otro</p>'));
+  rmSync(e.enStitch('resumen-b@error.html'));
+  const r = e.migrar(0);
+  assert.deepEqual(e.escrituras(), ['add resumen-b-390.html', 'save resumen-b@error.html', 'add resumen-b@error.html', 'save pedidos-a.html']);
+  assert.deepEqual([r.estado, r.ya_estaban.length, r.avisos], ['migrada', 3, []]);
+  assert.match(readFileSync(e.enStitch('pedidos-a.html'), 'utf8'), /<p>Otro<\/p>/);
+  const nodo = e.nodos().find((n) => n.sourceUri.endsWith('resumen-b-390.html'));
+  assert.deepEqual([nodo.x, nodo.y], [sitios['resumen-b-390.dc.html'].x, sitios['resumen-b-390.dc.html'].y], 'en el sitio que tenía reservado');
+});
+
+test('una pantalla editada en Stitch no se pisa', (t) => {
+  const e = conProyecto(t, { estado: { fallos: { 'add node': [null, { code: 'NETWORK_ERROR' }] } } });
+  e.migrar(1);
+  writeFileSync(e.enStitch('pedidos-a.html'), '<p>A mano</p>');
+  writeFileSync(e.enStitch('fonts/abc123.css'), '.a{}');
+  e.escribir(`${BRIEFS}/pedidos-a.html`, vista('<p>Otro</p>'));
+  const r = e.migrar(0);
+  assert.equal(readFileSync(e.enStitch('pedidos-a.html'), 'utf8'), '<p>A mano</p>');
+  assert.equal(readFileSync(e.enStitch('fonts/abc123.css'), 'utf8'), '.a{}');
+  assert.equal(r.estado, 'migrada');
+  assert.deepEqual(r.avisos.map((a) => a.split(' ')[0]), ['screens/ventas/fonts/abc123.css', 'screens/ventas/pedidos-a.html']);
+  assert.equal(e.registro().pantallas['pedidos-a'].bytes, '<p>A mano</p>'.length);
+});
+
+test('un fichero de Stitch que no puso la migración no se pisa, y su artboard sale sin subir', (t) => {
+  const e = conProyecto(t);
+  e.escribir('stitch/ficheros/88/screens/ventas/pedidos-a.html', '<p>De otro</p>');
+  const r = e.migrar(1);
+  assert.deepEqual(ids(r.no_subidos), ['pedidos-a.dc.html']);
+  assert.match(r.no_subidos[0].motivo, /ya hay otro screens\/ventas\/pedidos-a\.html/);
+  assert.equal(readFileSync(e.enStitch('pedidos-a.html'), 'utf8'), '<p>De otro</p>');
+});
+
+test('UC-16805 AC-07: migrar otra vez no sube nada y dice «ya migrada»', (t) => {
+  const e = conProyecto(t);
+  e.escribir('DESIGN.md', '# Sistema');
+  e.migrar(0);
+  e.escrituras();
+  const antes = e.arbol().filter(([ruta]) => ruta !== 'stitch');
+  const r = e.migrar(0, '--design-md', 'DESIGN.md');
+  assert.deepEqual([r.estado, r.proveedor, r.subidos], ['ya migrada', 'stitch', []]);
+  assert.match(e.migrar(0, '--texto'), /^ventas · ya migrada · /);
+  assert.deepEqual(e.arbol().filter(([ruta]) => ruta !== 'stitch'), antes, 'ni una llamada ni un fichero');
+});
+
+test('con un artboard al que le falta un fichero no se da por migrada, salvo con --sin-los-que-faltan', (t) => {
+  const e = conProyecto(t, { features: { ventas: ventas(undefined, { 'assets/logo.png': null }) } });
+  const r = e.migrar(1);
+  assert.deepEqual([r.proveedor, ids(r.no_subidos)], ['claude_design', [TODOS[0], TODOS[2], TODOS[3]]]);
+  assert.match(e.migrar(1, '--texto'), /Sin subir: resumen-b\.dc\.html \(resumen-b · 1440 px\): falta assets\/logo\.png/);
+  const sin = e.migrar(0, '--sin-los-que-faltan');
+  assert.equal(sin.estado, 'migrada');
+  assert.match(sin.avisos[0], /resumen-b-390\.html no tiene su artboard de 1440/);
+  assert.deepEqual([ids(e.registro().sin_subir), Object.keys(e.registro().pantallas)], [[TODOS[0], TODOS[2], TODOS[3]], ['pedidos-a']]);
+  assert.equal(e.migrar(0).estado, 'ya migrada');
+  // Arreglado, la misma orden sube lo que se dejó fuera.
+  e.escribir(`${BRIEFS}/assets/logo.png`, 'PNG');
+  assert.deepEqual(ids(e.migrar(0).subidos), [TODOS[0], TODOS[2], TODOS[3]]);
+  assert.deepEqual([e.registro().sin_subir, Object.keys(e.registro().pantallas)], [[], ['pedidos-a', 'resumen-b']]);
+});
+
+test('un estado al que le falta un fichero se nombra, pero no impide migrar', (t) => {
+  const r = conProyecto(t, { features: { ventas: ventas(undefined, { 'resumen-b@vacio.html': null }) } }).migrar(0);
+  assert.deepEqual([r.estado, ids(r.no_subidos)], ['migrada', ['resumen-b.dc.html@vacio']]);
+});
+
+test('la primera pantalla de un lienzo, Main, se migra con su 390 y se puede corregir', (t) => {
+  const main = ventas((r) => {
+    r.pantallas['Main.dc.html'].brief = `${BRIEFS}/resumen.brief.md`;
+    r.artboards = { 'Main.dc.html': artboard('Main', 1440), 'resumen-b-390.dc.html': r.artboards['resumen-b-390.dc.html'] };
+  }, { 'Main.html': vista() });
+  const e = conProyecto(t, { features: { ventas: main } });
+  assert.deepEqual(e.migrar(0).avisos, []);
+  assert.deepEqual(Object.keys(e.registro().pantallas.Main.marcos), ['390', '1440']);
+  const r = corregir(e, 'Main', { 'screens/ventas/Main.html': '<html><body>Escritorio nuevo</body></html>', 'screens/ventas/resumen-b-390.html': '<html><body>Móvil nuevo</body></html>' });
+  assert.deepEqual(r.hechas[0].vistas, [`${BRIEFS}/Main.html`, `${BRIEFS}/resumen-b-390.html`]);
+  assert.match(e.leer('Main.html'), /Escritorio nuevo/);
+  assert.match(e.leer('resumen-b-390.html'), /Móvil nuevo/);
+});
+
+test('al corregir una pantalla migrada, la de móvil conserva su propio diseño', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  const [escritorio, movil] = ['resumen-b.html', 'resumen-b-390.html'].map((f) => `screens/ventas/${f}`);
+  const movilDeStitch = () => readFileSync(e.enStitch('resumen-b-390.html'), 'utf8');
+  const antes = { movil: movilDeStitch(), vista: e.leer('resumen-b-390.html') };
+
+  // Solo cambia la de escritorio: la de móvil se queda igual en Stitch, y no es una copia.
+  corregir(e, 'resumen-b', { [escritorio]: '<html><body>Escritorio nuevo</body></html>' });
+  assert.equal(movilDeStitch(), antes.movil);
+  assert.match(e.leer('resumen-b.html'), /Escritorio nuevo/);
+  assert.doesNotMatch(e.leer('resumen-b-390.html'), /Escritorio nuevo/);
+  const texto = e.mensajes().at(-1);
+  assert.ok(texto.includes(escritorio) && texto.includes(movil), 'el encargo nombra las dos páginas');
+  assert.doesNotMatch(texto, /Una sola página HTML/);
+
+  // Solo cambia la de móvil: también cuenta como corregida.
+  const r = corregir(e, 'resumen-b', { [movil]: '<html><body>Móvil nuevo</body></html>' }, 'Solo en móvil.');
+  assert.deepEqual(r.hechas.map((h) => h.slug), ['resumen-b']);
+  assert.match(e.leer('resumen-b-390.html'), /Móvil nuevo/);
+  assert.match(e.leer('resumen-b.html'), /Escritorio nuevo/);
+  assert.equal(e.nodos().length, 6, 'no pone marcos nuevos');
+});
+
+test('antes de subir nada: herramienta, proyecto, DESIGN.md y algo que subir', (t) => {
+  const sinSesion = conProyecto(t, { estado: { authenticated: false } });
+  assert.equal(sinSesion.migrar(2).orden, 'stitch login');
+  const rechazada = conProyecto(t, { estado: { fallos: { 'get project': [{ code: 'AUTH_FAILED' }] } } });
+  assert.equal(rechazada.migrar(2).orden, 'stitch login');
+
+  const casos = [
+    [conProyecto(t, { estado: { proyectos: {} } }), [], /El proyecto 88 .* no existe/],
+    [conProyecto(t, { estado: { proyectos: { 88: { title: 'P' } } } }), [], /no es de tipo Canvas/],
+    [conProyecto(t), ['--design-md', 'no-esta.md'], /no-esta\.md no existe/],
+    [conProyecto(t, { features: { ventas: { registro: { version: 1 } } } }), [], /ningún artboard importado: antes, \/design-review import ventas/],
+    [conProyecto(t, { features: { ventas: ventas(undefined, { 'fonts/abc123.css': null }) } }), [], /No sube ningún artboard de «ventas»: resumen-b\.dc\.html, falta fonts\/abc123\.css/],
+    [conProyecto(t, { features: {} }), [], /no tiene ningún diseño que migrar/],
+    [conProyecto(t, { features: { ventas: { ...VENTAS, ficheros: { ...VENTAS.ficheros, 'stitch.json': '{"version":1,"proyecto":{"id":"77"}}' } } } }), [], /está en el proyecto 77/],
+  ];
+  for (const [e, args, motivo] of casos) {
+    const r = e.lanzar('--feature', 'ventas', ...args);
+    assert.equal(r.code, 1, String(motivo));
+    assert.match(r.err, motivo);
+    assert.deepEqual(e.escrituras(), [], String(motivo));
   }
 });

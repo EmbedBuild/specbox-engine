@@ -6,7 +6,7 @@
 
 import { COMMENT_TYPES } from '../canvas.mjs';
 import { comprobar, llamar } from './stitch-cli.mjs';
-import { abrirFeature, apuntar, copia390, enStitch, guardarRegistro, slugDe } from './stitch-pantallas.mjs';
+import { abrirFeature, apuntar, enStitch, guardarRegistro, nombresDe, pantallaDe } from './stitch-pantallas.mjs';
 import { NO_EXISTE, comoFalta, fail, falta } from './stitch-proyecto.mjs';
 
 const DE_RED = new Set(['TIMEOUT', 'NETWORK_ERROR']);
@@ -65,7 +65,7 @@ function buscador(c) {
   const porMarco = new Map();
   const porFichero = new Map();
   for (const [pantalla, { titulo, marcos }] of Object.entries(c.registro.pantallas)) {
-    for (const [ancho, nombre] of [[1440, pantalla], [390, copia390(pantalla)]]) {
+    for (const [ancho, nombre] of nombresDe(c, pantalla)) {
       const sitio = { pantalla, titulo, ancho, fichero: enStitch(c.feature, nombre) };
       porFichero.set(sitio.fichero, sitio);
       if (marcos?.[ancho]) porMarco.set(marcos[ancho], sitio);
@@ -162,7 +162,7 @@ export function resolver({ hilo: id, tipo, respuesta, pantalla, feedback, ...com
   if (tipo === 'alcance' && !feedback?.trim()) throw fail('Un comentario de alcance se registra como feedback: falta --feedback FB-NNN', 'USO');
   const c = abrir(comun);
   const { pantallas } = c.registro;
-  const elegida = pantalla === undefined ? null : slugDe(pantalla);
+  const elegida = pantalla === undefined ? null : pantallaDe(c, pantalla);
   if (elegida !== null && !Object.hasOwn(pantallas, elegida)) throw fail(`--pantalla: «${pantalla}» no es una pantalla de «${c.feature}».`, 'PANTALLAS');
 
   return conSesion(() => {

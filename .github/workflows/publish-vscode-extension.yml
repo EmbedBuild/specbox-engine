@@ -34,16 +34,10 @@ jobs:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0  # UC-11201: copy-cli empaqueta los hooks con su historial de huellas
 
-      - name: Set up Node.js 20 LTS
+      - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          # Note: NO cache because vscode-extension/package-lock.json is gitignored.
-          # The build is fast enough (~5s npm install) that the cache overhead is
-          # not worth the maintenance cost of committing the lockfile.
-
-      - name: Install @vscode/vsce globally
-        run: npm install -g @vscode/vsce
+          node-version: '22'  # vsce 4 needs Node >= 22
 
       - name: Resolve tag and determine pre-release flag
         id: meta
@@ -75,8 +69,9 @@ jobs:
 
       - name: Install extension dependencies
         working-directory: vscode-extension
-        # npm install (NOT npm ci) because package-lock.json is gitignored.
-        run: npm install --no-audit --no-fund
+        # UC-12921: npm ci, so the vsce that gets the Marketplace token is the one pinned in
+        # package-lock.json (the one Dependabot watches), not the latest of the day.
+        run: npm ci --no-audit --no-fund
 
       - name: Compile TypeScript (vscode:prepublish)
         working-directory: vscode-extension
@@ -88,9 +83,9 @@ jobs:
         run: |
           VSIX_NAME="specbox-engine-${{ steps.meta.outputs.version }}.vsix"
           if [ "${{ steps.meta.outputs.pre_release }}" = "true" ]; then
-            vsce package --pre-release --out "$VSIX_NAME"
+            npx --no -- vsce package --pre-release --out "$VSIX_NAME"
           else
-            vsce package --out "$VSIX_NAME"
+            npx --no -- vsce package --out "$VSIX_NAME"
           fi
           echo "vsix=$VSIX_NAME" >> "$GITHUB_OUTPUT"
           ls -la "$VSIX_NAME"
@@ -105,9 +100,9 @@ jobs:
             exit 1
           fi
           if [ "${{ steps.meta.outputs.pre_release }}" = "true" ]; then
-            vsce publish --pre-release --packagePath "${{ steps.package.outputs.vsix }}"
+            npx --no -- vsce publish --pre-release --packagePath "${{ steps.package.outputs.vsix }}"
           else
-            vsce publish --packagePath "${{ steps.package.outputs.vsix }}"
+            npx --no -- vsce publish --packagePath "${{ steps.package.outputs.vsix }}"
           fi
 
       - name: Attach VSIX to GitHub Release

@@ -91,6 +91,10 @@ cat .claude/settings.local.json 2>/dev/null | grep -c "designSystemAssetId"
               → Para aquí.
 ```
 
+**Proyecto Canvas de Stitch (UC-16802).** Las vistas que deja `/plan` 6.0c (`{pantalla}.html` y
+`{pantalla}-390.html`) cuentan igual que las del lienzo de Claude. Para leer el diseño al escribir el código,
+mejor la copia de `stitch/`: es la misma página sin las fuentes ni las imágenes incrustadas.
+
 **Verificacion concreta:**
 ```bash
 # Contar HTMLs de diseño existentes para el feature

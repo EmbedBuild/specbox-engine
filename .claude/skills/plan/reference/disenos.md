@@ -61,7 +61,10 @@ generate_design_md_tool(
 
 ### 5.5.2 Dar el sistema a Stitch
 
-Si hay `stitch.projectId`, Stitch recibe el DESIGN.md recién generado. Con el
+En un proyecto Canvas (`stitch.projectType: "canvas"`) este paso no se hace: el sistema es el
+fichero `DESIGN.md` del proyecto de Stitch y lo deja al día la orden de 6.0c antes de cada encargo.
+
+En los demás, si hay `stitch.projectId`, Stitch recibe el DESIGN.md recién generado. Con el
 contrato `native_v2` (el de siempre desde v6.4.0):
 
 ```
@@ -88,6 +91,24 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
 > No se copia ni se pega a mano: Claude ejecuta la generación.
 > Si la UC o el plan tiene pantallas, los diseños se generan aquí.
 > /implement bloqueará la implementación si no existen diseños (Paso 0.5d).
+
+### Quién diseña esta feature (US-168 · UC-16802)
+
+Con pantallas, lo primero es saber qué proveedor le toca a la feature:
+
+```bash
+node .claude/skills/design-review/scripts/stitch.mjs proveedor --feature {feature}
+```
+
+| Respuesta | Sigue en |
+|---|---|
+| `proveedor: "claude_design"` | 6.0b |
+| `proveedor: "stitch"`, `canvas: true` | 6.0c |
+| `proveedor: "stitch"`, `canvas: false` | 6.0a, la API antigua de Stitch |
+
+`motivo` dice de dónde sale: el registro de la feature (`stitch.json`), su lienzo de Claude Design o el
+primero de `veg.providers`. Cambiar una feature de proveedor es una migración, no un ajuste de `/plan`.
+Cuando 6.0b dice «se sigue con Stitch» y el proyecto es Canvas, se sigue en 6.0c.
 
 ### 6.0a Stitch Config Gate (si hay pantallas)
 
@@ -183,7 +204,57 @@ legado `inline_prefix_v1`, pasar `design_md_content` en cada
    artboards.
 7. **Medición**: 6.4b, sobre la copia congelada del lienzo.
 
+### 6.0c Pantallas con el agente de Stitch (proyecto Canvas · US-168 · UC-16802)
+
+> Cada pantalla la dibuja el agente de Stitch, con el cupo de la cuenta de Google y el modelo que Stitch
+> tenga por defecto: el encargo nunca fija uno. Una conversación por feature. El HTML va de Stitch al
+> disco; **no se lee ni se pega en esta conversación**. Lo que se dibuja es un **candidato** (D18).
+> Los pasos 6.0, 6.2, 6.3 y 6.4 son de la API antigua y aquí no se hacen.
+
+1. **Precondición.** `node .claude/skills/design-review/scripts/stitch.mjs comprobar`. Si sale con 2, se
+   enseñan `motivo` y la `orden` exacta, que lanza la persona, y se repite. Si no puede ser ahora,
+   `stitch_designs: PENDING` en el plan, con el motivo. No se cae a la API antigua: no abre los proyectos
+   Canvas.
+2. **DESIGN.md** al día (5.5.1).
+3. **Brief y dirección de cada pantalla** (6.1). Sin los dos no hay encargo.
+4. **`<pantallas.json>`** en el scratchpad, una entrada por pantalla de las UC:
+
+   ```json
+   [{"slug": "resumen", "titulo": "Resumen", "ucs": ["UC-XXX"],
+     "brief": "doc/design/{feature}/resumen.brief.md",
+     "direccion": "doc/design/{feature}/resumen.direction.md", "opcion": "B · Mesa"}]
+   ```
+
+   `opcion` es la opción elegida de la dirección, si tiene varias.
+5. **Encargar**, en segundo plano: cada pantalla tarda entre 2 y 5 minutos.
+
+   ```bash
+   node .claude/skills/design-review/scripts/stitch.mjs encargo --feature {feature} \
+     --screens <pantallas.json> --design-md doc/design/DESIGN.md
+   ```
+
+   Hace las pantallas una a una y apunta cada paso en `doc/design/{feature}/stitch.json`. Por pantalla deja:
+   - la **vista**, `{pantalla}.html` y `{pantalla}-390.html`: autocontenida y con el banner de candidata;
+   - la copia tal cual de Stitch, en `stitch/`;
+   - sus dos marcos en el lienzo, a 1440 y a 390.
+
+   Antes de cada encargo pone el DESIGN.md y después comprueba que el agente no lo ha cambiado. Si el turno
+   se pasa de tiempo no lo reenvía: espera y recoge lo que el agente guardó.
+6. **Según la salida:**
+
+   | Salida | Qué hacer |
+   |---|---|
+   | 0 | Seguir en el punto 7 |
+   | 1 | Enseñar `pendientes` con su motivo o, si no hay resumen, el error. Repetir la misma orden: las hechas no se vuelven a encargar, y un turno que siga en Stitch se espera |
+   | 2 | Falta la herramienta o la sesión: enseñar `motivo` y `orden` |
+   | 3 | Stitch no admite más encargos ahora, por ritmo o por cupo. Decir qué pantallas faltan y parar; la misma orden retoma donde quedó. Mientras falte alguna, `stitch_designs: PENDING` |
+
+7. **Anotar en el plan** («Fuente de diseño»): el enlace del proyecto y, por pantalla, su fichero y sus marcos.
+8. **Medir**: 6.4b, con lo suyo de Canvas.
+
 ### 6.0 Detectar Proyecto Stitch
+
+> Solo la API antigua (6.0a). Un proyecto Canvas va por 6.0c.
 
 1. Buscar `stitch.projectId` en `.claude/settings.local.json` del proyecto
 2. Si no existe, buscar en `~/.claude/settings.local.json` (global)
@@ -431,6 +502,31 @@ Si el lienzo no cambió, no escribe nada. Detalle en `.claude/skills/design-revi
 > (UC-9202), con `--out <scratch>/critica`, todos los artboards de la feature y `--states` con los
 > estados del brief (vacío, carga, error…), la deja sin motor. A esa copia se le pasa `verify`.
 > **Reglas:** `.claude/skills/design-review/reference/verify.md`.
+
+**En un proyecto Canvas** (6.0c) los pasos 1 a 3 cambian en esto; el 4, el 5 y el 6 son los mismos, con el
+fichero de Stitch en lugar del `screen_id`:
+
+- **Medir** la vista, sin captura de Stitch:
+
+  ```bash
+  node .claude/skills/design-review/scripts/verify.mjs doc/design/{feature}/{pantalla}.html \
+    --out doc/design/{feature}/verify --name {pantalla} --brief doc/design/{feature}/{pantalla}.brief.md \
+    --sources doc/design/{feature}/{pantalla}.brief.md,doc/prd/{feature}/prd.md
+  ```
+
+  Además de los hallazgos, se miran `sistema` (colores y fuentes que no son del sistema) y
+  `dato-sin-fuente` (cifras que no están en el brief ni en el PRD).
+- **Una sola corrección**, en la misma conversación, si hay un hallazgo alto, un color o una fuente de
+  fuera, o una cifra sin fuente. Los cambios van en un fichero, uno por línea y con su zona:
+
+  ```bash
+  node .claude/skills/design-review/scripts/stitch.mjs corregir --feature {feature} --pantalla {pantalla} \
+    --cambios <cambios.md> --design-md doc/design/DESIGN.md
+  ```
+
+  Se mide otra vez con `--name {pantalla}-r1` y `--previous`. Lo que quede se anota: no hay segunda ronda.
+
+Con la API antigua de Stitch y con el lienzo de Claude:
 
 1. **Captura.** `stitch_fetch_screen_image(project, stitch_project_id, screen_id)` y guardar
    `result.image_base64` en `doc/design/{feature}/{screen_name}.png`.

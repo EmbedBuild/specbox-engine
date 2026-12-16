@@ -82,6 +82,13 @@ y `warnings` (exposicion). Las dos avisan; el servidor no detiene nada.
   | [pantalla] | `[artboard].dc.html` | `[pantalla]-390.dc.html` | `doc/design/[feature]/[pantalla].brief.md` |
 
   Las pantallas aprobadas llegan al proyecto con `/design-review import`.
+- **Proyecto Canvas de Stitch** (si se usó, Paso 6.0c): [enlace del proyecto]. Una fila por pantalla:
+
+  | Pantalla | Fichero en Stitch | Marco 1440 | Marco 390 | Brief |
+  |---|---|---|---|---|
+  | [pantalla] | `screens/[feature]/[pantalla].html` | `[marco]` | `[marco]` | `doc/design/[feature]/[pantalla].brief.md` |
+
+  Las vistas ya están en `doc/design/[feature]/`; el registro es `stitch.json`.
 - **DESIGN.md**: generado desde los tokens (`values_outside_system` vacío); no se edita a mano.
 - *Si el proyecto no tiene tokens del sistema*: [mensaje del aviso `SYSTEM_TOKENS_MISSING`, con
   su enlace a la guía]. Mientras tanto la fuente es el Brand Kit / DESIGN.md, y los diseños

@@ -12,6 +12,13 @@
 //           Un fallo también puede ser {"crudo": "texto", "salida": 1} o {"cuelga": <ms>}.
 //   antes:  {"save file": [{"ruta": "DESIGN.md", "contenido": "…"}]}   alguien guarda justo antes.
 //
+// Turnos del agente (UC-16802), en cola, uno por `create message`. Sin guion, el agente guarda una página en
+// la ruta del encargo y contesta:
+//   turnos: [{"ficheros": {"screens/f/x.html": "…"}, "respuesta": "…", "error": "…",
+//             "falla": "TIMEOUT", "consultas": 2, "llega": false}]
+//   `falla` corta la espera con el turno en marcha: sigue ACTIVE durante `consultas` lecturas de la
+//   conversación y después guarda y contesta. Con `llega: false`, el mensaje no llega a Stitch.
+//
 // Para una orden nueva: su fila en ORDENES, con las opciones que admite y la función que devuelve `data`.
 
 import { createHash } from 'node:crypto';
@@ -27,6 +34,9 @@ const INICIAL = {
   tipoAlCrear: 'DESIGN_V2',
   alterarAlGuardar: false,
   proyectos: {},
+  conversaciones: {},
+  turnos: [],
+  nodos: {},
   fallos: {},
   antes: {},
 };
@@ -144,6 +154,93 @@ const ORDENES = {
   },
 };
 
+// ── Conversaciones, turnos y marcos (UC-16802) ───────────────────────────
+
+function laConversacion(id, proyecto) {
+  elProyecto(proyecto);
+  const c = estado.conversaciones[id];
+  if (!c || c.projectId !== proyecto) throw new Fallo('RESOURCE_NOT_FOUND', `Conversation '${id}' not found.`);
+  return c;
+}
+
+function apuntarMensaje(c, sender, type, text) {
+  const id = `m-${estado.siguiente++}`;
+  c.mensajes.push({ id, messageId: id, conversationId: c.id, projectId: c.projectId, sender, type, text, createTime: new Date(1.8e12 + estado.siguiente * 1000).toISOString() });
+}
+
+function ponerMarco(proyecto, ruta, { size, title, after }) {
+  enDisco(proyecto, ruta);
+  const nodos = (estado.nodos[proyecto] ??= []);
+  let nodo = nodos.find((n) => n.sourceUri === ruta);
+  if (!nodo) {
+    const [width, height] = size.split('x').map(Number);
+    nodo = { id: `node_${estado.siguiente++}`, sourceUri: ruta, type: 'screen', title, width, height, ...(after ? { after } : {}) };
+    nodos.push(nodo);
+  }
+  return nodo;
+}
+
+// Lo que hace el agente al acabar el turno.
+function terminarTurno(c) {
+  const { ficheros, respuesta = 'Hecho.', error } = c.turno;
+  for (const [ruta, texto] of Object.entries(ficheros)) {
+    escribir(c.projectId, ruta, texto);
+    if (ruta.endsWith('.html')) ponerMarco(c.projectId, ruta, { size: '1440x1024', title: 'Del agente' });
+  }
+  apuntarMensaje(c, 'AGENT', error ? 'error' : 'message_completed', error ?? respuesta);
+  Object.assign(c, { state: 'IDLE', turno: null });
+  return respuesta;
+}
+
+Object.assign(ORDENES, {
+  'create conversation': {
+    opciones: ['title', 'project'],
+    hacer: (_, { title, project }) => {
+      elProyecto(project);
+      const id = String(estado.siguiente++);
+      estado.conversaciones[id] = { id, projectId: project, title, state: 'IDLE', mensajes: [], turno: null };
+      return { resource: 'conversation', name: `projects/${project}/conversations/${id}`, title, state: 'IDLE', id, conversationId: id, projectId: project };
+    },
+  },
+  'get conversation': {
+    opciones: ['project'],
+    hacer: ([id], { project }) => {
+      const c = laConversacion(id, project);
+      if (c.turno && c.turno.consultas-- <= 0) terminarTurno(c);
+      return { id, title: c.title, state: c.state };
+    },
+  },
+  'find messages': {
+    opciones: ['conversation', 'project'],
+    hacer: (_, { conversation, project }) => ({ resource: 'message', items: laConversacion(conversation, project).mensajes }),
+  },
+  'create message': {
+    opciones: ['conversation', 'wait-timeout', 'project'],
+    hacer: ([texto], { conversation, project }) => {
+      const c = laConversacion(conversation, project);
+      if (c.state !== 'IDLE') throw new Fallo('CONVERSATION_BUSY', 'stitch-falso: hay un turno en marcha.');
+      const ruta = /`(screens\/[^`]+\.html)`/.exec(texto)?.[1];
+      const guion = estado.turnos.shift() ?? {};
+      if (guion.llega === false) throw new Fallo(guion.falla);
+      apuntarMensaje(c, 'USER', 'user_input', texto);
+      const n = c.mensajes.length;
+      c.turno = { consultas: 0, ficheros: { [ruta]: `<!doctype html><html><head><title>P</title></head><body>${ruta} v${n}</body></html>` }, ...guion };
+      c.state = 'ACTIVE';
+      if (guion.falla) throw new Fallo(guion.falla);
+      const responseText = terminarTurno(c);
+      return { resource: 'message', id: `m-${n}`, conversationId: conversation, sender: 'USER', waited: true, responseText, screens: [] };
+    },
+  },
+  'add node': {
+    opciones: ['type', 'size', 'title', 'after', 'project'],
+    hacer: ([ruta], { project, ...o }) => {
+      elProyecto(project);
+      if (!existsSync(enDisco(project, ruta))) throw new Fallo('RESOURCE_NOT_FOUND', `File '${ruta}' not found.`);
+      return ponerMarco(project, ruta, o);
+    },
+  },
+});
+
 // `status` es la única que responde sin el envoltorio success/data.
 function status() {
   if (!estado.authenticated) return { authenticated: false, experiments: estado.experiments, canvas: { present: false } };
@@ -203,6 +300,7 @@ if (fallo?.cuelga) {
     }
   } catch (e) {
     if (!(e instanceof Fallo)) throw e;
+    guardarEstado(); // un turno cortado sigue en el servidor
     imprimir({ success: false, error: { code: e.code, message: e.message, recoverable: false, ...(e.remediation ? { remediation: e.remediation } : {}) } });
     process.exitCode = 1;
   }

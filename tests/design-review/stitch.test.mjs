@@ -21,6 +21,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { proveedorDe } from '../../.claude/skills/design-review/scripts/lib/proveedor.mjs';
+import { corregir, encargo, textoEncargo } from '../../.claude/skills/design-review/scripts/lib/stitch-pantallas.mjs';
+import { autocontener, rutaLocal, vista } from '../../.claude/skills/design-review/scripts/lib/stitch-vista.mjs';
 import { binario, comprobar, esAnterior, llamar, sha256 } from '../../.claude/skills/design-review/scripts/lib/stitch-cli.mjs';
 import { escribirConfiguracion, guardarFichero, leerConfiguracion, leerFichero, proyecto } from '../../.claude/skills/design-review/scripts/stitch.mjs';
 
@@ -519,4 +522,356 @@ test('binario en Windows lanza con node el guion que hay junto a stitch.cmd', ()
   assert.deepEqual(win(`C:\\Windows;;C:\\otra;"${carpeta}"`), { comando: process.execPath, previos: [guion] });
   assert.deepEqual(win('C:\\Windows'), { comando: 'stitch', previos: [] });
   assert.deepEqual(win(undefined), { comando: 'stitch', previos: [] });
+});
+
+// ── UC-16802: las pantallas con el agente ────────────────────────────────
+//
+// - AC-01: cada pantalla con su brief y su dirección, en una conversación por feature; su HTML queda en la
+//   carpeta de diseño a 1440 y a 390, sin pasar por la conversación de Claude.
+// - AC-02: la petición no lleva modelo.
+// - AC-03: con el tiempo agotado no se reenvía: se consulta y se recoge.
+
+const F = 'ventas';
+const pagina = (cuerpo, cabeza = '') => `<!doctype html><html><head><meta charset="utf-8">${cabeza}</head><body>${cuerpo}</body></html>`;
+
+function conPantallas(t, pantallas = ['Resumen', 'Pedidos'], { estado = {}, config = {} } = {}) {
+  const e = preparar(t, {
+    estado: { proyectos: { 88: CANVAS }, ...estado },
+    config: { stitch: { projectId: '88', projectType: 'canvas', modelId: 'MODELO_INVENTADO_9' }, veg: { providers: ['stitch'] }, ...config },
+  });
+  const carpeta = join(e.raiz, 'doc', 'design', F);
+  mkdirSync(carpeta, { recursive: true });
+  writeFileSync(join(carpeta, 'x.brief.md'), 'BRIEF-MARCA: pedidos del día, 12.');
+  writeFileSync(join(carpeta, 'x.direction.md'), 'DIRECCION-MARCA: mesa de trabajo.');
+  const lista = pantallas.map((p) => ({ ucs: ['UC-1'], brief: `doc/design/${F}/x.brief.md`, direccion: `doc/design/${F}/x.direction.md`, ...(typeof p === 'string' ? { titulo: p } : p) }));
+  writeFileSync(join(e.raiz, 'pantallas.json'), JSON.stringify(lista));
+  const esperas = [];
+  const comun = { feature: F, designMd: 'DESIGN.md', raiz: e.raiz };
+  const espera = { cada: 15_000, tope: 1_200_000, dormir: async (ms) => { esperas.push(ms); } };
+  return {
+    ...e,
+    esperas,
+    vista: (f) => readFileSync(join(carpeta, f), 'utf8'),
+    hay: (f) => existsSync(join(carpeta, f)),
+    poner: (f, c) => writeFileSync(join(carpeta, f), c),
+    registro: () => JSON.parse(readFileSync(join(carpeta, 'stitch.json'), 'utf8')),
+    encargo: (mas = {}) => encargo({ ...comun, screens: 'pantallas.json', espera, ...mas }),
+    corregir: (mas = {}) => corregir({ ...comun, pantalla: 'resumen', cambios: `doc/design/${F}/x.brief.md`, espera, ...mas }),
+    mensajes: () => e.llamadas().filter((a) => a[0] === 'create' && a[1] === 'message'),
+  };
+}
+const ENCARGO = ['encargo', '--feature', F, '--screens', 'pantallas.json', '--design-md', 'DESIGN.md'];
+
+test('AC-01 encarga cada pantalla con su brief en una conversacion y deja las dos vistas sin ensenar el HTML', (t) => {
+  const e = conPantallas(t, undefined, { estado: { turnos: [{ ficheros: { [`screens/${F}/resumen.html`]: pagina('HTML-MARCA') } }] } });
+  const r = e.lanzar(ENCARGO);
+  assert.equal(r.code, 0, r.err);
+  for (const marca of ['HTML-MARCA', 'BRIEF-MARCA', 'DIRECCION-MARCA']) assert.ok(!`${r.out}${r.err}`.includes(marca), marca);
+  const res = JSON.parse(r.out);
+  assert.deepEqual(res.hechas.map((h) => h.slug), ['resumen', 'pedidos']);
+  assert.deepEqual(res.hechas[0].vistas, [`doc/design/${F}/resumen.html`, `doc/design/${F}/resumen-390.html`]);
+  assert.equal(e.veces('create conversation'), 1);
+  const textos = e.mensajes().map((a) => a[2]);
+  assert.equal(textos.length, 2);
+  for (const x of textos) assert.ok(x.includes('# Brief\n\nBRIEF-MARCA') && x.includes('# Dirección\n\nDIRECCION-MARCA'));
+  assert.equal(new Set(e.mensajes().map((a) => a[a.indexOf('--conversation') + 1])).size, 1);
+  for (const [f, ancho] of [['resumen.html', 1440], ['resumen-390.html', 390]]) {
+    assert.match(e.vista(f).split('\n')[0], new RegExp(`^<!-- specbox:design-role=candidate .*proveedor=stitch .*pantalla=resumen .*ancho=${ancho} `));
+    assert.ok(e.vista(f).includes('HTML-MARCA'));
+    assert.equal(e.vista(`stitch/${f}`), pagina('HTML-MARCA'), 'la copia es la de Stitch');
+  }
+  const nodos = e.leerEstado().nodos['88'].slice(0, 2);
+  assert.deepEqual(nodos.map((n) => [n.sourceUri, n.width, n.height]), [[`screens/${F}/resumen.html`, 1440, 1024], [`screens/${F}/resumen-390.html`, 390, 884]]);
+  assert.deepEqual(e.registro().pantallas.resumen.marcos, { 1440: nodos[0].id, 390: nodos[1].id });
+  assert.equal(nodos[1].after, nodos[0].id);
+
+  const antes = e.llamadas().length;
+  const otra = e.lanzar(ENCARGO);
+  assert.equal(otra.code, 0, otra.err);
+  assert.equal(JSON.parse(otra.out).hechas.length, 2);
+  assert.equal(e.llamadas().length, antes, 'con todo hecho no se llama a Stitch');
+});
+
+test('AC-02 ninguna peticion lleva el modelo, aunque este en la configuracion', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  await e.encargo();
+  await e.corregir();
+  assert.equal(e.mensajes().length, 2);
+  const todo = JSON.stringify(e.llamadas());
+  assert.ok(!/MODELO_INVENTADO|--model/i.test(todo));
+  assert.ok(!/modelo/i.test(textoEncargo({ feature: F, slug: 'a', titulo: 'A', brief: 'b', direccion: 'd' })));
+});
+
+for (const falla of ['TIMEOUT', 'NETWORK_ERROR']) {
+  test(`AC-03 tras ${falla} no reenvia: consulta la conversacion y registra lo guardado`, async (t) => {
+    const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ falla, consultas: 3 }], fallos: { 'get conversation': [{ code: 'RATE_LIMITED' }, { code: 'RATE_LIMITED' }, { code: 'RATE_LIMITED' }, { code: 'NETWORK_ERROR' }] } } });
+    const res = await e.encargo();
+    assert.deepEqual(res.hechas.map((h) => h.slug), ['resumen']);
+    assert.equal(e.mensajes().length, 1);
+    assert.deepEqual(e.esperas.slice(0, 5), [15_000, 30_000, 60_000, 60_000, 60_000]);
+    assert.equal(e.registro().turno, null);
+  });
+}
+
+test('AC-03 pasado el tope el turno queda apuntado y repetir la orden recoge sin enviar', async (t) => {
+  const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ falla: 'TIMEOUT', consultas: 1 }] } });
+  await assert.rejects(e.encargo({ espera: { cada: 1, tope: 1, dormir: async () => {} } }), (err) => err.code === 'SIGUE_EN_STITCH' && /sigue en Stitch/.test(err.message));
+  assert.equal(e.registro().turno.pantalla, 'resumen');
+  assert.equal((await e.encargo()).hechas.length, 1);
+  assert.equal(e.mensajes().length, 1);
+});
+
+test('AC-03 un encargo que no llego se envia al repetir la orden', async (t) => {
+  const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ falla: 'NETWORK_ERROR', llega: false }] } });
+  await assert.rejects(e.encargo(), (err) => err.code === 'NO_LLEGO');
+  assert.equal(e.mensajes().length, 1);
+  assert.equal((await e.encargo()).hechas.length, 1);
+  assert.equal(e.mensajes().length, 2);
+});
+
+test('con un turno en marcha espera y no envia otro', async (t) => {
+  const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ falla: 'TIMEOUT', consultas: 4 }] } });
+  await assert.rejects(e.encargo({ espera: { cada: 1, tope: 1, dormir: async () => {} } }));
+  const res = await e.encargo();
+  assert.ok(e.esperas.length >= 1, 'ha esperado');
+  assert.deepEqual(res.hechas.map((h) => h.slug), ['resumen']);
+  assert.equal(e.mensajes().length, 1);
+});
+
+test('un turno sin pantalla la deja pendiente', async (t) => {
+  const e = conPantallas(t, undefined, { estado: { turnos: [{ ficheros: {}, respuesta: `No puedo. ${'x'.repeat(400)}` }] } });
+  const r = e.lanzar(ENCARGO);
+  assert.equal(r.code, 1, r.err);
+  const res = JSON.parse(r.out);
+  assert.deepEqual(res.hechas.map((h) => h.slug), ['pedidos'], 'sigue con las demás');
+  assert.match(res.pendientes[0].motivo, /No puedo/);
+  assert.ok(res.pendientes[0].motivo.length <= 300);
+  assert.equal(e.registro().pantallas.resumen.estado, 'pendiente');
+  assert.equal(e.hay('resumen.html'), false);
+  // El mismo texto ya está en la conversación: aun así, uno nuevo que no llega se distingue de aquel.
+  e.cambiarEstado({ turnos: [{ falla: 'NETWORK_ERROR', llega: false }] });
+  await assert.rejects(e.encargo(), (err) => err.code === 'NO_LLEGO');
+});
+
+test('sin cupo para y nombra las pantallas que faltan', (t) => {
+  const lleno = { code: 'RATE_LIMITED' };
+  const e = conPantallas(t, ['Resumen', 'Pedidos', 'Clientes'], { estado: { fallos: { 'create message': [null, lleno, lleno, lleno] } } });
+  const r = e.lanzar(ENCARGO, { SPECBOX_STITCH_ESPERA: '1,5000' });
+  assert.equal(r.code, 3, r.err);
+  const res = JSON.parse(r.out);
+  assert.deepEqual([res.hechas, res.pendientes].map((l) => l.map((p) => p.slug)), [['resumen'], ['pedidos', 'clientes']]);
+  assert.match(r.err, /Faltan: Pedidos, Clientes/);
+  assert.match(r.err, /misma orden/);
+  assert.equal(e.mensajes().length, 4, 'dos reintentos como mucho');
+  assert.equal(e.lanzar(ENCARGO).code, 0);
+});
+
+test('restaura el DESIGN.md que cambio el agente', async (t) => {
+  const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ ficheros: { [`screens/${F}/resumen.html`]: pagina('a'), 'DESIGN.md': '# Otro' } }] } });
+  const res = await e.encargo();
+  assert.ok(e.enStitch('88').equals(DESIGN_MD));
+  assert.match(res.avisos.join(), /DESIGN\.md/);
+});
+
+test('el nombre con tildes se guarda sin ellas y conserva su titulo', async (t) => {
+  const e = conPantallas(t, ['Facturación y Año']);
+  const [h] = (await e.encargo()).hechas;
+  assert.deepEqual([h.slug, h.titulo], ['facturacion-y-ano', 'Facturación y Año']);
+  assert.ok(e.hay('facturacion-y-ano-390.html'));
+  assert.ok(e.mensajes()[0][2].startsWith(`Diseña la pantalla «Facturación y Año» y guárdala en el fichero \`screens/${F}/facturacion-y-ano.html\`.`));
+});
+
+test('recoge otra pantalla pendiente que guardo el agente, sin encargarla', async (t) => {
+  const e = conPantallas(t, undefined, { estado: { turnos: [{ ficheros: { [`screens/${F}/resumen.html`]: pagina('a'), [`screens/${F}/pedidos.html`]: pagina('b') } }] } });
+  assert.equal((await e.encargo()).hechas.length, 2);
+  assert.equal(e.mensajes().length, 1);
+});
+
+test('la vista lleva dentro sus ficheros y nada se lee ni se escribe fuera de su carpeta', async (t) => {
+  const base = `screens/${F}`;
+  const html = pagina('<img src="assets/logo.png"><p style="background:url(assets/logo.png)">a</p>', '<link rel="stylesheet" href="css/a.css?v=1"><link rel="stylesheet" href="../../../../fuera.css"><link rel="stylesheet" href="../comun.css"><link href="https://example.com/x.css" rel="stylesheet"><script src="js/a.js"></script><script src="falta.js"></script>');
+  const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ ficheros: {
+    [`${base}/resumen.html`]: html, 'screens/comun.css': 'b{}', [`${base}/assets/logo.png`]: 'PNG', [`${base}/js/a.js`]: "const a = '$& </script>';",
+    [`${base}/css/a.css`]: '@import "b.css" print;\n@font-face{src:url(../fonts/f.woff2)}', [`${base}/css/b.css`]: 'i{color:red}', [`${base}/fonts/f.woff2`]: 'WOFF',
+  } }] } });
+  const res = await e.encargo();
+  const v = e.vista('resumen.html');
+  const b64 = (x) => Buffer.from(x).toString('base64');
+  assert.ok(v.includes(`<img src="data:image/png;base64,${b64('PNG')}">`));
+  assert.ok(v.includes(`background:url(data:image/png;base64,${b64('PNG')})`));
+  assert.ok(v.includes(`@font-face{src:url(data:font/woff2;base64,${b64('WOFF')})}`));
+  assert.ok(v.includes(`base64,${b64('i{color:red}')}) print;`));
+  assert.ok(v.includes("<script>const a = '$& <\\/script>';</script>"));
+  assert.ok(v.includes('href="https://example.com/x.css"'));
+  assert.equal(e.vista('stitch/css/b.css'), 'i{color:red}');
+  assert.equal(e.vista('stitch/resumen.html'), html);
+  for (const x of ['fuera.css', 'comun.css', 'falta.js']) assert.ok(res.avisos.some((a) => a.includes(x)), x);
+  const pedidas = e.llamadas().filter((a) => a[1] === 'file' && a[0] === 'get').map((a) => a[2]);
+  assert.ok(pedidas.every((r) => r === 'DESIGN.md' || r.startsWith(`${base}/`)), pedidas.join());
+  assert.equal(e.hay('comun.css'), false);
+});
+
+test('corregir usa la misma conversacion y dice si la pagina no cambio', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  await e.encargo();
+  const antes = e.vista('resumen.html');
+  assert.equal((await e.corregir()).pendientes.length, 0);
+  assert.notEqual(e.vista('resumen.html'), antes);
+  assert.ok(e.mensajes()[1][2].includes(`\`screens/${F}/resumen.html\``));
+  e.cambiarEstado({ turnos: [{ ficheros: {}, respuesta: 'Ya estaba.' }] });
+  assert.match((await e.corregir()).pendientes[0].motivo, /no ha cambiado.*Ya estaba/);
+  assert.equal(e.registro().pantallas.resumen.estado, 'hecha');
+  assert.equal(e.veces('create conversation'), 1);
+});
+
+test('antes de gastar cupo: nombres que chocan, textos que faltan, ficheros ajenos, proveedor y sesion', async (t) => {
+  const casos = [
+    [['Resumen', 'Resumén'], /resumen/, () => {}],
+    [['Resumen', 'Resumen 390'], /resumen-390/, () => {}],
+    [['¿?'], /slug/, () => {}],
+    [[{ titulo: 'Resumen', brief: 'no-hay.md' }], /no-hay\.md/, () => {}],
+    [['Resumen'], /resumen\.html/, (e) => e.poner('resumen.html', '<html>de otra persona</html>')],
+    [['Resumen'], /Claude Design/, (e) => e.poner('claude-design.json', '{}')],
+  ];
+  for (const [pantallas, error, antes] of casos) {
+    const e = conPantallas(t, pantallas);
+    antes(e);
+    await assert.rejects(e.encargo(), error);
+    assert.deepEqual(e.llamadas(), []);
+  }
+  const e = conPantallas(t, ['Resumen'], { estado: { authenticated: false } });
+  const r = e.lanzar(ENCARGO);
+  assert.equal(r.code, 2, r.err);
+  assert.equal(JSON.parse(r.out).orden, 'stitch login');
+  await assert.rejects(e.encargo({ feature: '../x' }), /feature/);
+});
+
+test('proveedorDe: el registro, el lienzo de Claude, la configuracion y por defecto', (t) => {
+  const e = conPantallas(t, ['Resumen'], { config: { veg: { providers: ['claude_design', 'stitch'] } } });
+  const de = () => proveedorDe({ feature: F, raiz: e.raiz });
+  assert.deepEqual([de().proveedor, de().canvas], ['claude_design', true]);
+  writeFileSync(e.settings, '{}');
+  assert.deepEqual([de().proveedor, de().canvas], ['stitch', false]);
+  e.poner('claude-design.json', '{}');
+  assert.equal(de().proveedor, 'claude_design');
+  e.poner('stitch.json', '{"proveedor":"stitch"}');
+  assert.equal(de().proveedor, 'stitch');
+  assert.equal(JSON.parse(e.lanzar(['proveedor', '--feature', F]).out).proveedor, 'stitch');
+  assert.deepEqual(e.llamadas(), []);
+  writeFileSync(e.settings, '{"veg":{"providers":["figma"]}}');
+  assert.throws(() => proveedorDe({ feature: 'otra', raiz: e.raiz }), /figma/);
+});
+
+test('--solo hace una y --rehacer repite una hecha; sin cupo la nombra y conserva sus vistas', async (t) => {
+  const e = conPantallas(t);
+  const uno = await e.encargo({ solo: 'Pedidos' });
+  assert.deepEqual([uno.hechas.map((h) => h.slug), uno.pendientes], [['pedidos'], []]);
+  assert.equal(e.registro().pantallas.resumen.estado, 'pendiente');
+  await assert.rejects(e.encargo({ solo: 'otra' }), /--solo: «otra»/);
+  const antes = e.vista('pedidos.html');
+  const lleno = { code: 'RATE_LIMITED' };
+  e.cambiarEstado({ fallos: { 'create message': [lleno, lleno, lleno] } });
+  await assert.rejects(e.encargo({ solo: 'pedidos', rehacer: 'pedidos' }), (err) => err.code === 'SIN_CUPO' && /Faltan: Pedidos\./.test(err.message));
+  assert.deepEqual([e.vista('pedidos.html'), e.registro().pantallas.pedidos.estado, e.registro().turno], [antes, 'hecha', null]);
+  assert.equal((await e.encargo({ solo: 'pedidos', rehacer: 'pedidos' })).hechas.length, 1);
+  assert.notEqual(e.vista('pedidos.html'), antes);
+  rmSync(join(e.dir, 'ficheros', '88', 'screens', F, 'pedidos.html'));
+  e.cambiarEstado({ turnos: [{ ficheros: {}, respuesta: 'No puedo.' }] });
+  assert.match((await e.encargo({ solo: 'pedidos', rehacer: 'pedidos' })).pendientes[0].motivo, /no ha guardado la página.*No puedo/);
+});
+
+test('un --rehacer o una correccion que se cortan se recogen al repetirlos, sin enviar otro', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  await e.encargo();
+  const corta = { cada: 1, tope: 1, dormir: async () => {} };
+  for (const [orden, mas] of [[e.encargo, { rehacer: 'resumen' }], [e.corregir, {}]]) {
+    const [antes, enviados] = [e.vista('resumen.html'), e.mensajes().length];
+    e.cambiarEstado({ turnos: [{ falla: 'TIMEOUT', consultas: 1 }] });
+    await assert.rejects(orden({ ...mas, espera: corta }), (err) => err.code === 'SIGUE_EN_STITCH');
+    assert.equal((await orden(mas)).hechas.length, 1);
+    assert.equal(e.mensajes().length, enviados + 1);
+    assert.notEqual(e.vista('resumen.html'), antes);
+  }
+});
+
+test('con las vistas borradas las rehace desde Stitch, sin otro turno', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  await e.encargo();
+  rmSync(join(e.raiz, 'doc', 'design', F, 'resumen-390.html'));
+  assert.equal((await e.encargo()).hechas.length, 1);
+  assert.ok(e.hay('resumen-390.html'));
+  assert.equal(e.mensajes().length, 1);
+});
+
+test('una conversacion archivada o borrada se cambia por otra', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  await e.encargo();
+  const { id } = e.registro().conversacion;
+  const { conversaciones } = e.leerEstado();
+  e.cambiarEstado({ conversaciones: { [id]: { ...conversaciones[id], state: 'ARCHIVED' } } });
+  await e.corregir();
+  const otra = e.registro().conversacion.id;
+  assert.notEqual(otra, id);
+  e.cambiarEstado({ conversaciones: {}, turnos: [{ ficheros: { [`screens/${F}/resumen.html`]: pagina('otra') } }] });
+  assert.equal((await e.corregir()).hechas.length, 1);
+  assert.equal(e.veces('create conversation'), 3);
+});
+
+test('un corte al recoger y una sesion que caduca dejan el turno apuntado', async (t) => {
+  const e = conPantallas(t, ['Resumen'], { estado: { fallos: { 'add node': [{ code: 'NETWORK_ERROR' }, { code: 'AUTH_FAILED' }] } } });
+  await assert.rejects(e.encargo(), /Repite la misma orden/);
+  const r = e.lanzar(ENCARGO);
+  assert.equal(r.code, 2, r.err);
+  assert.equal(JSON.parse(r.out).orden, 'stitch login');
+  assert.equal(e.registro().turno.pantalla, 'resumen');
+  assert.equal((await e.encargo()).hechas.length, 1);
+  assert.equal(e.mensajes().length, 1);
+});
+
+test('sin proyecto Canvas, con otro proyecto o con un registro roto no se envia nada y se conserva lo ajeno', async (t) => {
+  const e = conPantallas(t, ['Resumen']);
+  e.poner('stitch.json', '{"comentarios":[1]}');
+  await e.encargo();
+  assert.deepEqual(e.registro().comentarios, [1]);
+  const antes = e.llamadas().length;
+  writeFileSync(e.settings, '{"stitch":{"projectId":"99","projectType":"canvas"}}');
+  await assert.rejects(e.encargo(), /proyecto 88 .* apunta a 99/);
+  writeFileSync(e.settings, '{"stitch":{"projectId":"88"}}');
+  await assert.rejects(e.encargo(), /proyecto Canvas/);
+  e.poner('stitch.json', '[]');
+  await assert.rejects(e.encargo(), /stitch\.json no es un registro válido/);
+  assert.equal(e.llamadas().length, antes);
+  await assert.rejects(e.corregir({ pantalla: 'otra' }));
+});
+
+test('la vista: rutas, guiones con defer, charset y lo que no son etiquetas', () => {
+  const casos = [['a.css?v=1#x', 's/f/a.css', '#x'], ['/a.css', 'a.css', ''], ['../a%20b.png', 's/a b.png', ''], ['%', 's/f/%', '']];
+  for (const [ref, ruta, ancla] of casos) assert.deepEqual(rutaLocal(ref, 's/f/p.html'), { ruta, ancla });
+  for (const ref of ['', null, '#a', '?a', '//example.com/a', 'HTTPS://example.com', 'data:,a']) assert.equal(rutaLocal(ref, 's/f/p.html'), null);
+
+  const ficheros = { 'a.js': 'A', 'a.css': '\uFEFFa{}</style>', 'b.css': '@import "b.css";', 'i.svg': 'S' };
+  const pedidos = [];
+  const traer = (ruta) => {
+    pedidos.push(ruta);
+    return ruta in ficheros ? Buffer.from(ficheros[ruta]) : null;
+  };
+  const b64 = (x) => Buffer.from(x).toString('base64');
+  const casosHtml = [
+    ['<script defer src="a.js"></script>', `<script defer src="data:text/javascript;base64,${b64('A')}"></script>`],
+    ['<script type="module" src=a.js></script>', '<script type="module">A</script>'],
+    ["<link rel=stylesheet media='print' href='a.css'>", '<style media="print">a{}<\\/style></style>'],
+    ['<link rel="stylesheet" href="b.css">', '<style>@import "b.css";</style>'],
+    ['<link rel="icon" href="i.svg">', `<link rel="icon" href="data:image/svg+xml;base64,${b64('S')}">`],
+    ['<style>a{background:url("i.svg#n")}</style>', `<style>a{background:url("data:image/svg+xml;base64,${b64('S')}#n")}</style>`],
+    ['<i style="background:url(&quot;i.svg&quot;)">', `<i style="background:url(&quot;data:image/svg+xml;base64,${b64('S')}&quot;)">`],
+  ];
+  for (const [html, esperado] of casosHtml) assert.equal(autocontener(html, 'p.html', traer), esperado);
+  pedidos.length = 0;
+  for (const html of ['<!-- <img src="i.svg"> -->', '<script>"<img src=\'i.svg\'>"</script>', '<a href="i.svg" data-src="i.svg">']) assert.equal(autocontener(html, 'p.html', traer), html);
+  assert.deepEqual(pedidos, []);
+
+  const de = (html) => vista(html, { proyecto: 'u', pantalla: 'p', ancho: 390, importado: 'h' }).split('\n').slice(1).join('\n');
+  assert.equal(de('<head><meta charset="utf-8"></head>'), '<head><meta charset="utf-8"></head>');
+  assert.equal(de('\uFEFF<!doctype html><head lang="es"></head>'), '<!doctype html><head lang="es"><meta charset="utf-8"></head>');
+  assert.equal(de('<!doctype html><p>'), '<!doctype html><meta charset="utf-8"><p>');
 });

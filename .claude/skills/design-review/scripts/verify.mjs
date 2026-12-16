@@ -12,6 +12,11 @@
 // (sección «Marcas pedidas») o el sistema de diseño (sus tokens; por defecto, donde los buscan los
 // ganchos del engine) van aparte como «pedida por el brief» y no cuentan. No cambian el veredicto.
 //
+// Sistema de diseño (UC-16802): `sistema` lleva los colores y las fuentes pintados que no están en esos
+// mismos tokens (lib/sistema.mjs), en todos los anchos. Sin tokens, «sin medir». Tampoco cambia el
+// veredicto. Y `dato_sin_fuente` son las cifras que no están en --sources: las nuevas si hay --previous,
+// todas las de la pantalla si no.
+//
 // Accesibilidad (UC-13403): con axe-core en el proyecto (o --axe <ruta>), sus fallos a 1440 y
 // 390 van a `accesibilidad`; los graves y críticos, además, a los hallazgos (regla `accesibilidad`, el
 // punto fijo F-21 de la rúbrica). Sin él: «accesibilidad sin medir», y el resto igual.
@@ -36,12 +41,13 @@
 
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { MAX_INTERACTIONS, briefInteractions } from './checklist.mjs';
-import { collectSignals, countMarks, detectMarks, marksFromFindings, readSystem, requestedMarks } from './tells.mjs';
+import { TOKENS_PATHS, collectSignals, countMarks, detectMarks, marksFromFindings, readSystem, requestedMarks } from './tells.mjs';
 import { areasPulsacion, measure, stress } from './lib/medidas.mjs';
+import { leerSistema, medirSistema, recogerPintado } from './lib/sistema.mjs';
 
 export const RULES = [
   'desbordamiento', 'texto-degradado', 'borde-lateral', 'eyebrow', 'transition-all',
@@ -225,10 +231,11 @@ export function numbersIn(text) {
   return [...out];
 }
 
-/** Cifras que aparecen después de una corrección y no están ni antes ni en las fuentes. */
+/** Cifras de la pantalla que no están ni antes de la corrección ni en las fuentes. */
 export function numbersWithoutSource(previous, current, sourcesText) {
   const before = new Set(previous);
-  const sources = new Set(numbersIn(sourcesText));
+  // «2026-11-09» en el brief es la fuente de «9 nov» en la pantalla.
+  const sources = new Set(numbersIn(sourcesText).flatMap((n) => [n, n.replace(/^0+(?=\d)/, '')]));
   return current.filter((n) => !before.has(n) && !sources.has(n) && !sources.has(n.replace(/[%€]$/, '')));
 }
 
@@ -485,6 +492,26 @@ async function rulesAt(page, w, states) {
   return res;
 }
 
+/** Por qué no hay sistema de diseño contra el que medir (readSystem devuelve null en los tres casos). */
+function sinSistema(tokens) {
+  if (tokens && !existsSync(tokens)) return `sistema sin medir: no existe ${tokens}`;
+  if (tokens || TOKENS_PATHS.some((p) => existsSync(join(process.cwd(), p)))) return 'sistema sin medir: los tokens no se pueden leer como JSON';
+  return 'sistema sin medir: el proyecto no tiene tokens (design-system.tokens.json) ni se pasó --tokens';
+}
+
+/** La línea de la salida de texto: cuántos valores de fuera y dónde está cada uno (los 5 primeros). */
+export function systemLine(s) {
+  if (!s.medido) return s.motivo;
+  const parte = (lista, uno, varios) => {
+    if (!lista) return `${varios} sin medir (los tokens no traen ${varios})`;
+    const donde = lista.slice(0, 5).map((x) => `${x.valor} en ${x.selector}`).join('; ') + (lista.length > 5 ? `; y ${lista.length - 5} más` : '');
+    return `${lista.length} ${lista.length === 1 ? uno : varios} fuera${lista.length ? ` (${donde})` : ''}`;
+  };
+  return ['sistema de diseño: ' + parte(s.colores_fuera, 'color', 'colores'), parte(s.fuentes_fuera, 'fuente', 'fuentes'),
+    s.fuentes_sin_cargar.length ? `aviso, sin cargar: ${s.fuentes_sin_cargar.map((f) => f.valor).join(', ')}` : null,
+    s.colores_sin_leer.length ? `aviso, colores sin leer: ${s.colores_sin_leer.map((c) => c.valor).join(', ')}` : null].filter(Boolean).join(' · ');
+}
+
 /** El detalle del desbordamiento: el documento que se desplaza o, si lo esconde, lo que se sale. */
 export function overflowDetail(m, w, prefix = '') {
   if (m.scrollWidth > w) return `${prefix}el documento mide ${m.scrollWidth} px en una ventana de ${w}`;
@@ -528,6 +555,9 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
   const axeAt = axeTool ? axeWidths(widths) : [];
   const axeByWidth = {};
   let axeError = null;
+  const sistema = leerSistema(readSystem(process.cwd(), tokens));
+  const pintado = [];
+  let sistemaError = null;
   try {
     for (const [i, w] of widths.entries()) {
       // Por debajo de 480 px, un móvil táctil: pointer coarse y la etiqueta viewport de la página.
@@ -545,6 +575,12 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
       const res = await rulesAt(page, w, i === 0);
       // Las marcas de «Lo que se rehúsa» (UC-14102), una vez por pantalla, en el primer ancho.
       if (i === 0) signals = await page.evaluate(collectSignals).catch(() => null);
+      // Lo pintado frente al sistema de diseño (UC-16802), en todos los anchos.
+      if (sistema && !sistemaError) {
+        try { pintado.push({ ancho: w, ...await page.evaluate(recogerPintado, { funciones: sistema.funciones }) }); } catch (e) {
+          sistemaError = `sistema sin medir: falló a ${w} px (${String(e.message || e).split('\n')[0].slice(0, 160)})`;
+        }
+      }
       // La accesibilidad, también antes de la captura (táctil aún emulado). axe no cambia lo que se ve.
       let axeFindings = [];
       if (axeAt.includes(w) && !axeError) {
@@ -707,14 +743,28 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
   report.marcas = countMarks({
     marks: [...detectMarks(signals), ...marksFromFindings(report.hallazgos)],
     requested: requestedMarks(briefText),
-    system: readSystem(process.cwd(), tokens),
+    system: sistema,
   });
   if (!signals) report.marcas.sin_senales = 'no se pudieron leer las señales de la página: solo cuentan las reglas medidas';
   if (tokens && !existsSync(tokens)) report.marcas.tokens_no_encontrados = `no existe ${tokens}: no se miró el sistema de diseño`;
+  // Si un ancho falla no se queda medio medido, como con axe.
+  const motivo = sistemaError || (sistema ? null : sinSistema(tokens));
+  report.sistema = motivo ? { medido: false, motivo } : medirSistema(pintado, sistema);
+  // La ruta, desde la raíz del proyecto: el informe se versiona con la pantalla.
+  if (report.sistema.tokens) {
+    const desdeRaiz = relative(process.cwd(), resolve(report.sistema.tokens));
+    report.sistema.tokens = desdeRaiz.startsWith('..') ? report.sistema.tokens : desdeRaiz;
+  }
   if (previous) {
     const prev = JSON.parse(readFileSync(previous, 'utf8'));
     const sourcesText = sources.filter((s) => existsSync(s)).map((s) => readFileSync(s, 'utf8')).join('\n');
     report.dato_sin_fuente = numbersWithoutSource(prev.numeros || [], report.numeros || [], sourcesText);
+  } else if (sources.length) {
+    // Primera pasada (UC-16802): no hay «antes», así que se mira toda la pantalla. Sin ninguna fuente que
+    // leer, todas las cifras saldrían sin fuente y no sería verdad.
+    const hay = sources.filter((s) => existsSync(s));
+    if (hay.length) report.dato_sin_fuente = numbersWithoutSource([], report.numeros || [], hay.map((s) => readFileSync(s, 'utf8')).join('\n'));
+    else report.dato_sin_fuente_motivo = `dato-sin-fuente sin medir: no existe ninguna de las fuentes (${sources.join(', ')})`;
   }
   report.resumen = {
     desborda: Object.fromEntries(Object.entries(report.anchos).map(([w, m]) => [w, m.desborda])),
@@ -728,6 +778,9 @@ export async function verify({ target, out, name = 'pantalla', widths = DEFAULT_
     omitidos: report.omitidos,
     dato_sin_fuente: report.dato_sin_fuente ? report.dato_sin_fuente.length : undefined,
     marcas: report.marcas.total,
+    sistema: report.sistema.medido
+      ? { colores_fuera: report.sistema.colores_fuera?.length ?? 'sin medir', fuentes_fuera: report.sistema.fuentes_fuera?.length ?? 'sin medir' }
+      : 'sin medir',
   };
   report.duracion_ms = Date.now() - started;
   writeFileSync(join(out, `${name}-verify.json`), JSON.stringify(report, null, 2));
@@ -801,7 +854,10 @@ async function main() {
       const graves = r.accesibilidad.fallos.filter((f) => AXE_SERIOUS.includes(f.impacto));
       lines.push(`  accesibilidad (${r.accesibilidad.herramienta} a ${r.accesibilidad.anchos.join(' y ')} px): ${r.accesibilidad.fallos.length} reglas con fallos, ${graves.length} graves o críticas${graves.length ? ` (${graves.map((f) => f.regla).join(', ')})` : ''}`);
     } else if (r.accesibilidad) lines.push(`  ${r.accesibilidad.motivo}`);
-    if (r.dato_sin_fuente && r.dato_sin_fuente.length) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.join(', ')}`);
+    // El recuento va delante: con solo las cifras, «0» podría ser una cifra sin fuente.
+    if (r.dato_sin_fuente) lines.push(`  dato-sin-fuente: ${r.dato_sin_fuente.length}${r.dato_sin_fuente.length ? ` (${r.dato_sin_fuente.join(', ')})` : ''}`);
+    else if (r.dato_sin_fuente_motivo) lines.push(`  ${r.dato_sin_fuente_motivo}`);
+    lines.push(`  ${systemLine(r.sistema)}`);
     const mk = r.marcas;
     lines.push(`  marcas de «Lo que se rehúsa»: ${mk.total}${mk.lista.length ? ` (${mk.lista.map((m) => `${m.id}: ${m.detalle}`).join('; ')})` : ''}`);
     if (mk.aviso) lines.push(`  aviso: ${mk.aviso}`);

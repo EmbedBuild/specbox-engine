@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Pasar una feature del lienzo de Claude Design a Stitch (US-168).
+// Pasar una feature del lienzo de Claude Design a Stitch, y volver (US-168).
 //
 // Uso:
 //   node stitch-migrar.mjs --comprobar [--feature <feature>] [--settings .claude/settings.local.json] [--texto]
 //   node stitch-migrar.mjs --feature <feature> [--settings S] [--design-md <ruta>] [--sin-los-que-faltan] [--texto]
+//   node stitch-migrar.mjs --volver --feature <feature> [--settings S] [--texto]
 //
 // `--comprobar` (UC-16804) dice qué pasaría, sin cambiar ningún fichero ni llamar a Stitch. Sin --feature,
 // todas las que tienen `claude-design.json`. Imprime {features, errores}; con --texto, un resumen con una
@@ -15,6 +16,10 @@
 // aunque a algún artboard le falte un fichero en el disco; --design-md deja al día el DESIGN.md de Stitch.
 // Imprime {feature, estado, mensaje, proveedor, proyecto, subidos, ya_estaban, no_subidos, avisos}.
 //
+// `--volver` (UC-16806) deja la feature otra vez en su lienzo de Claude Design, sin llamar a Stitch: solo
+// cambia el proveedor en `stitch.json`. Imprime {feature, proveedor, lienzo, solo_en_stitch,
+// cambiadas_en_stitch, estado, mensaje}.
+//
 // Salida: 0 hecho, o con --comprobar aunque haya artboards que no suben · 1 error, o algo sin subir ·
 // 2 falta la herramienta o la sesión (imprime `motivo` y `orden`).
 
@@ -24,11 +29,12 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { MANIFEST } from './canvas.mjs';
-import { comprobacion, migrar } from './lib/migracion.mjs';
+import { comprobacion, migrar, volver } from './lib/migracion.mjs';
 import { SETTINGS } from './lib/stitch-proyecto.mjs';
 
 const USO = `Uso: node stitch-migrar.mjs --comprobar [--feature <feature>] [--settings ${SETTINGS}] [--texto]
-     node stitch-migrar.mjs --feature <feature> [--settings S] [--design-md <ruta>] [--sin-los-que-faltan] [--texto]`;
+     node stitch-migrar.mjs --feature <feature> [--settings S] [--design-md <ruta>] [--sin-los-que-faltan] [--texto]
+     node stitch-migrar.mjs --volver --feature <feature> [--settings S] [--texto]`;
 const DISENOS = 'doc/design';
 
 const conLienzo = (raiz) => (existsSync(join(raiz, DISENOS)) ? readdirSync(join(raiz, DISENOS)) : [])
@@ -83,12 +89,19 @@ function textoMigrar(r) {
   ].join('\n');
 }
 
+const textoVolver = (r) => [
+  `${r.feature} · ${r.estado} · ${r.mensaje}`,
+  ...(r.lienzo ? [`  Lienzo: ${r.lienzo}`] : []),
+  ...r.solo_en_stitch.map((p) => `  Solo en Stitch: ${[p.titulo, p.fichero, ...p.vistas].join(' · ')}`),
+  ...r.cambiadas_en_stitch.map((c) => `  Ya no es la del lienzo: ${c.id}${c.titulo ? ` (${c.titulo})` : ''}. Para traerla: ${c.antes} y lanza ${c.orden}`),
+].join('\n');
+
 const imprimir = (r, enTexto) => console.log(enTexto ?? JSON.stringify(r, null, 2));
 
-function lanzarMigrar({ texto: conTexto, 'design-md': designMd, 'sin-los-que-faltan': sinLosQueFaltan, feature, settings }) {
+function lanzar({ texto: conTexto, volver: deVuelta, 'design-md': designMd, 'sin-los-que-faltan': sinLosQueFaltan, feature, settings }) {
   try {
-    const r = migrar({ feature, settings, designMd, sinLosQueFaltan });
-    imprimir(r, conTexto ? textoMigrar(r) : undefined);
+    const r = deVuelta ? volver({ feature, settings }) : migrar({ feature, settings, designMd, sinLosQueFaltan });
+    imprimir(r, conTexto ? (deVuelta ? textoVolver : textoMigrar)(r) : undefined);
     return r.estado === 'sin terminar' ? 1 : 0;
   } catch (e) {
     if (e.comprobacion) {
@@ -106,7 +119,7 @@ function main() {
   try {
     v = parseArgs({
       options: {
-        comprobar: { type: 'boolean' }, texto: { type: 'boolean' }, feature: { type: 'string' }, settings: { type: 'string' },
+        comprobar: { type: 'boolean' }, volver: { type: 'boolean' }, texto: { type: 'boolean' }, feature: { type: 'string' }, settings: { type: 'string' },
         'design-md': { type: 'string' }, 'sin-los-que-faltan': { type: 'boolean' },
       },
     }).values;
@@ -114,8 +127,8 @@ function main() {
     console.error(`${e.message}\n${USO}`);
     return 1;
   }
-  if (!v.comprobar && v.feature !== undefined) return lanzarMigrar(v);
-  if (!v.comprobar) {
+  if (!v.comprobar && v.feature !== undefined) return lanzar(v);
+  if (!v.comprobar || v.volver) {
     console.error(USO);
     return 1;
   }

@@ -5,7 +5,7 @@
  *   pasaría con cada uno, sin cambiar ningún fichero ni llamar a Stitch.
  * - AC-02: avisa de cada artboard al que le falta un fichero y deja fuera de la subida solo esos.
  *
- * UC-16805: migrar la feature. Sus pruebas llevan «UC-16805» delante del criterio.
+ * UC-16805: migrar la feature. UC-16806: volver a Claude Design. Sus pruebas llevan la UC delante del criterio.
  *
  * Nunca se lanza la herramienta de verdad: SPECBOX_STITCH_BIN apunta a la simulada.
  *
@@ -15,11 +15,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { planImport } from '../../.claude/skills/design-review/scripts/canvas.mjs';
 import { copiaParaStitch, dependencias, inventario } from '../../.claude/skills/design-review/scripts/lib/migracion.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -346,14 +348,16 @@ test('sin ninguna feature con lienzo lo dice y sale con 0', (t) => {
   assert.match(r.out, /Ninguna feature de doc\/design tiene claude-design\.json/);
 });
 
-test('volver todavía no está: sale el uso, como sin argumentos', (t) => {
+test('sin --comprobar ni --feature sale el uso, y --volver no se junta con --comprobar', (t) => {
   const e = preparar(t);
-  for (const args of [['--volver', '--feature', 'ventas'], []]) {
+  const antes = e.arbol();
+  for (const args of [[], ['--volver'], ['--comprobar', '--volver', '--feature', 'ventas']]) {
     const r = e.lanzar(...args);
     assert.equal(r.code, 1, args.join(' '));
     assert.match(r.err, /Uso: node stitch-migrar\.mjs --comprobar/);
     assert.equal(r.out, '');
   }
+  assert.deepEqual(e.arbol(), antes);
 });
 
 // ── UC-16805 · Migrar ────────────────────────────────────────────────────
@@ -399,15 +403,17 @@ function conProyecto(t, { features = { ventas: VENTAS }, estado = {} } = {}) {
   poner({ proyectos: { 88: { title: 'P', projectType: 'DESIGN_V2' } }, ...estado });
   e.escribir('.claude/settings.local.json', JSON.stringify({ stitch: { projectId: '88', projectType: 'canvas' }, veg: { providers: ['claude_design'] } }));
   const enStitch = (ruta) => join(e.raiz, 'stitch/ficheros/88/screens/ventas', ruta);
+  const orden = (...fijos) => (code, ...args) => {
+    const r = e.lanzar(...fijos, '--feature', 'ventas', ...args);
+    assert.equal(r.code, code, r.err + r.out);
+    return args.includes('--texto') ? r.out : JSON.parse(r.out);
+  };
   return {
     ...e,
     poner,
     enStitch,
-    migrar: (code, ...args) => {
-      const r = e.lanzar('--feature', 'ventas', ...args);
-      assert.equal(r.code, code, r.err + r.out);
-      return args.includes('--texto') ? r.out : JSON.parse(r.out);
-    },
+    migrar: orden(),
+    volver: orden('--volver'),
     stitch: (...args) => {
       const r = spawnSync(process.execPath, [STITCH, ...args], {
         cwd: e.raiz, encoding: 'utf8', env: { ...process.env, SPECBOX_STITCH_BIN: FALSO, STITCH_FALSO_DIR: join(e.raiz, 'stitch'), SPECBOX_STITCH_ESPERA: '1,50' },
@@ -483,7 +489,7 @@ test('UC-16805 AC-02: las pantallas nuevas van a Stitch y las demás features si
   });
   assert.equal(bytes, statSync(e.enStitch('resumen-b.html')).size);
   assert.ok(huella && huellas[1440] && huellas[390] && actualizado);
-  assert.deepEqual(historial.map(({ fecha, ...h }) => h), [{ accion: 'migrada', detalle: '4 artboards y 2 estados', de: 'claude_design', a: 'stitch' }]);
+  assert.deepEqual(historial.map(({ fecha, ...h }) => h), [{ accion: 'migrada', detalle: '4 artboards y 2 estados', de: 'claude_design', a: 'stitch', proveedor: 'stitch' }]);
 
   e.escribir('pantallas.json', JSON.stringify([{ titulo: 'Cobros', brief: `${BRIEFS}/resumen.brief.md`, direccion: `${BRIEFS}/resumen.direction.md` }]));
   e.escribir('DESIGN.md', '# Sistema');
@@ -652,4 +658,150 @@ test('antes de subir nada: herramienta, proyecto, DESIGN.md y algo que subir', (
     assert.match(r.err, motivo);
     assert.deepEqual(e.escrituras(), [], String(motivo));
   }
+});
+
+// ── UC-16806 · Volver a Claude Design ────────────────────────────────────
+
+// El registro del lienzo con la huella de cada vista, como la deja el import.
+const conHuellas = () => ventas((r) => {
+  for (const a of Object.values(r.artboards)) a.huella_vista = createHash('sha256').update(VENTAS.ficheros[a.vista]).digest('hex');
+});
+const pasos = (e) => e.registro().historial.filter((h) => ['migrada', 'vuelta'].includes(h.accion));
+const ESCRITORIO = 'screens/ventas/resumen-b.html';
+const soloEscritorio = (e) => corregir(e, 'resumen-b', { [ESCRITORIO]: '<html><body>Escritorio nuevo</body></html>' });
+
+test('UC-16806 AC-01: al volver, /plan usa el lienzo de Claude y en Stitch no cambia nada', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  e.escrituras();
+  const { proveedor, historial, ...antes } = e.registro();
+  const [disco, stitch] = [e.disco(), e.arbol().filter(([ruta]) => ruta.startsWith('stitch/'))];
+  const r = e.volver(0);
+  assert.equal(e.llamadas(), false, 'ni una llamada a Stitch');
+  assert.deepEqual([r.estado, r.proveedor, r.lienzo, r.solo_en_stitch, r.cambiadas_en_stitch], ['devuelta', 'claude_design', 'https://claude.ai/artifact/inventado', [], []]);
+  assert.deepEqual(e.disco(), disco);
+  assert.deepEqual(e.arbol().filter(([ruta]) => ruta.startsWith('stitch/')), stitch);
+  const { proveedor: ahora, historial: h, ...despues } = e.registro();
+  assert.deepEqual([proveedor, ahora, h.length], ['stitch', 'claude_design', historial.length + 1]);
+  assert.deepEqual(despues, antes, 'del registro solo cambian el proveedor y el historial');
+  assert.equal(e.stitch('proveedor', '--feature', 'ventas').proveedor, 'claude_design');
+});
+
+test('UC-16806 AC-02: migrar, volver y migrar quedan apuntados, y la segunda vez no sube nada', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  e.volver(0);
+  e.escrituras();
+  const r = e.migrar(0);
+  assert.deepEqual([r.estado, r.subidos, r.ya_estaban.length, r.avisos], ['migrada', [], 6, []]);
+  assert.deepEqual(e.escrituras(), []);
+  assert.deepEqual(pasos(e).map((h) => [h.accion, h.de, h.a, h.proveedor]), [
+    ['migrada', 'claude_design', 'stitch', 'stitch'], ['vuelta', 'stitch', 'claude_design', 'claude_design'], ['migrada', 'claude_design', 'stitch', 'stitch'],
+  ]);
+  assert.ok(pasos(e).every((h) => !Number.isNaN(Date.parse(h.fecha)) && h.detalle));
+  assert.equal(e.stitch('proveedor', '--feature', 'ventas').proveedor, 'stitch');
+});
+
+test('al volver nombra las pantallas que solo estan en Stitch', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  e.escribir('pantallas.json', JSON.stringify([{ titulo: 'Cobros', brief: `${BRIEFS}/resumen.brief.md`, direccion: `${BRIEFS}/resumen.direction.md` }]));
+  e.escribir('DESIGN.md', '# Sistema');
+  e.stitch('encargo', '--feature', 'ventas', '--screens', 'pantallas.json', '--design-md', 'DESIGN.md');
+  // Una que el agente no llegó a hacer no está en Stitch.
+  const registro = e.registro();
+  registro.pantallas.pagos = { titulo: 'Pagos', estado: 'pendiente', fichero: 'screens/ventas/pagos.html' };
+  e.escribir(`${BRIEFS}/stitch.json`, JSON.stringify(registro));
+  const r = e.volver(0);
+  assert.deepEqual(r.solo_en_stitch, [{ pantalla: 'cobros', titulo: 'Cobros', fichero: 'screens/ventas/cobros.html', vistas: [`${BRIEFS}/cobros.html`, `${BRIEFS}/cobros-390.html`] }]);
+  assert.ok(existsSync(e.enStitch('cobros.html')) && r.solo_en_stitch[0].vistas.every((v) => existsSync(join(e.raiz, v))), 'siguen en los dos sitios');
+  assert.match(e.volver(0, '--texto'), /Solo en Stitch: Cobros · screens\/ventas\/cobros\.html · doc\/design\/ventas\/cobros\.html/);
+});
+
+test('al volver dice qué vistas ya no son las del lienzo y cómo traerlas', (t) => {
+  const e = conProyecto(t, { features: { ventas: conHuellas() } });
+  e.migrar(0);
+  soloEscritorio(e);
+  const r = e.volver(0);
+  // `corregir` reescribe las dos vistas de la pantalla.
+  assert.deepEqual(r.cambiadas_en_stitch.map((c) => [c.id, c.antes, c.orden]), [
+    ['resumen-b.dc.html', `borra ${BRIEFS}/resumen-b.html`, '/design-review import ventas resumen-b.dc.html'],
+    ['resumen-b-390.dc.html', `borra ${BRIEFS}/resumen-b-390.html`, '/design-review import ventas resumen-b-390.dc.html'],
+  ]);
+  assert.match(e.volver(0, '--texto'), /resumen-b\.dc\.html.*: borra doc\/design\/ventas\/resumen-b\.html y lanza \/design-review import ventas resumen-b\.dc\.html/);
+
+  // El import no mira el contenido de la vista: si no se borra antes, la da por igual.
+  const id = 'resumen-b.dc.html';
+  const estado = () => planImport({
+    boards: { [id]: {} }, approved: [id], prints: { [id]: 'h' }, previous: JSON.parse(e.leer('claude-design.json')), exists: (f) => existsSync(join(e.raiz, BRIEFS, f)),
+  }).estados[id];
+  assert.equal(estado(), 'igual');
+  rmSync(join(e.raiz, BRIEFS, 'resumen-b.html'));
+  assert.equal(estado(), 'cambiado');
+});
+
+test('sin la huella de la vista en el lienzo, se compara con la que se subió', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  e.escribir(`${BRIEFS}/pedidos-a.html`, vista('<p>Otro</p>'));
+  assert.deepEqual(ids(e.volver(0).cambiadas_en_stitch), ['pedidos-a.dc.html']);
+});
+
+test('tras corregir y volver, migrar no sube a Stitch las vistas que salieron de allí', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  soloEscritorio(e);
+  const movil = readFileSync(e.enStitch('resumen-b-390.html'), 'utf8');
+  e.volver(0);
+  e.escrituras();
+  const r = e.migrar(0);
+  assert.deepEqual([r.estado, r.subidos, e.escrituras()], ['migrada', [], []]);
+  assert.deepEqual(r.avisos, [`${ESCRITORIO} ha cambiado en Stitch desde que se subió: se queda el de Stitch.`]);
+  assert.equal(readFileSync(e.enStitch('resumen-b-390.html'), 'utf8'), movil);
+});
+
+test('si la página cambió en Stitch y también en el disco, el aviso dice cuál se queda y cómo poner la otra', (t) => {
+  const e = conProyecto(t);
+  e.migrar(0);
+  soloEscritorio(e);
+  e.volver(0);
+  e.escribir(`${BRIEFS}/resumen-b.html`, vista('<p>Del lienzo</p>'));
+  const { avisos } = e.migrar(0);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /^screens\/ventas\/resumen-b\.html ha cambiado en Stitch .*: se queda el de Stitch\. El del disco también ha cambiado: .*bórralo en Stitch, .*--volver.* migra otra vez/);
+  assert.match(readFileSync(e.enStitch('resumen-b.html'), 'utf8'), /Escritorio nuevo/);
+
+  // Lo que dice el aviso funciona.
+  rmSync(e.enStitch('resumen-b.html'));
+  e.volver(0);
+  assert.deepEqual(ids(e.migrar(0).subidos), ['resumen-b.dc.html']);
+  assert.match(readFileSync(e.enStitch('resumen-b.html'), 'utf8'), /Del lienzo/);
+});
+
+test('volver sin lienzo, o con un encargo del agente sin recoger, da error y no toca nada', (t) => {
+  const sinLienzo = conProyecto(t, { features: { ventas: { ficheros: { 'stitch.json': '{"version":1,"proveedor":"stitch"}' } } } });
+  const conTurno = conProyecto(t, { features: { ventas: { ...VENTAS, ficheros: { ...VENTAS.ficheros, 'stitch.json': JSON.stringify({
+    version: 1, proveedor: 'stitch', turno: { tipo: 'correccion', pantalla: 'cobros' }, pantallas: { cobros: { titulo: 'Cobros' } }, historial: [],
+  }) } } } });
+  for (const [e, motivo] of [[sinLienzo, /no tiene adónde volver: no está doc\/design\/ventas\/claude-design\.json/], [conTurno, /sin recoger, el de «Cobros»\. Repite antes la misma orden, «stitch\.mjs corregir»/]]) {
+    const antes = e.arbol();
+    const r = e.lanzar('--volver', '--feature', 'ventas');
+    assert.equal(r.code, 1, String(motivo));
+    assert.match(r.err, motivo);
+    assert.deepEqual(e.arbol(), antes, String(motivo));
+  }
+});
+
+test('volver una feature que ya está en Claude Design lo dice y no apunta otra vuelta', (t) => {
+  const e = conProyecto(t);
+  const nunca = e.arbol();
+  assert.equal(e.volver(0).estado, 'ya estaba');
+  assert.deepEqual(e.arbol(), nunca, 'sin migrar no se crea el registro');
+  e.migrar(0);
+  e.volver(0);
+  const antes = e.arbol();
+  const r = e.volver(0);
+  assert.deepEqual([r.estado, r.proveedor], ['ya estaba', 'claude_design']);
+  assert.match(r.mensaje, /ya está en Claude Design/);
+  assert.deepEqual(e.arbol(), antes);
 });

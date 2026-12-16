@@ -1,5 +1,6 @@
 // Migrar una feature del lienzo de Claude Design a Stitch: lo que hay y lo que pasaría, leyendo solo el
-// disco (UC-16804), y la subida (UC-16805), que en la carpeta de la feature solo escribe `stitch.json`.
+// disco (UC-16804), la subida (UC-16805) y la vuelta (UC-16806), que en la carpeta de la feature solo
+// escriben `stitch.json`.
 
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { MANIFEST, viewName } from '../canvas.mjs';
 import { carpetaDe, leerRegistro, proveedorDe } from './proveedor.mjs';
 import { ORDENES, comprobar, llamar, sha256 } from './stitch-cli.mjs';
-import { enStitch, guardarRegistro } from './stitch-pantallas.mjs';
+import { enStitch, guardarRegistro, nombresDe } from './stitch-pantallas.mjs';
 import {
   SETTINGS, SIN_SESION, comoFalta, esCanvas, esId, fail, falta, guardarFichero, leerConfiguracion, leerFichero, leerProyecto, urlProyecto,
 } from './stitch-proyecto.mjs';
@@ -332,13 +333,19 @@ function colocar(c, filas) {
 }
 
 // Deja un fichero en Stitch si falta o si el que hay es el que subió la migración. Uno que alguien haya
-// cambiado allí no se pisa.
-function subirFichero(c, ruta, bytes, apuntada) {
+// cambiado allí no se pisa. `discoIgual`: en el disco no hay nada nuevo que subir.
+function subirFichero(c, ruta, bytes, apuntada, discoIgual = sha256(bytes) === apuntada) {
   const huella = sha256(bytes);
   const hay = leerFichero(c.id, ruta);
   if (hay?.huella === huella) return { huella, bytes: bytes.length };
   if (hay && !apuntada) throw fail(`en Stitch ya hay otro ${ruta} que no ha puesto esta migración, y no se pisa: bórralo allí y repite`, 'OCUPADO');
-  if (hay && hay.huella !== apuntada) return { huella: hay.huella, bytes: hay.bytes.length, editado: true };
+  if (hay && (discoIgual || hay.huella !== apuntada)) {
+    if (hay.huella !== apuntada) {
+      const otro = discoIgual ? '' : ' El del disco también ha cambiado: para poner ese, bórralo en Stitch, vuelve con --volver y migra otra vez.';
+      c.avisos.push(`${ruta} ha cambiado en Stitch desde que se subió: se queda el de Stitch.${otro}`);
+    }
+    return { huella: hay.huella, bytes: hay.bytes.length, seQueda: true };
+  }
   const carpeta = mkdtempSync(join(tmpdir(), 'specbox-migrar-'));
   try {
     const local = join(carpeta, 'fichero');
@@ -356,10 +363,19 @@ function subirLoQueCarga(c, html, vista) {
     if (c.cargados.has(local)) continue;
     const ruta = `screens/${c.feature}/${local}`;
     const r = subirFichero(c, ruta, c.traer(local), c.registro.ficheros[local]);
-    if (r.editado) c.avisos.push(`${ruta} ha cambiado en Stitch desde que se subió: se queda el de Stitch.`);
-    else c.registro.ficheros[local] = r.huella;
+    if (!r.seQueda) c.registro.ficheros[local] = r.huella;
     c.cargados.add(local);
   }
+}
+
+// La huella de la vista que dejó en el disco la última migración o corrección: `corregir` reescribe las dos
+// de la pantalla con lo que hay en Stitch, y eso no se sube.
+function vistaDejada({ feature, registro }, fichero) {
+  for (const [slug, p] of Object.entries(registro.pantallas)) {
+    const pagina = nombresDe({ registro }, slug).find(([, nombre]) => enStitch(feature, nombre) === fichero);
+    if (pagina) return p.vista?.[pagina[0]];
+  }
+  return undefined;
 }
 
 // Sube una pieza y pone su marco. Devuelve false si ya estaba todo.
@@ -368,11 +384,11 @@ function subirPieza(c, p) {
   const disco = c.traer(p.vista);
   const html = disco.toString('utf8');
   subirLoQueCarga(c, html, p.vista);
-  const r = subirFichero(c, p.fichero, Buffer.from(copiaParaStitch(html)), a.huella);
-  if (r.editado) c.avisos.push(`${p.fichero} ha cambiado en Stitch desde que se subió: se queda el de Stitch.`);
-  else Object.assign(a, { huella_disco: sha256(disco), huella: r.huella });
+  const huella = sha256(disco);
+  const r = subirFichero(c, p.fichero, Buffer.from(copiaParaStitch(html)), a.huella, [a.huella_disco, vistaDejada(c, p.fichero)].includes(huella));
+  if (!r.seQueda) Object.assign(a, { huella_disco: huella, huella: r.huella });
   Object.assign(a, { fichero: p.fichero, titulo: p.titulo, ancho: p.ancho, alto: p.alto });
-  c.hechas.set(p.fichero, { ...r, vista: sha256(disco) });
+  c.hechas.set(p.fichero, { ...r, vista: huella });
   if (a.subido && a.marco && !r.guardado) return false;
   if (!a.marco || r.faltaba) {
     const nodo = llamar(['add', 'node', p.fichero, '--type', 'screen', '--size', `${p.ancho}x${p.alto}`, '--title', p.titulo, '--at', `${a.x},${a.y}`, '--project', c.id]);
@@ -496,7 +512,7 @@ export function migrar({ feature, raiz = process.cwd(), settings = SETTINGS, des
     apuntarPantallas(c, filas);
     const estados = suben.filter((p) => p.estado !== undefined).length;
     Object.assign(c.registro, { proveedor: 'stitch', proyecto, sin_subir: faltan });
-    c.registro.historial.push({ fecha: new Date().toISOString(), accion: 'migrada', detalle: `${suben.length - estados} artboards y ${estados} estados`, de, a: 'stitch' });
+    c.registro.historial.push({ fecha: new Date().toISOString(), accion: 'migrada', detalle: `${suben.length - estados} artboards y ${estados} estados`, de, a: 'stitch', proveedor: 'stitch' });
     guardarRegistro(c);
   }
   return {
@@ -512,4 +528,49 @@ export function migrar({ feature, raiz = process.cwd(), settings = SETTINGS, des
     avisos: c.avisos,
     ...(SIN_SESION.has(corte?.code) ? { orden: ORDENES.entrar } : {}),
   };
+}
+
+// ── Volver a Claude Design (UC-16806) ────────────────────────────────────
+
+// Lo que el lienzo de Claude no tiene: las pantallas hechas en Stitch y las vistas que se corrigieron allí.
+function soloDeStitch({ feature, raiz, carpeta, lienzo, registro }) {
+  const { artboards = {}, pantallas = {} } = registro ?? {};
+  const vivos = Object.entries(lienzo.artboards ?? {}).filter(([, a]) => a && !a.retirado);
+  const suyas = new Set(vivos.map(([id]) => basename(viewName(id), '.html')));
+  const traer = lector(join(raiz, carpeta));
+  return {
+    solo_en_stitch: Object.entries(pantallas).filter(([slug, p]) => p.estado === 'hecha' && !suyas.has(slug)).map(([slug, p]) => ({
+      pantalla: slug, titulo: p.titulo, fichero: p.fichero,
+      vistas: nombresDe({ registro }, slug).map(([, nombre]) => `${carpeta}/${nombre}.html`).filter((v) => existsSync(join(raiz, v))),
+    })),
+    // El import no reescribe una vista que ya está, aunque sea otra: hay que borrarla antes.
+    cambiadas_en_stitch: vivos.filter(([id, a]) => {
+      const disco = artboards[id]?.subido && a.vista && traer(a.vista);
+      return disco && sha256(disco) !== (a.huella_vista ?? artboards[id].huella_disco);
+    }).map(([id, a]) => ({ id, titulo: a.titulo ?? null, antes: `borra ${carpeta}/${a.vista}`, orden: `/design-review import ${feature} ${id}` })),
+  };
+}
+
+// Deja la feature en su lienzo de Claude Design. No llama a Stitch ni borra nada allí.
+export function volver({ feature, raiz = process.cwd(), settings = SETTINGS }) {
+  const carpeta = carpetaDe(feature);
+  if (!existsSync(join(raiz, carpeta, MANIFEST))) throw fail(`«${feature}» no tiene adónde volver: no está ${carpeta}/${MANIFEST}, el registro de su lienzo de Claude Design.`, 'SIN_LIENZO');
+  const lienzo = leerLienzo(feature, raiz);
+  const { proveedor: de } = proveedorDe({ feature, raiz, settings });
+  const registro = leerRegistro(feature, raiz);
+  const informe = { feature, proveedor: 'claude_design', lienzo: lienzo.url ?? null, ...soloDeStitch({ feature, raiz, carpeta, lienzo, registro }) };
+  if (de === 'claude_design') return { ...informe, estado: 'ya estaba', mensaje: 'Esta feature ya está en Claude Design: no ha cambiado nada.' };
+
+  const { turno } = registro;
+  if (turno) {
+    const orden = turno.tipo === 'correccion' ? 'corregir' : 'encargo';
+    throw fail(`Hay un encargo del agente de Stitch sin recoger, el de «${registro.pantallas?.[turno.pantalla]?.titulo ?? turno.pantalla}». Repite antes la misma orden, «stitch.mjs ${orden}», para recogerlo, y después vuelve.`, 'TURNO');
+  }
+  registro.proveedor = 'claude_design';
+  (registro.historial ??= []).push({
+    fecha: new Date().toISOString(), accion: 'vuelta', de, a: 'claude_design', proveedor: 'claude_design',
+    detalle: `${informe.solo_en_stitch.length} pantallas solo en Stitch y ${informe.cambiadas_en_stitch.length} vistas cambiadas`,
+  });
+  guardarRegistro({ raiz, carpeta, registro });
+  return { ...informe, estado: 'devuelta', mensaje: 'La feature vuelve a su lienzo de Claude Design. En Stitch no se ha borrado nada.' };
 }

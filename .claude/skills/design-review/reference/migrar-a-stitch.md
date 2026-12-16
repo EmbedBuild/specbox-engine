@@ -1,7 +1,7 @@
 # Migrar una feature de Claude Design a Stitch
 
 Feature a feature, y con las demás donde estaban. Son tres pasos: comprobar, migrar y mirar el resultado en
-el lienzo de Stitch.
+el lienzo de Stitch. También se puede [volver](#volver-a-claude-design-uc-16806).
 
 ## 1. Comprobar (UC-16804)
 
@@ -57,3 +57,24 @@ en el lienzo de Claude. Los estados no se corrigen solos: si el cambio les afect
 
 Abre el enlace de `proyecto.url` y compara cada pantalla con su vista del disco: los textos con su fuente,
 las imágenes y los dos anchos. Que lo mire la persona antes de seguir diseñando en Stitch.
+
+## Volver a Claude Design (UC-16806)
+
+```bash
+node .claude/skills/design-review/scripts/stitch-migrar.mjs --volver --feature <f> [--texto]
+```
+
+`/plan` vuelve a usar su lienzo de Claude. No llama a Stitch, y en el disco solo cambia `stitch.json`: el
+proveedor y una línea en `historial`, como en cada migración. **Enseña a la persona** las dos listas:
+
+- `solo_en_stitch`: pantallas hechas con el agente, que el lienzo de Claude no tiene. Siguen en Stitch
+  (`fichero`) y en el disco (`vistas`).
+- `cambiadas_en_stitch`: vistas del disco que ya no son las del lienzo, casi siempre por un `corregir`. Para
+  traer la del lienzo, primero `antes` (borrar la vista) y después `orden`: el import da por buena la que ya
+  está.
+
+Si hay un encargo del agente sin recoger, da error: repite ese encargo y después vuelve. Salida 0: devuelta, o
+ya estaba en Claude Design. 1: error, sin cambiar nada.
+
+Para migrar otra vez, la orden del paso 2: sube solo lo que haya cambiado en el disco. Si una página ha cambiado
+en los dos sitios se queda la de Stitch, y el aviso dice cómo poner la del disco.

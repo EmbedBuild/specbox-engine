@@ -104,7 +104,10 @@ Acaba con una línea: «Loop ya mira este repo. Solo propone: nada cambia en el 
    no». Si hay de `descartar`, di en la pregunta que se descartan también en Stitch y que no se puede deshacer. Con
    «Ahora no», para sin cambiar nada. Sin ninguna nueva pero con alguna de `descartar`, pregunta solo por esas y
    sigue en el punto 7. Sin unas ni otras, acaba aquí.
-6. **Crea todas con una sola llamada** a `import_spec`. Copia `uc_id`, `name`, `satellite` y `context` tal cual salen:
+6. Si alguna historia es nueva (`nueva: true`), vuelve a mirar con `list_us`. Si su US-NN ya existe, otra persona la
+   ha creado mientras preguntabas: empieza otra vez por el punto 1.
+
+   **Crea todas con una sola llamada** a `import_spec`. Copia `uc_id`, `name`, `satellite` y `context` tal cual salen:
    la última línea de `context` es la que evita que la mejora se repita.
 
    ```

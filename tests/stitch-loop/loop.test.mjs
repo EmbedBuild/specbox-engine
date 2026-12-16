@@ -525,7 +525,7 @@ test('el texto de una mejora no puede hacerse pasar por otra ni por una parte de
     const lineas = u.context.split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/);
     assert.deepEqual(lineas.filter((l) => l.startsWith('Mejora de Stitch:')), [`Mejora de Stitch: ${u.mejora}`]);
     assert.equal(lineas.at(-1), `Mejora de Stitch: ${u.mejora}`);
-    assert.ok(lineas.every((l) => !l || /^(>|Prioridad: P|Gravedad: S|Enlace: https|Mejora de Stitch: )/.test(l)), u.context);
+    assert.ok(lineas.every((l) => !l || /^(>|Lo que dice Loop, de Stitch\. |Prioridad: P|Gravedad: S|Enlace: https|Mejora de Stitch: )/.test(l)), u.context);
     assert.ok(!u.context.includes('\u0000'));
     assert.ok([...u.name].length <= 80 && !/\s\s|\n/.test(u.name), u.name);
   }

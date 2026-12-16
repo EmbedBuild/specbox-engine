@@ -3,8 +3,11 @@
 //
 // Cada paso se apunta en `doc/design/{feature}/stitch.json`. El turno se apunta ANTES de enviarlo: si algo
 // se corta, repetir la misma orden lo recoge en vez de gastar otro. El HTML nunca sale por la consola.
+//
+// Un turno solo cambia lo que pide (UC-16803): las demás pantallas hechas se guardan antes de enviarlo y,
+// si el agente las toca, se restauran en Stitch.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as dormir } from 'node:timers/promises';
 
@@ -33,8 +36,8 @@ function esperaPorDefecto() {
 export const slugDe = (nombre) => String(nombre ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-const enStitch = (feature, slug) => `screens/${feature}/${slug}.html`;
-const copia390 = (slug) => `${slug}-390`;
+export const enStitch = (feature, slug) => `screens/${feature}/${slug}.html`;
+export const copia390 = (slug) => `${slug}-390`;
 
 const REGLAS = [
   'El sistema de diseño es el DESIGN.md de este proyecto. Úsalo tal cual: solo sus colores del tema claro, con los valores de su tabla, y solo sus familias de fuente. No lo cambies, no crees otro y no añadas colores ni fuentes.',
@@ -80,7 +83,7 @@ const huellaDe = (texto) => sha256(String(texto ?? '').replace(/\s+/g, ' ').trim
 
 const ahora = () => new Date().toISOString();
 
-function guardarRegistro(c) {
+export function guardarRegistro(c) {
   const fichero = join(c.raiz, c.carpeta, REGISTRO);
   const temporal = `${fichero}.${process.pid}.tmp`;
   mkdirSync(dirname(fichero), { recursive: true });
@@ -88,7 +91,7 @@ function guardarRegistro(c) {
   renameSync(temporal, fichero);
 }
 
-function apuntar(c, accion, detalle) {
+export function apuntar(c, accion, detalle) {
   c.registro.historial.push({ fecha: ahora(), accion, detalle });
   guardarRegistro(c);
 }
@@ -102,14 +105,13 @@ function leerTexto(raiz, ruta, que) {
   return texto;
 }
 
-// Lo común a las dos órdenes, sin llamar a Stitch.
-function abrir({ feature, designMd, raiz = process.cwd(), settings = SETTINGS, espera = esperaPorDefecto() }) {
+// La feature, su proyecto y su registro, sin llamar a Stitch ni escribir.
+export function abrirFeature({ feature, raiz = process.cwd(), settings = SETTINGS }) {
   const carpeta = carpetaDe(feature);
   const { proveedor, motivo } = proveedorDe({ feature, raiz, settings });
   if (proveedor !== 'stitch') {
     throw fail(`«${feature}» se diseña con Claude Design (${motivo}). Pasarla a Stitch es una migración, no un encargo: no se ha enviado nada.`, 'PROVEEDOR');
   }
-  leerTexto(raiz, designMd, 'El DESIGN.md (--design-md)');
   const { projectId: id, projectType } = leerConfiguracion(resolve(raiz, settings)).stitch ?? {};
   if (!esId(id) || projectType !== 'canvas') throw fail(`${settings} no tiene un proyecto Canvas de Stitch. Créalo antes con «stitch.mjs proyecto».`, 'SIN_PROYECTO');
   const registro = {
@@ -119,8 +121,15 @@ function abrir({ feature, designMd, raiz = process.cwd(), settings = SETTINGS, e
   if (registro.proyecto.id !== id) {
     throw fail(`Las pantallas de «${feature}» están en el proyecto ${registro.proyecto.id} de Stitch y la configuración apunta a ${id}. Corrige stitch.projectId en ${settings}.`, 'OTRO_PROYECTO');
   }
-  // `faltan`: por qué una pantalla que ya estaba hecha no se ha rehecho o corregido en esta ejecución.
-  return { feature, carpeta, raiz, id, espera, registro, designMd, avisos: new Set(), faltan: {} };
+  return { feature, carpeta, raiz, id, registro, avisos: new Set() };
+}
+
+// Lo común a las dos órdenes que encargan. `faltan`: por qué una pantalla que ya estaba hecha no se ha
+// rehecho o corregido en esta ejecución.
+function abrir({ designMd, espera = esperaPorDefecto(), ...comun }) {
+  const c = abrirFeature(comun);
+  leerTexto(c.raiz, designMd, 'El DESIGN.md (--design-md)');
+  return { ...c, designMd, espera, faltan: {} };
 }
 
 function leerPantallas(c, screens) {
@@ -230,8 +239,7 @@ async function enviar(c, texto) {
     if (respuesta !== null || !codigo) return respuesta ?? '';
     if (!sinCupo) throw fail('El encargo no ha llegado a Stitch. Repite la misma orden para enviarlo.', 'NO_LLEGO');
     if (intento > REINTENTOS) {
-      c.registro.turno = null;
-      guardarRegistro(c);
+      cerrarTurno(c);
       throw fail(`Stitch no admite más encargos ahora (${intento} intentos).`, 'SIN_CUPO');
     }
     await c.espera.dormir(Math.min(c.espera.cada * 2 ** intento, PAUSA_MAXIMA));
@@ -303,12 +311,70 @@ function guardarPantalla(c, slug, { bytes, huella }) {
   apuntar(c, 'recogida', slug);
 }
 
+// ── Las demás pantallas no cambian ───────────────────────────────────────
+
+const ANTES = 'stitch/.antes';
+const rutaAntes = (c, nombre = '') => join(c.raiz, c.carpeta, ...ANTES.split('/'), nombre);
+const borrarAntes = (c) => rmSync(rutaAntes(c), { recursive: true, force: true });
+
+function cerrarTurno(c) {
+  c.registro.turno = null;
+  guardarRegistro(c);
+  borrarAntes(c);
+}
+
+// Guarda las demás pantallas hechas como están en Stitch, no en el registro: alguien pudo editarlas allí.
+function guardarAntes(c, slug) {
+  borrarAntes(c);
+  const antes = {};
+  for (const pantalla of Object.keys(c.registro.pantallas).filter((s) => s !== slug && estaHecha(c, s))) {
+    for (const [ancho, nombre] of [[1440, pantalla], [390, copia390(pantalla)]]) {
+      const fichero = leerFichero(c.id, enStitch(c.feature, nombre));
+      if (!fichero) continue;
+      escribir(c, `${ANTES}/${nombre}.html`, fichero.bytes);
+      antes[nombre] = { pantalla, ancho, huella: fichero.huella };
+    }
+  }
+  return antes;
+}
+
+// Deja una página como estaba antes del turno y cuenta qué ha pasado.
+function restaurarPagina(c, nombre, { pantalla, ancho, huella }, actual) {
+  const p = c.registro.pantallas[pantalla];
+  const ruta = enStitch(c.feature, nombre);
+  const local = rutaAntes(c, `${nombre}.html`);
+  const que = `«${p.titulo}» (${ancho} px): el agente la ha ${actual ? 'cambiado' : 'borrado'} sin que se le pidiera`;
+  if (!existsSync(local) || sha256(readFileSync(local)) !== huella) return `${que} y no se puede restaurar, porque falta su copia. Mírala en ${c.registro.proyecto.url}.`;
+  let descartada = '';
+  if (actual) {
+    const destino = `stitch/.descartado/${nombre}-${ahora().replace(/[:.]/g, '-')}.html`;
+    escribir(c, destino, actual.bytes);
+    descartada = ` Lo que había puesto está en ${c.carpeta}/${destino}.`;
+  }
+  guardarFichero({ id: c.id, ruta, local });
+  if (!actual) p.marcos[ancho] = ponerMarco(c, ruta, ancho, ancho === 390 ? `${p.titulo} · 390` : p.titulo, ancho === 390 ? p.marcos[1440] : null);
+  return `${que}. Se ha restaurado en Stitch.${descartada}`;
+}
+
+// Cada página se mira una sola vez por turno: lo que alguien edite después ya no es del agente.
+function restaurar(c) {
+  const { turno } = c.registro;
+  for (const [nombre, previa] of Object.entries(turno.antes ?? {})) {
+    const actual = leerFichero(c.id, enStitch(c.feature, nombre));
+    if (actual?.huella !== previa.huella) (turno.avisos ??= []).push(restaurarPagina(c, nombre, previa, actual));
+    delete turno.antes[nombre];
+    guardarRegistro(c);
+  }
+  for (const aviso of turno.avisos ?? []) c.avisos.add(aviso);
+}
+
 // Recoge lo que guardó el agente en el turno apuntado, y lo borra del registro.
 export function recoger(c, respuesta) {
   const { turno, pantallas } = c.registro;
   if (guardarFichero({ id: c.id, ruta: 'DESIGN.md', local: resolve(c.raiz, c.designMd) }).guardado) {
     c.avisos.add(`El DESIGN.md de Stitch no era el tuyo después del turno: se ha restaurado el de ${c.designMd}.`);
   }
+  restaurar(c);
   for (const [slug, previa] of Object.entries(turno.previas)) {
     const fichero = leerFichero(c.id, pantallas[slug].fichero);
     if (fichero && fichero.huella !== previa) guardarPantalla(c, slug, fichero);
@@ -323,8 +389,7 @@ export function recoger(c, respuesta) {
       }
     }
   }
-  c.registro.turno = null;
-  guardarRegistro(c);
+  cerrarTurno(c);
 }
 
 // ── Un turno ─────────────────────────────────────────────────────────────
@@ -350,8 +415,9 @@ export async function turno(c, { slug, tipo, texto }) {
   // También las demás pendientes: el agente puede guardar varias en un turno.
   const miradas = new Set([slug, ...Object.keys(registro.pantallas).filter((s) => !estaHecha(c, s))]);
   const previas = Object.fromEntries([...miradas].map((s) => [s, leerFichero(c.id, registro.pantallas[s].fichero)?.huella ?? null]));
+  const antes = guardarAntes(c, slug);
   const huella = huellaDe(texto);
-  registro.turno = { pantalla: slug, tipo, huella, iguales: iguales(mensajes, huella).length, enviado: ahora(), previa: previas[slug], previas };
+  registro.turno = { pantalla: slug, tipo, huella, iguales: iguales(mensajes, huella).length, enviado: ahora(), previa: previas[slug], previas, antes };
   apuntar(c, tipo, slug);
   recoger(c, await enviar(c, texto));
 }
@@ -366,8 +432,7 @@ async function reanudar(c) {
     recoger(c, respuesta);
     return pendiente.huella;
   }
-  c.registro.turno = null;
-  guardarRegistro(c);
+  cerrarTurno(c);
   return null;
 }
 

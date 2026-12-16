@@ -9,6 +9,9 @@
 //                           [--solo <slug>] [--rehacer <slug>]
 //   node stitch.mjs corregir --feature <feature> --pantalla <slug> --cambios <fichero.md> --design-md <ruta>
 //                            [--settings S]
+//   node stitch.mjs comentarios --feature <feature> [--settings S]
+//   node stitch.mjs resolver --feature <feature> --hilo <id> --tipo diseño|alcance --respuesta="<qué se cambió>"
+//                            [--pantalla <slug>] [--feedback FB-NNN] [--settings S]
 //
 // `comprobar` dice si la herramienta está instalada (0.14.1 o posterior) y con sesión: {ok, motivo, orden,
 // version}. `orden` es lo que la persona tiene que lanzar.
@@ -29,7 +32,13 @@
 //   - si se corta o se acaba el cupo, la misma orden sigue por donde iba, sin reenviar lo enviado;
 //   - --solo hace una; --rehacer vuelve a encargar una hecha.
 // `corregir` pide cambios en una pantalla hecha, en la misma conversación. Las dos imprimen un resumen
-// {feature, proyecto, conversacion, hechas, pendientes, avisos}, nunca el HTML.
+// {feature, proyecto, conversacion, hechas, pendientes, avisos}, nunca el HTML. Si el agente toca otra
+// pantalla hecha, se restaura en Stitch y sale en `avisos` (UC-16803).
+//
+// `comentarios` (UC-16803) da los hilos abiertos del lienzo que son de la feature, con su pantalla, su autor
+// y su texto: {feature, proyecto, hilos, otras_features, avisos}. Solo lee. `resolver` contesta en un hilo
+// con lo que se cambió, lo resuelve y lo apunta; uno de alcance pide su --feedback. Si se corta, la misma
+// orden no contesta dos veces.
 //
 // No usa clave de API ni lee credenciales: la sesión de Google la lleva la herramienta.
 //
@@ -42,6 +51,7 @@ import { parseArgs } from 'node:util';
 
 import { proveedorDe } from './lib/proveedor.mjs';
 import { comprobar, llamar } from './lib/stitch-cli.mjs';
+import { comentarios, resolver } from './lib/stitch-comentarios.mjs';
 import { corregir, encargo } from './lib/stitch-pantallas.mjs';
 import {
   SETTINGS, comoFalta, crearCanvas, escribirConfiguracion, esCanvas, esId, fail, falta, guardarFichero, leerConfiguracion, leerProyecto,
@@ -117,7 +127,9 @@ const USO = `Uso: node stitch.mjs comprobar
      node stitch.mjs proyecto --design-md <ruta> --title <título> [--settings ${SETTINGS}]
      node stitch.mjs proveedor --feature <feature> [--settings S]
      node stitch.mjs encargo --feature <feature> --screens <pantallas.json> --design-md <ruta> [--settings S] [--solo <slug>] [--rehacer <slug>]
-     node stitch.mjs corregir --feature <feature> --pantalla <slug> --cambios <fichero.md> --design-md <ruta> [--settings S]`;
+     node stitch.mjs corregir --feature <feature> --pantalla <slug> --cambios <fichero.md> --design-md <ruta> [--settings S]
+     node stitch.mjs comentarios --feature <feature> [--settings S]
+     node stitch.mjs resolver --feature <feature> --hilo <id> --tipo diseño|alcance --respuesta="<qué se cambió>" [--pantalla <slug>] [--feedback FB-NNN] [--settings S]`;
 
 const imprimir = (objeto) => console.log(JSON.stringify(objeto, null, 2));
 
@@ -158,6 +170,20 @@ const SUBCOMANDOS = {
   corregir: {
     options: { feature: TEXTO, pantalla: TEXTO, cambios: TEXTO, 'design-md': TEXTO, settings: TEXTO },
     hacer: async ({ 'design-md': designMd, ...v }) => imprimirPantallas(await corregir({ ...v, designMd })),
+  },
+  comentarios: {
+    options: { feature: TEXTO, settings: TEXTO },
+    hacer: (v) => {
+      imprimir(comentarios(v));
+      return 0;
+    },
+  },
+  resolver: {
+    options: { feature: TEXTO, hilo: TEXTO, tipo: TEXTO, respuesta: TEXTO, pantalla: TEXTO, feedback: TEXTO, settings: TEXTO },
+    hacer: (v) => {
+      imprimir(resolver(v));
+      return 0;
+    },
   },
 };
 

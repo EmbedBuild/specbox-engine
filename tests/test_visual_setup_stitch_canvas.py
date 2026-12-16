@@ -221,8 +221,8 @@ def test_uc16807_ac03_la_guia_cita_lo_que_de_verdad_sale():
 
 
 def test_uc16807_ac03_la_guia_es_corta_y_sus_enlaces_existen():
-    assert len(GUIA.splitlines()) <= 120
-    for titulo in ("Qué hace falta una vez", "Comentarios", "Cupo agotado", "Sin sesión", "Un proyecto antiguo de Stitch"):
+    assert len(GUIA.splitlines()) <= 135  # 120 y el apartado de Loop (UC-16902)
+    for titulo in ("Qué hace falta una vez", "Comentarios", "Loop", "Cupo agotado", "Sin sesión", "Un proyecto antiguo de Stitch"):
         assert f"\n## {titulo}\n" in GUIA, titulo
     for enlace in re.findall(r"\]\(([^)#]+)\)", GUIA):
         assert (ROOT / "doc" / "runbooks" / enlace).resolve().is_file(), enlace

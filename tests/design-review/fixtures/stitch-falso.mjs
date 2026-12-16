@@ -34,6 +34,13 @@
 //   de Stitch no puede leer: añadirlos da el mismo código que no tener acceso. Con `altaCallada: true`, añadir
 //   un repo dice que sí y no lo añade. `autonomiaDelServidor` es la que deja Stitch, se pida la que se pida.
 //
+// Mejoras de Loop (UC-16902), por espacio:
+//   espacios: {"w1": {…, "mejoras": [{"id": "i1", "title": "…", "description": {"segments": [{"text": "…"}]},
+//                                     "state": "ACTIVE", "priority": {"value": "P1"}, "severity": {"value": "S2"}}]}}
+//   Se puede dar otro `name`. Una descartada no sale en la lista, salvo con `verDescartadas: true`, que es una opción
+//   de la herramienta. `mejorasCortadas: ["w1"]` pone isTruncated. Como en la de verdad, un campo que Stitch no
+//   conoce tumba la lista, y descartar una que no existe da PARTIAL_FAILURE, sin decir por qué.
+//
 // Para una orden nueva: su fila en ORDENES, con las opciones que admite y la función que devuelve `data`.
 
 import { createHash } from 'node:crypto';
@@ -58,6 +65,8 @@ const INICIAL = {
   espacios: {},
   espaciosCortados: false,
   loopsCortados: false,
+  verDescartadas: false,
+  mejorasCortadas: [],
   reposSinApp: [],
   altaCallada: false,
   autonomiaDelServidor: null,
@@ -416,6 +425,43 @@ Object.assign(ORDENES, {
       const loop = { name: `workspaces/${workspace}/goals/${id}`, id, objective: p.objective, autonomyLevel: estado.autonomiaDelServidor ?? pedida ?? p.autonomyLevel };
       (e.loops ??= []).push(loop);
       return loop;
+    },
+  },
+});
+
+// ── Loop: mejoras (UC-16902) ─────────────────────────────────────────────
+
+const CAMPOS_MEJORA = new Set(['id', 'name', 'title', 'description', 'state', 'priority', 'severity', 'gapNature', 'evidence', 'goals', 'createTime', 'updateTime']);
+
+const lasMejoras = (espacioId) => (elEspacio(espacioId).mejoras ?? []).map((m) => ({ name: `workspaces/${espacioId}/insights/${m.id}`, state: 'ACTIVE', ...m }));
+
+Object.assign(ORDENES, {
+  'find insights': {
+    opciones: ['workspace', 'fields', 'limit'],
+    hacer: (_, { workspace, fields, limit }) => {
+      const raro = fields?.split(',').find((f) => !CAMPOS_MEJORA.has(f));
+      if (raro) throw new Fallo('INVALID_ARGUMENT', `Invalid field mask: '${raro}'.`);
+      const todas = lasMejoras(workspace).filter((m) => estado.verDescartadas || m.state !== 'DISMISSED');
+      // `url` no es un campo que se pueda pedir: si Stitch la da algún día, llega sin pedirla.
+      const items = todas.slice(0, Number(limit)).map((m) => ({ ...conCampos(m, fields), ...(m.url ? { url: m.url } : {}) }));
+      return { resource: 'insights', items, returnedCount: items.length, isTruncated: todas.length > items.length || estado.mejorasCortadas.includes(workspace) };
+    },
+  },
+  'get insight': {
+    opciones: ['workspace'],
+    hacer: ([id], { workspace }) => {
+      const m = lasMejoras(workspace).find((x) => x.id === id);
+      if (!m) throw new Fallo('RESOURCE_NOT_FOUND', `Insight '${id}' not found.`);
+      return m;
+    },
+  },
+  'dismiss insights': {
+    opciones: ['workspace'],
+    hacer: ([id], { workspace }) => {
+      const m = (elEspacio(workspace).mejoras ?? []).find((x) => x.id === id);
+      if (!m) throw new Fallo('PARTIAL_FAILURE', 'Failed to dismiss 1 of 1 insights.');
+      m.state = 'DISMISSED';
+      return { success: true, dismissed: [id], failed: [], count: 1, workspace };
     },
   },
 });

@@ -25,10 +25,11 @@ test('la publicación no instala vsce en global: npm ci deja la del package-lock
   assert.ok(lineas.some((l) => /run: npm ci\b/.test(l)), 'las dependencias se instalan con npm ci');
 });
 
-test('cada orden de vsce va con npx --no, que falla si falta en lugar de bajar otra', () => {
+// El `--` es para que npx no se quede con las opciones de vsce: sin él, `npx --no vsce --version` da la de npm.
+test('cada orden de vsce va con npx --no --, que falla si falta en lugar de bajar otra', () => {
   const ordenes = lineas.filter((l) => /\bvsce (package|publish)\b/.test(l));
   assert.equal(ordenes.length, 4, 'empaquetar y publicar, en estable y en preliminar');
-  assert.deepEqual(ordenes.filter((l) => !/^\s*npx --no vsce (package|publish)\b/.test(l)), []);
+  assert.deepEqual(ordenes.filter((l) => !/^\s*npx --no -- vsce (package|publish)\b/.test(l)), []);
 });
 
 test('el Node del workflow es el 22, y la vsce fijada lo admite', () => {

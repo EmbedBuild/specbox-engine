@@ -83,9 +83,9 @@ jobs:
         run: |
           VSIX_NAME="specbox-engine-${{ steps.meta.outputs.version }}.vsix"
           if [ "${{ steps.meta.outputs.pre_release }}" = "true" ]; then
-            npx --no vsce package --pre-release --out "$VSIX_NAME"
+            npx --no -- vsce package --pre-release --out "$VSIX_NAME"
           else
-            npx --no vsce package --out "$VSIX_NAME"
+            npx --no -- vsce package --out "$VSIX_NAME"
           fi
           echo "vsix=$VSIX_NAME" >> "$GITHUB_OUTPUT"
           ls -la "$VSIX_NAME"
@@ -100,9 +100,9 @@ jobs:
             exit 1
           fi
           if [ "${{ steps.meta.outputs.pre_release }}" = "true" ]; then
-            npx --no vsce publish --pre-release --packagePath "${{ steps.package.outputs.vsix }}"
+            npx --no -- vsce publish --pre-release --packagePath "${{ steps.package.outputs.vsix }}"
           else
-            npx --no vsce publish --packagePath "${{ steps.package.outputs.vsix }}"
+            npx --no -- vsce publish --packagePath "${{ steps.package.outputs.vsix }}"
           fi
 
       - name: Attach VSIX to GitHub Release

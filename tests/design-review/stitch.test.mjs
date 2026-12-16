@@ -698,7 +698,7 @@ test('la vista lleva dentro sus ficheros y nada se lee ni se escribe fuera de su
   const html = pagina('<img src="assets/logo.png"><p style="background:url(assets/logo.png)">a</p>', '<link rel="stylesheet" href="css/a.css?v=1"><link rel="stylesheet" href="../../../../fuera.css"><link rel="stylesheet" href="../comun.css"><link href="https://example.com/x.css" rel="stylesheet"><script src="js/a.js"></script><script src="falta.js"></script>');
   const e = conPantallas(t, ['Resumen'], { estado: { turnos: [{ ficheros: {
     [`${base}/resumen.html`]: html, 'screens/comun.css': 'b{}', [`${base}/assets/logo.png`]: 'PNG', [`${base}/js/a.js`]: "const a = '$& </script>';",
-    [`${base}/css/a.css`]: '@import "b.css" print;\n@font-face{src:url(../fonts/f.woff2)}', [`${base}/css/b.css`]: 'i{color:red}', [`${base}/fonts/f.woff2`]: 'WOFF',
+    [`${base}/css/a.css`]: '@import"b.css" print;\n@font-face{src:url(../fonts/f.woff2)}', [`${base}/css/b.css`]: 'i{color:red}', [`${base}/fonts/f.woff2`]: 'WOFF',
   } }] } });
   const res = await e.encargo();
   const v = e.vista('resumen.html');

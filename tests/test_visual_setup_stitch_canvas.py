@@ -6,12 +6,17 @@
 
 El script se lanza con la herramienta de Stitch simulada (tests/design-review/fixtures/stitch-falso.mjs):
 nunca con la de verdad. Sus ramas se prueban en tests/design-review/stitch.test.mjs.
+
+UC-16807 AC-03: la guía `doc/runbooks/stitch-canvas.md` cuenta el proyecto nuevo y la migración, y sus
+órdenes existen.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -127,3 +132,97 @@ def test_ac03_la_salida_0_ensena_el_enlace_del_antiguo():
     for pieza in ("`proyecto.url`", "`antiguo.url`", "web de Stitch", "`avisos`"):
         assert pieza in fila, pieza
     assert "stitch.legacyProjectId" in _paso_30()
+
+
+# ── UC-16807 AC-03: la guía ──────────────────────────────────────────────
+
+GUIA = (ROOT / "doc" / "runbooks" / "stitch-canvas.md").read_text(encoding="utf-8")
+STITCH = ".claude/skills/design-review/scripts/stitch.mjs"
+MIGRAR = ".claude/skills/design-review/scripts/stitch-migrar.mjs"
+
+
+def _ordenes(texto: str) -> list[list[str]]:
+    """Las órdenes de los bloques `bash`, en trozos; una orden partida con «\\» cuenta como una."""
+    bloques = re.findall(r"^ *```bash\n(.*?)^ *```", texto, flags=re.M | re.S)
+    lineas = "".join(bloques).replace("\\\n", " ").splitlines()
+    return [shlex.split(linea) for linea in lineas if linea.strip()]
+
+
+def _uso(script: str) -> list[list[str]]:
+    """Las formas de uso que imprime el script sin argumentos, en trozos. Así no llega a llamar a Stitch."""
+    res = subprocess.run(["node", str(ROOT / script)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert res.returncode == 1 and res.stderr.startswith("Uso: "), res.stderr
+    return [re.findall(r"[^\s\[\]]+", linea.split(".mjs", 1)[1]) for linea in res.stderr.strip().splitlines()]
+
+
+def _no_existe(orden: list[str]) -> str | None:
+    """Por qué no existe una orden `node …` o `stitch …` de la guía, o None si existe."""
+    if orden[0] != "node":
+        herramienta = (ROOT / ".claude/skills/design-review/scripts/lib/stitch-cli.mjs").read_text(encoding="utf-8")
+        return None if f"'{' '.join(orden)}'" in herramienta else "no es una orden de ORDENES"
+    script, *args = orden[1:]
+    if not (ROOT / script).is_file():
+        return f"no está {script}"
+    # El subcomando de stitch.mjs, o el modo de stitch-migrar.mjs, elige su línea de uso.
+    modo = next((a for a in args if a in ("--comprobar", "--volver")), None) if script == MIGRAR else args[0]
+    usos = [u for u in _uso(script) if (modo in u if modo else not {"--comprobar", "--volver"} & set(u))]
+    if len(usos) != 1:
+        return f"{modo} no es un modo de {script}"
+    sobran = [a for a in args if a.startswith("--") and a.split("=")[0] not in usos[0]]
+    return f"{script} {modo} no tiene {sobran}" if sobran else None
+
+
+def _caso(numero: int) -> str:
+    inicio = GUIA.index(f"\n## Caso {numero} · ")
+    return GUIA[inicio : GUIA.index("\n## ", inicio + 1)]
+
+
+def test_uc16807_ac03_cada_orden_de_la_guia_existe():
+    ordenes = _ordenes(GUIA)
+    fallos = {" ".join(o): motivo for o in ordenes if (motivo := _no_existe(o))}
+    assert not fallos, fallos
+    assert {o[1] for o in ordenes if o[0] == "node"} == {STITCH, MIGRAR}
+    assert len([o for o in ordenes if o[0] == "stitch"]) == 2
+
+
+def test_uc16807_ac03_la_comprobacion_de_ordenes_caza_las_que_no_existen():
+    for mala in (
+        "stitch entrar",
+        "node .claude/skills/design-review/scripts/no-esta.mjs",
+        f"node {STITCH} pintar --feature ventas",
+        f"node {STITCH} proveedor --feature ventas --pantalla resumen",
+        f"node {MIGRAR} --feature ventas --lienzo",
+        f"node {MIGRAR} --volver --feature ventas --design-md doc/design/DESIGN.md",
+    ):
+        assert _no_existe(shlex.split(mala)), mala
+
+
+def test_uc16807_ac03_los_dos_casos_van_paso_a_paso_y_dicen_que_debe_salir():
+    esperadas = {
+        1: ["proyecto", "proveedor", "encargo", "corregir"],
+        2: ["--comprobar", "--feature", "--volver"],
+    }
+    for numero, modos in esperadas.items():
+        caso = _caso(numero)
+        pasos = re.split(r"^\d+\. ", caso, flags=re.M)[1:]
+        assert re.findall(r"^(\d+)\. ", caso, flags=re.M) == [str(n) for n in range(1, len(pasos) + 1)]
+        assert [o[2] for o in _ordenes(caso)] == modos
+        for paso in pasos:
+            assert "```bash" not in paso or ("**Debe salir**" in paso and "**Si " in paso), paso
+
+
+def test_uc16807_ac03_la_guia_cita_lo_que_de_verdad_sale():
+    codigo = "".join(p.read_text(encoding="utf-8") for p in sorted(SCRIPT.parent.rglob("stitch*.mjs")))
+    codigo += (SCRIPT.parent / "lib" / "migracion.mjs").read_text(encoding="utf-8")
+    for texto in ("Stitch no admite más encargos ahora", "sin terminar", "Sin subir", "migrada", "devuelta"):
+        assert texto in codigo, texto
+    for texto in ("Stitch no admite más encargos ahora", "`sin terminar`", "`Sin subir`", "· migrada`", "· devuelta`"):
+        assert texto in GUIA, texto
+
+
+def test_uc16807_ac03_la_guia_es_corta_y_sus_enlaces_existen():
+    assert len(GUIA.splitlines()) <= 120
+    for titulo in ("Qué hace falta una vez", "Comentarios", "Cupo agotado", "Sin sesión", "Un proyecto antiguo de Stitch"):
+        assert f"\n## {titulo}\n" in GUIA, titulo
+    for enlace in re.findall(r"\]\(([^)#]+)\)", GUIA):
+        assert (ROOT / "doc" / "runbooks" / enlace).resolve().is_file(), enlace

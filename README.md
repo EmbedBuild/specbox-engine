@@ -884,7 +884,7 @@ Con el MCP alojado cambia una cosa: las tools de documentos canónicos, cola, de
 **v6.12.0 — "Claude Design Native"** añade **Claude Design** como segundo proveedor visual del VEG, alineando la plataforma de diseño con la de ejecución (SpecBox es agéntico para Claude):
 
 - **Proveedor visual seleccionable por proyecto** — `veg.providers` ∈ `["stitch"]`, `["claude_design"]` o ambos. Claude Design diseña con los **componentes reales compilados** del design-system (1:1 a código), no con mockups de texto.
-- **Preferido cuando hay design-system compilado** — Stitch queda como fallback para la fase temprana sin código. Un proyecto sin config nueva se comporta **exactamente como hoy** (solo Stitch).
+- **Preferido cuando hay design-system compilado** — sin él, Stitch. Desde US-168, Stitch tiene lienzo y agente propios y con los dos activos una feature nueva usa el primero de `veg.providers` ([guía](doc/runbooks/stitch-canvas.md)). Un proyecto sin config nueva se comporta **exactamente como hoy** (solo Stitch).
 - **Sin tokens** — usa el login de claude.ai de la máquina vía la tool `DesignSync`; el consumo recae en la **suscripción del usuario logueado**. Sin login → `pending`.
 - **Anclaje por topología** — en multirepo el design-system vive una sola vez en el **orquestador** (los satélites de UI lo consumen); en monorepo, en el repo. Gate que detecta `package.json` + `dist/`/Storybook.
 - **5 MCP tools `claude_design_*`** + integración en `/visual-setup` y `/plan` + motor de sync idempotente que delega en `/design-sync`.
@@ -2203,7 +2203,7 @@ With the hosted MCP one thing changes: the canonical documents, queue, decisions
 **v6.12.0 — "Claude Design Native"** adds **Claude Design** as a second VEG visual provider, aligning the design platform with the execution platform (SpecBox is agentic for Claude):
 
 - **Per-project visual provider** — `veg.providers` ∈ `["stitch"]`, `["claude_design"]`, or both. Claude Design designs with the **real compiled components** of the design-system (1:1 to code), not text mockups.
-- **Preferred when a design-system is compiled** — Stitch stays the fallback for the early phase without code. A project without the new config behaves **exactly like today** (Stitch-only).
+- **Preferred when a design-system is compiled** — without one, Stitch. Since US-168, Stitch has its own canvas and agent, and with both active a new feature uses the first one in `veg.providers` ([guide, in Spanish](doc/runbooks/stitch-canvas.md)). A project without the new config behaves **exactly like today** (Stitch-only).
 - **No tokens** — uses the machine's claude.ai login via the `DesignSync` tool; consumption is billed to the **logged-in user's subscription**. No login → `pending`.
 - **Topology-aware anchoring** — in multirepo the design-system lives once in the **orchestrator** (UI satellites consume it); in monorepo, in the repo. Gate detects `package.json` + `dist/`/Storybook.
 - **5 `claude_design_*` MCP tools** + `/visual-setup` and `/plan` integration + an idempotent sync engine that delegates to `/design-sync`.

@@ -11,6 +11,7 @@ Lo que añadió cada versión del engine, con su contrato y sus límites. El his
 - [Sensores, e2e locales y mutación (v6.54.0)](#sensores-e2e-locales-y-mutación-v6540)
 - [Laravel como stack (v6.56.0, v6.56.1, v6.57.0)](#laravel-como-stack-v6560-v6561-v6570)
 - [Proveedor visual: Stitch y el lienzo de Claude Design (v6.55.0)](#proveedor-visual-stitch-y-el-lienzo-de-claude-design-v6550)
+- [Stitch con su agente (US-168)](#stitch-con-su-agente-us-168)
 - [Acceptance Engine (v3.8)](#acceptance-engine-v38)
 - [Maestro Flutter E2E (v5.28.0)](#maestro-flutter-e2e-v5280)
 - [Visual Experience Generation — VEG (v3.9)](#visual-experience-generation--veg-v39)
@@ -204,6 +205,23 @@ claude.ai/design cierra el 14 de diciembre de 2026; Claude Design sigue dentro d
   módulos. `tests/test_claude_design_retired.py` falla si vuelven al servidor, a la plantilla de
   permisos, al inventario remoto o a la documentación vigente (con fichero y línea).
 - ADR: `doc/decisions/veg_visual_provider.md` · guía: `doc/runbooks/claude-design-veg.md`.
+
+## Stitch con su agente (US-168)
+
+Stitch pasa a ser un proveedor con lienzo y agente propios. Trabaja con la herramienta oficial de Google
+(`stitch`, 0.14.1 o posterior) y su sesión, sin clave de API, y gasta el cupo de la cuenta de Stitch:
+
+- **`/visual-setup` 2.9 y 3.0**: con tokens valen los dos proveedores y sin ellos se recomienda Stitch. Con los
+  dos en `veg.providers`, una feature nueva usa el primero; una con registro sigue con el suyo. 3.0 deja un
+  proyecto Canvas con el DESIGN.md del sistema y escribe `stitch.projectType: "canvas"`.
+- **`/plan` 6.0c** encarga cada pantalla al agente, con su brief y su dirección, y deja sus vistas a 1440 y 390 en
+  `doc/design/{feature}/`. **`/design-review comments`** lleva los comentarios del lienzo a correcciones o a
+  feedback.
+- **`/design-review migrar`** pasa una feature de Claude Design a Stitch, y con `--volver` la devuelve.
+- **Un proyecto antiguo** (sin `stitch.projectType`) sigue por la API de antes hasta que se migra.
+- **Límites**: Stitch no da el nombre de quien comenta, y el cupo lo pone Google: si se acaba, la misma orden
+  sigue por donde iba.
+- ADR: `doc/decisions/veg_visual_provider.md` · guía: `doc/runbooks/stitch-canvas.md`.
 
 ## Acceptance Engine (v3.8)
 

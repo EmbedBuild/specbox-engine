@@ -768,6 +768,34 @@ test('proveedorDe: el registro, el lienzo de Claude, la configuracion y por defe
   assert.throws(() => proveedorDe({ feature: 'otra', raiz: e.raiz }), /figma/);
 });
 
+// ── UC-16807: Stitch, proveedor de primera ───────────────────────────────
+
+test('con dos proveedores una feature nueva usa el primero', (t) => {
+  for (const providers of [['stitch', 'claude_design'], ['claude_design', 'stitch']]) {
+    const otro = providers[1];
+    const e = conPantallas(t, ['Resumen'], { config: { veg: { providers } } });
+    const r = e.lanzar(['proveedor', '--feature', F]);
+    assert.equal(r.code, 0, r.err);
+    const { proveedor, motivo, canvas } = JSON.parse(r.out);
+    assert.deepEqual([proveedor, canvas], [providers[0], true], providers.join());
+    assert.match(motivo, /el primero de veg\.providers/);
+    // La que ya tiene registro sigue con el suyo, diga lo que diga el orden.
+    e.poner('stitch.json', JSON.stringify({ proveedor: otro }));
+    assert.equal(proveedorDe({ feature: F, raiz: e.raiz }).proveedor, otro, providers.join());
+    assert.deepEqual(e.llamadas(), []);
+  }
+});
+
+test('UC-16807 AC-02 un proyecto antiguo sigue por la API antigua hasta que se migra', (t) => {
+  const e = preparar(t, { estado: { proyectos: { 77: ANTIGUO } }, config: { stitch: { projectId: '77' }, veg: { providers: ['stitch'] } } });
+  const de = () => { const { proveedor, canvas } = proveedorDe({ feature: F, raiz: e.raiz }); return [proveedor, canvas]; };
+  assert.deepEqual(de(), ['stitch', false]);
+  assert.deepEqual(e.leerConfig().stitch, { projectId: '77' }, 'elegir proveedor no cambia la configuración');
+  e.proyecto();
+  assert.deepEqual(de(), ['stitch', true]);
+  assert.equal(e.leerConfig().stitch.legacyProjectId, '77');
+});
+
 test('--solo hace una y --rehacer repite una hecha; sin cupo la nombra y conserva sus vistas', async (t) => {
   const e = conPantallas(t);
   const uno = await e.encargo({ solo: 'Pedidos' });

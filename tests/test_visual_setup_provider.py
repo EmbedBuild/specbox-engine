@@ -11,6 +11,8 @@ de claude.ai/design.
   solo borra esas claves si la persona dice que sí; ningún otro paso las lee.
 - AC-03: la plantilla deja en veg.claude_design solo la dirección del sistema publicado.
 
+UC-16807 (US-168): Stitch es un proveedor con lienzo y agente propios, y cada opción dice qué cupo gasta.
+
 Cada prueba cita las condiciones del contrato que comprueba
 (.quality/evidence/UC-14201/acceptance/contract.json).
 """
@@ -111,3 +113,49 @@ def test_ac03_la_plantilla_no_trae_la_via_de_claude_ai_design():
         assert pieza not in json.dumps(TEMPLATE["veg"]["claude_design"], ensure_ascii=False), pieza
     assert "DesignSync" not in veg
     assert TEMPLATE["veg"]["providers"] == ["stitch"]
+
+
+def _opciones() -> dict[str, str]:
+    """Las opciones de la pregunta de 2.9.2, cada una en una línea: {"1": "Claude Design — …", …}."""
+    pregunta = re.sub(r"[│├└─\s]+", " ", RECOMENDAR.split("```")[1])
+    return {n: texto.strip() for n, texto in re.findall(r"\[(\d)\] (.*?)(?=\[\d\] |$)", pregunta)}
+
+
+def test_uc16807_ac01_stitch_tiene_lienzo_y_agente_propios():
+    opciones = _opciones()
+    assert len(opciones) == 3
+    assert opciones["2"].startswith("Stitch") and "lienzo y agente propios" in opciones["2"]
+    assert "DESIGN.md del sistema" in opciones["2"]
+    for viejo in ("Útil en fase temprana sin código", "text-to-mockup", "Stitch fallback"):
+        assert viejo not in SKILL, viejo
+
+
+def test_uc16807_ac01_cada_opcion_dice_que_cupo_gasta():
+    opciones = _opciones()
+    assert opciones["1"].startswith("Claude Design") and "Gasta la suscripción de Claude" in opciones["1"]
+    assert "Gasta el cupo de la cuenta de Stitch, no el de Claude" in opciones["2"]
+
+
+def test_uc16807_con_los_dos_gana_el_primero_y_se_pregunta_el_orden():
+    assert "el primero de `veg.providers`" in _opciones()["3"]
+    assert "sigue con el suyo" in _opciones()["3"]
+    assert "cuál va primero" in RECOMENDAR
+    for orden in ('["claude_design","stitch"]', '["stitch","claude_design"]'):
+        assert orden in RECOMENDAR and orden.replace('"', "'").replace(",", ", ") in TEMPLATE["veg"]["_providers_note"]
+
+
+def test_uc16807_con_tokens_valen_los_dos():
+    inicio = RECOMENDAR.index("**Con tokens del sistema**")
+    con = " ".join(RECOMENDAR[inicio : RECOMENDAR.index("**Sin tokens del sistema**")].split())
+    assert "valen los dos" in con
+    assert "**Claude Design** si se quiere el sistema con sus componentes compilados" in con
+    assert "**Stitch** si se quiere que el diseño no gaste el plan de Claude" in con
+
+
+def test_uc16807_la_plantilla_explica_el_canvas_sin_activarlo():
+    stitch = TEMPLATE["stitch"]
+    # Con valor, un proyecto nuevo sin proyecto Canvas dejaría de usar la API de siempre.
+    assert "projectType" not in stitch
+    for pieza in ("'canvas'", "/visual-setup 3.0", "previous kind"):
+        assert pieza in stitch["_projectType_note"], pieza
+    assert "text-to-mockup" not in TEMPLATE["veg"]["_providers_note"]

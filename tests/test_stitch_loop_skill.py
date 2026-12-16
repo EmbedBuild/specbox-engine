@@ -107,3 +107,8 @@ def test_a_started_uc_is_not_discarded_without_confirming_it():
     descartar = _apartado("descartar")
     _en_orden(descartar, "**Si la UC está en marcha, en revisión o hecha**, pregunta aparte", "Di qué se pierde",
               "«Dejarla como está (Recomendado)»", f"{ORDEN} descartar --mejora")
+
+
+def test_it_looks_again_before_creating_a_new_story():
+    """Otra persona puede haber creado esa historia mientras se preguntaba: `import_spec` la cambiaría."""
+    assert _pos("¿Creo estas N UC en pendiente?") < _pos("vuelve a mirar con `list_us`") < _pos("import_spec(board_id, spec=")

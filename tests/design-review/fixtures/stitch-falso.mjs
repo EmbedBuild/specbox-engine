@@ -387,7 +387,7 @@ Object.assign(ORDENES, {
       return { resource: 'workspaces', items, returnedCount: items.length, isTruncated: estado.espaciosCortados };
     },
   },
-  'get workspace': { opciones: [], hacer: ([id]) => espacio(id) },
+  'get workspace': { opciones: ['fields'], hacer: ([id], { fields }) => conCampos(espacio(id), fields) },
   'create workspace': {
     opciones: ['name'],
     hacer: (_, { name }) => {

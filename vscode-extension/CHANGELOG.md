@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.61.2] — "Tamiz"
+
+- Updating your project's hooks brings a sharper migration guard: it stops a schema change against production even when
+  it comes after a query, and leaves other hosts and a plain `echo` alone.
+- Nothing else changes in what the extension does.
+
 ## [6.61.1] — "Vitrina"
 
 - **This page shows its images again.** The banner, the icon and the screenshot were broken, and some links led nowhere.

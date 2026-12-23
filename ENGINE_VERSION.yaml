@@ -1,8 +1,8 @@
-version: 6.61.1
-codename: "Vitrina"
+version: 6.61.2
+codename: "Tamiz"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-16
+release_date: 2026-12-24
 min_claude_code: "1.0.0"
 
 stacks:
@@ -791,7 +791,16 @@ features:
   # New (v6.61.1) — Vitrina
   - marketplace-readme-links-checked
 
+  # New (v6.61.2) — Tamiz
+  - migration-guard-every-statement
+
 changelog:
+  6.61.2:
+    date: 2026-12-24
+    codename: "Tamiz"
+    changes:
+      - "fix: migration-guard stops a DROP, CREATE, ALTER, GRANT or REVOKE behind a SELECT whatever its object, and psql short options written together (-hHOST, -Atc, -Xf); it compares the whole host and lets through text that echo or printf only write (UC-12926, #533)"
+      - "fix: /stitch-loop creates its first loop with an account that has access to Loop, and each improvement on the board links to its own page in Stitch (US-169, #532)"
   6.61.1:
     date: 2026-12-16
     codename: "Vitrina"

@@ -449,8 +449,7 @@ Object.assign(ORDENES, {
     hacer: (_, { workspace, fields, limit }) => {
       soloCampos(fields, CAMPOS_MEJORA);
       const todas = lasMejoras(workspace).filter((m) => estado.verDescartadas || m.state !== 'DISMISSED');
-      // `url` no es un campo que se pueda pedir: si Stitch la da algún día, llega sin pedirla.
-      const items = todas.slice(0, Number(limit)).map((m) => ({ ...conCampos(m, fields), ...(m.url ? { url: m.url } : {}) }));
+      const items = todas.slice(0, Number(limit)).map((m) => conCampos(m, fields));
       return { resource: 'insights', items, returnedCount: items.length, isTruncated: todas.length > items.length || estado.mejorasCortadas.includes(workspace) };
     },
   },

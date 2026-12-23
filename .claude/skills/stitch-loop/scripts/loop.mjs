@@ -207,7 +207,6 @@ export function crear({ settings = SETTINGS, plantilla }) {
 // ── El texto de una mejora ───────────────────────────────────────────────
 // Lo escribe un modelo a partir de un repo: es dato y puede traer de todo.
 
-const WEB = 'https://stitch.google.com/loop';
 const LETRAS = 80;
 
 // Los dos ids de «workspaces/W/insights/I», o null. `get_us` busca la misma forma en la descripción de la UC.
@@ -232,10 +231,8 @@ function titular(titulo) {
   return letras.join('') || 'Mejora sin título';
 }
 
-export function enlaceDe(url) {
-  const u = URL.canParse(url ?? '') ? new URL(url) : null;
-  return u?.protocol === 'https:' && !u.username && !u.password && u.hostname === 'stitch.google.com' ? u.href : null;
-}
+// La herramienta no da el enlace. Este es el que pone Stitch en sus propias PR.
+const enlaceDe = ({ espacio, id }) => `https://stitch.google.com/loop/${espacio}/insights/${id}`;
 
 // La herramienta da unos textos y valores sueltos y otros dentro de un objeto, según la orden.
 const textoDe = (d) => (typeof d === 'string' ? d : (d?.segments ?? []).map((s) => s?.text ?? '').join(''));
@@ -248,14 +245,14 @@ function leerMejora(i, satellite) {
   const prioridad = valorDe(i.priority, /^P[0-3]$/);
   const gravedad = valorDe(i.severity, /^S[0-3]$/);
   const texto = textoDe(i.description);
-  const suyo = enlaceDe(i.url);
+  const enlace = enlaceDe(partesDeMejora(i.name));
   const context = [
     texto.trim() && `${ORIGEN}\n\n${citar(texto)}`,
     [prioridad && `Prioridad: ${prioridad}`, gravedad && `Gravedad: ${gravedad}`].filter(Boolean).join(' · '),
-    `Enlace: ${suyo ?? WEB}`,
+    `Enlace: ${enlace}`,
     `Mejora de Stitch: ${i.name}`,
   ].filter(Boolean).join('\n\n');
-  return { sinEnlace: !suyo, uc: { name: titular(i.title), ...(satellite ? { satellite } : {}), context, prioridad, mejora: i.name, enlace: suyo ?? WEB } };
+  return { name: titular(i.title), ...(satellite ? { satellite } : {}), context, prioridad, mejora: i.name, enlace };
 }
 
 // ── El tablero ───────────────────────────────────────────────────────────
@@ -367,7 +364,7 @@ function reposConectados(settings) {
 
 // ── mejoras y descartar ──────────────────────────────────────────────────
 
-// Viajan a Stitch tal cual, y uno que no conozca tumba la lista. `url` no está entre los suyos: no se pide.
+// Viajan a Stitch tal cual, y uno que no conozca tumba la lista.
 const CAMPOS = 'name,title,description,state,priority,severity';
 
 // Las activas de un espacio, con su nombre comprobado: es lo que luego dice qué UC es de qué mejora.
@@ -424,12 +421,11 @@ export function mejoras({ settings = SETTINGS, tablero: fichero }) {
     }
     if (fallos.length === repos.length) throw fail(fallos.join('\n'), 'SIN_LECTURA');
     avisos.push(...fallos);
-    if (nuevas.some((n) => n.sinEnlace)) avisos.push(`Stitch no da el enlace de todas las mejoras: las que no lo traen llevan el de la página de Loop, ${WEB}.`);
 
     const historias = new Map();
     const sitios = libres(tablero);
-    const orden = ({ uc }) => uc.prioridad ?? 'P9';
-    for (const { uc } of nuevas.sort((a, b) => orden(a).localeCompare(orden(b)))) {
+    const orden = (uc) => uc.prioridad ?? 'P9';
+    for (const uc of nuevas.sort((a, b) => orden(a).localeCompare(orden(b)))) {
       const { uc_id, ...historia } = sitios.next().value;
       if (!historias.has(historia.us_id)) historias.set(historia.us_id, { ...historia, use_cases: [] });
       historias.get(historia.us_id).use_cases.push({ uc_id, ...uc });

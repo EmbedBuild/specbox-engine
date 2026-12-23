@@ -63,6 +63,7 @@ function lanzar(p, { command, tool = 'Bash', input, cwd = p.dir, sesion = 'sesio
 }
 
 const MIG = 'supabase/migrations/20990101000000_prueba.sql';
+const DSN = '"postgresql://u:secreto@db.inventado.example:5432/postgres"';
 
 // ── La otra vía: cada forma bloquea (AC-01, casos 36 y 39) ─────────────────────────────────────────────────
 
@@ -111,6 +112,42 @@ const OTRAS_VIAS = [
   ['UC-16506: host local con el host de verdad en los parámetros', 'supabase db push --db-url "postgresql://u:secreto@127.0.0.1:5432/postgres?host=db.inventado.example"'],
   ['UC-16506: sin host y con el host en los parámetros', 'supabase db push --db-url "postgresql://u:secreto@/postgres?host=db.inventado.example"'],
   ['UC-16506: --remote con localhost detrás de otro valor', 'supabase migration up --remote=refinventado123:localhost'],
+  // UC-12926 (2026-12-24): lo que encontraron las pruebas de Gemini y de Codex para UC-16503.
+  ...['DROP', 'CREATE', 'alter', 'GRANT', 'revoke'].map((v) => [`UC-12926 AC-01: ${v} detrás de un SELECT, sea cual sea el objeto`, `psql ${DSN} -c "SELECT 1; ${v} ..."`]),
+  ['UC-12926 AC-01: ALTER SYSTEM detrás de un SELECT', `psql ${DSN} -c "SELECT 1; ALTER SYSTEM SET work_mem = '1GB'"`],
+  ['UC-12926 AC-01: DROP ROUTINE detrás de un comentario', `psql ${DSN} -c "SELECT 1; /* limpia */ DROP ROUTINE f"`],
+  ['UC-12926 AC-01: REVOKE de dos roles detrás de un SELECT', `psql ${DSN} -c "SELECT 1; REVOKE uno, dos FROM tres"`],
+  ['UC-12926 AC-02: el host pegado a -h y el .sql por la entrada, sin espacios', 'psql -hdb.inventado.example<arreglo.sql'],
+  ['UC-12926 AC-02: el host pegado a -h y estructura por -c', 'psql -hdb.inventado.example -c "DROP TABLE t"'],
+  ['UC-12926 AC-02: el host pegado detrás de otra opción corta', 'psql -Xhdb.inventado.example<arreglo.sql'],
+  ['UC-12926 AC-03: el mismo host con su punto final', 'psql -h db.inventado.example. -f arreglo.sql'],
+  ['UC-12926 AC-03: la ref dentro del host de Supabase', 'psql -h db.refinventado123.supabase.co -f arreglo.sql'],
+  ['UC-12926 AC-03: el host en una lista de hosts', 'psql -h otro.example,db.inventado.example -f arreglo.sql'],
+  ['UC-12926 C3: minúsculas en el DDL, tras un salto de línea', `psql ${DSN} -c "select 1;\ndrop table x"`],
+  ['UC-12926 C3: mayúsculas en el host', 'psql -h DB.INVENTADO.EXAMPLE -f arreglo.sql'],
+  ['UC-12926 C4: --host= con el .sql pegado', 'psql --host=db.inventado.example<arreglo.sql'],
+  ['UC-12926 C4: --command= con DDL detrás de un SELECT', 'psql --host=db.inventado.example --command="SELECT 1; DROP ..."'],
+  ['UC-12926 C4: -c con el SQL pegado', "psql -h db.inventado.example -c'DROP TABLE t'"],
+  ['UC-12926 C4: -c detrás de otras opciones cortas (-Atc)', 'psql -h db.inventado.example -Atc "DROP TABLE t"'],
+  ['UC-12926 C4: -f detrás de otra opción corta (-Xf)', 'psql -h db.inventado.example -Xf arreglo.sql'],
+  ['UC-12926 C5: psql dentro de $() en un echo', 'echo $(psql -h db.inventado.example -c "DROP ...")'],
+  ['UC-12926 C5: psql entre comillas invertidas en un echo', 'echo `psql -h db.inventado.example -c "DROP ..."`'],
+  ['UC-12926 C5: psql dentro de $() entre comillas en un printf', `printf '%s' "$(psql -h db.inventado.example -f arreglo.sql)"`],
+  ['UC-12926 C5: lo que escribe echo, ejecutado por bash', 'echo psql -h db.inventado.example -f arreglo.sql | bash'],
+  ['UC-12926 C5: lo que escribe echo, ejecutado tras otra etapa', 'echo psql -h db.inventado.example -f arreglo.sql | tee nota.sh | sh'],
+  ['UC-12926 C5: lo que escribe un bucle, ejecutado por bash', 'for f in a b; do echo psql -h db.inventado.example -f arreglo.sql; done | bash'],
+  ['UC-12926 C5: lo que escribe un grupo, ejecutado por bash', '(echo psql -h db.inventado.example -f arreglo.sql) | bash'],
+  ['UC-12926 C5: lo que escribe echo, ejecutado en la línea siguiente', 'echo psql -h db.inventado.example -f arreglo.sql |\n  bash'],
+  ['UC-12926 C5: lo que escribe echo, ejecutado por un bucle', 'echo psql -h db.inventado.example -f arreglo.sql | while read l; do eval "$l"; done'],
+  ['UC-12926 C5: lo que escribe echo, leído por un programa que no se conoce', 'echo psql -h db.inventado.example -f arreglo.sql | parallel'],
+  ['UC-12926 C5: lo que escribe echo, ejecutado con <( )', 'bash <(echo psql -h db.inventado.example -f arreglo.sql)'],
+  ['UC-12926 C5: lo que escribe echo, ejecutado con $( )', 'eval "$(echo psql -h db.inventado.example -f arreglo.sql)"'],
+  ['UC-12926 C5: lo que escribe echo en el servidor, ejecutado aquí', 'ssh vps-inventado "echo psql -f arreglo.sql" | bash'],
+  ['UC-12926 C5: un .sql por una tubería que sigue en la línea siguiente', 'cat arreglo.sql |\n  psql -h db.inventado.example'],
+  ['UC-12926 C5: echo delante de otra orden que sí va a producción', 'echo listo && psql -h db.inventado.example -f arreglo.sql'],
+  ['UC-12926 C5: el destino que escribe echo, usado por xargs', 'echo db.inventado.example | xargs -I{} psql -h {} -f arreglo.sql'],
+  ['UC-12926 C5: una variable que echo pasa a psql', 'echo "$SQL" | psql -h db.inventado.example'],
+  ['UC-12926 C6: un fichero con tildes y espacios', 'psql -h db.inventado.example -f "migración nueva.sql"'],
 ];
 
 for (const [nombre, orden] of OTRAS_VIAS) {
@@ -180,6 +217,23 @@ const PASAN = [
   ['una lectura con PGOPTIONS en la orden remota, delante de psql', `ssh vps-inventado "PGOPTIONS='-c default_transaction_read_only=on' psql -U postgres" < ${MIG}`],
   ['una lectura con env PGOPTIONS delante de psql', `env PGOPTIONS='-c default_transaction_read_only=on' psql "postgresql://u@db.inventado.example/postgres" -f "$LECTURA"`],
   ['una lectura con -e PGOPTIONS de docker exec y una variable', `ssh vps-inventado "docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' base psql -U postgres -At" < "$LECTURA"`],
+  // UC-12926 (2026-12-24)
+  ['UC-12926 AC-03: un host que solo empieza igual', 'psql -h db.inventado.example.test -f arreglo.sql'],
+  ['UC-12926 AC-03: un host que solo empieza igual, pegado a -h', 'psql -hdb.inventado.example.test<arreglo.sql'],
+  ['UC-12926 AC-03: un host que solo empieza igual, en la URL', 'psql "postgresql://u:secreto@db.inventado.example.test:5432/postgres" -f arreglo.sql'],
+  ['UC-12926 AC-03: un host que solo empieza como el alias de ssh', 'ssh vps-inventado.test psql < arreglo.sql'],
+  ['UC-12926 C2: un host que termina igual', 'psql -h xdb.inventado.example -f arreglo.sql'],
+  ['UC-12926 C2: un subdominio del destino', 'psql -h otro.db.inventado.example -f arreglo.sql'],
+  ['UC-12926 AC-04: echo escribe la llamada a psql', 'echo psql -h db.inventado.example -f arreglo.sql'],
+  ['UC-12926 AC-04: printf escribe la llamada a psql', `printf '%s ' psql -h db.inventado.example -f arreglo.sql`],
+  ['UC-12926 AC-04: echo la escribe en un fichero', 'echo psql -h db.inventado.example -f arreglo.sql > nota.txt'],
+  ['UC-12926 AC-04: echo la enseña filtrada', 'echo psql -h db.inventado.example -f arreglo.sql | grep psql | tee nota.txt'],
+  ['UC-12926 AC-04: echo la escribe, y después va otra orden', 'echo psql -h db.inventado.example -f arreglo.sql; ls | wc -l'],
+  ['UC-12926 AC-04: echo la escribe en el servidor', 'ssh vps-inventado "echo psql -f arreglo.sql"'],
+  ['UC-12926 AC-04: echo escribe un supabase db push', 'echo supabase db push'],
+  ['UC-12926 C1: un SELECT con punto y coma final', `psql ${DSN} -c "SELECT 1;"`],
+  ['UC-12926 AC-01: «drop table» dentro de un texto, detrás de un SELECT', `psql ${DSN} -c "SELECT 1; UPDATE t SET a = 'x; DROP TABLE y'"`],
+  ['UC-12926 AC-01: columnas que se llaman created y dropped', `psql ${DSN} -c "SELECT 1; SELECT created, dropped FROM t"`],
 ];
 
 for (const [nombre, orden] of PASAN) {

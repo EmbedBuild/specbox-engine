@@ -11,12 +11,14 @@
  * destinos y no es de solo lectura (`default_transaction_read_only=on`):
  *   - un fichero `.sql` enviado a `psql` (`-f`, `--file`, `<`, `\i` dentro de `-c`, o una etapa anterior de la
  *     tubería, como `cat x.sql | ssh … psql`), esté o no en `migrations/`;
- *   - un cambio de estructura por `-c` (CREATE, ALTER, DROP de un objeto; GRANT, REVOKE). Los datos por `-c` pasan.
+ *   - un cambio de estructura por `-c` (una sentencia que empieza por CREATE, ALTER, DROP, GRANT o REVOKE, también
+ *     detrás de otras, o uno dentro de un DO). Los datos por `-c` pasan.
  * Además, `supabase db push` y `supabase migration up` contra la base remota, y `apply_migration` del MCP de Supabase.
  *
  * Un tramo es lo que separan `;`, `&&`, `||`, `&` y los saltos de línea; una tubería es un solo tramo. Lo que va entre
  * comillas (la orden remota de `ssh`, la de `bash -c`) se vuelve a partir. El cuerpo de un heredoc no se mira: la
- * decisión de Jesús (2026-12-13) habla de ficheros `.sql` y de `-c`.
+ * decisión de Jesús (2026-12-13) habla de ficheros `.sql` y de `-c`. El texto que solo escriben `echo` y `printf` no
+ * es una orden, salvo que después lo ejecute otra (`echo … | bash`).
  *
  * Todo es puro salvo `leerEntornoLocal`, que lee la declaración. Nada aquí lleva un destino real: el engine es público.
  */
@@ -63,7 +65,8 @@ export function leerEntornoLocal(raices) {
 // ── La orden partida en tramos ────────────────────────────────────────────────────────────────────────────
 
 /**
- * La orden en tramos: [{ etapas: [[palabras]], heredocs: [cuerpo], subst: [orden] }]. Las palabras llevan las comillas
+ * La orden en tramos: [{ etapas: [[palabras]], heredocs: [cuerpo], subst: [orden], deGrupo }]. `deGrupo` es true si le
+ * llega una tubería de otro tramo (`( … ) | bash`, `… | ( bash )`). Las palabras llevan las comillas
  * resueltas (en las dobles, `\` solo escapa `$`, `` ` ``, `"`, `\` y el salto de línea, como en bash). `$(…)` y las
  * comillas invertidas quedan dentro de su palabra y, además, su orden va en `subst` para juzgarla aparte. `<` es una
  * palabra suelta (`<x.sql` da `<` y `x.sql`), `2>&1` o `&>` no separan, y un `#` al empezar una palabra abre un
@@ -76,6 +79,8 @@ export function tramos(texto) {
   let heredocs = [];
   let subst = [];
   let pendientes = [];
+  let deGrupo = false;
+  let abierta = false; // tras un `|` que aún no tiene su orden
   let cur = '';
   let hay = false;
   const finPalabra = () => {
@@ -85,12 +90,20 @@ export function tramos(texto) {
   };
   const finEtapa = () => {
     finPalabra();
-    if (palabras.length) etapas.push(palabras);
+    if (palabras.length) {
+      etapas.push(palabras);
+      abierta = false;
+    }
     palabras = [];
   };
   const finTramo = () => {
     finEtapa();
-    if (etapas.length || heredocs.length || subst.length) salida.push({ etapas, heredocs, subst });
+    if (etapas.length || heredocs.length || subst.length) {
+      salida.push({ etapas, heredocs, subst, deGrupo });
+      deGrupo = false;
+    }
+    if (abierta) deGrupo = true; // `… | ( … )`: lo que sigue recibe la tubería
+    abierta = false;
     etapas = [];
     heredocs = [];
     subst = [];
@@ -213,7 +226,8 @@ export function tramos(texto) {
         finTramo();
         i = j;
       } else {
-        finTramo();
+        // Detrás de un `|`, el salto de línea no separa: la tubería sigue en la línea siguiente.
+        if (!abierta || hay || palabras.length) finTramo();
         i += 1;
       }
     } else if ((c === '&' && sig === '&') || (c === '|' && sig === '|')) {
@@ -225,6 +239,8 @@ export function tramos(texto) {
       i += 1;
     } else if (c === '|') {
       finEtapa();
+      if (!etapas.length) deGrupo = true;
+      abierta = true;
       i += sig === '&' ? 2 : 1;
     } else if (c === ';' || c === '&' || c === '(' || c === ')') {
       finTramo();
@@ -264,13 +280,65 @@ function anidados(palabras) {
   return palabras.slice(1).filter((p) => /\s/.test(p)).flatMap((p) => tramos(p));
 }
 
+/** Programas que escriben, guardan o filtran texto sin ejecutarlo (UC-12926). Cualquier otro cuenta como que lo ejecuta. */
+const SOLO_TEXTO = new Set([
+  'echo', 'printf', 'tee', 'cat', 'grep', 'sed', 'awk', 'head', 'tail', 'sort', 'uniq', 'wc', 'tr', 'cut', 'nl', 'fold',
+  'column', 'less', 'more', 'jq', 'pbcopy',
+]);
+/** Lo que cierra un bloque: la tubería que va detrás recibe lo que escribe el bloque entero. */
+const CIERRAN = new Set(['done', '}', 'fi', 'esac']);
+
 /**
- * Las palabras de una etapa con las de dentro de sus comillas detrás, si la etapa ejecuta otra orden. El texto de
- * `git commit -m "… psql -f x.sql"` o de `echo "…"` no se parte: no es una orden.
+ * Si otra orden puede ejecutar lo que escribe la etapa `k` del tramo `i`: una etapa posterior de su tubería, la tubería
+ * que sale de su bucle o de su grupo (`for …; do echo …; done | bash`), un `bash <(echo …)` o un `echo … > >(bash)`.
+ * Ante la duda, sí: la orden se juzga como si se fuera a ejecutar.
  */
-function expandir(palabras, prof = 0) {
-  const out = [...palabras];
-  if (prof < 4) for (const t of anidados(palabras)) for (const e of t.etapas) out.push(...expandir(e, prof + 1));
+function seEjecuta(lista, i, k) {
+  const recibe = (t, desde) => t.etapas.some((e, n) => n >= desde && !SOLO_TEXTO.has(programa(e)));
+  return recibe(lista[i], k + 1)
+    || lista.slice(i + 1).some((t) => (t.deGrupo ? recibe(t, 0) : CIERRAN.has(t.etapas[0]?.[0]) && recibe(t, 1)))
+    || lista.some((t) => ['<', '>'].includes(t.etapas.at(-1)?.at(-1)));
+}
+
+/**
+ * Las palabras de cada etapa del tramo `i`, con las de dentro de sus comillas detrás si la etapa ejecuta otra orden. El
+ * texto de `git commit -m "… psql -f x.sql"` no se parte: no es una orden. De una etapa que solo escribe texto (`echo`,
+ * `grep`) y que nadie ejecuta quedan sus palabras menos `psql` y `supabase`: no llama a ninguno, pero puede dar el
+ * destino a otra (`echo <host> | xargs … psql`). `ejecutada`: si lo que escribe el tramo lo ejecuta una orden de fuera.
+ */
+function expandir(lista, i, ejecutada, prof = 0) {
+  return lista[i].etapas.map((palabras, k) => {
+    const fuera = ejecutada || seEjecuta(lista, i, k);
+    if (SOLO_TEXTO.has(programa(palabras)) && !fuera) return palabras.filter((p) => !['psql', 'supabase'].includes(basename(p)));
+    if (prof >= 4) return palabras;
+    const dentro = anidados(palabras);
+    return [...palabras, ...dentro.flatMap((_, n) => expandir(dentro, n, fuera, prof + 1).flat())];
+  });
+}
+
+/** Las opciones cortas de psql sin valor, y las que se quedan con lo que llevan pegado o con la palabra siguiente. */
+const CORTAS_SIN_VALOR = 'aAbeEHlnNqsStVwWxXz01?';
+const CORTAS_CON_VALOR = 'cdfFhLopPRTUv';
+
+/** Las palabras, con las opciones cortas de psql separadas: `-hHOST` es `-h HOST`; `-Atc SQL`, `-A -t -c SQL`. */
+function separarCortas(palabras) {
+  const desde = palabras.findIndex(esPsql);
+  if (desde < 0) return palabras;
+  const out = palabras.slice(0, desde + 1);
+  for (let i = desde + 1; i < palabras.length; i += 1) {
+    const p = palabras[i];
+    const corta = /^-[^-]/.test(p);
+    let k = 1;
+    while (corta && k < p.length && CORTAS_SIN_VALOR.includes(p[k])) k += 1;
+    if (!corta || k >= p.length || !CORTAS_CON_VALOR.includes(p[k])) {
+      out.push(p);
+      continue;
+    }
+    for (const o of p.slice(1, k + 1)) out.push(`-${o}`);
+    // Su valor entra tal cual: el SQL de un `-c` puede empezar por un guion.
+    if (k + 1 < p.length) out.push(p.slice(k + 1));
+    else if (i + 1 < palabras.length) out.push(palabras[(i += 1)]);
+  }
   return out;
 }
 
@@ -316,6 +384,8 @@ const ESTRUCTURA = [
   /\bgrant\s+[\w"]+\s+to\b/i,
   /\brevoke\s+[\w"]+\s+from\b/i,
 ];
+/** Una sentencia que empieza así cambia la estructura o los permisos, sea cual sea el objeto (UC-12926). */
+const SENTENCIA_DE_ESTRUCTURA = /^\s*(create|alter|drop|grant|revoke)\b(\s+\w+)?/i;
 
 const esPsql = (p) => !/\s/.test(p) && basename(p) === 'psql';
 const esSql = (p) => /\.sql$/i.test(p) && p.length > 4;
@@ -352,10 +422,17 @@ function sinLiterales(sql) {
     .replace(/'(?:[^']|'')*'/g, "''");
 }
 
-/** El primer destino declarado que aparece en el tramo, como nombre o host completo (no dentro de otro). */
+/**
+ * El primer destino declarado que aparece en el tramo, como nombre o host completo y sin mirar mayúsculas: ni otro host
+ * que empieza igual (`<destino>.test`) ni un subdominio suyo. Un destino sin puntos puede ser la ref de un proyecto de
+ * Supabase, que va dentro de su host (`db.<ref>.supabase.co`) y de su usuario (`postgres.<ref>`): ahí sí cuenta.
+ */
 function destinoDe(palabras, destinos) {
   for (const d of destinos) {
-    const re = new RegExp(`(^|[^A-Za-z0-9_-])${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`);
+    const conPuntos = d.includes('.');
+    const antes = conPuntos ? '(^|[^a-z0-9_.-])' : '(^|[^a-z0-9_-])';
+    const sigue = conPuntos ? '\\.[a-z0-9_-]' : '\\.(?!([a-z0-9-]+\\.)*supabase\\.)[a-z0-9_-]';
+    const re = new RegExp(`${antes}${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-]|${sigue})`, 'i');
     if (palabras.some((p) => re.test(p))) return d;
   }
   return '';
@@ -378,7 +455,6 @@ function sqlDeLaEtapa(palabras) {
     const sigue = palabras[i + 1] ?? '';
     if ((p === '-f' || p === '--file' || p === '<') && esMigracion(sigue)) return sigue;
     if (p.startsWith('--file=') && esMigracion(p.slice(7))) return p.slice(7);
-    if (/^-f./.test(p) && esMigracion(p.slice(2))) return p.slice(2);
     if (/^\d?<./.test(p) && p.indexOf('<') >= 0 && !p.startsWith('<<') && esMigracion(p.slice(p.indexOf('<') + 1))) return p.slice(p.indexOf('<') + 1);
   }
   for (const c of argumentosC(palabras)) {
@@ -395,6 +471,10 @@ function estructuraPorC(palabras) {
     for (const re of ESTRUCTURA) {
       const m = limpio.match(re);
       if (m) return m[0].replace(/\s+/g, ' ').toUpperCase();
+    }
+    for (const sentencia of limpio.split(';')) {
+      const m = sentencia.match(SENTENCIA_DE_ESTRUCTURA);
+      if (m) return m[0].trim().replace(/\s+/g, ' ').toUpperCase();
     }
   }
   return '';
@@ -454,8 +534,13 @@ function supabaseRemoto(palabras, destinos) {
  * del primer tramo que lo hace, o null.
  */
 export function juzgarOrden(orden, declaracion) {
-  for (const tramo of tramos(String(orden || ''))) {
-    const juicio = juzgarTramo(tramo, declaracion, '', 0);
+  return juzgarLista(tramos(String(orden || '')), declaracion, '', false, 0);
+}
+
+/** El primer juicio de una lista de tramos, o null. `ejecutada`: si otra orden ejecuta lo que escriben. */
+function juzgarLista(lista, declaracion, destinoDeFuera, ejecutada, prof) {
+  for (let i = 0; i < lista.length; i += 1) {
+    const juicio = juzgarTramo(lista, i, declaracion, destinoDeFuera, ejecutada, prof);
     if (juicio) return juicio;
   }
   return null;
@@ -465,10 +550,11 @@ export function juzgarOrden(orden, declaracion) {
  * Un tramo, y después los que lleva dentro de sus comillas (`ssh h "cat x.sql | psql"`), que heredan su destino:
  * la tubería de dentro también es una tubería.
  */
-function juzgarTramo(tramo, declaracion, destinoDeFuera, prof) {
+function juzgarTramo(lista, i, declaracion, destinoDeFuera, ejecutada, prof) {
+  const tramo = lista[i];
   if (esAplicar(tramo, declaracion)) return null;
   const destinos = declaracion.destinos;
-  const etapas = tramo.etapas.map((e) => expandir(e));
+  const etapas = expandir(lista, i, ejecutada).map(separarCortas);
   const todas = etapas.flat();
   const sub = supabaseRemoto(todas, destinos);
   if (sub) {
@@ -494,18 +580,15 @@ function juzgarTramo(tramo, declaracion, destinoDeFuera, prof) {
     }
   }
   if (prof < 4) {
-    for (const e of tramo.etapas) {
-      for (const dentro of anidados(e)) {
-        const juicio = juzgarTramo(dentro, declaracion, destino, prof + 1);
-        if (juicio) return juicio;
-      }
+    for (let k = 0; k < tramo.etapas.length; k += 1) {
+      const juicio = juzgarLista(anidados(tramo.etapas[k]), declaracion, destino, ejecutada || seEjecuta(lista, i, k), prof + 1);
+      if (juicio) return juicio;
     }
-    // Lo que va en `$(…)` o entre comillas invertidas corre antes que su orden, sea cual sea el programa.
+    // Lo que va en `$(…)` o entre comillas invertidas corre antes que su orden, sea cual sea el programa, y lo que
+    // escribe puede ser otra orden (`$(echo psql …)`, `eval "$(…)"`).
     for (const orden of tramo.subst) {
-      for (const dentro of tramos(orden)) {
-        const juicio = juzgarTramo(dentro, declaracion, destino, prof + 1);
-        if (juicio) return juicio;
-      }
+      const juicio = juzgarLista(tramos(orden), declaracion, destino, true, prof + 1);
+      if (juicio) return juicio;
     }
   }
   return null;

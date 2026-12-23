@@ -114,8 +114,9 @@ ni PR. Hace falta que Google dé acceso a la cuenta. Se usa en Claude Code:
   Loop». Repetirlo no las duplica. En el orquestador trae las de todos los satélites conectados.
 - `/stitch-loop descartar UC-XXXX` descarta la mejora en Stitch, sin vuelta atrás, y archiva su UC.
 
-Nadie ha visto aún estos datos con una cuenta con acceso: las formas salen de la herramienta de Google. Si algo
-no encaja, sale un aviso o un error, y el tablero no cambia.
+**«Start», en la web de Stitch, sí toca el repo**: Loop programa la mejora y abre una PR, aunque el loop solo
+proponga. Desde aquí no se puede parar; esa PR se revisa como cualquier otra, con su UC. Las primeras mejoras tardan
+unos 30 minutos y conviene comprobarlas: Loop dice a veces que algo incumple la norma y no es así.
 
 ## Cupo agotado
 

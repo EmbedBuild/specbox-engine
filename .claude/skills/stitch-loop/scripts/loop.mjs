@@ -179,6 +179,9 @@ export function plantillas({ settings = SETTINGS }) {
 
 const leerLoop = (l) => ({ id: idDe(l), objetivo: l.objective, autonomia: l.autonomyLevel });
 
+// Sin `id`: en los loops Stitch no lo admite y tumba la lista. Sale del final de `name`.
+const CAMPOS_LOOP = 'name,objective,autonomyLevel';
+
 export function crear({ settings = SETTINGS, plantilla }) {
   if (!plantilla) throw fail('Falta --plantilla.', 'USO');
   const repo = repoDelProyecto();
@@ -187,7 +190,7 @@ export function crear({ settings = SETTINGS, plantilla }) {
     const todas = leerPlantillas(espacio);
     const elegida = todas.find((p) => p.id === plantilla);
     if (!elegida) throw fail(`Stitch no tiene la plantilla «${plantilla}». Las que hay: ${todas.map((p) => p.id).join(', ')}.`, 'SIN_PLANTILLA');
-    const { items, isTruncated } = leer(['find', 'loops', '--workspace', espacio, '--fields', 'id,name,objective,autonomyLevel', '--limit', TOPE]);
+    const { items, isTruncated } = leer(['find', 'loops', '--workspace', espacio, '--fields', CAMPOS_LOOP, '--limit', TOPE]);
     const habia = items.map(leerLoop).find((l) => l.objetivo?.trim() === elegida.objetivo?.trim());
     if (!habia && isTruncated) throw fail(`El espacio tiene más loops de los que da Stitch de una vez (${TOPE}). No se crea otro a ciegas.`, 'LISTA_CORTADA');
     const loop = habia ?? leerLoop(llamar(['create', 'loop', '--workspace', espacio, '--template', elegida.id, '--autonomy-level', PROPONER]));

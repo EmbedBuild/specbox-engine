@@ -378,6 +378,13 @@ function espacio(id) {
 
 const conCampos = (o, fields) => (fields ? Object.fromEntries(fields.split(',').filter((f) => f in o).map((f) => [f, o[f]])) : o);
 
+// Probado con la cuenta real el 2026-12-23 (0.14.1): en loops y mejoras, un campo que Stitch no admite tumba la
+// lista entera, y `id` no lo admite. En los espacios sí.
+const CAMPOS_LOOP = new Set(['name', 'objective', 'autonomyLevel']);
+function soloCampos(fields, admitidos) {
+  if (fields?.split(',').some((f) => !admitidos.has(f))) throw new Fallo('VALIDATION_ERROR', 'Request contains an invalid argument.');
+}
+
 Object.assign(ORDENES, {
   'find workspaces': {
     opciones: ['fields', 'limit'],
@@ -410,6 +417,7 @@ Object.assign(ORDENES, {
   'find loops': {
     opciones: ['workspace', 'fields', 'limit'],
     hacer: (_, { workspace, fields }) => {
+      soloCampos(fields, CAMPOS_LOOP);
       const items = (elEspacio(workspace).loops ?? []).map((l) => conCampos(l, fields));
       return { resource: 'loops', items, returnedCount: items.length, isTruncated: estado.loopsCortados };
     },
@@ -431,7 +439,7 @@ Object.assign(ORDENES, {
 
 // ── Loop: mejoras (UC-16902) ─────────────────────────────────────────────
 
-const CAMPOS_MEJORA = new Set(['id', 'name', 'title', 'description', 'state', 'priority', 'severity', 'gapNature', 'evidence', 'goals', 'createTime', 'updateTime']);
+const CAMPOS_MEJORA = new Set(['name','title', 'description', 'state', 'priority', 'severity', 'gapNature', 'evidence', 'goals', 'createTime', 'updateTime']);
 
 const lasMejoras = (espacioId) => (elEspacio(espacioId).mejoras ?? []).map((m) => ({ name: `workspaces/${espacioId}/insights/${m.id}`, state: 'ACTIVE', ...m }));
 
@@ -439,8 +447,7 @@ Object.assign(ORDENES, {
   'find insights': {
     opciones: ['workspace', 'fields', 'limit'],
     hacer: (_, { workspace, fields, limit }) => {
-      const raro = fields?.split(',').find((f) => !CAMPOS_MEJORA.has(f));
-      if (raro) throw new Fallo('INVALID_ARGUMENT', `Invalid field mask: '${raro}'.`);
+      soloCampos(fields, CAMPOS_MEJORA);
       const todas = lasMejoras(workspace).filter((m) => estado.verDescartadas || m.state !== 'DISMISSED');
       // `url` no es un campo que se pueda pedir: si Stitch la da algún día, llega sin pedirla.
       const items = todas.slice(0, Number(limit)).map((m) => ({ ...conCampos(m, fields), ...(m.url ? { url: m.url } : {}) }));

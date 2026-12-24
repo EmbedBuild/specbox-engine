@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.61.2 — "Tamiz" (sobre v6.61 "Caballete")<br/>
+  v 6.62.0 — "Precinto" (sobre v6.61 "Caballete")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,22 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.62
+
+**v6.62.0 — "Precinto"** escribe las pruebas antes que el código y avisa si alguien las cambia después:
+
+- **Las pruebas, primero**: `/implement` escribe el contrato y las pruebas de cada criterio antes de programar, y tienen
+  que fallar. Así el código se ajusta a la prueba, y no al revés.
+- **El examen queda sellado**: antes del código, el servidor guarda la huella de cada fichero con el que se comprueba la
+  UC, como sus pruebas, su contrato y el CI. Solo salen rutas y huellas, nunca el contenido.
+- **Si el examen cambia, se dice**: al fusionar, SpecBox compara lo que se entrega con lo sellado y enseña qué cambió. Con
+  la medida `sealed_exam` en «block», la fusión espera a que una persona vea los cambios y acepte.
+
+El sello necesita un tablero de SpecBox Cloud. En los demás, las pruebas también van primero y el aviso dice que no hay
+sello. Ningún proyecto cambia de modo: la medida empieza en «warn».
 
 ---
 
@@ -1396,7 +1412,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.61.2 — "Tamiz" (over v6.61 "Caballete")
+> v 6.62.0 — "Precinto" (over v6.61 "Caballete")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1410,6 +1426,22 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.62
+
+**v6.62.0 — "Precinto"** ("seal") writes the tests before the code and says so if anyone changes them later:
+
+- **Tests first**: `/implement` writes the contract and the tests of every criterion before any code, and they have to
+  fail. The code is fitted to the test, not the other way round.
+- **The exam is sealed**: before the code, the server keeps the fingerprint of every file that checks the UC, such as its
+  tests, its contract and the CI. Only paths and fingerprints leave your computer, never the content.
+- **If the exam changes, you are told**: when merging, SpecBox compares what is delivered with what was sealed and shows
+  what changed. With the `sealed_exam` measure in «block», the merge waits until a person sees the changes and accepts.
+
+The seal needs a SpecBox Cloud board. On the others, tests go first too and the note says there is no seal. No project
+changes mode: the measure starts in «warn».
+
+---
 
 ## What's new in v6.61
 

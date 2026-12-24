@@ -4,6 +4,8 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.62.0] - 2026-12-24 — "Precinto"
+
 `/implement` escribe el contrato y las pruebas de cada criterio antes que el código, y el servidor guarda su sello
 (US-173). Hasta ahora la misma sesión programaba primero y probaba después, y un criterio podía salir en verde porque se
 había ajustado la prueba.
@@ -58,6 +60,14 @@ había ajustado la prueba.
   `<<< "texto"` por un heredoc y se saltaban las órdenes de las líneas siguientes. Un paréntesis suelto en un mensaje
   cortaba el `$(…)` antes de tiempo.
 
+### Security
+
+- Con `sealed_exam` en «block», un cambio en las pruebas, el CI o las guardas de una UC no llega a la rama principal con
+  `gh pr merge` sin que una persona lo haya visto.
+- El servidor guarda huellas y rutas, nunca el contenido de un fichero, y las tablas nuevas están cerradas a los roles
+  públicos.
+- Límite: la huella la calcula el equipo de quien programa. El sello descubre un cambio, no a quien falsee la orden.
+
 ### Compatibility
 
 - Ningún tablero cambia de modo. Con `contract_first` en «warn», el valor de partida, solo aparece un aviso por sesión.
@@ -72,6 +82,10 @@ había ajustado la prueba.
 
 - El hook y la orden de sellar llegan con `npx specbox@latest hooks update`. Con `contract_first` en «block», escribir código se detiene hasta
   que cada criterio automático tiene su prueba.
+- `sealed_exam` («cambios del examen sellado, vistos por una persona») es una medida nueva. Un tablero que ya existía
+  empieza en «warn» y no se bloquea solo. Quien administra el proyecto la pasa a «block» con
+  `set_enforcement_mode(measure="sealed_exam", mode="block")`. Conviene hacerlo cuando el acta de la UC, en el panel,
+  ya enseñe los cambios: es donde se dan por vistos.
 
 ## [6.61.2] - 2026-12-24 — "Tamiz"
 

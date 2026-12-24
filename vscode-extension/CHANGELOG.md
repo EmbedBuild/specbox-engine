@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.62.0] — "Precinto"
+
+- Updating your project's hooks and skills brings tests-first: `/implement` writes the tests of every criterion before the
+  code, and SpecBox tells you if those tests, the CI or the guards change afterwards.
+- Nothing else changes in what the extension does.
+
 ## [6.61.2] — "Tamiz"
 
 - Updating your project's hooks brings a sharper migration guard: it stops a schema change against production even when

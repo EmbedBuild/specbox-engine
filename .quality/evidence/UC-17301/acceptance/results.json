@@ -1,0 +1,226 @@
+{
+  "feature": "UC-17301",
+  "uc_id": "UC-17301",
+  "us_id": "US-173",
+  "timestamp": "2026-12-24T13:49:09Z",
+  "source": "node-test",
+  "stack": "node",
+  "evidence_type": "response-log",
+  "tests_total": 13,
+  "tests_passed": 13,
+  "tests_failed": 0,
+  "test_file": "tests/hooks/uc-17301-pruebas-primero.test.mjs",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: el paso del contrato y las pruebas va antes de los que escriben código",
+      "status": "PASS",
+      "duration_ms": 7,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: escribir el contrato y las pruebas está en la referencia del examen, y el 7.5 solo ejecuta",
+      "status": "PASS",
+      "duration_ms": 5,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: el encargo de cada fase no deja cambiar las pruebas de la UC ni su contrato",
+      "status": "PASS",
+      "duration_ms": 3,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: en «block», el código no se escribe y el mensaje dice qué criterios no tienen prueba",
+      "status": "PASS",
+      "duration_ms": 194,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: solo se nombra el que falta, y con todos citados la escritura pasa callada y cuenta como corregida",
+      "status": "PASS",
+      "duration_ms": 615,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2",
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: no vale una prueba que no cita la postcondición, ni una cita fuera de las pruebas de la UC",
+      "status": "PASS",
+      "duration_ms": 647,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: valen los nombres y las formas de citar de cada stack, también con el id en la carpeta",
+      "status": "PASS",
+      "duration_ms": 1479,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: las pruebas ya confirmadas en git también cuentan, y una borrada deja de contar",
+      "status": "PASS",
+      "duration_ms": 881,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: con casos límite sin escenario y criterios sin prueba, un solo bloqueo con las dos listas",
+      "status": "PASS",
+      "duration_ms": 203,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: los criterios a mano, leyendo o midiendo no paran y salen como «sin prueba automática», una vez",
+      "status": "PASS",
+      "duration_ms": 240,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: cuando otro criterio sí para, el mensaje separa los que faltan de los que no llevan prueba automática",
+      "status": "PASS",
+      "duration_ms": 151,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: con una UC de /fix, el código y su prueba se escriben callados y con 0 bloqueos",
+      "status": "PASS",
+      "duration_ms": 618,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: /fix conserva su orden y su carpeta de pruebas",
+      "status": "PASS",
+      "duration_ms": 3,
+      "evidence": null,
+      "error": null,
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    }
+  ]
+}

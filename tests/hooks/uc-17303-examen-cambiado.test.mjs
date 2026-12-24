@@ -432,6 +432,15 @@ test('se compara el commit de la PR', con({ modo: 'block' }, async (p) => {
   assert.equal(de(args, FEATURE).kind, 'pruebas_de_la_uc');
 }));
 
+test('se compara el commit de la PR: sin número es la de la rama, aunque la salida vaya a otro sitio', con({ modo: 'block' }, async (p) => {
+  const prs = { actual: { headRefOid: p.entrega, baseRefName: 'main', url: 'https://github.com/Acme/tienda/pull/12' } };
+  for (const command of ['gh pr merge --squash 2>&1 | tail -3', 'gh pr merge --squash > salida.log', 'gh pr merge --squash >salida.log 2>/dev/null']) {
+    const r = await fusionar(p, { command, prs });
+    assert.equal(r.code, 0, `${command}\n${r.salida}`);
+    assert.equal(r.comprobado?.commit, p.entrega, command);
+  }
+}));
+
 test('se compara el commit de la PR: si no se sabe cuál es o no está en el equipo, no se da por bueno', con({ modo: 'block' }, async (p) => {
   const url = 'https://github.com/Acme/tienda/pull/12';
   for (const prs of [{}, { 12: { headRefOid: 'f'.repeat(40), baseRefName: 'main', url } }]) {

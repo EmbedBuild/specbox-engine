@@ -32,7 +32,7 @@
  * runner escondido tras `make` o un script propio, un `sleep $N` (sin cifra no se sabe) y los bucles `for`.
  */
 
-import { segments } from './shell-segments.mjs';
+import { segments, sinRedirecciones } from './shell-segments.mjs';
 
 export const MEDIDA = 'subagent_commands';
 /** Las clases de orden que admite el tablero en `details.command_class`. */
@@ -174,21 +174,6 @@ function dePalabras(entrada, reglas, ctx) {
     w = d.palabras;
   }
   return null;
-}
-
-/** La llamada sin sus redirecciones (`2>&1`, `>/dev/null`, `> salida.log`, `< entrada`). */
-function sinRedirecciones(w) {
-  const out = [];
-  for (let i = 0; i < w.length; i += 1) {
-    const a = w[i];
-    if (/^(\d*|&)(>>?|<)[|&]?$/.test(a)) {
-      i += 1; // el operador solo: su destino es la palabra siguiente
-      continue;
-    }
-    if (/^(\d*|&)[<>]/.test(a)) continue;
-    out.push(a);
-  }
-  return out;
 }
 
 /** El nombre del programa: sin la ruta. */

@@ -1733,11 +1733,8 @@ class NativeBackend(SpecBackend):
         async with pool.acquire() as conn:
             rows = await conn.fetch(
                 f"""
-                SELECT {self._SEAL_COLS} FROM uc_exam_seals
-                WHERE project_id = $1 AND uc_id = $2 AND (repo, number) IN (
-                    SELECT repo, max(number) FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 GROUP BY repo
-                )
-                ORDER BY repo
+                SELECT DISTINCT ON (lower(repo)) {self._SEAL_COLS} FROM uc_exam_seals
+                WHERE project_id = $1 AND uc_id = $2 ORDER BY lower(repo), id DESC
                 """,
                 board_id,
                 uc_item.id,
@@ -1749,7 +1746,8 @@ class NativeBackend(SpecBackend):
     ) -> tuple[str, dict[str, Any]]:
         """Una fila nueva, salvo que el examen sea el mismo; quién sale de la sesión y la fecha, de la base.
 
-        El bloqueo de la UC ordena dos sellos a la vez: el segundo ya lee el del primero.
+        El bloqueo de la UC ordena dos sellos a la vez: el segundo ya lee el del primero. El nombre del
+        repositorio no distingue mayúsculas, como en GitHub: se queda el del primer sello.
         """
         dev = await self._require_membership_cached(board_id)
         pool = await self._pool()
@@ -1761,8 +1759,8 @@ class NativeBackend(SpecBackend):
                     uc_item.id,
                 )
                 row = await conn.fetchrow(
-                    f"SELECT {self._SEAL_COLS} FROM uc_exam_seals "
-                    "WHERE project_id = $1 AND uc_id = $2 AND repo = $3 ORDER BY number DESC LIMIT 1",
+                    f"SELECT {self._SEAL_COLS} FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 "
+                    "AND lower(repo) = lower($3) ORDER BY id DESC LIMIT 1",
                     board_id,
                     uc_item.id,
                     record["repo"],
@@ -1785,7 +1783,7 @@ class NativeBackend(SpecBackend):
                     """,
                     board_id,
                     uc_item.id,
-                    record["repo"],
+                    last["repo"] if last else record["repo"],
                     last["number"] + 1 if last else 1,
                     record["commit"],
                     record["rule_version"],

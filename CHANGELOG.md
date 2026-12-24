@@ -57,7 +57,8 @@ había ajustado la prueba.
 - `sealed_exam` empieza en «warn» en todos los tableros. Una UC sin sello, como las empezadas con los hooks anteriores,
   sale con un aviso al fusionar y sigue. En FreeForm, Trello y Plane no hay sello: el aviso lo dice y nunca detiene nada.
 - Con `sealed_exam` en «block», la fusión se detiene también cuando no se puede comprobar el examen (sin red, sin
-  credencial o sin la PR). Es la única medida que lo hace: sin saber si cambió, no se da por bueno.
+  credencial o sin la PR). Es la única medida que lo hace: sin saber si cambió, no se da por bueno. Sin respuesta del
+  tablero vale el último modo guardado en el equipo; uno que nunca lo ha leído usa «warn».
 
 ### Para los proyectos que ya existían
 

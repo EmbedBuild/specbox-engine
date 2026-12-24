@@ -51,6 +51,9 @@ había ajustado la prueba.
   (UC-12928). Contaba siempre el encabezado como una decisión. Con algo pendiente, o vacía, la sección sigue contando.
 - **`prd-sync-guard` no mide la PR del orquestador como si fuera la de la UC** (UC-12928). Al fusionar los documentos con
   una UC del satélite activa avisaba, y en «block» habría detenido la fusión. La PR del satélite se mide igual que antes.
+- **`e2e-gate` deja confirmar el contrato y las pruebas de una UC antes del código** (UC-12929). En un proyecto sin
+  resultados de aceptación tomaba el contrato por evidencia de una ejecución y detenía el primer commit de `/implement`.
+  Una captura o un informe sin sus resultados siguen detenidos.
 - **Las guardas de Bash leen bien una orden con `<<<` o con comillas y heredocs dentro de `$(…)`** (US-173). Tomaban
   `<<< "texto"` por un heredoc y se saltaban las órdenes de las líneas siguientes. Un paréntesis suelto en un mensaje
   cortaba el `$(…)` antes de tiempo.

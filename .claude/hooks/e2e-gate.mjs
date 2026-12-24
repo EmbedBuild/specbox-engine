@@ -6,7 +6,7 @@
  *   1. results.json exists and passes schema validation
  *   2. e2e-evidence-report.html exists and has real content
  *   3. Evidence files referenced in results.json actually exist
- * Acceptance tests committed before running them (no evidence yet) pass.
+ * Acceptance tests and their contract, committed before running them (no evidence yet), pass (UC-12929).
  *
  * UC-12801 (measure `contract_first`, «warn» by default): the same commit, for the active UC (not a
  * /fix UC), needs its complete contract (.quality/evidence/<feature>/acceptance/contract.json) and,
@@ -39,8 +39,10 @@ if (!git('rev-parse --show-toplevel')) process.exit(0);
 
 const files = commitFiles(command);
 const hasAcceptanceFiles = files.some((f) => /(test\/acceptance\/|tests\/acceptance\/|e2e\/acceptance\/|e2e\/.*\.spec\.|(^|\/)\.maestro\/)/.test(f));
-const hasEvidenceFiles = files.some((f) => /\.quality\/evidence\/.*\/acceptance\//.test(f));
-if (!hasAcceptanceFiles && !hasEvidenceFiles) process.exit(0);
+const inEvidence = files.filter((f) => /\.quality\/evidence\/.*\/acceptance\//.test(f));
+// The contract is written before the code: it is not evidence of a run (UC-12929).
+const hasEvidenceFiles = inEvidence.some((f) => !f.endsWith('/acceptance/contract.json'));
+if (!hasAcceptanceFiles && !inEvidence.length) process.exit(0);
 
 const marker = readJsonFile('.quality/active_uc.json');
 const activeUC = marker?.uc_id || '';
@@ -78,8 +80,8 @@ async function checkContractFirst(relevantResults) {
 }
 
 if (resultsFiles.length === 0) {
-  // Only acceptance tests, no evidence yet (AG-09a writing tests before running them): allowed,
-  // after their contract (UC-12801).
+  // Only acceptance tests or their contract, no evidence yet (they are written before running them):
+  // allowed, after their contract (UC-12801).
   if (!hasEvidenceFiles) {
     await checkContractFirst([]);
     process.exit(0);

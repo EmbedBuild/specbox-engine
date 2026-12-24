@@ -33,6 +33,13 @@ había ajustado la prueba.
   - La configuración de las pruebas y del CI (`playwright.config.ts`, `conftest.py`, `scripts/ci-local/`…) deja de contar
     como código.
 
+### Fixed
+
+- **El triaje previo de `/implement` ya no pregunta por una sección «Pendiente de decidir» que dice «Ninguno»**
+  (UC-12928). Contaba siempre el encabezado como una decisión. Con algo pendiente, o vacía, la sección sigue contando.
+- **`prd-sync-guard` no mide la PR del orquestador como si fuera la de la UC** (UC-12928). Al fusionar los documentos con
+  una UC del satélite activa avisaba, y en «block» habría detenido la fusión. La PR del satélite se mide igual que antes.
+
 ### Compatibility
 
 - Ningún tablero cambia de modo. Con `contract_first` en «warn», el valor de partida, solo aparece un aviso por sesión.

@@ -46,6 +46,15 @@ export function readHookInput(raw = readStdin()) {
   };
 }
 
+/** The folder where the command at `at` runs: the last `cd <dir>` before it, resolved against cwd. */
+export function dirBefore(command, at, cwd = process.cwd()) {
+  let dir = cwd;
+  for (const m of command.slice(0, at).matchAll(/(?:^|&&|;|\|\|)\s*cd\s+("[^"]+"|'[^']+'|\S+)/g)) {
+    dir = resolve(dir, m[1].replace(/^["']|["']$/g, ''));
+  }
+  return dir;
+}
+
 /**
  * The repo a git command acts on: the directory of `git -C <dir>` or of the last `cd <dir>` before
  * the git command, resolved against the session's cwd; otherwise the cwd. A hook that checks the
@@ -56,11 +65,8 @@ export function gitDirForCommand(command, cwd = process.cwd(), gitVerb = 'commit
   const at = command.search(new RegExp(`\\bgit\\b[^;&|]*\\b${gitVerb}\\b`));
   if (at < 0) return cwd;
   const gitPart = command.slice(at).match(/^git\s+-C\s+("[^"]+"|'[^']+'|\S+)/);
-  let dir = cwd;
-  const before = command.slice(0, at);
-  for (const m of before.matchAll(/(?:^|&&|;|\|\|)\s*cd\s+("[^"]+"|'[^']+'|\S+)/g)) dir = resolve(dir, unquote(m[1]));
-  if (gitPart) dir = resolve(dir, unquote(gitPart[1]));
-  return dir;
+  const dir = dirBefore(command, at, cwd);
+  return gitPart ? resolve(dir, unquote(gitPart[1])) : dir;
 }
 
 /**

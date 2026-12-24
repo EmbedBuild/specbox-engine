@@ -10,11 +10,13 @@
  * Si no se cumple: en «warn» (por defecto) avisa y deja fusionar; en «block» detiene la fusión y dice
  * el PRD esperado y cómo seguir. Una UC anterior a la regla no se detiene. El modo sale de la
  * política del tablero (lib/enforcement-policy.mjs). Sin `gh` o sin respuesta, no detiene nada.
+ *
+ * Desde un satélite, la PR del orquestador no es la de la UC (UC-12928): no se mide.
  */
 
 import { execFileSync } from 'node:child_process';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { readHookInput, readJsonFile } from './lib/utils.mjs';
+import { dirBefore, readHookInput, readJsonFile } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
@@ -63,22 +65,31 @@ for (let i = 0; i < tokens.length; i++) {
   if (tokens[i] === '-R' || tokens[i] === '--repo') {
     repoFlag = ['-R', tokens[i + 1] || ''];
     i++;
+  } else if (tokens[i].startsWith('--repo=')) {
+    repoFlag = ['-R', tokens[i].slice('--repo='.length)];
   } else if (!tokens[i].startsWith('-') && !selector && !/[;&|]/.test(tokens[i])) {
     selector = tokens[i];
   } else if (/[;&|]/.test(tokens[i])) {
     break;
   }
 }
-const view = (args) => {
-  const out = run('gh', ['pr', 'view', ...args, '--json', 'files,body'], root);
+const view = (args, dir = root) => {
+  const out = run('gh', ['pr', 'view', ...args, '--json', 'files,body,url'], dir);
   try {
     return out ? JSON.parse(out) : null;
   } catch {
     return null;
   }
 };
-const pr = view([...(selector ? [selector] : []), ...repoFlag]);
+// La orden puede llevar un `cd` a otro repositorio delante: `gh` responde por la PR de esa carpeta.
+const pr = view([...(selector ? [selector] : []), ...repoFlag], dirBefore(command, merge.index, cwd));
 if (!pr) process.exit(0); // sin gh o sin respuesta: no se detiene nada
+
+// El repositorio del orquestador, para reconocer sus PR desde un satélite.
+const remote = satellite ? run('git', ['-C', canonRoot, 'remote', 'get-url', 'origin'], canonRoot) || '' : '';
+const slug = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(remote)?.[1];
+const prRepo = /github\.com\/([^/]+\/[^/]+)\/pull\/\d+/.exec(String(pr.url || ''))?.[1];
+if (slug && prRepo && slug.toLowerCase() === prRepo.toLowerCase()) process.exit(0);
 
 const touches = (files, rel) => Array.isArray(files) && files.some((f) => (f?.path || f) === rel);
 let ok = false;
@@ -87,8 +98,6 @@ if (prd) {
   if (relToRepo && touches(pr.files, relToRepo)) ok = true;
   // Una PR del orquestador enlazada desde la descripción que toca el PRD.
   if (!ok && satellite) {
-    const remote = run('git', ['-C', canonRoot, 'remote', 'get-url', 'origin'], canonRoot) || '';
-    const slug = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(remote)?.[1];
     const links = slug ? [...String(pr.body || '').matchAll(new RegExp(`github\\.com/${slug.replace('/', '\\/')}/pull/(\\d+)`, 'g'))] : [];
     for (const [, number] of links) {
       const other = view([number, '-R', slug]);

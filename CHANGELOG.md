@@ -2,6 +2,40 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [6.61.2] - 2026-12-24 — "Tamiz"
+
+La guarda de migraciones separa mejor lo que cambia producción de lo que no, y `/stitch-loop` funciona con una cuenta
+que ya tiene acceso a Loop, la parte de Google Stitch que mira el código.
+
+### Fixed
+
+- **`migration-guard` mira cada sentencia de un `-c`, y no solo una lista de objetos** (UC-12926, #533). Para un DROP,
+  CREATE, ALTER, GRANT o REVOKE detrás de un SELECT, sea cual sea el objeto.
+  - Entiende las opciones cortas de `psql` pegadas o juntas (`-hHOST`, `-Atc`, `-Xf`), el host en mayúsculas y una
+    tubería que sigue en la línea siguiente.
+  - Compara el host entero: otro que solo empieza igual que un destino declarado, o un subdominio suyo, ya no se para.
+  - El texto que solo escriben `echo` o `printf` ya no se para. Si otra orden lo ejecuta después (`echo … | bash`), sí.
+- **`/stitch-loop` crea el primer loop del repo** (US-169, #532). Con una cuenta con acceso, Stitch rechazaba la lectura
+  de los loops y la orden terminaba en error.
+- **Cada mejora de Loop lleva en el tablero el enlace a su página de Stitch**, y no el de la página general (US-169, #532).
+
+### Security
+
+- En un proyecto que declara su entorno local, un cambio de estructura o de permisos contra producción se para también
+  cuando va detrás de otra sentencia o con las opciones de `psql` escritas de otra forma.
+
+### Compatibility
+
+- El hook llega a cada proyecto al actualizar sus hooks: `npx specbox@latest hooks update`, o el aviso de la extensión.
+- Solo cambia algo en los proyectos con `.claude/entorno-local.json`. En ellos, una orden que antes pasaba puede pararse
+  ahora, por ejemplo `psql -Atc "DROP TABLE …"` contra un destino declarado.
+- Sigue sin mirarse el SQL que va en el cuerpo de un heredoc.
+
+### Tests
+
+- `tests/hooks/migration-guard.test.mjs`: 55 pruebas nuevas. Las 77 que había pasan sin cambios.
+- `tests/stitch-loop/loop.test.mjs`: la herramienta de Stitch simulada rechaza los campos que rechaza la de verdad.
+
 ## [6.61.1] - 2026-12-16 — "Vitrina"
 
 La página de la extensión en el Marketplace, que es también la que enseña VSCode, salía con las imágenes rotas y tres

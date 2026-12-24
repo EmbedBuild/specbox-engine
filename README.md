@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.61.1 — "Vitrina" (sobre v6.61 "Caballete")<br/>
+  v 6.61.2 — "Tamiz" (sobre v6.61 "Caballete")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -27,6 +27,10 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 ---
 
 ## Lo nuevo en v6.61
+
+**v6.61.2 — "Tamiz"** afina la guarda de migraciones: para un cambio de estructura contra producción aunque vaya detrás
+de una consulta, y no molesta con otros hosts ni con un `echo`. Y `/stitch-loop` ya crea loops con una cuenta que tiene
+acceso a Loop.
 
 **v6.61.1 — "Vitrina"** arregla la página de la extensión en el Marketplace: las imágenes y los enlaces funcionan, y se
 van tres insignias que su servicio había retirado.
@@ -1392,7 +1396,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.61.1 — "Vitrina" (over v6.61 "Caballete")
+> v 6.61.2 — "Tamiz" (over v6.61 "Caballete")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1408,6 +1412,10 @@ A system that turns Claude Code into a serious teammate:
 > The LLM provides speed. SpecBox provides quality and traceability.
 
 ## What's new in v6.61
+
+**v6.61.2 — "Tamiz"** ("sieve") sharpens the migration guard: it stops a schema change against production even behind a
+query, and leaves other hosts and a plain `echo` alone. And `/stitch-loop` now creates loops with an account that has
+access to Loop.
 
 **v6.61.1 — "Vitrina"** ("display case") fixes the extension's Marketplace page: its images and links work, and three
 badges their service had retired are gone.

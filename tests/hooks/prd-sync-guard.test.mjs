@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +36,10 @@ function repo(dir, files = {}, remote = '') {
   return dir;
 }
 
-/** Un `gh` falso: `gh pr view <sel> [-R repo] --json files,body` responde lo que diga PRS[sel o repo#sel]. */
+/**
+ * Un `gh` falso: `gh pr view <sel> [-R repo] --json …` responde lo que diga PRS[sel o repo#sel]; sin -R,
+ * manda PRS[<carpeta desde la que se llama>:sel] si está.
+ */
 function fakeGh(base, prs) {
   const bin = join(base, 'bin');
   mkdirSync(bin, { recursive: true });
@@ -48,7 +51,8 @@ if (a[0] !== 'pr' || a[1] !== 'view') process.exit(1);
 const r = a.indexOf('-R');
 const repo = r >= 0 ? a[r + 1] : '';
 const sel = a[2] && !a[2].startsWith('-') ? a[2] : 'current';
-const key = repo ? repo + '#' + sel : sel;
+const here = require('path').basename(process.cwd()) + ':' + sel;
+const key = repo ? repo + '#' + sel : here in prs ? here : sel;
 if (!(key in prs)) process.exit(1);
 process.stdout.write(JSON.stringify(prs[key]));
 `);
@@ -117,6 +121,45 @@ test('en un satélite vale una PR del orquestador enlazada que toca el PRD (AC-0
       'Acme/manager#40': { files: [{ path: 'doc/prd/pagos/prd.md' }], body: '' },
     });
     assert.equal(merge(sat, con).code, 0);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('fusionar la PR del orquestador no se mide como la PR de la UC del satélite (UC-12928)', () => {
+  const base = mkdtempSync(join(tmpdir(), 'prd-guard-'));
+  try {
+    const orq = repo(join(base, 'manager'), { 'doc/prd/pagos/prd.md': PRD }, 'git@github.com:Acme/manager.git');
+    const sat = repo(join(orq, 'repositorios', 'engine'), {
+      '.claude/settings.local.json': { specbox: { backend_type: 'freeform' }, multirepo: { enabled: true, role: 'satellite', orchestrator: '../..' } },
+      'doc/tracking/policy.json': policy('block'),
+      '.quality/active_uc.json': MARKER,
+    }, 'git@github.com:Acme/engine.git');
+    // La 40 del orquestador lleva los documentos; la 40 del satélite es otra PR, con código y sin PRD.
+    const docs = { files: [{ path: 'doc/plans/pagos_plan.md' }], body: '', url: 'https://github.com/acme/manager/pull/40' };
+    const codigo = { files: [{ path: 'src/x.ts' }], body: '', url: 'https://github.com/Acme/engine/pull/40' };
+    const bin = fakeGh(base, {
+      40: codigo, 'engine:40': codigo, 'Acme/engine#40': codigo,
+      'manager:40': docs, 'Acme/manager#40': docs, 'https://github.com/Acme/manager/pull/40': docs,
+    });
+    for (const orden of [
+      'gh pr merge 40 -R Acme/manager --squash',
+      'gh pr merge 40 --repo=Acme/manager --squash',
+      'gh pr merge https://github.com/Acme/manager/pull/40 --squash',
+      'cd ../.. && gh pr merge 40 --squash',
+      `cd "${orq}" && gh pr merge 40 --squash`,
+    ]) {
+      const r = merge(sat, bin, orden);
+      assert.equal(r.code, 0, `${orden}: ${r.stderr}`);
+      assert.equal(r.note, '', orden);
+    }
+    assert.equal(existsSync(join(sat, 'doc/tracking/enforcement_events.jsonl')), false, 'nada que apuntar en el tablero');
+    // La PR de la UC, la del satélite, se sigue midiendo.
+    for (const orden of ['gh pr merge 40 --squash', 'gh pr merge 40 -R Acme/engine --squash', 'gh pr merge 40 --repo=Acme/engine']) {
+      const r = merge(sat, bin, orden);
+      assert.equal(r.code, 2, orden);
+      assert.match(r.stderr, /medida spec_in_pr/);
+    }
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

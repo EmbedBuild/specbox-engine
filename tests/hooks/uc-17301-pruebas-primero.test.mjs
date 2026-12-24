@@ -132,6 +132,9 @@ test('AC-02: valen los nombres y las formas de citar de cada stack, también con
     ['apps/api/src/total.uc701.test.ts', nota],
     ['apps/web/e2e/UC-701_steps.ts', nota],
     ['.maestro/flows/UC-701_total/AC-01_total.yaml', nota.replace('//', '#')],
+    ['tests/Feature/UC701Test.php', nota],
+    ['tests/Feature/UC701AvisosTest.php', nota],
+    ['tests/Feature/UC701/AC01TotalTest.php', nota],
     ['tests/acceptance/features/UC-701.feature', cita('AC-1', 'AC-2')],
   ]) {
     conProyecto({}, (dir) => {
@@ -227,6 +230,7 @@ test('un id que contiene a otro no vale: la prueba de UC-7011 o de UC-701a no es
   for (const rel of [
     'tests/acceptance/features/UC-7011.feature', 'tests/acceptance/features/UC-701a.feature',
     'tests/test_uc_17010.py', 'tests/hooks/muc-701.test.mjs',
+    'tests/Feature/UC7011Test.php', 'tests/Feature/UC701aTest.php', 'tests/Feature/UC701ATest.php',
   ]) {
     conProyecto({}, (dir) => {
       write(dir, rel, cita('AC-01', 'AC-02'));

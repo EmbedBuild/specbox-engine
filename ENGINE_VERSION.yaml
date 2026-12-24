@@ -1,5 +1,5 @@
-version: 6.61.2
-codename: "Tamiz"
+version: 6.62.0
+codename: "Precinto"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
 release_date: 2026-12-24
@@ -794,7 +794,23 @@ features:
   # New (v6.61.2) — Tamiz
   - migration-guard-every-statement
 
+  # New (v6.62.0) — Precinto
+  - tests-before-code
+  - exam-seal
+  - exam-check-before-merge
+  - measure-sealed-exam
+
 changelog:
+  6.62.0:
+    date: 2026-12-24
+    codename: "Precinto"
+    changes:
+      - "feat: /implement writes the contract and the tests of every criterion before the first code, in their own commit, and they have to fail first; contract-first-guard also looks at the criteria before code is written, with the contract_first measure (UC-17301, #535)"
+      - "feat: exam seal: before the code, the server keeps the git fingerprint of every file that examines a UC (its tests, shared steps, contract, local CI, test configuration and guards), never their content; seal_exam tool and migration 0044 (UC-17302, #536)"
+      - "feat: if the exam changes after the seal, merge-guard says so and, with the new sealed_exam measure in «block», the merge waits for a person who accepts the UC having seen the changes; check_exam tool and migration 0045 (UC-17303, #538, #539)"
+      - "fix: the Bash guards read a command with a here-string, or with quotes and heredocs inside $(…), and merge-guard sees a merge inside another command (US-173, #539)"
+      - "fix: the /implement triage no longer asks about a «Pendiente de decidir» section that says «Ninguno», and prd-sync-guard does not measure the orchestrator's PR as the UC's (UC-12928, #537)"
+      - "fix: e2e-gate lets the contract and its tests be committed before the code in a project without acceptance results (UC-12929, #540)"
   6.61.2:
     date: 2026-12-24
     codename: "Tamiz"

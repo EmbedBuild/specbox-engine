@@ -22,11 +22,11 @@ import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
 import { locatePrd } from './lib/prd-locate.mjs';
-import { argumentosDeLaPr, ordenDeFusion, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
+import { argumentosDeLaPr, fusionesDeLaOrden, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
 
 const MEASURE = 'spec_in_pr';
 const { toolInput, cwd } = readHookInput();
-const fusion = ordenDeFusion(toolInput.command, cwd);
+const [fusion] = fusionesDeLaOrden(toolInput.command, cwd);
 if (!fusion) process.exit(0);
 
 const run = (cmd, args, dir) => {

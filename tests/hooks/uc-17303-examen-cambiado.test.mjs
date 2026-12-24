@@ -432,6 +432,15 @@ test('se compara el commit de la PR', con({ modo: 'block' }, async (p) => {
   assert.equal(de(args, FEATURE).kind, 'pruebas_de_la_uc');
 }));
 
+test('se compara el commit de la PR: sin número es la de la rama, aunque la salida vaya a otro sitio', con({ modo: 'block' }, async (p) => {
+  const prs = { actual: { headRefOid: p.entrega, baseRefName: 'main', url: 'https://github.com/Acme/tienda/pull/12' } };
+  for (const command of ['gh pr merge --squash 2>&1 | tail -3', 'gh pr merge --squash > salida.log', 'gh pr merge --squash >salida.log 2>/dev/null']) {
+    const r = await fusionar(p, { command, prs });
+    assert.equal(r.code, 0, `${command}\n${r.salida}`);
+    assert.equal(r.comprobado?.commit, p.entrega, command);
+  }
+}));
+
 test('se compara el commit de la PR: si no se sabe cuál es o no está en el equipo, no se da por bueno', con({ modo: 'block' }, async (p) => {
   const url = 'https://github.com/Acme/tienda/pull/12';
   for (const prs of [{}, { 12: { headRefOid: 'f'.repeat(40), baseRefName: 'main', url } }]) {
@@ -455,6 +464,62 @@ test('la PR de otro repositorio en el que la UC no tiene sello no es su entrega'
   assert.equal(r.code, 0, r.salida);
   assert.equal(r.veces, 0);
   assert.doesNotMatch(r.nota, /examen/);
+}));
+
+// ── Hallazgos de la revisión por riesgo de US-173 ────────────────────────────────────────────────
+
+test('Hallazgo de la revisión por riesgo: la guarda ve la fusión aunque vaya dentro de otra orden o con su ruta', con({ modo: 'block' }, async (p) => {
+  const fusion = 'gh pr merge 12 --squash';
+  const formas = [
+    `OUT=$(${fusion})`,
+    `OUT="$(${fusion} 2>&1)"; echo "$OUT"`,
+    `if ! OUT=$(${fusion}); then exit 1; fi`,
+    `echo "$(echo "$(${fusion})")"`,
+    `OUT=\`${fusion}\``,
+    `echo "hecho: \`${fusion}\`"`,
+    `/usr/bin/${fusion}`,
+    `/opt/homebrew/bin/${fusion}`,
+    `eval "${fusion}"`,
+    `eval ${fusion}`,
+    `bash -c 'OUT=$(${fusion}); echo "$OUT"'`,
+    `jq . <<< "$X"\n${fusion}`,
+    `git commit -m "$(cat <<'EOF'\n1) don't\nEOF\n)" && ${fusion}`,
+  ];
+  const salidas = await Promise.all(formas.map((command) => fusionar(p, { command, comprobado: CAMBIADO })));
+  assert.deepEqual(formas.filter((_, i) => salidas[i].code !== 2), []);
+  for (const r of salidas) assert.match(r.stderr, /el examen cambió/);
+}));
+
+test('Hallazgo de la revisión por riesgo: nombrar la fusión en un texto no es fusionar', con({ modo: 'block' }, async (p) => {
+  const menciones = [
+    `git commit -m 'después, $(gh pr merge 12) o \`gh pr merge 12\`'`,
+    `git commit -m "después, gh pr merge 12"`,
+    `git commit -m "después, \\\`gh pr merge 12\\\`"`,
+    `git commit -m "$(cat <<'EOF'\n1) don't\n2) después, \`gh pr merge 12\` y $(gh pr merge 12)\nEOF\n)"`,
+  ];
+  const salidas = await Promise.all(menciones.map((command) => fusionar(p, { command, comprobado: CAMBIADO })));
+  assert.deepEqual(menciones.filter((_, i) => salidas[i].code !== 0 || salidas[i].nota), []);
+}));
+
+test('Hallazgo de la revisión por riesgo: con varias fusiones en una orden, en «block» se piden una a una', con({ modo: 'block' }, async (p) => {
+  const prs = {
+    12: { headRefOid: p.entrega, baseRefName: 'main', url: 'https://github.com/Acme/tienda/pull/12' },
+    'Acme/tablero#99': { headRefOid: 'e'.repeat(40), baseRefName: 'main', url: 'https://github.com/Acme/tablero/pull/99' },
+  };
+  for (const command of [
+    'gh pr merge 99 --repo Acme/tablero --squash; gh pr merge 12 --squash',
+    'gh pr merge 99 -R Acme/tablero --squash && OUT=$(gh pr merge 12 --squash)',
+    'bash -c "gh pr merge 99 -R Acme/tablero; gh pr merge 12"',
+  ]) {
+    const r = await fusionar(p, { command, prs });
+    assert.equal(r.code, 2, `${command}\n${r.salida}`);
+    assert.match(r.stderr, /2 PR/);
+    assert.match(r.stderr, /una a una/);
+  }
+  // La misma PR escrita dos veces (reintentar) es una sola fusión.
+  const otra = await fusionar(p, { command: 'gh pr merge 12 --squash || gh pr merge 12 --squash', prs });
+  assert.equal(otra.code, 0, otra.salida);
+  assert.equal(otra.comprobado.commit, p.entrega);
 }));
 
 // ── La orden ────────────────────────────────────────────────────────────────────────────────────

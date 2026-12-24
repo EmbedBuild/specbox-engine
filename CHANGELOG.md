@@ -30,6 +30,8 @@ había ajustado la prueba.
     cambios, también en autopilot «agresivo».
   - Un commit que solo cambia código no obliga a aceptar otra vez, y lo que llega de la rama principal no cuenta como
     cambio de la UC. Con un sello repetido se compara con el primero: volver a sellar no esconde lo que cambió.
+  - La guarda ve la fusión aunque vaya dentro de `$(…)`, de comillas invertidas, de `bash -c` o de `eval`, o con la ruta
+    de `gh`. Comprueba una PR por orden: con varias fusiones en la misma, pide lanzarlas una a una.
 - **Tool `check_exam`** y migración 0045 (`uc_exam_checks` y la columna `exam_seen` de `uc_acceptances`, que escribe el
   panel). `get_uc` enseña lo último comprobado de cada repositorio en `exam_checks` (UC-17303).
 
@@ -49,6 +51,9 @@ había ajustado la prueba.
   (UC-12928). Contaba siempre el encabezado como una decisión. Con algo pendiente, o vacía, la sección sigue contando.
 - **`prd-sync-guard` no mide la PR del orquestador como si fuera la de la UC** (UC-12928). Al fusionar los documentos con
   una UC del satélite activa avisaba, y en «block» habría detenido la fusión. La PR del satélite se mide igual que antes.
+- **Las guardas de Bash leen bien una orden con `<<<` o con comillas y heredocs dentro de `$(…)`** (US-173). Tomaban
+  `<<< "texto"` por un heredoc y se saltaban las órdenes de las líneas siguientes. Un paréntesis suelto en un mensaje
+  cortaba el `$(…)` antes de tiempo.
 
 ### Compatibility
 

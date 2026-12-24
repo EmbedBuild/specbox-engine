@@ -13,7 +13,8 @@
  *   (antes `independent_review`, UC-12402) se retiró en la 6.53.0.
  * - `sealed_exam` (UC-17303): el examen del commit de la PR es el que se selló antes del código o, si
  *   cambió, una persona aceptó la UC viendo los cambios, también en «agresivo». Lo decide el servidor
- *   (`check_exam`, lib/examen.mjs). Solo native: en los demás tableros avisa y no detiene nada.
+ *   (`check_exam`, lib/examen.mjs). Solo native: en los demás tableros avisa y no detiene nada. Comprueba
+ *   una PR por orden: con varias fusiones en la misma, pide lanzarlas una a una.
  *
  * En «warn» (por defecto) avisa con lo que falta y deja fusionar; en «block» detiene la fusión y dice
  * cómo seguir. Una UC anterior a la regla (en el marcador, o empezada antes de que la medida
@@ -46,7 +47,7 @@ import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import {
   comprobarExamen, commitDeLaBase, mismoRepositorio, motivoDelCambio, nombreDelRepositorio, preguntarAlTablero,
 } from './lib/examen.mjs';
-import { argumentosDeLaPr, ordenDeFusion, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
+import { argumentosDeLaPr, fusionesDeLaOrden, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
 import { gitTopOf } from './lib/project-root.mjs';
 import { describirRiesgo, evaluarHistoria, sinLeerPorLaRevision } from './lib/riesgo-historia.mjs';
 
@@ -57,7 +58,8 @@ const TOPE_MS = 6000;
 const quedan = () => Math.min(TOPE_MS, Math.max(500, INICIO + LIMITE_MS - Date.now()));
 
 const { toolInput, cwd } = readHookInput();
-const fusion = ordenDeFusion(toolInput.command, cwd);
+const fusiones = fusionesDeLaOrden(toolInput.command, cwd);
+const [fusion] = fusiones;
 if (!fusion) process.exit(0);
 
 let root = cwd;
@@ -197,10 +199,13 @@ async function examenDeLaPr(datos, pr) {
   if (config.backendType !== 'native') {
     return { nuncaDetiene: true, motivo: 'el sello del examen necesita un tablero native, y este no lo es: no se comprueba si el examen cambió.', como: [] };
   }
-  const sinComprobar = (porque) => ({
+  const sinComprobar = (porque, como = 'Arregla eso y repite la fusión: sin comprobarlo, el examen no se da por bueno.') => ({
     motivo: `no se ha podido comprobar si el examen cambió desde el sello: ${porque}.`,
-    como: ['Arregla eso y repite la fusión: sin comprobarlo, el examen no se da por bueno.'],
+    como: [como],
   });
+  if (fusiones.length > 1) {
+    return sinComprobar(`la orden fusiona ${fusiones.length} PR y se comprueban una a una`, 'Lanza cada fusión en su propia orden.');
+  }
   if (!pr) return sinComprobar('gh no ha dicho qué PR se fusiona (prueba con su número)');
   if (!datos) return sinComprobar(sinDatos);
 
@@ -239,7 +244,7 @@ async function examenDeLaPr(datos, pr) {
 
 const [datos, pr] = await Promise.all([
   MEASURES.length || mideExamen ? datosDeLaUc() : null,
-  mideExamen && config.backendType === 'native' ? prDeLaFusion() : null,
+  mideExamen && config.backendType === 'native' && fusiones.length === 1 ? prDeLaFusion() : null,
 ]);
 
 const evaluar = {

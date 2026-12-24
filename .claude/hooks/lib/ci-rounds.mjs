@@ -21,7 +21,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
-import { segments } from './shell-segments.mjs';
+import { segments, sinRedirecciones } from './shell-segments.mjs';
 
 export const MEDIDA = 'ci_rounds';
 export const CARPETA = join('.quality', 'ci_rondas');
@@ -116,21 +116,6 @@ export function real(path) {
     const parent = dirname(abs);
     return parent === abs ? abs : join(real(parent), basename(abs));
   }
-}
-
-/** Sin redirecciones: `> f`, `2>`, `>/tmp/x`, `&>f`. (`2>&1` llega partido: `2>` y un segmento `1`.) */
-function sinRedirecciones(w) {
-  const out = [];
-  for (let i = 0; i < w.length; i += 1) {
-    const a = w[i];
-    if (/^(\d*|&)(>>?|<)[|&]?$/.test(a)) {
-      i += 1; // el operador solo: su destino es la palabra siguiente
-      continue;
-    }
-    if (/^(\d*|&)[<>]/.test(a)) continue;
-    out.push(a);
-  }
-  return out;
 }
 
 function asignar(env, palabra) {

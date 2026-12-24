@@ -185,6 +185,45 @@ async def test_ac04_con_motivo_conserva_el_anterior_y_registra_el_nuevo(board):
     assert (seal["commit"], seal["marks"], seal["reason"]) == ("b" * 40, ["repetido"], why)
 
 
+@pg
+async def test_hallazgo_de_la_revision_por_riesgo_otras_mayusculas_son_el_mismo_repositorio(board):
+    """Hallazgo de la revisión por riesgo: GitHub no distingue mayúsculas, y volver a sellar pide el motivo igual.
+
+    contract: AC-04.post1, AC-04.post2
+    """
+    pool, pid, _dev, ctx = board
+    await _seal(pid, ctx)
+    other = REPO.swapcase()
+    assert (await _seal(pid, ctx, repo=other))["status"] == "unchanged"
+    changed = _with("scripts/ci-local.sh", "9" * 40)
+    out = await _seal(pid, ctx, repo=other, files=changed)
+    assert out["success"] is False and out["code"] == "REASON_REQUIRED", out
+    assert len(await _rows(pool, pid)) == 1
+    out = await _seal(pid, ctx, repo=other, files=changed, commit="b" * 40, reason="El CI no lanzaba las pruebas")
+    assert out["status"] == "sealed", out
+    assert [(r["repo"], r["number"]) for r in await _rows(pool, pid)] == [(REPO, 1), (REPO, 2)]
+    [seal] = await _seals(pid, ctx)
+    assert (seal["repo"], seal["commit"], seal["marks"]) == (REPO, "b" * 40, ["repetido"])
+
+
+@pg
+async def test_hallazgo_de_la_revision_por_riesgo_dos_sellos_que_ya_estaban_con_otras_mayusculas(board):
+    """Hallazgo de la revisión por riesgo: si ya hay sellos con los dos nombres, vale solo el último."""
+    pool, pid, _dev, ctx = board
+    await _seal(pid, ctx)
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO uc_exam_seals (project_id, uc_id, repo, number, commit_sha, rule_version, fingerprint, files, criteria)
+            SELECT project_id, uc_id, $2, 1, $3, rule_version, fingerprint, files, criteria
+            FROM uc_exam_seals WHERE project_id = $1
+            """,
+            pid, REPO.lower(), "c" * 40,
+        )
+    [seal] = await _seals(pid, ctx)
+    assert seal["commit"] == "c" * 40
+
+
 # ── AC-05: los criterios cambian después ────────────────────────────
 
 

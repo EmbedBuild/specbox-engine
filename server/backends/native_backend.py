@@ -74,7 +74,7 @@ import asyncpg
 import structlog
 
 from ..db.pool import get_pool
-from ..examen import SHOWN_CODE_FILES, changed_criteria  # UC-17302
+from ..examen import SHOWN_FILES, changed_criteria, compare_exam  # UC-17302, UC-17303
 from ..tools._mutation_helpers import SPEC_RULES_VERSION  # UC-12302
 from ..spec_backend import (
     AC_METADATA_MARK,
@@ -1709,14 +1709,18 @@ class NativeBackend(SpecBackend):
         (SELECT jsonb_object_agg(kind, n) FROM (
             SELECT f->>'kind' AS kind, count(*) AS n FROM jsonb_array_elements(files) AS f GROUP BY 1
         ) AS by_kind) AS files,
-        jsonb_path_query_array(code_files, '$[0 to {SHOWN_CODE_FILES - 1}]') AS code_files,
-        jsonb_array_length(code_files) AS code_files_total
+        jsonb_path_query_array(code_files, '$[0 to {SHOWN_FILES - 1}]') AS code_files,
+        jsonb_array_length(code_files) AS code_files_total,
+        (SELECT s.commit_sha FROM uc_exam_seals s
+         WHERE s.project_id = uc_exam_seals.project_id AND s.uc_id = uc_exam_seals.uc_id
+           AND lower(s.repo) = lower(uc_exam_seals.repo) ORDER BY s.id LIMIT 1) AS first_commit
     """
 
     @staticmethod
     def _seal_row(row: Any) -> dict[str, Any]:
         return {
-            **{k: row[k] for k in ("repo", "number", "rule_version", "fingerprint", "reason", "code_files_total")},
+            **{k: row[k] for k in ("repo", "number", "rule_version", "fingerprint", "reason", "code_files_total",
+                                   "first_commit")},
             **{k: _from_jsonb(row[k]) for k in ("files", "code_files", "criteria")},
             "commit": row["commit_sha"],
             "by": row["sealed_by"],
@@ -1793,6 +1797,99 @@ class NativeBackend(SpecBackend):
                     dev.developer_id,
                 )
         return "sealed", self._seal_row(row)
+
+    # ── Si el examen cambió después del sello (UC-17303, migración 0045) ──
+
+    async def get_exam_checks(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"""
+                SELECT repo, commit_sha, seal_commit, changed, marks, criteria, on_github, checked_by, checked_at,
+                       jsonb_path_query_array(files, '$[0 to {SHOWN_FILES - 1}]') AS files,
+                       jsonb_array_length(files) AS files_total
+                FROM uc_exam_checks WHERE project_id = $1 AND uc_id = $2 ORDER BY repo
+                """,
+                board_id,
+                uc_item.id,
+            )
+        return [
+            {
+                **{k: r[k] for k in ("repo", "seal_commit", "changed", "files_total", "on_github")},
+                **{k: _from_jsonb(r[k]) for k in ("files", "marks")},
+                "changed_criteria": _from_jsonb(r["criteria"]),
+                "commit": r["commit_sha"],
+                "by": r["checked_by"],
+                "at": r["checked_at"].isoformat(),
+            }
+            for r in rows
+        ]
+
+    async def record_exam_check(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
+        """Compara la entrega con el sello y la deja en la fila de su repositorio, con el nombre del sello.
+
+        Los sellos de un repositorio son una sola serie aunque su nombre cambie de mayúsculas: si no, volver a
+        sellar con otras escondería lo que cambió. Por eso el número del último es cuántos hay.
+        """
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        uc = (board_id, uc_item.id)
+        seals = "FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 AND lower(repo) = lower($3) ORDER BY id"
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                # El mismo bloqueo que al sellar: el primer sello y el último son de la misma foto.
+                await conn.execute("SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", *uc)
+                first = await conn.fetchrow(
+                    f"SELECT repo, commit_sha, rule_version, files, sealed_at {seals} LIMIT 1", *uc, record["repo"]
+                )
+                last = await conn.fetchrow(
+                    f"SELECT {self._SEAL_COLS}, count(*) OVER () AS total {seals} DESC LIMIT 1", *uc, record["repo"]
+                )
+                repo = first["repo"] if first else record["repo"]
+                number = last["total"] if last else 0
+                check = compare_exam(
+                    {"rule_version": first["rule_version"], "files": _from_jsonb(first["files"])} if first else None,
+                    {**self._seal_row(last), "number": number} if last else None,
+                    record,
+                )
+                await conn.execute(
+                    """
+                    INSERT INTO uc_exam_checks
+                        (project_id, uc_id, repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at,
+                         changed, fingerprint, files, marks, criteria, on_github, checked_by)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14, $15)
+                    ON CONFLICT (project_id, uc_id, lower(repo)) DO UPDATE SET
+                        (repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at, changed,
+                         fingerprint, files, marks, criteria, on_github, checked_by, checked_at) =
+                        (EXCLUDED.repo, EXCLUDED.commit_sha, EXCLUDED.rule_version, EXCLUDED.seal_number,
+                         EXCLUDED.seal_commit, EXCLUDED.sealed_at, EXCLUDED.changed, EXCLUDED.fingerprint,
+                         EXCLUDED.files, EXCLUDED.marks, EXCLUDED.criteria, EXCLUDED.on_github,
+                         EXCLUDED.checked_by, EXCLUDED.checked_at)
+                    """,
+                    *uc,
+                    repo,
+                    record["commit"],
+                    record["rule_version"],
+                    number,
+                    first["commit_sha"] if first else None,
+                    first["sealed_at"] if first else None,
+                    check["changed"],
+                    check["fingerprint"],
+                    _jsonb(check["files"]),
+                    _jsonb(check["marks"]),
+                    _jsonb(check["changed_criteria"]),
+                    record["on_github"],
+                    dev.developer_id,
+                )
+                accepted = await conn.fetchrow(
+                    "SELECT exam_seen FROM uc_acceptances WHERE project_id = $1 AND uc_id = $2", *uc
+                )
+        acceptance = "none"
+        if accepted:
+            seen = {name.lower(): shown for name, shown in (_from_jsonb(accepted["exam_seen"]) or {}).items()}
+            acceptance = "seen" if seen.get(repo.lower()) == check["fingerprint"] else "unseen"
+        return {**check, "repo": repo, "acceptance": acceptance}
 
     async def get_acceptance_criteria(self, board_id: str, uc_item_id: str) -> list[ChecklistItemDTO]:
         await self._require_read_access(board_id)

@@ -550,7 +550,8 @@ class SpecBackend(ABC):
         """El último sello de cada repositorio, en orden de repositorio.
 
         ``{repo, number, commit, rule_version, fingerprint, criteria, reason, by, at, files, code_files,
-        code_files_total}``, con ``files`` como cuántos hay de cada clase y ``code_files`` recortada.
+        code_files_total, first_commit}``, con ``files`` como cuántos hay de cada clase, ``code_files``
+        recortada y ``first_commit`` el commit del primer sello de ese repositorio.
         """
         return []
 
@@ -563,6 +564,24 @@ class SpecBackend(ABC):
         ``("reason_required", el que hay)`` si es otro y no trae motivo.
         """
         raise NotImplementedError("this board does not keep exam seals")
+
+    # Lo último comprobado de cada entrega (UC-17303), también solo en native (migración 0045).
+
+    async def get_exam_checks(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
+        """La última comprobación de cada repositorio, en orden de repositorio.
+
+        ``{repo, commit, seal_commit, changed, files, files_total, marks, changed_criteria, on_github, by,
+        at}``, con ``files`` recortada.
+        """
+        return []
+
+    async def record_exam_check(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
+        """Compara y guarda ``{repo, commit, rule_version, on_github, from_base, files, criteria}``.
+
+        Devuelve lo de ``compare_exam`` con ``repo`` (como lo escribe el sello) y ``acceptance``: «none» si
+        nadie aceptó la UC, «seen» si quien la aceptó vio estos cambios y «unseen» si no.
+        """
+        raise NotImplementedError("this board does not keep exam checks")
 
     @abstractmethod
     async def mark_acceptance_criterion(

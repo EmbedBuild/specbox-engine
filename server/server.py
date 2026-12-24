@@ -246,6 +246,7 @@ register_approval_tools(mcp)
 register_riesgo_historia_tools(mcp)
 
 # UC-17302 — seal_exam: las huellas del examen de una UC, guardadas antes de programar.
+# UC-17303 — check_exam: si el examen cambió después, lo ve una persona.
 register_examen_tools(mcp)
 
 # UC-12604 — check_plan_contract: cada criterio con su fase del plan y sus ficheros.

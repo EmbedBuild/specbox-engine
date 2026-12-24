@@ -439,12 +439,18 @@ class DualBackendWrapper(SpecBackend):
     async def record_story_review_findings(self, board_id: str, us_item: Any, findings: list[dict[str, Any]], at: str):
         return await self.primary.record_story_review_findings(board_id, us_item, findings, at)
 
-    # UC-17302: los sellos del examen viven en el primario (el espejo no los lleva).
+    # UC-17302 y UC-17303: los sellos del examen y sus comprobaciones viven en el primario (el espejo no los lleva).
     async def get_exam_seals(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
         return await self.primary.get_exam_seals(board_id, uc_item)
 
     async def record_exam_seal(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         return await self.primary.record_exam_seal(board_id, uc_item, record)
+
+    async def get_exam_checks(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
+        return await self.primary.get_exam_checks(board_id, uc_item)
+
+    async def record_exam_check(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
+        return await self.primary.record_exam_check(board_id, uc_item, record)
 
     async def get_retired_criteria(self, board_id: str, uc_item_id: str) -> list[dict[str, Any]]:
         """Los retirados del primario y los del espejo, unidos por id.

@@ -1,4 +1,4 @@
-"""El sello del examen de una UC (US-173 · UC-17302): la parte pura, sin base ni red.
+"""El examen de una UC, su sello y si cambió (US-173 · UC-17302 y UC-17303): la parte pura, sin base ni red.
 
 El examen son los ficheros que dicen si una UC está bien. Antes de programar, una orden manda la huella
 (id de blob de git) de cada uno y el servidor la guarda. Aquí se comprueba lo que llega, se calcula la
@@ -7,11 +7,14 @@ huella del conjunto y se decide qué marcas enseña el sello:
 - «tardío»: al sellar ya había código en la rama;
 - «repetido»: no es el primero de esa UC en ese repositorio;
 - «caducado»: los criterios de la UC cambiaron después de sellar.
+
+Al entregar, ``compare_exam`` dice qué cambió desde el sello. Sin sello, la marca es «ausente».
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable
 from typing import Any
@@ -24,8 +27,10 @@ KINDS = ("pruebas_de_la_uc", "pasos_compartidos", "contrato", "ci_local", "confi
 MAX_FILES = 5000
 MAX_PATH = 1024
 MAX_CODE_FILES = 2000
-#: Cuántas rutas del código que ya estaba enseña el resumen.
-SHOWN_CODE_FILES = 20
+#: Cuántas rutas de una lista larga enseña get_uc.
+SHOWN_FILES = 20
+#: Cuántos ficheros cambiados enseña check_exam.
+SHOWN_CHANGES = 100
 #: Lo único que no lleva prueba automática, como NOT_AUTOMATED en .claude/hooks/lib/contract-first.mjs.
 NOT_AUTOMATED = frozenset({"manual_test", "review", "measurement"})
 
@@ -64,11 +69,11 @@ def check_files(files: Any) -> list[dict[str, str]]:
     return files
 
 
-def check_code_files(paths: Any) -> list[str]:
-    """Las rutas del código que ya estaba, comprobadas, sin repetir y en orden."""
-    if not isinstance(paths, list) or len(paths) > MAX_CODE_FILES:
-        raise ValueError(f"code_files: a list of at most {MAX_CODE_FILES} paths")
-    return sorted({_check_path(p, f"code_files[{i}]") for i, p in enumerate(paths)})
+def check_paths(paths: Any, where: str, most: int) -> list[str]:
+    """Una lista de como mucho ``most`` rutas, comprobadas, sin repetir y en orden."""
+    if not isinstance(paths, list) or len(paths) > most:
+        raise ValueError(f"{where}: a list of at most {most} paths")
+    return sorted({_check_path(p, f"{where}[{i}]") for i, p in enumerate(paths)})
 
 
 def exam_fingerprint(files: Iterable[dict[str, str]]) -> str:
@@ -116,6 +121,8 @@ def seal_summary(seal: dict[str, Any], current_criteria: list[dict[str, Any]]) -
         **{key: seal[key] for key in ("repo", "commit", "by", "at", "rule_version", "files")},
         "marks": [name for name, applies in marks if applies],
     }
+    if seal["number"] > 1:
+        out["first_commit"] = seal["first_commit"]
     if seal["code_files"]:
         out["code_files"] = seal["code_files"]
         out["code_files_total"] = seal["code_files_total"]
@@ -124,3 +131,40 @@ def seal_summary(seal: dict[str, Any], current_criteria: list[dict[str, Any]]) -
     if changed:
         out["changed_criteria"] = changed
     return out
+
+
+def compare_exam(first: dict[str, Any] | None, last: dict[str, Any] | None, record: dict[str, Any]) -> dict[str, Any]:
+    """Qué cambió del examen entre el sello y la entrega ``record`` = ``{rule_version, files, from_base, criteria}``.
+
+    Los ficheros se comparan con los de ``first`` (``{rule_version, files}``), para que volver a sellar no
+    esconda lo que cambió; las marcas y los criterios salen de ``last`` (``get_exam_seals``). Las rutas de
+    ``from_base`` llegaron de la rama principal: no las cambió la UC.
+
+    ``fingerprint`` es la huella de lo que cambió, sin el commit ni el resto del examen: así ni un commit de
+    código ni traer la rama principal obligan a aceptar otra vez.
+    """
+    before, now = ({f["path"]: f["blob"] for f in files} for files in (first["files"] if first else [], record["files"]))
+    paths = sorted((before.keys() | now.keys()) - set(record["from_base"])) if first else []
+    paths = [p for p in paths if before.get(p) != now.get(p)]
+    seal = seal_summary(last, record["criteria"]) if last else None
+    marks = seal["marks"] if seal else ["ausente"]
+    criteria = seal.get("changed_criteria", []) if seal else []
+    seen: dict[str, Any] = {
+        "seal": last["number"] if last else 0,
+        "files": [[p, now.get(p)] for p in paths],
+        "criteria": [[c["id"], c["change"]] for c in criteria],
+    }
+    if not first:  # no hay con qué comparar: lo que se ve es el examen entero
+        seen["exam"] = exam_fingerprint(record["files"])
+    versions = {"sealed": first["rule_version"], "delivered": record["rule_version"]} if first else {}
+    return {
+        "changed": bool(paths or marks),
+        "fingerprint": hashlib.sha256(json.dumps(seen, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "files": [
+            {"path": p, "change": "added" if p not in before else "modified" if p in now else "deleted"} for p in paths
+        ],
+        "marks": marks,
+        "changed_criteria": criteria,
+        "rule_changed": versions if len(set(versions.values())) > 1 else None,
+        "seal": seal,
+    }

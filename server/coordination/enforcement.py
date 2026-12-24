@@ -108,6 +108,8 @@ MEASURES: dict[str, Measure] = {
         Measure("ci_rounds", "CI completos por UC", "UC-15704", since="6.58.0",
                 new_default="block", existing_default="block"),
         Measure("orchestrator_code", "código de la sesión principal en /implement", "UC-15704", since="6.58.0"),
+        # UC-17303: check_exam compara la entrega con el sello, y el hook merge-guard lo pide antes de fusionar.
+        Measure("sealed_exam", "cambios del examen sellado, vistos por una persona", "UC-17303", since="6.62.0"),
     )
 }
 
@@ -862,6 +864,7 @@ NOT_MEASURABLE = {
     "subagent_launch": "Depende del tipo y del encargo de cada subagente al lanzarlo en la sesión, no del tablero.",
     "ci_rounds": "Depende de los CI locales lanzados en el repositorio durante la UC, no del tablero.",
     "orchestrator_code": "Depende de los ficheros que escribe la sesión principal durante /implement, no del tablero.",
+    "sealed_exam": "Depende de la entrega de cada repositorio: get_uc enseña lo último comprobado en exam_checks.",
 }
 
 

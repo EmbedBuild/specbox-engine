@@ -1,0 +1,134 @@
+{
+ "schema": 1,
+ "uc_id": "UC-17303",
+ "criteria": {
+  "AC-01": {
+   "pre": [
+    {
+     "id": "AC-01.pre1",
+     "text": "Un tablero sin modo guardado para sealed_exam"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-01.post1",
+     "text": "La política de un tablero nuevo y la de uno que ya existía traen sealed_exam en «warn», también en FreeForm, Trello y Plane, y los hooks tienen el mismo valor"
+    },
+    {
+     "id": "AC-01.post2",
+     "text": "En «off», check_exam responde «off» y no guarda nada"
+    },
+    {
+     "id": "AC-01.post3",
+     "text": "En «off», la guarda de fusión no pregunta por el examen ni dice nada, y la orden dice que no se comprueba"
+    }
+   ],
+   "undefined": [
+    "Un servidor anterior, que no conoce la medida: la orden dice que no se ha podido comprobar"
+   ]
+  },
+  "AC-02": {
+   "pre": [
+    {
+     "id": "AC-02.pre1",
+     "text": "Una UC de un tablero native con su examen sellado y la medida en «block»"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-02.post1",
+     "text": "Con un fichero del examen cambiado, borrado o añadido después del sello, check_exam lo lista con lo que le ha pasado y responde que hace falta una persona"
+    },
+    {
+     "id": "AC-02.post2",
+     "text": "La fusión se detiene, nombra los ficheros y dice cómo seguir, también en autopilot «agresivo»"
+    },
+    {
+     "id": "AC-02.post3",
+     "text": "Cuando una persona acepta la UC habiendo visto esos cambios, deja de hacer falta y la fusión sigue"
+    },
+    {
+     "id": "AC-02.post4",
+     "text": "Una aceptación en la que no se vieron los cambios no basta"
+    }
+   ],
+   "undefined": [
+    "En «warn» avisa y la fusión sigue",
+    "Una UC empezada antes de que la medida pasara a «block» avisa y no se detiene, como en las demás medidas",
+    "Una PR de otro repositorio en el que la UC no tiene sello no es su entrega: no se mide"
+   ]
+  },
+  "AC-03": {
+   "pre": [
+    {
+     "id": "AC-03.pre1",
+     "text": "Una UC con su examen sellado y sin cambios en la entrega"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-03.post1",
+     "text": "check_exam responde que no ha cambiado y que no hace falta nadie, aunque el commit y el código sean otros"
+    },
+    {
+     "id": "AC-03.post2",
+     "text": "La guarda de fusión no dice nada de esta medida"
+    },
+    {
+     "id": "AC-03.post3",
+     "text": "La orden dice que el examen es el que se selló"
+    },
+    {
+     "id": "AC-03.post4",
+     "text": "complete_uc cierra la UC sin nada de esta medida"
+    }
+   ],
+   "undefined": []
+  },
+  "AC-04": {
+   "pre": [
+    {
+     "id": "AC-04.pre1",
+     "text": "Una UC cuyo sello llegó con código en la rama, se repitió, caducó o no existe"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-04.post1",
+     "text": "check_exam lo cuenta como examen cambiado, con su marca: tardío, repetido, caducado o ausente"
+    },
+    {
+     "id": "AC-04.post2",
+     "text": "El mensaje de la guarda dice cuál de los cuatro es"
+    }
+   ],
+   "undefined": [
+    "Con un sello repetido, los ficheros se comparan con el primero: volver a sellar no esconde lo que cambió",
+    "Si la regla que elige los ficheros cambió entre el sello y la entrega, el mensaje lo dice"
+   ]
+  },
+  "AC-05": {
+   "pre": [
+    {
+     "id": "AC-05.pre1",
+     "text": "Un proyecto con tablero FreeForm, Trello o Plane"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-05.post1",
+     "text": "La guarda de fusión avisa de que el sello necesita un tablero native y no detiene nada, tampoco en «block»"
+    },
+    {
+     "id": "AC-05.post2",
+     "text": "La orden lo dice, no llama al servidor y no falla"
+    },
+    {
+     "id": "AC-05.post3",
+     "text": "check_exam responde EXAM_CHECK_NOT_SUPPORTED"
+    }
+   ],
+   "undefined": []
+  }
+ }
+}

@@ -18,7 +18,8 @@ la tabla «Hooks» de [doc/guides/engine/inventario.md](../../doc/guides/engine/
 - **La orden es `node "$CLAUDE_PROJECT_DIR/.claude/hooks/<hook>.mjs"`** y el estado se guarda en la carpeta del
   proyecto (`lib/project-root.mjs`), así el hook funciona desde cualquier carpeta y un satélite anidado guarda el suyo.
 - **Sin respuesta, no se detiene nada.** Un hook que pregunta al tablero, a `gh` o a la red avisa y deja seguir si no
-  tiene respuesta; nunca bloquea por un fallo propio.
+  tiene respuesta; nunca bloquea por un fallo propio. La única excepción es `sealed_exam` en «block» (merge-guard,
+  UC-17303): si no se puede comprobar el examen, no se fusiona.
 - **Las medidas de EP-20 tienen modo por proyecto** («off», «warn» o «block»). Un bloqueo, y el paso siguiente de esa
   UC, se apuntan en el tablero con `lib/enforcement-events.mjs`.
 - **Un hook nuevo o retirado** lleva su fila en la tabla «Hooks» y su línea en el árbol del inventario

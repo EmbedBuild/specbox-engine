@@ -93,7 +93,8 @@ eso la tabla los pone en el orden en que se leen, no en el de su número.
    proyecto). Nunca se fusiona en rojo ni con el CI de otro commit.
 7. **El recibo de cada criterio es el resultado de su prueba** (`mark_ac_batch`), con su commit, su fase y sus ficheros.
    Un criterio sin prueba que pase no se marca.
-8. **Fuera de «agresivo», acepta una persona en el panel antes de fusionar.** El autopilot no la da por hecha.
+8. **Fuera de «agresivo», acepta una persona en el panel antes de fusionar.** El autopilot no la da por hecha. Si el
+   examen cambió desde su sello (8.5.1b.5), hace falta en cualquier nivel.
 9. **El tablero, al día en cada transición**: `start_uc`, `mark_ac_batch`, `move_uc(…, "review")`, la fusión y
    `complete_uc` con los ficheros de la PR.
 10. **Inviolables del autopilot**: el coste de imágenes por encima del presupuesto, el push a main y las acciones

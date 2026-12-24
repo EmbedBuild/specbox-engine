@@ -98,7 +98,8 @@ def test_the_five_measures_of_us157_are_in_the_catalog_with_their_defaults():
     for key, (label, uc, new, existing) in expected.items():
         m = pol.MEASURES[key]
         assert (m.label, m.uc, m.new_default, m.existing_default, m.since) == (label, uc, new, existing, "6.58.0")
-    assert list(pol.MEASURES) == LEGACY_MEASURES + list(expected)
+    # UC-17303 añadió después sealed_exam (6.62.0): tiene sus propias pruebas en test_uc_17303_examen_cambiado.py.
+    assert list(pol.MEASURES) == LEGACY_MEASURES + list(expected) + ["sealed_exam"]
     assert all(pol.MEASURES[k].existing_default == "warn" for k in LEGACY_MEASURES)
 
 

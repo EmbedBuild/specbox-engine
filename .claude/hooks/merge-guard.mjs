@@ -2,7 +2,7 @@
 /**
  * merge-guard.mjs — PreToolUse de `gh pr merge`: lo que se fusiona está demostrado y revisado.
  *
- * Dos medidas de EP-20 sobre la UC activa, con los datos del tablero:
+ * Tres medidas sobre la UC activa, con los datos del tablero:
  *
  * - `closing_evidence` (UC-12401): cada criterio está hecho y tiene al menos un recibo que pasa (la
  *   regla de complete_uc, en lib/closing-evidence.mjs). /implement marca los criterios y pasa la UC a
@@ -11,10 +11,17 @@
  *   (lib/human-acceptance.mjs). En «agresivo», y en FreeForm (sin panel), no se pide nada; una UC que
  *   una persona devolvió no se fusiona. Los veredictos de un agente no cuentan: el evaluador aislado
  *   (antes `independent_review`, UC-12402) se retiró en la 6.53.0.
+ * - `sealed_exam` (UC-17303): el examen del commit de la PR es el que se selló antes del código o, si
+ *   cambió, una persona aceptó la UC viendo los cambios, también en «agresivo». Lo decide el servidor
+ *   (`check_exam`, lib/examen.mjs). Solo native: en los demás tableros avisa y no detiene nada.
  *
  * En «warn» (por defecto) avisa con lo que falta y deja fusionar; en «block» detiene la fusión y dice
  * cómo seguir. Una UC anterior a la regla (en el marcador, o empezada antes de que la medida
- * bloqueara) no se detiene. Sin datos (sin UC activa, sin red) no detiene nada.
+ * bloqueara) no se detiene. Sin datos (sin UC activa, sin red) no detiene nada, salvo `sealed_exam`:
+ * en «block», si no se puede comprobar el examen, no se fusiona (decisión de Jesús, 2026-12-24).
+ *
+ * Si el hook se corta por tiempo (20 s en settings.json), la fusión sigue: lo que puede detenerla se
+ * decide antes, con un límite común, y la nota de riesgo usa lo que quede.
  *
  * Los datos salen de doc/tracking/items.json en FreeForm y de `get_uc` con la identidad del dispositivo
  * en native. El nivel de autopilot, de `specbox.autopilot.level` en .claude/settings.local.json; en un
@@ -26,8 +33,9 @@
  * Solo avisa, con las medidas encendidas o apagadas.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
+import { promisify } from 'node:util';
 import { readHookInput, readJsonFile } from './lib/utils.mjs';
 import { getAutopilotSettings, getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
@@ -35,12 +43,22 @@ import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
 import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } from './lib/closing-evidence.mjs';
 import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
-import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './lib/heartbeat-send.mjs';
-import { llamarTool } from './lib/mcp-client.mjs';
+import {
+  comprobarExamen, commitDeLaBase, mismoRepositorio, motivoDelCambio, nombreDelRepositorio, preguntarAlTablero,
+} from './lib/examen.mjs';
+import { argumentosDeLaPr, ordenDeFusion, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
+import { gitTopOf } from './lib/project-root.mjs';
 import { describirRiesgo, evaluarHistoria, sinLeerPorLaRevision } from './lib/riesgo-historia.mjs';
 
+const INICIO = Date.now();
+/** Lo que puede detener la fusión se decide antes de esto; queda sitio para apuntar el bloqueo. */
+const LIMITE_MS = 13_000;
+const TOPE_MS = 6000;
+const quedan = () => Math.min(TOPE_MS, Math.max(500, INICIO + LIMITE_MS - Date.now()));
+
 const { toolInput, cwd } = readHookInput();
-if (!/\bgh\s+pr\s+merge\b/m.test(String(toolInput.command || ''))) process.exit(0);
+const fusion = ordenDeFusion(toolInput.command, cwd);
+if (!fusion) process.exit(0);
 
 let root = cwd;
 try {
@@ -67,10 +85,14 @@ const backendType = marker.reservation?.backend || config.backendType;
  * tiempo, que no sea antes de decidir un «block».
  */
 const PLAZO_RIESGO_MS = 8000;
+const LIMITE_DEL_HOOK_MS = 18_500;
 async function notaDeRiesgo() {
   try {
-    const plazo = Date.now() + PLAZO_RIESGO_MS;
-    const r = await evaluarHistoria({ root, backendType, boardId, freeformRoot: config.freeformRoot, ucId: marker.uc_id, plazo });
+    const plazo = Math.min(Date.now() + PLAZO_RIESGO_MS, INICIO + LIMITE_DEL_HOOK_MS);
+    const r = await Promise.race([
+      evaluarHistoria({ root, backendType, boardId, freeformRoot: config.freeformRoot, ucId: marker.uc_id, plazo }),
+      new Promise((ok) => { setTimeout(ok, plazo - Date.now(), null).unref(); }),
+    ]);
     if (!r || !r.closes_story) return [];
     const historia = r.us_id || `La historia de ${marker.uc_id}`;
     if (r.review && !r.review.reviewed_at) {
@@ -109,9 +131,14 @@ const politica = await leerPolitica({
   trackingDir: config.freeformRoot,
 });
 const MEASURES = ['closing_evidence', 'human_acceptance'].filter((m) => modoDe(politica, m) !== 'off');
+const conPolitica = process.env.SPECBOX_ENFORCEMENT_POLICY !== 'off';
+const mideExamen = modoDe(politica, 'sealed_exam') !== 'off' && (conPolitica || config.backendType !== 'native');
 const level = getAutopilotSettings(root).level || ''; // en un satélite sin nivel propio, el del orquestador (UC-12912)
 
-/** `{ acs, humanAcceptance, verdicts }` de la UC activa, o null si no se puede leer. */
+/** Por qué no hay datos de la UC, si se han pedido al tablero y no han llegado. */
+let sinDatos = 'el tablero no ha dado los datos de la UC';
+
+/** `{ acs, humanAcceptance, verdicts, sellos }` de la UC activa, o null si no se puede leer. */
 async function datosDeLaUc() {
   if (config.backendType === 'freeform') {
     const dir = config.freeformRoot
@@ -124,32 +151,96 @@ async function datosDeLaUc() {
     const verdicts = Array.isArray(uc?.meta?.review_verdicts) ? uc.meta.review_verdicts : [];
     return { acs, humanAcceptance: null, verdicts };
   }
-  if (!MEASURES.length) return null;
-  if (config.backendType !== 'native' || !config.boardId || process.env.SPECBOX_ENFORCEMENT_POLICY === 'off') return null;
+  if (config.backendType !== 'native' || !config.boardId || !conPolitica) return null;
   try {
-    const url = process.env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
-    const cabeceras = await cabecerasDelDispositivo({ ...process.env, CLAUDE_CODE_MCP_SERVER_URL: url });
-    if (!cabeceras.Authorization) return null;
-    const uc = await llamarTool({
-      url,
-      cabeceras,
-      nombre: 'get_uc',
-      args: { board_id: config.boardId, uc_id: marker.uc_id },
-      tablero: config.boardId, // get_uc lee el tablero de la sesión (UC-14902)
-      topeMs: 6000,
+    const uc = await preguntarAlTablero({
+      boardId: config.boardId, nombre: 'get_uc', args: { board_id: config.boardId, uc_id: marker.uc_id }, topeMs: TOPE_MS,
     });
     if (!Array.isArray(uc?.acceptance_criteria)) return null;
     return {
       acs: uc.acceptance_criteria.map((ac) => ({ ac_id: ac.id, done: !!ac.done, evidence: Array.isArray(ac.evidence) ? ac.evidence : [] })),
       humanAcceptance: uc.human_acceptance || null,
       verdicts: Array.isArray(uc.review_verdicts) ? uc.review_verdicts : [],
+      sellos: Array.isArray(uc.exam_seals) ? uc.exam_seals : [],
     };
-  } catch {
-    return null; // sin red o con el tablero caído: no se detiene nada
+  } catch (e) {
+    sinDatos = e.message;
+    return null; // sin red o con el tablero caído: solo sealed_exam puede detener la fusión
   }
 }
 
-const datos = MEASURES.length ? await datosDeLaUc() : null;
+/** Lanza una orden con el tope de lo que puede detener la fusión. '' si falla o no acaba a tiempo. */
+async function correr(orden, args, dir) {
+  try {
+    const { stdout } = await promisify(execFile)(orden, args, { cwd: dir, encoding: 'utf-8', timeout: quedan(), killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
+    return stdout.trim();
+  } catch {
+    return '';
+  }
+}
+
+/** `{ headRefOid, baseRefName, url }` de la PR que se fusiona, o null si `gh` no lo dice. */
+async function prDeLaFusion() {
+  try {
+    const pr = JSON.parse(await correr('gh', ['pr', 'view', ...argumentosDeLaPr(fusion), '--json', 'headRefOid,baseRefName,url'], fusion.dir));
+    return /^[0-9a-f]{40,64}$/.test(pr.headRefOid) ? pr : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Qué pasa con el examen de la PR: null si no es de esta medida, `{ ok: true }` si está intacto o ya lo vio una
+ * persona, o `{ motivo, como }`; con `nuncaDetiene`, el aviso de un tablero sin sellos.
+ */
+async function examenDeLaPr(datos, pr) {
+  if (config.backendType !== 'native') {
+    return { nuncaDetiene: true, motivo: 'el sello del examen necesita un tablero native, y este no lo es: no se comprueba si el examen cambió.', como: [] };
+  }
+  const sinComprobar = (porque) => ({
+    motivo: `no se ha podido comprobar si el examen cambió desde el sello: ${porque}.`,
+    como: ['Arregla eso y repite la fusión: sin comprobarlo, el examen no se da por bueno.'],
+  });
+  if (!pr) return sinComprobar('gh no ha dicho qué PR se fusiona (prueba con su número)');
+  if (!datos) return sinComprobar(sinDatos);
+
+  const repo = repoDeLaPr(pr.url);
+  const carpeta = gitTopOf(fusion.dir) || root;
+  const esDe = (dir) => mismoRepositorio(repo, nombreDelRepositorio(dir));
+  // Sin -R, sin url y sin cambiar de carpeta, la PR es de este repositorio aunque en GitHub se llame de otra forma.
+  const deAqui = esDe(root) || (!fusion.repo && !/^https?:/.test(fusion.selector) && carpeta === root);
+  if (!deAqui && !datos.sellos.some((s) => mismoRepositorio(s.repo, repo))) return null; // otra PR, no la entrega de esta UC
+  const raiz = deAqui ? root : esDe(carpeta) && carpeta;
+  if (!raiz) return sinComprobar(`la PR es de ${repo} y esta carpeta no`);
+
+  const estaAqui = async () => (await correr('git', ['cat-file', '-t', pr.headRefOid], raiz)) === 'commit';
+  if (!(await estaAqui())) await correr('git', ['fetch', '--quiet', 'origin', pr.headRefOid, String(pr.baseRefName || '')].filter(Boolean), raiz);
+  if (!(await estaAqui())) return sinComprobar('el commit de la PR no está en este equipo');
+  let r;
+  try {
+    const commitBase = commitDeLaBase(raiz, `origin/${pr.baseRefName}`) || commitDeLaBase(raiz);
+    if (!commitBase) return sinComprobar(`falta la rama ${pr.baseRefName} con la que comparar`);
+    r = await comprobarExamen({
+      root: raiz, marcador: marker, boardId: config.boardId, commit: pr.headRefOid, commitBase, sellos: datos.sellos, enPr: true, topeMs: quedan(),
+    });
+  } catch (e) {
+    return sinComprobar(e.message.split('\n')[0]);
+  }
+  if (!r.needs_person) return { ok: true };
+  return {
+    motivo: motivoDelCambio(r),
+    como: [
+      r.acceptance === 'unseen'
+        ? 'La UC se aceptó sin ver estos cambios: una persona tiene que aceptarla otra vez en el panel, marcando «He visto los cambios del examen».'
+        : 'Una persona mira los cambios en el acta de la UC, en el panel, y la acepta marcando «He visto los cambios del examen».',
+    ],
+  };
+}
+
+const [datos, pr] = await Promise.all([
+  MEASURES.length || mideExamen ? datosDeLaUc() : null,
+  mideExamen && config.backendType === 'native' ? prDeLaFusion() : null,
+]);
 
 const evaluar = {
   closing_evidence: () => {
@@ -175,12 +266,22 @@ const evaluar = {
   },
 };
 
+const examen = mideExamen ? await examenDeLaPr(datos, pr) : null;
+
 const bloqueos = [];
 const avisos = [];
-for (const measure of datos === null ? [] : MEASURES) {
-  const fallo = evaluar[measure]();
+const apuntes = []; // al tablero, todos a la vez: cuentan en el tiempo del hook
+const medidas = [
+  ...(datos === null ? [] : MEASURES.map((measure) => [measure, evaluar[measure]()])),
+  ...(examen ? [['sealed_exam', examen.ok ? null : examen]] : []),
+];
+for (const [measure, fallo] of medidas) {
   if (!fallo) {
-    await recordCorrectionIfBlocked({ root, config, measure, ucId: marker.uc_id, by: 'merge-guard' });
+    apuntes.push(recordCorrectionIfBlocked({ root, config, measure, ucId: marker.uc_id, by: 'merge-guard' }));
+    continue;
+  }
+  if (fallo.nuncaDetiene) {
+    avisos.push(`Medida ${measure}: la fusión sigue. Motivo: ${fallo.motivo}`);
     continue;
   }
   const predates =
@@ -188,7 +289,7 @@ for (const measure of datos === null ? [] : MEASURES) {
     startedBeforeBlock(marker.started_at, politica.bloqueaDesde?.[measure]);
   const motivo = `${marker.uc_id}: ${fallo.motivo}`;
   if (modoDe(politica, measure) === 'block' && !predates) {
-    await recordEnforcementEvent({ root, config, measure, ucId: marker.uc_id, outcome: 'blocked', by: 'merge-guard' });
+    apuntes.push(recordEnforcementEvent({ root, config, measure, ucId: marker.uc_id, outcome: 'blocked', by: 'merge-guard' }));
     bloqueos.push(`SpecBox detuvo la fusión por la medida ${measure}. Motivo: ${motivo}`, ...fallo.como.map((c) => `Cómo seguir: ${c}`));
   } else {
     avisos.push(
@@ -199,6 +300,8 @@ for (const measure of datos === null ? [] : MEASURES) {
     );
   }
 }
+
+await Promise.all(apuntes);
 
 // Primero lo que puede detener la fusión; la nota de riesgo, después y con su plazo.
 if (bloqueos.length) blockWith('SPEC GUARD: la UC no está lista para fusionarse', [...bloqueos, ...avisos]);

@@ -233,7 +233,7 @@ function proyectoMerge({ usMeta = {} } = {}) {
   const dir = repo();
   escribir(dir, {
     '.claude/settings.local.json': JSON.stringify({ specbox: { backend_type: 'freeform' } }),
-    'doc/tracking/policy.json': JSON.stringify({ schema: 1, origin: 'existing', skips: [], measures: { closing_evidence: { mode: 'off' }, human_acceptance: { mode: 'off' } } }),
+    'doc/tracking/policy.json': JSON.stringify({ schema: 1, origin: 'existing', skips: [], measures: { closing_evidence: { mode: 'off' }, human_acceptance: { mode: 'off' }, sealed_exam: { mode: 'off' } } }),
     'doc/tracking/items.json': JSON.stringify([{ ...US, meta: { ...US.meta, ...usMeta } }, uc(1, 'done'), uc(2, 'review')]),
     '.quality/active_uc.json': JSON.stringify({ uc_id: 'UC-702', started_at: '2026-12-06T00:00:00+00:00' }),
   });

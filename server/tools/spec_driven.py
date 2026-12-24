@@ -1606,6 +1606,8 @@ async def get_uc(
         Retired criteria (UC-12501) come apart, under `retired_criteria`, with
         their reason, date, who retired them and their receipts; they keep
         their id, which is never used again in that UC.
+        `exam_seals` is the exam sealed in each repository (UC-17302) and `exam_checks`
+        what changed in the last delivery checked (UC-17303); only when there is any.
     """
     backend = await get_session_backend(ctx, items_content=items_content)
     try:
@@ -1760,6 +1762,13 @@ async def get_uc(
 
             current = exam_criteria(acs)
             result["exam_seals"] = [seal_summary(s, current) for s in seals]
+        # UC-17303: lo último comprobado de la entrega de cada repositorio (solo si hay).
+        try:
+            checks = await backend.get_exam_checks(board_id, uc_item)
+        except Exception:  # noqa: BLE001 — un tablero sin la tabla 0045 todavía: sin comprobaciones
+            checks = []
+        if checks:
+            result["exam_checks"] = checks
 
         return result
     finally:

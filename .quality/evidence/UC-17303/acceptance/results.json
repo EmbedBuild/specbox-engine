@@ -1,0 +1,529 @@
+{
+  "feature": "UC-17303",
+  "uc_id": "UC-17303",
+  "us_id": "US-173",
+  "timestamp": "2026-12-24T19:14:59Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 30,
+  "tests_passed": 30,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17303_examen_cambiado.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: los hooks tienen la medida en «warn»",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: en «off» la guarda no pregunta por el examen ni dice nada",
+      "status": "PASS",
+      "duration_ms": 350,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: en «off» la orden dice que no se comprueba",
+      "status": "PASS",
+      "duration_ms": 550,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_la_politica_de_cada_tablero_trae_la_medida_en_warn[native]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_la_politica_de_cada_tablero_trae_la_medida_en_warn[freeform]",
+      "status": "PASS",
+      "duration_ms": 0,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_la_politica_de_cada_tablero_trae_la_medida_en_warn[trello]",
+      "status": "PASS",
+      "duration_ms": 0,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_la_politica_de_cada_tablero_trae_la_medida_en_warn[plane]",
+      "status": "PASS",
+      "duration_ms": 0,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_en_off_no_comprueba_ni_guarda",
+      "status": "PASS",
+      "duration_ms": 226,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: en «block» la fusión se detiene, nombra los ficheros y dice cómo seguir",
+      "status": "PASS",
+      "duration_ms": 698,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: en «block» la fusión se detiene, nombra los ficheros y dice cómo seguir, también en «agresivo»",
+      "status": "PASS",
+      "duration_ms": 670,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: si una persona la aceptó viendo los cambios, la fusión sigue sin avisos",
+      "status": "PASS",
+      "duration_ms": 664,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: si la aceptó sin ver los cambios, se detiene y pide aceptarla otra vez",
+      "status": "PASS",
+      "duration_ms": 701,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_un_fichero_cambiado_borrado_o_anadido_pide_una_persona",
+      "status": "PASS",
+      "duration_ms": 181,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_aceptar_habiendo_visto_los_cambios_basta",
+      "status": "PASS",
+      "duration_ms": 186,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_aceptar_sin_ver_los_cambios_no_basta",
+      "status": "PASS",
+      "duration_ms": 161,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: con el examen intacto la guarda no dice nada y la orden lo confirma",
+      "status": "PASS",
+      "duration_ms": 966,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2",
+          "AC-03.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac03_con_el_examen_intacto_no_hace_falta_nadie",
+      "status": "PASS",
+      "duration_ms": 163,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac03_la_uc_se_cierra_sin_nada_de_esta_medida",
+      "status": "PASS",
+      "duration_ms": 210,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: el mensaje dice que el sello es «tardío»",
+      "status": "PASS",
+      "duration_ms": 878,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: el mensaje dice que el sello es «repetido»",
+      "status": "PASS",
+      "duration_ms": 859,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: el mensaje dice que el sello es «caducado»",
+      "status": "PASS",
+      "duration_ms": 852,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: el mensaje dice que el sello es «ausente»",
+      "status": "PASS",
+      "duration_ms": 781,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_un_sello_tardio_cuenta_como_cambiado",
+      "status": "PASS",
+      "duration_ms": 161,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_un_sello_repetido_ensena_lo_que_cambio_desde_el_primero",
+      "status": "PASS",
+      "duration_ms": 192,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_un_sello_caducado_cuenta_como_cambiado",
+      "status": "PASS",
+      "duration_ms": 172,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_sin_sello_cuenta_como_cambiado",
+      "status": "PASS",
+      "duration_ms": 171,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: con freeform la guarda avisa de que hace falta un tablero native y no detiene nada",
+      "status": "PASS",
+      "duration_ms": 335,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: con trello la guarda avisa de que hace falta un tablero native y no detiene nada",
+      "status": "PASS",
+      "duration_ms": 345,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: con plane la guarda avisa de que hace falta un tablero native y no detiene nada",
+      "status": "PASS",
+      "duration_ms": 359,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17303-examen-cambiado.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_ac05_un_tablero_que_no_es_native_lo_dice",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17303_examen_cambiado.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post3"
+        ]
+      }
+    }
+  ]
+}

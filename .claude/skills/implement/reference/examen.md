@@ -219,3 +219,4 @@ node .claude/hooks/lib/examen.mjs sellar --uc {uc_id}
 - Si una prueba estaba mal y se corrige en su commit (3.6.1), se vuelve a sellar con `--motivo "<qué estaba mal>"`. El sello
   anterior se conserva. Lo mismo si cambia un criterio: su sello sale como «caducado».
 - `get_uc` enseña el sello en `exam_seals`.
+- Al entregar, el examen se compara con el sello (8.5.1b.5 y `merge-guard`, UC-17303). Si cambió, lo ve una persona.

@@ -103,6 +103,7 @@ const POLITICA = {
   measures: {
     closing_evidence: { mode: 'block', source: 'person', block_since: '2026-11-18T10:00:00+00:00' },
     human_acceptance: { mode: 'off', source: 'person' },
+    sealed_exam: { mode: 'off', source: 'person' },
   },
 };
 

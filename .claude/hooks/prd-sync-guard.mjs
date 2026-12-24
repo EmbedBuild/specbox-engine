@@ -16,18 +16,18 @@
 
 import { execFileSync } from 'node:child_process';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { dirBefore, readHookInput, readJsonFile } from './lib/utils.mjs';
+import { readHookInput, readJsonFile } from './lib/utils.mjs';
 import { getProjectConfig } from './lib/config.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
 import { locatePrd } from './lib/prd-locate.mjs';
+import { argumentosDeLaPr, ordenDeFusion, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
 
 const MEASURE = 'spec_in_pr';
 const { toolInput, cwd } = readHookInput();
-const command = String(toolInput.command || '');
-const merge = /\bgh\s+pr\s+merge\b(.*)$/m.exec(command);
-if (!merge) process.exit(0);
+const fusion = ordenDeFusion(toolInput.command, cwd);
+if (!fusion) process.exit(0);
 
 const run = (cmd, args, dir) => {
   try {
@@ -57,22 +57,6 @@ const satellite = mr?.enabled && mr?.role === 'satellite' && mr?.orchestrator;
 const canonRoot = satellite ? (isAbsolute(mr.orchestrator) ? mr.orchestrator : resolve(root, mr.orchestrator)) : root;
 const prd = locatePrd({ root: canonRoot, feature: marker.feature || '', usId: marker.us_id || '' });
 
-// La PR que se va a fusionar: el argumento de `gh pr merge` (número, URL o rama) y su -R.
-const tokens = merge[1].trim().split(/\s+/).filter(Boolean);
-let selector = '';
-let repoFlag = [];
-for (let i = 0; i < tokens.length; i++) {
-  if (tokens[i] === '-R' || tokens[i] === '--repo') {
-    repoFlag = ['-R', tokens[i + 1] || ''];
-    i++;
-  } else if (tokens[i].startsWith('--repo=')) {
-    repoFlag = ['-R', tokens[i].slice('--repo='.length)];
-  } else if (!tokens[i].startsWith('-') && !selector && !/[;&|]/.test(tokens[i])) {
-    selector = tokens[i];
-  } else if (/[;&|]/.test(tokens[i])) {
-    break;
-  }
-}
 const view = (args, dir = root) => {
   const out = run('gh', ['pr', 'view', ...args, '--json', 'files,body,url'], dir);
   try {
@@ -82,13 +66,13 @@ const view = (args, dir = root) => {
   }
 };
 // La orden puede llevar un `cd` a otro repositorio delante: `gh` responde por la PR de esa carpeta.
-const pr = view([...(selector ? [selector] : []), ...repoFlag], dirBefore(command, merge.index, cwd));
+const pr = view(argumentosDeLaPr(fusion), fusion.dir);
 if (!pr) process.exit(0); // sin gh o sin respuesta: no se detiene nada
 
 // El repositorio del orquestador, para reconocer sus PR desde un satélite.
 const remote = satellite ? run('git', ['-C', canonRoot, 'remote', 'get-url', 'origin'], canonRoot) || '' : '';
 const slug = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(remote)?.[1];
-const prRepo = /github\.com\/([^/]+\/[^/]+)\/pull\/\d+/.exec(String(pr.url || ''))?.[1];
+const prRepo = repoDeLaPr(pr.url);
 if (slug && prRepo && slug.toLowerCase() === prRepo.toLowerCase()) process.exit(0);
 
 const touches = (files, rel) => Array.isArray(files) && files.some((f) => (f?.path || f) === rel);

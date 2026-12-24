@@ -47,7 +47,7 @@ export function readHookInput(raw = readStdin()) {
 }
 
 /** The folder where the command at `at` runs: the last `cd <dir>` before it, resolved against cwd. */
-export function dirBefore(command, at, cwd = process.cwd()) {
+function dirBefore(command, at, cwd = process.cwd()) {
   let dir = cwd;
   for (const m of command.slice(0, at).matchAll(/(?:^|&&|;|\|\|)\s*cd\s+("[^"]+"|'[^']+'|\S+)/g)) {
     dir = resolve(dir, m[1].replace(/^["']|["']$/g, ''));

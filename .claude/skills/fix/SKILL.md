@@ -215,11 +215,20 @@ Con más de 5 ficheros, un contrato de API o una migración de datos (UC-12701 A
 3. CI local del proyecto si lo tiene (`bash scripts/ci-local.sh`), push y PR:
    `fix(UC-XXXX): <el bug>`, con el bug, la causa, la prueba (falla antes, pasa después) y los
    ficheros.
-4. **La aceptación de una persona**, como 8.5.1c de /implement (medida `human_acceptance`, que el
+4. **Comprobar el examen** (UC-17303), con la PR ya subida:
+
+   ```bash
+   node .claude/hooks/lib/examen.mjs comprobar --uc UC-XXXX
+   ```
+
+   Dice si algo del examen cambió desde el sello del Paso 5. Si cambió, cuéntalo al pedir la aceptación: qué ficheros y por
+   qué. La persona lo ve en el acta y marca «He visto los cambios del examen», también en «agresivo». Con salida 1 no se ha
+   podido comprobar: repite la orden antes de pedir la aceptación.
+5. **La aceptación de una persona**, como 8.5.1c de /implement (medida `human_acceptance`, que el
    hook `merge-guard` mira antes de fusionar). Sin evaluador aislado ni `record_review_verdict`
    (UC-14903): la prueba que falla antes y pasa después y el CI local ya son la comprobación.
-   - **En autopilot «agresivo» o en FreeForm**: no se pide nada más; no lances ningún subagente de
-     revisión.
+   - **En autopilot «agresivo» o en FreeForm**: no se pide nada más, salvo que el examen haya cambiado;
+     no lances ningún subagente de revisión.
    - **En los demás casos** (native en «low», «conservador» o «equilibrado»): una **persona** acepta
      la UC en revisión desde el panel. Avísala con el enlace a la UC y a la PR y espera: no fusiones
      antes.

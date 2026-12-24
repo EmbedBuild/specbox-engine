@@ -22,6 +22,16 @@ había ajustado la prueba.
   - Un proyecto añade ficheros a su examen con `exam.globs` en `.claude/settings.json`. Se lee de la rama base, para que
     una rama no cambie su propio examen.
 - **Tool `seal_exam`** y migración 0044 (`uc_exam_seals`): la llama la orden de arriba, solo en tableros native (UC-17302).
+- **Si el examen cambia, la UC espera a una persona** (UC-17303), con la medida nueva `sealed_exam`. Al dejar la UC en
+  revisión, `node .claude/hooks/lib/examen.mjs comprobar --uc UC-XXXX` compara el examen de la entrega con el sellado, y
+  `merge-guard` lo repite sobre el commit de la PR antes de fusionar.
+  - Con el examen intacto no dice nada. Si un fichero cambió, se borró o se añadió, o el sello es «tardío», «repetido»,
+    «caducado» o «ausente», en «warn» avisa y en «block» no fusiona hasta que una persona acepta la UC habiendo visto esos
+    cambios, también en autopilot «agresivo».
+  - Un commit que solo cambia código no obliga a aceptar otra vez, y lo que llega de la rama principal no cuenta como
+    cambio de la UC. Con un sello repetido se compara con el primero: volver a sellar no esconde lo que cambió.
+- **Tool `check_exam`** y migración 0045 (`uc_exam_checks` y la columna `exam_seen` de `uc_acceptances`, que escribe el
+  panel). `get_uc` enseña lo último comprobado de cada repositorio en `exam_checks` (UC-17303).
 
 ### Changed
 
@@ -44,8 +54,10 @@ había ajustado la prueba.
 
 - Ningún tablero cambia de modo. Con `contract_first` en «warn», el valor de partida, solo aparece un aviso por sesión.
 - Una UC empezada con los hooks anteriores sigue como hasta ahora. Los arreglos con `/fix`, también.
-- El sello solo informa: todavía no detiene ni pregunta nada al fusionar. Sin sello, todo sigue igual. En FreeForm, Trello
-  y Plane no hay.
+- `sealed_exam` empieza en «warn» en todos los tableros. Una UC sin sello, como las empezadas con los hooks anteriores,
+  sale con un aviso al fusionar y sigue. En FreeForm, Trello y Plane no hay sello: el aviso lo dice y nunca detiene nada.
+- Con `sealed_exam` en «block», la fusión se detiene también cuando no se puede comprobar el examen (sin red, sin
+  credencial o sin la PR). Es la única medida que lo hace: sin saber si cambió, no se da por bueno.
 
 ### Para los proyectos que ya existían
 

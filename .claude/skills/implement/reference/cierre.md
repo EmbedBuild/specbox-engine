@@ -172,6 +172,8 @@ Auto-merge SOLO si se cumplen TODAS estas condiciones:
   `merge-guard`, medida `closing_evidence`, UC-12401)
 - **Fuera de «agresivo», una persona aceptó la UC en el panel** (8.5.1c; medida `human_acceptance`,
   UC-14903). En «agresivo» no hace falta: no se lanza ningún evaluador
+- **El examen es el que se selló antes del código o, si cambió, una persona aceptó la UC viendo los cambios**
+  (8.5.1b.5; medida `sealed_exam`, UC-17303). También en «agresivo»
 - **Si la fusión cierra la historia, su pasada por riesgo está hecha** (8.5.1d, UC-14902): «sin
   riesgo» registrado, o la revisión única hecha con sus hallazgos convertidos en pruebas
 - El usuario ha confirmado modo autopilot
@@ -286,6 +288,23 @@ Antes del merge, escribir el Implementation Status en el PRD:
    tener varios recibos. `get_uc` marca como «sin prueba que se repita» (`flags`) el criterio hecho
    que no tiene ningún recibo `test` que pase: la suite de no regresión no lo vuelve a comprobar.
 
+5. **Comprobar el examen** (UC-17303), con la PR ya subida:
+
+   ```bash
+   node .claude/hooks/lib/examen.mjs comprobar --uc {uc_id}
+   ```
+
+   Compara el examen de la entrega con el que se selló antes del código (3.6.2), y el acta del panel enseña qué cambió.
+
+   | Salida | Qué hacer |
+   |---|---|
+   | 0 | Seguir. Si dice que el examen cambió, cuéntalo al pedir la aceptación: qué ficheros y por qué. En un tablero que no es native no hay sello, y lo dice |
+   | 2 | Arreglar lo que dice y repetir: la UC, la rama base (`--base`) o el commit |
+   | 1 | No se ha podido comprobar: falta la credencial, o el servidor no responde o aún no lo admite. Repetir antes de pedir la aceptación |
+
+   Que cambie no es un error: una prueba mal escrita se corrige. Basta con que lo vea una persona, y no se vuelve a sellar
+   para que deje de salir. Tras otro commit que toque el examen, repite la orden.
+
 ### 8.5.1c Aceptación de la persona antes de fusionar (UC-14903)
 
 > Desde la 6.53.0 no hay evaluador aislado ni `record_review_verdict`: lo que cazaba ya lo cazan el CI
@@ -297,6 +316,8 @@ Antes del merge, escribir el Implementation Status en el PRD:
 - **Otros niveles**: una **persona** acepta la UC en revisión desde el panel («Aceptar UC», UC-12404).
   Avisa con el enlace a la UC y espera: no fusiones antes. Si la devuelve, corrige, vuelve a marcar
   los criterios y espera otra vez su aceptación.
+- **Si el examen cambió** (medida `sealed_exam`), hace falta la persona en cualquier nivel, también en «agresivo»: acepta
+  la UC en el panel marcando «He visto los cambios del examen». Si cambia otra vez después, tiene que aceptarla otra vez.
 - En «warn» la fusión sigue y `merge-guard` avisa de lo que falta; en «block» la detiene hasta tenerlo.
 
 ### 8.5.1d Pasada por riesgo al fusionar la historia (UC-14902)

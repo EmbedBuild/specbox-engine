@@ -33,6 +33,7 @@
 - [ ] CI local en verde
 - [ ] Cada criterio con un recibo que pasa (su prueba)
 - [ ] Fuera de «agresivo», la UC aceptada por una persona en el panel
+- [ ] Examen comprobado tras subir la PR (8.5.1b.5) y, si cambió, visto por una persona en cualquier nivel
 - [ ] PR creada con secciones Design Review (si hay pantallas) y Acceptance Evidence
 - [ ] Work item actualizado (si aplica)
 - [ ] Self-healing log limpio (0 level 3+ events)

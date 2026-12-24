@@ -1,7 +1,7 @@
 # /implement · El examen antes que el código: Paso 3.6
 
-> Referencia de `/implement` (US-173 · UC-17301). El contrato y las pruebas de cada criterio, antes de la primera línea
-> de código. Los apartados 7.5.0 a 7.5.4 vienen del Paso 7.5 y conservan su número, el que citan los hooks, los agentes y
+> Referencia de `/implement` (US-173 · UC-17301 y UC-17302). El contrato y las pruebas de cada criterio, antes de la primera
+> línea de código. Los apartados 7.5.0 a 7.5.4 vienen del Paso 7.5 y conservan su número, el que citan los hooks, los agentes y
 > los planes. El Paso 7.5 solo las ejecuta.
 
 ## Paso 3.6: El contrato y las pruebas de cada criterio, antes del código
@@ -24,6 +24,7 @@ vale para todas las UC. Las de `/fix` tienen su propio orden y no pasan por aqu�
 4. **Los criterios `manual_test`, `review` y `measurement`** van en el contrato, pero no llevan prueba automática. No
    paran el código: la guarda los enseña como «sin prueba automática», y su recibo dice cómo se comprobaron (8.5.1b).
 5. **Comprobar y confirmar** (3.6.1).
+6. **Sellar el examen** (3.6.2), si el tablero es native.
 
 `contract-first-guard` lo vigila con la medida `contract_first`: antes de escribir código mira que cada criterio
 automático y cada caso límite aceptado tiene su prueba. En «warn» avisa una vez por sesión; en «block» detiene la escritura
@@ -194,3 +195,27 @@ npm install -D jest-cucumber
 
 4. **Desde aquí no se tocan.** Las fases hacen que pasen; el encargo de cada una lo dice (5.0). Si una prueba está mal, la
    corrige la sesión principal en otro commit, y la PR cuenta qué cambió y por qué.
+
+### 3.6.2 Sellar el examen
+
+> El sello guarda en el servidor la huella de cada fichero con el que se comprueba la UC: sus pruebas, los pasos
+> compartidos, el contrato, el CI local, la configuración de las pruebas y las guardas. Así se ve si el examen cambia
+> después. Solo salen rutas y huellas, nunca el contenido.
+
+Con el commit de 3.6.1 hecho y antes del primer código:
+
+```bash
+node .claude/hooks/lib/examen.mjs sellar --uc {uc_id}
+```
+
+| Salida | Qué hacer |
+|---|---|
+| 0 | Seguir. El examen está sellado, o ya lo estaba y no ha cambiado. En un tablero que no es native no hay sello: la orden lo dice y se sigue |
+| 2 | Arreglar lo que dice y repetir: ficheros del examen sin confirmar en git, la rama base (`--base`), la UC o el motivo |
+| 1 | No se ha podido sellar: falta la credencial (`specbox login`), o el servidor no responde o aún no lo admite. Se sigue sin sello, se dice en el resumen y se repite la orden cuanto antes |
+
+- Un sello que llega con código ya escrito en la rama vale, pero sale como «tardío» con esos ficheros. Por eso va antes de
+  lanzar ninguna fase.
+- Si una prueba estaba mal y se corrige en su commit (3.6.1), se vuelve a sellar con `--motivo "<qué estaba mal>"`. El sello
+  anterior se conserva. Lo mismo si cambia un criterio: su sello sale como «caducado».
+- `get_uc` enseña el sello en `exam_seals`.

@@ -57,6 +57,7 @@ from .tools.enforcement import register_enforcement_tools  # US-122 UC-12212
 from .tools.engine import register_engine_tools
 from .tools.epics import register_epic_tools  # US-78 UC-7802
 from .tools.evidence_regen import register_evidence_regen_tools
+from .tools.examen import register_examen_tools  # US-173 UC-17302
 from .tools.features import register_feature_tools
 from .tools.hints import register_hint_tools
 from .tools.hooks import register_hook_tools
@@ -243,6 +244,9 @@ register_review_tools(mcp)
 # UC-12502 — approve_criteria: una persona aprueba los criterios antes de implementar.
 register_approval_tools(mcp)
 register_riesgo_historia_tools(mcp)
+
+# UC-17302 — seal_exam: las huellas del examen de una UC, guardadas antes de programar.
+register_examen_tools(mcp)
 
 # UC-12604 — check_plan_contract: cada criterio con su fase del plan y sus ficheros.
 register_plan_contract_tools(mcp)

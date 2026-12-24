@@ -141,6 +141,14 @@ preguntar. En Trello o Plane la respuesta es `APPROVAL_NOT_SUPPORTED`: sigue y d
    de la sesión).
 3. Commit de **la prueba sola**, que falla: `test(UC-XXXX): reproduce <el bug>`. Ejecútala otra vez
    en la rama y apunta que falla.
+4. En native, sella el examen antes de tocar el código:
+
+   ```bash
+   node .claude/hooks/lib/examen.mjs sellar --uc UC-XXXX
+   ```
+
+   La prueba del commit entra en el sello con el nombre que tenga. Con salida 2, arregla lo que dice y repite; con 1,
+   sigue sin sello y dilo en el resumen (la tabla entera, en el Paso 3.6.2 de /implement, `reference/examen.md`).
 
 ## Paso 6 — El arreglo
 

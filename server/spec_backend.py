@@ -311,6 +311,9 @@ class SpecBackend(ABC):
     #: UC-12306). Native and FreeForm keep them; Trello and Plane accept them and drop them,
     #: and the tools then answer ``verification_not_stored`` / ``exclusions_not_stored``.
     STORES_SPEC_META: bool = False
+    #: Si el tablero guarda los sellos del examen de una UC (UC-17302). Solo native, en su tabla: un sello
+    #: que el cliente pudiera reescribir (el meta de FreeForm) no probaría nada.
+    STORES_EXAM_SEALS: bool = False
 
     # ── Auth ──────────────────────────────────────────────────────
 
@@ -539,6 +542,27 @@ class SpecBackend(ABC):
         closed = {**current, "findings": findings, "reviewed_at": at}
         await self.update_item(board_id, us_item.id, meta={"story_risk_review": closed})
         return True, closed
+
+    # ── El sello del examen (UC-17302) ───────────────────────────
+    # Solo native lo guarda (STORES_EXAM_SEALS), en su tabla (migración 0044).
+
+    async def get_exam_seals(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
+        """El último sello de cada repositorio, en orden de repositorio.
+
+        ``{repo, number, commit, rule_version, fingerprint, criteria, reason, by, at, files, code_files,
+        code_files_total}``, con ``files`` como cuántos hay de cada clase y ``code_files`` recortada.
+        """
+        return []
+
+    async def record_exam_seal(
+        self, board_id: str, uc_item: Any, record: dict[str, Any],
+    ) -> tuple[str, dict[str, Any]]:
+        """Sella ``{repo, commit, rule_version, fingerprint, files, code_files, criteria, reason}``.
+
+        ``("sealed", el nuevo)``, ``("unchanged", el que hay)`` si el examen es el mismo, o
+        ``("reason_required", el que hay)`` si es otro y no trae motivo.
+        """
+        raise NotImplementedError("this board does not keep exam seals")
 
     @abstractmethod
     async def mark_acceptance_criterion(

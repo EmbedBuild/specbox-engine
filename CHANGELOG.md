@@ -4,13 +4,24 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
-`/implement` escribe el contrato y las pruebas de cada criterio antes que el código (US-173). Hasta ahora la misma sesión
-programaba primero y probaba después, y un criterio podía salir en verde porque se había ajustado la prueba.
+`/implement` escribe el contrato y las pruebas de cada criterio antes que el código, y el servidor guarda su sello
+(US-173). Hasta ahora la misma sesión programaba primero y probaba después, y un criterio podía salir en verde porque se
+había ajustado la prueba.
 
 ### Added
 
 - **Paso 3.6 de `/implement`: el contrato y las pruebas, antes del primer código** (UC-17301). Van en su propio commit y
   tienen que fallar antes de programar. El Paso 7.5 queda para ejecutarlas y recoger la evidencia.
+- **El sello del examen** (UC-17302). `node .claude/hooks/lib/examen.mjs sellar --uc UC-XXXX` calcula la huella de cada
+  fichero con el que se comprueba la UC: sus pruebas, los pasos compartidos, el contrato, el CI local, la configuración
+  de las pruebas y las guardas. El servidor la guarda y `get_uc` la enseña. `/implement` y `/fix` sellan tras confirmar
+  las pruebas y antes del código.
+  - Solo salen del equipo rutas, huellas de git e identificadores, nunca el contenido de un fichero.
+  - El sello sale «tardío» si ya había código en la rama, «repetido» si se volvió a sellar (con su motivo; el anterior se
+    conserva) y «caducado» si los criterios cambiaron después, con los que cambiaron.
+  - Un proyecto añade ficheros a su examen con `exam.globs` en `.claude/settings.json`. Se lee de la rama base, para que
+    una rama no cambie su propio examen.
+- **Tool `seal_exam`** y migración 0044 (`uc_exam_seals`): la llama la orden de arriba, solo en tableros native (UC-17302).
 
 ### Changed
 
@@ -26,10 +37,12 @@ programaba primero y probaba después, y un criterio podía salir en verde porqu
 
 - Ningún tablero cambia de modo. Con `contract_first` en «warn», el valor de partida, solo aparece un aviso por sesión.
 - Una UC empezada con los hooks anteriores sigue como hasta ahora. Los arreglos con `/fix`, también.
+- El sello solo informa: todavía no detiene ni pregunta nada al fusionar. Sin sello, todo sigue igual. En FreeForm, Trello
+  y Plane no hay.
 
 ### Para los proyectos que ya existían
 
-- El hook llega con `npx specbox@latest hooks update`. Con `contract_first` en «block», escribir código se detiene hasta
+- El hook y la orden de sellar llegan con `npx specbox@latest hooks update`. Con `contract_first` en «block», escribir código se detiene hasta
   que cada criterio automático tiene su prueba.
 
 ## [6.61.2] - 2026-12-24 — "Tamiz"

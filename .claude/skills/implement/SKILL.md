@@ -51,7 +51,7 @@ Este fichero es el núcleo: el orden de los pasos y las reglas que no se pierden
 | Paso 1 | Crear la rama `feature/` | Siempre | `reference/preparacion.md` |
 | Paso 3 | Generar en Stitch los diseños que faltan | Con pantallas sin HTML | `reference/diseno.md` |
 | Paso 3.5 | Imágenes del VEG, con aviso de coste | Con VEG y prompts de imagen | `reference/diseno.md` |
-| Paso 3.6 | Contrato y pruebas de cada criterio, en su propio commit, antes del primer código | Siempre | `reference/examen.md` |
+| Paso 3.6 | Contrato y pruebas de cada criterio, en su propio commit y selladas, antes del primer código | Siempre | `reference/examen.md` |
 | Paso 4 | Design-to-code desde los candidatos, con los valores del sistema | Con diseños | `reference/diseno.md` |
 | Paso 2 | Orquestación: cada fase en un subagente `specbox-fase` | Antes de lanzar fases | `reference/fases.md` |
 | Execution Strategy | Presupuesto de contexto y plantilla del encargo de fase | Antes de lanzar fases | `reference/fases.md` |
@@ -85,8 +85,8 @@ eso la tabla los pone en el orden en que se leen, no en el de su número.
    `AC_QUALITY_BELOW_THRESHOLD` o `PENDING_DECISIONS`, para y pide a la persona lo que falta: el autopilot no aprueba
    criterios en ningún nivel.
 4. **Pruebas primero** (Paso 3.6). El contrato, las pruebas de los criterios y los casos límite aceptados
-   (`check_plan_contract` → `edge_cases`) se escriben y se confirman antes que el código, y fallan antes de él. Después no
-   se cambian para que pase el código.
+   (`check_plan_contract` → `edge_cases`) se escriben, se confirman y, en native, se sellan antes que el código, y fallan
+   antes de él. Después no se cambian para que pase el código.
 5. **Cada fase, en un subagente `specbox-fase`**, que prueba solo lo que toca (lint, compilación y las pruebas de sus
    ficheros). El CI local, la mutación, las e2e y la aceptación son de la sesión principal. Sin revisores en cadena.
 6. **CI local en verde antes de la PR**, en la sesión principal (`bash scripts/ci-local.sh` o el `ci:local` del

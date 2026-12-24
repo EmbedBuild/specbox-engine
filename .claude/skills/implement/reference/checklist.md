@@ -19,6 +19,7 @@
 - [ ] Mobile hover→tap enforcement aplicado (si proyecto responsive/mobile)
 - [ ] Assets VEG registrados en el proyecto (Paso 6.1b, si aplica)
 - [ ] Contrato y pruebas de cada criterio confirmados antes del primer código (Paso 3.6)
+- [ ] Examen sellado antes del primer código (Paso 3.6.2, si el tablero es native)
 - [ ] Todas las fases del plan implementadas
 - [ ] Commits parciales por fase
 - [ ] Integracion completada (DI, routing, config)

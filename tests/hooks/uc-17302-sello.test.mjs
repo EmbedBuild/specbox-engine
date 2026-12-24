@@ -39,6 +39,7 @@ const EXAMEN = {
 const FUERA = [
   'src/total.ts', 'README.md', 'doc/pruebas.md', 'vite.config.ts', 'scripts/importar.mjs',
   'tests/acceptance/features/UC-7011.feature', 'tests/acceptance/steps/UC-702_steps.ts', 'tests/unidad/otra.test.ts',
+  'src/utils/fecha.test.ts',
   '.quality/evidence/otra/acceptance/contract.json',
 ];
 
@@ -189,6 +190,15 @@ test('el proyecto amplía el examen con exam.globs, leído de la rama base y no 
   assert.equal(mapa['src/total.ts'], undefined);
 }));
 
+test('la prueba de un arreglo con /fix se sella con el nombre que tenga', () => con({ rama: { 'tests/unidad/redondeo.test.ts': 'falla\n' } }, async (dir) => {
+  const marcador = JSON.parse(readFileSync(join(dir, '.quality/active_uc.json'), 'utf8'));
+  assert.equal(clases((await sellar(dir)).args)['tests/unidad/redondeo.test.ts'], undefined, 'fuera de /fix manda el id en su ruta');
+  escribir(dir, { '.quality/active_uc.json': { ...marcador, no_prd_reason: 'Arreglo con /fix: el total se redondea mal' } });
+  const mapa = clases((await sellar(dir)).args);
+  assert.equal(mapa['tests/unidad/redondeo.test.ts'], 'pruebas_de_la_uc');
+  assert.equal(mapa['tests/unidad/otra.test.ts'], undefined, 'una prueba que la rama no toca no es del arreglo');
+}));
+
 // ── AC-02: solo rutas, huellas e identificadores ────────────────────────────────────────────────
 
 test('AC-02: la llamada solo lleva rutas, huellas, identificadores y el motivo', () => con({}, async (dir) => {
@@ -221,7 +231,8 @@ test('AC-03: manda el código que ya estaba en la rama, con commit o sin él', (
   // contract: AC-03.pre1, AC-03.post1
   escribir(dir, { 'src/total.ts': 'export const total = 1;\n', 'src/sin seguir ñ.ts': 'export {};\n' });
   const { args } = await sellar(dir, { respuesta: { ...SELLADO, seal: { ...SELLADO.seal, marks: ['tardío'], code_files: ['src/nuevo.ts'], code_files_total: 3 } } });
-  assert.deepEqual(args.code_files, ['src/nuevo.ts', 'src/sin seguir ñ.ts', 'src/total.ts']);
+  // La guarda es la que el montaje confirma en la rama (ver la prueba de la guarda cambiada).
+  assert.deepEqual(args.code_files, ['.claude/hooks/merge-guard.mjs', 'src/nuevo.ts', 'src/sin seguir ñ.ts', 'src/total.ts']);
 }));
 
 test('AC-03: si el sello es tardío, la orden lo dice con sus ficheros', () => con({ rama: { 'src/nuevo.ts': 'export {};\n' } }, async (dir) => {

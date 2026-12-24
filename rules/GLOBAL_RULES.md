@@ -466,7 +466,8 @@ npm run test && npm run lint && npm run push
 ### Quién implementa cada fase
 
 **Las fases del plan las implementa el agente de fase (`specbox-fase`), no la sesión principal.** La sesión principal
-escribe el contrato y las pruebas de aceptación (Paso 7.5) y los arreglos que pide el CI local.
+escribe el contrato y las pruebas de aceptación, antes de lanzar ninguna fase (Paso 3.6), y los arreglos que pide el CI
+local.
 
 Además, la sesión principal:
 1. **Planifica**: parsea el plan y determina fases y dependencias.

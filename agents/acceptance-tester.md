@@ -35,7 +35,8 @@ Transformar los acceptance criteria (AC-XX) del PRD en archivos `.feature` en es
 
 | Contexto | Trigger | Resultado |
 |----------|---------|-----------|
-| Paso 7.5 de `/implement` | Después de QA (AG-04), antes de AG-08 | `.feature` + steps + evidencia generada |
+| Paso 3.6 de `/implement` | Con la rama creada, antes del primer código (US-173) | Contrato, `.feature` y steps, en su propio commit |
+| Paso 7.5 de `/implement` | Después de las fases y de QA | Las pruebas ejecutadas y su evidencia |
 | Healing de acceptance | Tras REJECTED de AG-09b, criterios FAIL | Re-genera tests fallidos |
 
 ---

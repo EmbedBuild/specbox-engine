@@ -90,11 +90,11 @@
 | 7.3 Lint final | `reference/pruebas.md` | — | — | — |
 | 7.4 Commit de tests | `reference/pruebas.md` | — | — | — |
 | Paso 7.5: Acceptance Tests con Gherkin BDD (en esta misma sesión) | `reference/aceptacion-y-ci.md` | — | — | — |
-| 7.5.0 El contrato de cada criterio, antes de las pruebas (UC-12801) | `reference/aceptacion-y-ci.md` | — | `check_acceptance_contract` · `get_enforcement_policy` · `get_uc` | — |
-| 7.5.1 Localizar PRD | `reference/aceptacion-y-ci.md` | — | `get_evidence` | — |
-| 7.5.2 Generar archivos .feature | `reference/aceptacion-y-ci.md` | — | — | — |
-| 7.5.3 Generar step definitions | `reference/aceptacion-y-ci.md` | — | — | — |
-| 7.5.4 Instalar dependencias BDD (si no están) | `reference/aceptacion-y-ci.md` | — | — | — |
+| 7.5.0 El contrato de cada criterio, antes de las pruebas (UC-12801) | `reference/examen.md` | — | `check_acceptance_contract` · `get_enforcement_policy` · `get_uc` | — |
+| 7.5.1 Localizar PRD | `reference/examen.md` | — | `get_evidence` | — |
+| 7.5.2 Generar archivos .feature | `reference/examen.md` | — | — | — |
+| 7.5.3 Generar step definitions | `reference/examen.md` | — | — | — |
+| 7.5.4 Instalar dependencias BDD (si no están) | `reference/examen.md` | — | — | — |
 | 7.5.5 Ejecutar tests | `reference/aceptacion-y-ci.md` | — | — | `contrato.mjs` · `datos-propios.mjs` · `paralelo.mjs` |
 | 7.5.6 Recopilar evidencia | `reference/aceptacion-y-ci.md` | — | — | — |
 | 7.5.7 Generar HTML Evidence Report (Flutter y React OBLIGATORIO) | `reference/aceptacion-y-ci.md` | — | — | — |

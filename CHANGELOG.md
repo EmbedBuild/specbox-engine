@@ -2,6 +2,36 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [Unreleased]
+
+`/implement` escribe el contrato y las pruebas de cada criterio antes que el código (US-173). Hasta ahora la misma sesión
+programaba primero y probaba después, y un criterio podía salir en verde porque se había ajustado la prueba.
+
+### Added
+
+- **Paso 3.6 de `/implement`: el contrato y las pruebas, antes del primer código** (UC-17301). Van en su propio commit y
+  tienen que fallar antes de programar. El Paso 7.5 queda para ejecutarlas y recoger la evidencia.
+
+### Changed
+
+- **`contract-first-guard` mira también los criterios antes de escribir código** (UC-17301), con la medida
+  `contract_first` de siempre: avisa en «warn» y detiene la escritura en «block».
+  - Cada criterio de prueba automática necesita una prueba de la UC que cite su postcondición (`AC-01.post1`). La prueba
+    lleva el id de la UC en su nombre o en su carpeta. Un criterio que no dice cómo se comprueba cuenta como automático.
+  - Los que se comprueban a mano, leyendo o midiendo no paran nada: salen como «sin prueba automática».
+  - La configuración de las pruebas y del CI (`playwright.config.ts`, `conftest.py`, `scripts/ci-local/`…) deja de contar
+    como código.
+
+### Compatibility
+
+- Ningún tablero cambia de modo. Con `contract_first` en «warn», el valor de partida, solo aparece un aviso por sesión.
+- Una UC empezada con los hooks anteriores sigue como hasta ahora. Los arreglos con `/fix`, también.
+
+### Para los proyectos que ya existían
+
+- El hook llega con `npx specbox@latest hooks update`. Con `contract_first` en «block», escribir código se detiene hasta
+  que cada criterio automático tiene su prueba.
+
 ## [6.61.2] - 2026-12-24 — "Tamiz"
 
 La guarda de migraciones separa mejor lo que cambia producción de lo que no, y `/stitch-loop` funciona con una cuenta

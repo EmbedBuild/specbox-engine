@@ -7,7 +7,7 @@
 ## Paso 2: Orquestacion por Sub-Agentes (Aislamiento Estricto)
 
 > Las fases del plan las implementa el agente de fase; la sesión principal planifica, delega y consolida, y escribe
-> las pruebas de aceptación (Paso 7.5). Ver `rules/GLOBAL_RULES.md`, sección «Aislamiento Estricto del Orquestador».
+> las pruebas de aceptación antes de lanzarlas (Paso 3.6). Ver `rules/GLOBAL_RULES.md`, sección «Aislamiento Estricto del Orquestador».
 
 ### 2.1 Mapeo de fases a sub-agentes
 
@@ -35,8 +35,8 @@ Cada fase del plan se ejecuta en un **sub-agente (`Agent`, `subagent_type: "spec
 > **Sin revisiones en cadena (UC-14903).** /implement ya no lanza AG-08 (Quality Audit),
 > AG-09a (Acceptance Tests), AG-09b (Acceptance Gate) ni un evaluador aislado: la calidad la mide el
 > CI local (`bash scripts/ci-local.sh` o el `ci:local` del proyecto: lint, pruebas, cobertura con
-> trinquete), el contrato y las pruebas de aceptación los escribe **la misma sesión** que implementa
-> (Paso 7.5), y el recibo de cada criterio es el resultado de su prueba (Paso 7.7). Fuera del autopilot
+> trinquete), el contrato y las pruebas de aceptación los escribe **la misma sesión** que implementa,
+> antes que el código (Paso 3.6), y el recibo de cada criterio es el resultado de su prueba (Paso 7.7). Fuera del autopilot
 > «agresivo», antes de fusionar acepta una persona en el panel (Paso 8.5.1c). Las definiciones de
 > `agents/` siguen ahí para `/audit` y `/acceptance-check`.
 
@@ -45,15 +45,16 @@ Cada fase del plan se ejecuta en un **sub-agente (`Agent`, `subagent_type: "spec
 ```
 Orquestador: Parsea plan → Extrae fases → Persiste plan en Engram
   |
-  ├─ Task(AG-03): DB/Infra → reporte → mem_save → checkpoint
   ├─ Orquestador: Diseño Stitch (Paso 3, si aplica; usa el MCP) → checkpoint
+  ├─ Orquestador: contrato y pruebas de cada criterio (Paso 3.6, misma sesión) → commit
+  ├─ Task(AG-03): DB/Infra → reporte → mem_save → checkpoint
   ├─ Task(AG-02): Design-to-code (si aplica) → reporte → checkpoint
   ├─ Task(AG-01): Feature → reporte → mem_save → checkpoint
   ├─ Task(AG-07): Apps Script (si aplica) → reporte → checkpoint
   ├─ Task(AG-05): n8n (si aplica) → reporte → checkpoint
   ├─ Task(Orq.): Integracion (DI, routing) → commit
   ├─ Task(AG-04): QA → reporte → checkpoint
-  ├─ Orquestador: contrato y pruebas de aceptación (misma sesión) → CI local → recibos
+  ├─ Orquestador: ejecuta las pruebas de aceptación (Paso 7.5) → CI local → recibos
   |
   └─ Orquestador: Consolida → Push → PR → mem_session_summary
 ```
@@ -155,8 +156,8 @@ If the result exceeds 30% of context window → split the phase into sub-phases.
 
 ### 5.0 Protocolo de delegacion (v5.32.0 — bloque reusable)
 
-> Este bloque se aplica ANTES de cada `Task(AG-XX)` del Paso 5.1. Los Pasos 7.5 y 7.7
-> ya no delegan (UC-14903): los hace la misma sesión. Garantiza:
+> Este bloque se aplica ANTES de cada `Task(AG-XX)` del Paso 5.1. Los Pasos 3.6, 7.5 y 7.7
+> no delegan (UC-14903): los hace la misma sesión. Garantiza:
 > - aislamiento real de contexto por Task
 > - validacion mecanica de budget (16k tokens por defecto, ver
 >   `context-budget-guard.mjs`, que vigila la herramienta de subagentes de
@@ -203,6 +204,7 @@ OWNERSHIP (enforced by file-ownership-guard.mjs):
   outside your ownership, report it as a pending dependency in your delta.
 
 QUALITY RULES:
+  - Las pruebas de la UC y su contrato ya están escritos (Paso 3.6) y no los cambies: tu código hace que pasen. Si crees que una está mal, dilo en tu resumen.
   - Prueba solo lo que tocas: lint, compilación y las pruebas de lo que toca (los ficheros de esta fase, una a una). Lint 0/0/0.
   - El CI local, la mutación, las e2e y la aceptación son de la sesión principal (Paso 7.x): no son de esta fase. Si algo los necesita, dilo en tu resumen.
   - If lint fails, apply self-healing (Level 1 first, then Level 2).

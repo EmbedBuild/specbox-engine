@@ -51,6 +51,7 @@ Este fichero es el núcleo: el orden de los pasos y las reglas que no se pierden
 | Paso 1 | Crear la rama `feature/` | Siempre | `reference/preparacion.md` |
 | Paso 3 | Generar en Stitch los diseños que faltan | Con pantallas sin HTML | `reference/diseno.md` |
 | Paso 3.5 | Imágenes del VEG, con aviso de coste | Con VEG y prompts de imagen | `reference/diseno.md` |
+| Paso 3.6 | Contrato y pruebas de cada criterio, en su propio commit, antes del primer código | Siempre | `reference/examen.md` |
 | Paso 4 | Design-to-code desde los candidatos, con los valores del sistema | Con diseños | `reference/diseno.md` |
 | Paso 2 | Orquestación: cada fase en un subagente `specbox-fase` | Antes de lanzar fases | `reference/fases.md` |
 | Execution Strategy | Presupuesto de contexto y plantilla del encargo de fase | Antes de lanzar fases | `reference/fases.md` |
@@ -58,7 +59,7 @@ Este fichero es el núcleo: el orden de los pasos y las reglas que no se pierden
 | Paso 6 | Integración: DI, rutas, build y commit | Siempre | `reference/fases.md` |
 | Paso 6.5 | Verificación medida de cada pantalla | Con pantallas | `reference/pruebas.md` |
 | Paso 7 | QA: pruebas, cobertura y lint | Siempre | `reference/pruebas.md` |
-| Paso 7.5 | Contrato de cada criterio y pruebas de aceptación | Siempre | `reference/aceptacion-y-ci.md` |
+| Paso 7.5 | Ejecutar las pruebas de aceptación y recoger su evidencia | Siempre | `reference/aceptacion-y-ci.md` |
 | Paso 7.6 | CI local en la sesión principal | Siempre | `reference/aceptacion-y-ci.md` |
 | Paso 7.7 | El recibo de cada criterio es su prueba | Siempre | `reference/aceptacion-y-ci.md` |
 | Paso 7.8 | Puerta del sistema de diseño | Con tokens del sistema | `reference/aceptacion-y-ci.md` |
@@ -71,8 +72,8 @@ Este fichero es el núcleo: el orden de los pasos y las reglas que no se pierden
 | Correspondencia | Dónde está ahora cada paso y cada comprobación de la versión 6.58.2 | Al buscar algo de antes | `reference/correspondencia.md` |
 <!-- /orden-de-pasos -->
 
-Los pasos de diseño (3, 3.5 y 4) van antes de las fases, y el Paso 2 dice cómo se lanzan: por eso la tabla los pone en
-el orden en que se leen, no en el de su número.
+Los pasos de diseño (3, 3.5 y 4) y el de las pruebas (3.6) van antes de las fases, y el Paso 2 dice cómo se lanzan: por
+eso la tabla los pone en el orden en que se leen, no en el de su número.
 
 ## Reglas que no se pierden tras compactar
 
@@ -83,8 +84,9 @@ el orden en que se leen, no en el de su número.
 3. **UC activa.** `start_uc` deja `.quality/active_uc.json`, que leen los hooks. Si responde `AC_NOT_APPROVED`,
    `AC_QUALITY_BELOW_THRESHOLD` o `PENDING_DECISIONS`, para y pide a la persona lo que falta: el autopilot no aprueba
    criterios en ningún nivel.
-4. **Pruebas primero.** Los escenarios de los criterios y los casos límite aceptados (`check_plan_contract` →
-   `edge_cases`) se escriben antes que el código, y fallan antes del arreglo.
+4. **Pruebas primero** (Paso 3.6). El contrato, las pruebas de los criterios y los casos límite aceptados
+   (`check_plan_contract` → `edge_cases`) se escriben y se confirman antes que el código, y fallan antes de él. Después no
+   se cambian para que pase el código.
 5. **Cada fase, en un subagente `specbox-fase`**, que prueba solo lo que toca (lint, compilación y las pruebas de sus
    ficheros). El CI local, la mutación, las e2e y la aceptación son de la sesión principal. Sin revisores en cadena.
 6. **CI local en verde antes de la PR**, en la sesión principal (`bash scripts/ci-local.sh` o el `ci:local` del

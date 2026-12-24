@@ -1,166 +1,21 @@
 # /implement · Aceptación y CI local: Pasos 7.5 a 7.8
 
-> Referencia de `/implement` (US-158 · UC-15802). El contrato y las pruebas de aceptación de cada criterio,
-> el CI local en la sesión principal, el recibo de cada criterio y la puerta del sistema de diseño. Movido
-> del núcleo en la 6.58.2; `correspondencia.md` dice dónde estaba cada paso.
+> Referencia de `/implement` (US-158 · UC-15802). La ejecución de las pruebas de aceptación, el CI local en la
+> sesión principal, el recibo de cada criterio y la puerta del sistema de diseño. El contrato y las pruebas se
+> escriben antes del código, en el Paso 3.6 (`examen.md`). Movido del núcleo en la 6.58.2; `correspondencia.md`
+> dice dónde estaba cada paso.
 
 ## Paso 7.5: Acceptance Tests con Gherkin BDD (en esta misma sesión)
 
-> Generar y ejecutar tests BDD en formato Gherkin que validen los criterios de la UC.
+> Ejecutar las pruebas de aceptación y recoger su evidencia. Aquí no se escribe ninguna: en el Paso 3.6, antes del
+> código, esta misma sesión escribe el contrato y las pruebas de cada criterio (`reference/examen.md`, 7.5.0 a 7.5.4).
 > Los criterios salen del tablero (`get_uc`). Sin criterios no hay pruebas de aceptación: la UC para y se piden.
 >
-> **Sin agente aparte (UC-14903).** El contrato y las pruebas de aceptación los escribe la misma
-> sesión que implementa, junto a sus pruebas: no se lanza AG-09a. `agents/acceptance-tester.md` queda
-> como guía de cómo escribirlas.
-
-### 7.5.0 El contrato de cada criterio, antes de las pruebas (UC-12801)
-
-> Las pruebas se generan desde el **contrato** de cada criterio, no directamente desde su texto. La
-> medida `contract_first` (desde 6.49.0, «warn» por defecto; modo en `get_enforcement_policy`)
-> decide si una UC sin contrato completo pasa a generar pruebas.
-
-0. **Por defecto, siempre** (`acceptance.contract: true` en `.claude/settings.json`; la plantilla lo
-   trae así). La medición de UC-12801 (5 UC, 50 fallos sembrados, dos pasadas por brazo) dio 94 de
-   100 detectados con contrato frente a 91 sin él, sin falsos positivos en ninguno
-   (`.quality/evidence/UC-12801/contract-eval/report.md` del engine). Un proyecto que ponga
-   `acceptance.contract: false` lo salta, y entonces pone también la medida `contract_first` en «off».
-1. Con los criterios vigentes de la UC (`get_uc`, sin los retirados), esta misma sesión escribe
-   `.quality/evidence/{feature}/acceptance/contract.json` (formato en
-   `doc/specs/results-json-spec.md`, «Contrato de cada criterio»). Por cada criterio:
-   - `pre`: lo que tiene que ser cierto antes (datos, sesión, estado), cada una con su id
-     (`AC-01.pre1`) y su texto.
-   - `post`: lo observable que la prueba comprueba después (`AC-01.post1`, …), con su valor.
-   - `undefined`: lo que el criterio no dice (límites, errores, concurrencia, vacíos). Lista
-     vacía si no hay nada, pero se escribe.
-2. `check_acceptance_contract(contract_content=<contract.json>, uc_criteria=[<ids de get_uc>],
-   uc_id=<UC>)`:
-   - `ok: true` → 7.5.1.
-   - `ok: false` → corrige lo que dicen `missing`, `incomplete` e `invalid` y vuelve a llamarla.
-     Con `contract_first` en «block» no se genera ninguna prueba hasta `ok: true`; en «warn» se
-     sigue, el informe de aceptación enseña «Sin contrato» en esos criterios y el resumen lo avisa.
-3. Si algo de `undefined` cambia lo que el criterio espera, es una decisión de producto:
-   pregúntala (o aplázala en la cola de decisiones), no la decidas dentro de la prueba.
-4. Cada escenario cita lo que comprueba (7.5.2) y, tras ejecutar (7.5.6),
-   `check_acceptance_contract(..., results_content=<results.json>)` y
-   `validate-results-json.js --check-contract <contract.json>` dicen qué prueba no cita su `pre` y
-   su `post` o cita una condición que no es de su criterio.
-
-### 7.5.1 Localizar PRD
-
-```
-¿Cómo encontrar el PRD?
-├── Spec-Driven (Trello/Plane/FreeForm)
-│   └── get_evidence(board_id, us_id, "us", "prd") → extraer PRD adjunto
-├── Existe doc/prd/{feature}.md o doc/prd/PRD_{feature}.md
-│   └── Leer directamente
-├── Existe en attachment de la US card/item
-│   └── Descargar y leer
-└── No hay PRD
-    ├── La UC tiene `no_prd_reason` (por ejemplo, nació con /fix) → seguir con los criterios de `get_uc`
-    └── Sin motivo → parar y decir: «Esta UC no tiene PRD ni motivo. Ejecuta /prd, o apunta el motivo con
-        update_uc(no_prd_reason=…).»
-```
-
-Extraer sección "Criterios de Aceptación > Funcionales":
-- Extraer cada AC-XX con su descripción
-- Ignorar sección "Técnicos"
-- Los criterios que cuentan son los de la UC en el tablero (`get_uc`); si la UC no tiene ninguno, para y pídelos
-- Los dos formatos del PRD se leen igual (UC-12304): la marca `<!-- @specbox:prd format="2" -->`
-  es un comentario bajo el título y no mueve los AC-XX; un PRD sin marca (formato 1) sigue valiendo.
-  El stack y los ficheros salen del plan, no del PRD.
-
-### 7.5.2 Generar archivos .feature
-
-Escríbelos en esta misma sesión, con la guía de `agents/acceptance-tester.md` (no se delega).
-
-Generar un archivo `.feature` por cada UC del plan actual, con un `Escenario` por cada AC-XX:
-
-```gherkin
-# language: es
-@US-XX @UC-XXX
-Característica: {Título del UC-XXX}
-
-  @AC-01 @pre:AC-01.pre1 @post:AC-01.post1
-  Escenario: {Descripción del AC-01}
-    Dado ...
-    Cuando ...
-    Entonces ...
-
-  @AC-02 @pre:AC-02.pre1 @post:AC-02.post1
-  Escenario: {Descripción del AC-02}
-    Dado ...
-    Cuando ...
-    Entonces ...
-```
-
-**Reglas:**
-- Tags obligatorios: `@US-XX`, `@UC-XXX`, `@AC-XX` en cada escenario
-- Con contrato (7.5.0), cada escenario cita la precondición y la postcondición que comprueba:
-  `@pre:AC-NN.preN @post:AC-NN.postN`, de su propio criterio (UC-12801). En Maestro y Patrol, sin
-  etiquetas, un comentario `# contract: AC-01.pre1, AC-01.post1` en la cabecera del flujo o
-  `// contract: …` justo encima del test
-- Idioma obligatorio: `# language: es`
-- Un `.feature` por UC, un `Escenario` por AC-XX
-
-**Ubicación por stack:**
-
-| Stack | Directorio |
-|-------|-----------|
-| Flutter | `test/acceptance/features/` |
-| React | `tests/acceptance/features/` |
-| Python | `tests/acceptance/features/` |
-| GAS | `tests/acceptance/features/` |
-
-### 7.5.3 Generar step definitions
-
-Generar step definitions usando el framework BDD nativo del stack:
-
-**Flutter (Playwright E2E contra CanvasKit web build):**
-- Step file: `e2e/acceptance/steps/UC-XXX_steps.ts`
-- Framework: `playwright-bdd` + `@playwright/test`
-- Reutilizar `e2e/acceptance/steps/common_steps.ts` si existe
-- Screenshot: via `evidenceStep()` en cada paso (PASS y FAIL)
-- Traces: `retain-on-failure`
-- Reporter: `html` + `json` (los dos)
-- Pre-requisito: `flutter build web --web-renderer canvaskit --release`
-- Selectores: `getByRole()` semánticos (CanvasKit no genera DOM)
-
-**React (Playwright E2E real):**
-- Step file: `tests/acceptance/steps/UC-XXX_steps.ts`
-- Framework: `playwright-bdd` + `@playwright/test`
-- Reutilizar `tests/acceptance/steps/common_steps.ts` si existe
-- Screenshot: via `evidenceStep()` en cada paso (PASS y FAIL)
-- Traces: `retain-on-failure`
-- Reporter: `html` + `json` (los dos)
-
-**Python (pytest-bdd):**
-- Step file: `tests/acceptance/steps/UC_XXX_steps.py`
-- Framework: `pytest-bdd`
-- Reutilizar `tests/acceptance/steps/common_steps.py` si existe
-- Evidence: request/response log por escenario
-
-**GAS (jest-cucumber):**
-- Step file: `tests/acceptance/steps/UC-XXX_steps.ts`
-- Framework: `jest-cucumber`
-- Reutilizar `tests/acceptance/steps/common_steps.ts` si existe
-
-### 7.5.4 Instalar dependencias BDD (si no están)
-
-Verificar que las dependencias BDD están instaladas. Si no, instalarlas:
-
-```bash
-# Flutter
-flutter pub add --dev bdd_widget_test
-
-# React
-npm install -D playwright-bdd
-
-# Python
-pip install pytest-bdd
-
-# GAS
-npm install -D jest-cucumber
-```
+> **Sin agente aparte (UC-14903).** El contrato y las pruebas de aceptación son de la misma sesión que implementa: no se
+> lanza AG-09a. `agents/acceptance-tester.md` queda como guía de cómo escribirlas y de sus informes.
+>
+> **Si falta una prueba o una está mal**, se vuelve al Paso 3.6 y se corrige en su propio commit
+> (`test(UC-XXX): …`), aparte del código, y la PR lo dice. Nunca se cambia una prueba para que pase el código.
 
 ### 7.5.5 Ejecutar tests
 
@@ -258,8 +113,8 @@ HTML report: .quality/evidence/{feature}/acceptance/e2e-evidence-report.html
 ### 7.5.10 Commit
 
 ```bash
-git add test/acceptance/ tests/acceptance/ e2e/acceptance/ .quality/evidence/{feature}/acceptance/
-git commit -m "test(acceptance): E2E acceptance tests + evidence report for UC-XXX"
+git add .quality/evidence/{feature}/acceptance/
+git commit -m "test(acceptance): evidencia de las pruebas de UC-XXX"
 ```
 
 **NOTA (UC-12401)**: un acceptance test que falla no se esconde: su criterio se marca con

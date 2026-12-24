@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17301",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        { "id": "AC-01.pre1", "text": "La skill /implement tiene su orden de pasos en la tabla del núcleo y el detalle en sus referencias" }
+      ],
+      "post": [
+        { "id": "AC-01.post1", "text": "En la tabla, el paso del contrato y las pruebas va antes del Paso 4 y del Paso 5, los primeros que escriben código" },
+        { "id": "AC-01.post2", "text": "El contrato y cómo se escriben las pruebas (7.5.0 a 7.5.4) están en la referencia de ese paso, y el Paso 7.5 solo tiene la ejecución (7.5.5 en adelante)" },
+        { "id": "AC-01.post3", "text": "El encargo de cada fase dice que las pruebas de la UC y su contrato ya están escritos y que no se cambian" }
+      ],
+      "undefined": ["Un proyecto con acceptance.contract en false: sigue saltándose el contrato, como hoy"]
+    },
+    "AC-02": {
+      "pre": [
+        { "id": "AC-02.pre1", "text": "contract_first está en «block» y la UC activa tiene criterios de prueba automática" }
+      ],
+      "post": [
+        { "id": "AC-02.post1", "text": "Escribir un fichero de código sale con código 2 mientras falta la prueba de un criterio, y el bloqueo queda en el tablero" },
+        { "id": "AC-02.post2", "text": "El mensaje nombra los criterios que faltan y solo esos" },
+        { "id": "AC-02.post3", "text": "Con una prueba de la UC que cita una postcondición de cada criterio, la escritura pasa sin mensajes y el bloqueo cuenta como corregido" }
+      ],
+      "undefined": [
+        "Una UC empezada con los hooks anteriores (su marcador no dice cómo se comprueba cada criterio): sigue como hasta ahora",
+        "Un criterio que cambia o se añade después de start_uc: el marcador no lo conoce hasta la siguiente llamada"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        { "id": "AC-03.pre1", "text": "La UC tiene criterios que se comprueban a mano, leyendo o midiendo" }
+      ],
+      "post": [
+        { "id": "AC-03.post1", "text": "Con los demás criterios cubiertos, escribir código sale con código 0 en «block»" },
+        { "id": "AC-03.post2", "text": "La nota lista esos criterios como «sin prueba automática», una vez por sesión" }
+      ],
+      "undefined": []
+    },
+    "AC-04": {
+      "pre": [
+        { "id": "AC-04.pre1", "text": "La UC activa nació con /fix (tiene motivo sin PRD) y contract_first está en «block»" }
+      ],
+      "post": [
+        { "id": "AC-04.post1", "text": "Escribir código o su prueba de regresión sale con código 0, sin mensajes y con 0 bloqueos en el tablero" },
+        { "id": "AC-04.post2", "text": "La skill /fix conserva su orden (la prueba y su commit antes del arreglo) y su carpeta (la normal, nunca la de aceptación)" }
+      ],
+      "undefined": []
+    }
+  }
+}

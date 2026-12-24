@@ -61,7 +61,7 @@ demás zonas.
 | Comandos Disponibles | Zona `recorrido` |
 | Flujo de Desarrollo | Zona `recorrido` (recorrido de la UC y CI a mano) |
 | Trello — Fuente de Verdad (Spec-Driven) | Zona `recorrido` (el tablero, sea cual sea el backend); lo propio de Trello, en [Trello](#trello) |
-| Acceptance Testing — Gherkin BDD | Zona `pruebas`; el formato `.feature` y el paquete por stack, a `.claude/skills/implement/SKILL.md` (Paso 7.5) y `rules/GLOBAL_RULES.md` (Acceptance Testing) |
+| Acceptance Testing — Gherkin BDD | Zona `pruebas`; el formato `.feature` y el paquete por stack, a `.claude/skills/implement/SKILL.md` (Paso 3.6) y `rules/GLOBAL_RULES.md` (Acceptance Testing) |
 | Visual Experience Generation — VEG (v3.9) | Zona `pruebas`; los tres pilares y la configuración, a `.claude/skills/visual-setup/SKILL.md` y `.claude/skills/plan/SKILL.md` (Paso 2.5b) |
 | E2E Testing | Zona `pruebas`; los patrones por stack, a `architecture/{stack}/e2e-testing.md` |
 | Permisos de Claude Code | Zona `permisos`; el detalle, a [permisos.md](permisos.md) |

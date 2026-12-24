@@ -118,6 +118,13 @@ export function acIdsFrom(response) {
   return Array.isArray(acs) ? acs.map((a) => String(a?.id || a?.ac_id || '')).filter(Boolean) : [];
 }
 
+/** Cómo se comprueba cada criterio según la respuesta de start_uc (UC-17301): su `verification`, o null si no lo dice. */
+export function acVerificationFrom(response) {
+  const acs = topObject(response)?.acceptance_criteria;
+  if (!Array.isArray(acs)) return {};
+  return Object.fromEntries(acs.map((a) => [String(a?.id || a?.ac_id || ''), a?.verification ?? null]).filter(([id]) => id));
+}
+
 /** El marcador de UC activa del proyecto, o null. */
 export function readMarker(root) {
   const path = join(root, MARKER_FILE);

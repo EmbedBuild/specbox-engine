@@ -166,6 +166,28 @@ def _clean(line: str) -> str:
     return re.sub(r"^[\s\-\*\d\.\)#>|]+", "", line).strip()
 
 
+#: A markdown heading, and the «Pendiente de decidir» one that PRDs and plans carry.
+_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
+_PENDING_HEADING_RE = re.compile(r"^pendiente de decidir\b", re.IGNORECASE)
+#: How a section says nothing is pending: «Ninguno», «Nada», alone or followed by a closing mark.
+#: «Ninguno de los dos proveedores…» is something pending, so the word alone is not enough.
+_NOTHING_PENDING_RE = re.compile(r"^(?:ningun[oa]|nada)\s*(?:$|[.,;:*_(—–])", re.IGNORECASE)
+
+
+def _says_nothing_pending(lines: list[str], heading: int) -> bool:
+    """Whether the section opened by the heading at ``heading`` starts by saying nothing is left.
+
+    An empty section does not say it: it keeps counting as a decision (conservative).
+    """
+    for raw_line in lines[heading + 1 :]:
+        if _HEADING_RE.match(raw_line):
+            return False
+        text = _clean(raw_line)
+        if text:
+            return bool(_NOTHING_PENDING_RE.match(text))
+    return False
+
+
 def build_decision_inventory(
     plan_content: str | None,
     *,
@@ -212,11 +234,20 @@ def build_decision_inventory(
             )
         )
 
-    for raw_line in (plan_content or "").splitlines():
+    plan_lines = (plan_content or "").splitlines()
+    for index, raw_line in enumerate(plan_lines):
         line = _clean(raw_line)
         if not line:
             continue
         line_lower = line.lower()
+
+        # UC-12928: the «Pendiente de decidir» heading is a decision only if its section has one.
+        if (
+            _HEADING_RE.match(raw_line)
+            and _PENDING_HEADING_RE.match(line)
+            and _says_nothing_pending(plan_lines, index)
+        ):
+            continue
 
         catalogued = _match_catalogue(line_lower)
         if catalogued is not None:

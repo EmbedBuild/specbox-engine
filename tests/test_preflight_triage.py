@@ -101,6 +101,42 @@ def test_empty_plan_yields_empty_inventory():
     assert build_decision_inventory("# Plan\n- just run the build\n- write some tests") == []
 
 
+@pytest.mark.parametrize(
+    "section",
+    [
+        "## Pendiente de decidir\n\nNinguno\n",
+        "## Pendiente de decidir\n\nNinguno. El nombre lo confirma la persona al aprobar.\n",
+        "## Pendiente de decidir\nNada.\n",
+        "### 7. Pendiente de decidir (para /plan)\n\n- Ninguna\n",
+        "## Pendiente de decidir\n\n**Ninguno.**\n\n## Dependencias nuevas\n\n- Ninguna\n",
+    ],
+)
+def test_pending_section_that_says_none_is_not_a_decision(section):
+    """El encabezado «Pendiente de decidir» de una sección que dice que no queda nada
+    no es una decisión: hasta ahora contaba siempre, porque lleva «decidir»."""
+    assert build_decision_inventory(f"# Plan\n\n- Hacer la pantalla.\n\n{section}") == []
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "## Pendiente de decidir\n\n- Umbral por defecto de la medida.\n",
+        "## Pendiente de decidir\n\nNinguno de los dos proveedores está elegido.\n",
+        "## Pendiente de decidir\n\n## Dependencias nuevas\n\n- Ninguna\n",
+        "## Pendiente de decidir\n",
+    ],
+)
+def test_pending_section_with_something_or_empty_still_asks(section):
+    """Con algo pendiente, o vacía (no dice que no quede nada), la sección sigue contando."""
+    entries = build_decision_inventory(f"# Plan\n\n- Hacer la pantalla.\n\n{section}")
+    assert [e.source for e in entries] == ["Pendiente de decidir"]
+
+
+def test_pending_section_that_says_none_does_not_hide_other_decisions():
+    plan = "## Pendiente de decidir\n\nNinguno\n\n## Fase 1\n\n- Decisión: el contrato de API de /foo.\n"
+    assert [e.source for e in build_decision_inventory(plan)] == ["Decisión: el contrato de API de /foo."]
+
+
 def test_inventory_is_deterministic_and_deduped():
     """Same plan → same inventory (stable ids); a decision mentioned twice is
     inventoried once (so the gate count is honest)."""

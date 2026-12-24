@@ -74,6 +74,7 @@ import asyncpg
 import structlog
 
 from ..db.pool import get_pool
+from ..examen import SHOWN_CODE_FILES, changed_criteria  # UC-17302
 from ..tools._mutation_helpers import SPEC_RULES_VERSION  # UC-12302
 from ..spec_backend import (
     AC_METADATA_MARK,
@@ -273,6 +274,7 @@ class NativeBackend(SpecBackend):
     """
 
     STORES_SPEC_META = True  # UC-12307: acceptance_criteria.meta.verification
+    STORES_EXAM_SEALS = True  # UC-17302: uc_exam_seals
 
     def __init__(self, project_id: str, dev_token: str) -> None:
         """Initialize the backend scoped to a project + a developer session.
@@ -1698,6 +1700,99 @@ class NativeBackend(SpecBackend):
                 us_item.id,
             )
         return False, (self._story_risk_row(row) if row is not None else None)
+
+    # ── El sello del examen (UC-17302, migración 0044) ──
+
+    #: Las listas pueden llevar miles de rutas: la base cuenta por clase y recorta el código.
+    _SEAL_COLS = f"""
+        repo, number, commit_sha, rule_version, fingerprint, criteria, reason, sealed_by, sealed_at,
+        (SELECT jsonb_object_agg(kind, n) FROM (
+            SELECT f->>'kind' AS kind, count(*) AS n FROM jsonb_array_elements(files) AS f GROUP BY 1
+        ) AS by_kind) AS files,
+        jsonb_path_query_array(code_files, '$[0 to {SHOWN_CODE_FILES - 1}]') AS code_files,
+        jsonb_array_length(code_files) AS code_files_total
+    """
+
+    @staticmethod
+    def _seal_row(row: Any) -> dict[str, Any]:
+        return {
+            **{k: row[k] for k in ("repo", "number", "rule_version", "fingerprint", "reason", "code_files_total")},
+            **{k: _from_jsonb(row[k]) for k in ("files", "code_files", "criteria")},
+            "commit": row["commit_sha"],
+            "by": row["sealed_by"],
+            "at": row["sealed_at"].isoformat(),
+        }
+
+    async def get_exam_seals(self, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"""
+                SELECT {self._SEAL_COLS} FROM uc_exam_seals
+                WHERE project_id = $1 AND uc_id = $2 AND (repo, number) IN (
+                    SELECT repo, max(number) FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 GROUP BY repo
+                )
+                ORDER BY repo
+                """,
+                board_id,
+                uc_item.id,
+            )
+        return [self._seal_row(r) for r in rows]
+
+    async def record_exam_seal(
+        self, board_id: str, uc_item: Any, record: dict[str, Any],
+    ) -> tuple[str, dict[str, Any]]:
+        """Una fila nueva, salvo que el examen sea el mismo; quién sale de la sesión y la fecha, de la base.
+
+        El bloqueo de la UC ordena dos sellos a la vez: el segundo ya lee el del primero.
+        """
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute(
+                    "SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE",
+                    board_id,
+                    uc_item.id,
+                )
+                row = await conn.fetchrow(
+                    f"SELECT {self._SEAL_COLS} FROM uc_exam_seals "
+                    "WHERE project_id = $1 AND uc_id = $2 AND repo = $3 ORDER BY number DESC LIMIT 1",
+                    board_id,
+                    uc_item.id,
+                    record["repo"],
+                )
+                last = self._seal_row(row) if row is not None else None
+                if last:
+                    if last["fingerprint"] == record["fingerprint"] and not changed_criteria(
+                        last["criteria"], record["criteria"]
+                    ):
+                        return "unchanged", last
+                    if not record["reason"]:
+                        return "reason_required", last
+                row = await conn.fetchrow(
+                    f"""
+                    INSERT INTO uc_exam_seals
+                        (project_id, uc_id, repo, number, commit_sha, rule_version, fingerprint,
+                         files, code_files, criteria, reason, sealed_by)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12)
+                    RETURNING {self._SEAL_COLS}
+                    """,
+                    board_id,
+                    uc_item.id,
+                    record["repo"],
+                    last["number"] + 1 if last else 1,
+                    record["commit"],
+                    record["rule_version"],
+                    record["fingerprint"],
+                    _jsonb(record["files"]),
+                    _jsonb(record["code_files"]),
+                    _jsonb(record["criteria"]),
+                    record["reason"] if last else None,
+                    dev.developer_id,
+                )
+        return "sealed", self._seal_row(row)
 
     async def get_acceptance_criteria(self, board_id: str, uc_item_id: str) -> list[ChecklistItemDTO]:
         await self._require_read_access(board_id)

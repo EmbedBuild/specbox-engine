@@ -1750,6 +1750,16 @@ async def get_uc(
             except Exception:  # noqa: BLE001 — un tablero sin la tabla 0040 todavía
                 latest = None
             result["criteria_approval"] = approval_state(latest, criteria_fingerprint(acs))
+        # UC-17302: el sello del examen de cada repositorio, con sus marcas (solo si hay).
+        try:
+            seals = await backend.get_exam_seals(board_id, uc_item)
+        except Exception:  # noqa: BLE001 — un tablero sin la tabla 0044 todavía: sin sellos
+            seals = []
+        if seals:
+            from ..examen import exam_criteria, seal_summary
+
+            current = exam_criteria(acs)
+            result["exam_seals"] = [seal_summary(s, current) for s in seals]
 
         return result
     finally:

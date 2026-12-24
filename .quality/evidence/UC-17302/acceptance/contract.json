@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17302",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        {
+          "id": "AC-01.pre1",
+          "text": "Una UC de un tablero native con su examen confirmado en git"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-01.post1",
+          "text": "La orden de sellar reúne los ficheros de las seis clases (pruebas de la UC, pasos compartidos, contrato, CI local, configuración de las pruebas y guardas) y deja fuera el código, la documentación y las pruebas de otras UC"
+        },
+        {
+          "id": "AC-01.post2",
+          "text": "La huella de cada fichero es su id de git en el commit que se sella"
+        },
+        {
+          "id": "AC-01.post3",
+          "text": "El servidor guarda la UC, el commit, el repositorio y la ruta, la huella y la clase de cada fichero"
+        },
+        {
+          "id": "AC-01.post4",
+          "text": "Quién sella sale de la sesión del servidor y cuándo, de su reloj: la llamada no los manda"
+        },
+        {
+          "id": "AC-01.post5",
+          "text": "get_uc enseña el sello: repositorio, commit, quién, cuándo y cuántos ficheros de cada clase"
+        }
+      ],
+      "undefined": [
+        "Una clase sin ningún fichero (un proyecto sin CI local, un criterio sin prueba automática): el sello se hace y la orden lo dice",
+        "Un examen de más de 5.000 ficheros: no se sella y el servidor dice el tope",
+        "Un tablero FreeForm, Trello o Plane: no hay sello, la orden lo dice y no falla"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        {
+          "id": "AC-02.pre1",
+          "text": "Los ficheros del examen y del código tienen texto propio que se puede reconocer"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-02.post1",
+          "text": "La llamada que sella lleva solo el tablero, la UC, el repositorio, el commit, la versión de la regla, los ficheros (ruta, huella y clase), las rutas del código que ya estaba y el motivo"
+        },
+        {
+          "id": "AC-02.post2",
+          "text": "Nada del contenido de los ficheros aparece en ninguna petición de la orden"
+        },
+        {
+          "id": "AC-02.post3",
+          "text": "El servidor rechaza un fichero con otro campo, con una huella que no lo es o con una ruta que sale del repositorio, y no guarda nada"
+        }
+      ],
+      "undefined": [
+        "El motivo es texto que escribe la sesión: tiene un tope de 500 caracteres"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        {
+          "id": "AC-03.pre1",
+          "text": "La rama tiene ficheros de código distintos de los de la rama base al sellar"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-03.post1",
+          "text": "La orden manda las rutas del código que ya estaba, con commit o sin él"
+        },
+        {
+          "id": "AC-03.post2",
+          "text": "El sello queda marcado como «tardío» y enseña esos ficheros"
+        },
+        {
+          "id": "AC-03.post3",
+          "text": "Con solo las pruebas, el contrato y la configuración de las pruebas, el sello no lleva la marca"
+        }
+      ],
+      "undefined": [
+        "Sin rama base con la que comparar: la orden no sella y pide cuál es"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        {
+          "id": "AC-04.pre1",
+          "text": "La UC ya tiene un sello y su examen ha cambiado"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-04.post1",
+          "text": "Sin motivo, el servidor responde REASON_REQUIRED y el sello que había sigue siendo el único"
+        },
+        {
+          "id": "AC-04.post2",
+          "text": "Con motivo, el sello anterior se conserva igual y el nuevo lleva el motivo y la marca «repetido»"
+        },
+        {
+          "id": "AC-04.post3",
+          "text": "La orden dice cómo volver a sellar con el motivo, y lo manda si se le da"
+        }
+      ],
+      "undefined": [
+        "El motivo lleva de 10 a 500 caracteres, como los demás del tablero"
+      ]
+    },
+    "AC-05": {
+      "pre": [
+        {
+          "id": "AC-05.pre1",
+          "text": "La UC tiene un sello con sus criterios de entonces"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-05.post1",
+          "text": "Si cambia el texto de un criterio, get_uc enseña el sello como «caducado» y nombra ese criterio"
+        },
+        {
+          "id": "AC-05.post2",
+          "text": "Si se añade un criterio, el sello sale «caducado» y lo nombra"
+        },
+        {
+          "id": "AC-05.post3",
+          "text": "Si se retira un criterio, el sello sale «caducado» y lo nombra"
+        },
+        {
+          "id": "AC-05.post4",
+          "text": "Marcar un criterio como hecho o dejarlo como estaba no caduca el sello"
+        }
+      ],
+      "undefined": [
+        "Volver al texto de antes: el sello vuelve a valer, porque el examen es el mismo"
+      ]
+    }
+  }
+}

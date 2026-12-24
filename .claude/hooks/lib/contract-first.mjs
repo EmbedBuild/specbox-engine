@@ -191,13 +191,16 @@ export function missingScenarios(root, cases) {
 // start_uc). Los de prueba automática necesitan, antes del código, una prueba de la UC que cite una de sus
 // postcondiciones. Los que se comprueban a mano, leyendo o midiendo solo se enseñan.
 
-const UC_ID = /^UC-(\d{1,6}[a-z]?)$/i;
+export const UC_ID = /^UC-(\d{1,6}[a-z]?)$/i;
 /** Ni la evidencia ni la documentación son pruebas, aunque una de sus carpetas se llame `e2e` o `spec`. */
 const NOT_A_TEST = /^docs?\/|(^|\/)(\.quality|node_modules)\//;
 const MAX_TEST_BYTES = 1_000_000;
 const POST_CITATION = /(?<![a-z0-9])AC-\d{1,4}\.post\d{1,4}(?!\d)/gi;
 /** Lo único que no lleva prueba automática. Un criterio sin declarar, o con otro valor, sí la lleva. */
 const NOT_AUTOMATED = new Map([['manual_test', 'a mano'], ['review', 'leyendo'], ['measurement', 'midiendo']]);
+
+/** ¿Esta ruta relativa es de pruebas, de la UC que sea? */
+export const isTestPath = (rel) => !NOT_A_TEST.test(rel) && (TEST_PATH.test(rel) || ACCEPTANCE_PATH.test(rel));
 
 /**
  * ¿Esta ruta relativa es una prueba de la UC? Una ruta de pruebas con el id de la UC en su nombre o en una
@@ -207,7 +210,7 @@ const NOT_AUTOMATED = new Map([['manual_test', 'a mano'], ['review', 'leyendo'],
  */
 export function isUcTestPath(rel, ucId) {
   const id = UC_ID.exec(String(ucId || ''))?.[1];
-  if (!id || NOT_A_TEST.test(rel) || !(TEST_PATH.test(rel) || ACCEPTANCE_PATH.test(rel))) return false;
+  if (!id || !isTestPath(rel)) return false;
   const any = id.replace(/[a-z]$/i, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
   return new RegExp(`(?<![A-Za-z0-9])[Uu][Cc][-_]?${any}(?![0-9a-z]|[A-Z](?![a-z]))`).test(rel);
 }

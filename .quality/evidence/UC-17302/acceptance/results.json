@@ -1,0 +1,341 @@
+{
+  "feature": "UC-17302",
+  "uc_id": "UC-17302",
+  "us_id": "US-173",
+  "timestamp": "2026-12-24T17:24:15Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 19,
+  "tests_passed": 19,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17302_sello.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: reúne los ficheros de las seis clases y deja fuera el código, la documentación y las pruebas de otras UC",
+      "status": "PASS",
+      "duration_ms": 487,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: la huella de cada fichero es su id de git en el commit que se sella",
+      "status": "PASS",
+      "duration_ms": 690,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_guarda_la_uc_el_commit_el_repositorio_quien_cuando_y_las_huellas",
+      "status": "PASS",
+      "duration_ms": 338,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3",
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_get_uc_ensena_el_sello",
+      "status": "PASS",
+      "duration_ms": 418,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: la llamada solo lleva rutas, huellas, identificadores y el motivo",
+      "status": "PASS",
+      "duration_ms": 608,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: nada del contenido de los ficheros aparece en ninguna petición",
+      "status": "PASS",
+      "duration_ms": 502,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_rechaza_lo_que_no_es_una_ruta_una_huella_o_un_identificador",
+      "status": "PASS",
+      "duration_ms": 2,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_un_rechazo_no_guarda_nada",
+      "status": "PASS",
+      "duration_ms": 301,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: manda el código que ya estaba en la rama, con commit o sin él",
+      "status": "PASS",
+      "duration_ms": 514,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: si el sello es tardío, la orden lo dice con sus ficheros",
+      "status": "PASS",
+      "duration_ms": 533,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: las pruebas, el contrato y la configuración de las pruebas no cuentan como código",
+      "status": "PASS",
+      "duration_ms": 695,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: una guarda cambiada en la rama antes de sellar cuenta como código que ya estaba",
+      "status": "PASS",
+      "duration_ms": 667,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac03_con_codigo_en_la_rama_el_sello_es_tardio_y_ensena_los_ficheros",
+      "status": "PASS",
+      "duration_ms": 381,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac03_sin_codigo_no_lleva_la_marca",
+      "status": "PASS",
+      "duration_ms": 360,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: sin motivo, dice cómo volver a sellar; con --motivo, lo manda",
+      "status": "PASS",
+      "duration_ms": 872,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17302-sello.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_sin_motivo_se_rechaza_y_el_sello_sigue_siendo_el_que_era",
+      "status": "PASS",
+      "duration_ms": 467,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_con_motivo_conserva_el_anterior_y_registra_el_nuevo",
+      "status": "PASS",
+      "duration_ms": 346,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_ac05_cambiar_el_texto_de_un_criterio_caduca_el_sello",
+      "status": "PASS",
+      "duration_ms": 459,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_ac05_anadir_o_retirar_un_criterio_caduca_el_sello",
+      "status": "PASS",
+      "duration_ms": 393,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17302_sello.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post2",
+          "AC-05.post3"
+        ]
+      }
+    }
+  ]
+}

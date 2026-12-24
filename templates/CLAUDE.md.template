@@ -141,7 +141,7 @@ Patrones: `specbox-engine/design/stitch/`
 
 - **Aceptación:** cada criterio (AC-XX) se prueba con Gherkin en español (`# language: es`), una
   `.feature` por UC con `@US-XX @UC-XXX @AC-XX`, y deja un informe HTML de evidencia. Formato y
-  paquete por stack: skill `/implement` (Paso 7.5) y `GLOBAL_RULES.md` (Acceptance Testing).
+  paquete por stack: skill `/implement` (Paso 3.6) y `GLOBAL_RULES.md` (Acceptance Testing).
 - **E2E:** Playwright (web) o Maestro (Flutter móvil); patrones en
   `specbox-engine/architecture/{stack}/e2e-testing.md`.
 - **VEG:** con una sección «Audiencia» en el PRD, `/plan` genera imágenes, motion y directivas de

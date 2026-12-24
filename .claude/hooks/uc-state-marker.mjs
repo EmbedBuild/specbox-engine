@@ -10,6 +10,9 @@
  * mark_ac_batch (criterios cumplidos y no cumplidos) y uc_moved_to_review.json tras move_uc a
  * revisión; el marcador guarda los criterios de la UC para saber cuáles faltan.
  *
+ * UC-17301: el marcador guarda también cómo se comprueba cada criterio (`ac_verification`), lo que mira
+ * contract-first-guard para pedir la prueba de los automáticos antes del código.
+ *
  * UC-15704: `complete_uc` de una UC borra también su cuenta de CI completos (.quality/ci_rondas/<uc>.jsonl, la de
  * ci-rounds-guard): una UC reabierta empieza de cero. `release_uc` no la toca (la UC sigue abierta).
  *
@@ -17,7 +20,7 @@
  */
 
 import { parseToolName } from './lib/freeform-fragment.mjs';
-import { acIdsFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, writeMarker } from './lib/uc-state.mjs';
+import { acIdsFrom, acVerificationFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, writeMarker } from './lib/uc-state.mjs';
 import { borrarCuenta } from './lib/ci-rounds.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
@@ -34,7 +37,7 @@ try {
     const marker = markerFrom(response);
     if (marker) {
       const acIds = acIdsFrom(response);
-      writeMarker(root, acIds.length ? { ...marker, ac_ids: acIds } : marker);
+      writeMarker(root, acIds.length ? { ...marker, ac_ids: acIds, ac_verification: acVerificationFrom(response) } : marker);
       recordMove(root, marker.uc_id, 'in_progress'); // la UC vuelve a estar en curso
     }
   } else if (parsed.tool === 'mark_ac_batch') {

@@ -218,8 +218,8 @@ node .quality/scripts/validate-results-json.js \
 
 ## Contrato de cada criterio (US-128 · UC-12801)
 
-Antes de generar ninguna prueba de aceptación, AG-09a escribe el contrato de la UC: por cada
-criterio vigente, sus precondiciones, sus postcondiciones y el comportamiento que el criterio no
+Antes de generar ninguna prueba de aceptación, y antes del código, /implement escribe el contrato de la
+UC (Paso 3.6): por cada criterio vigente, sus precondiciones, sus postcondiciones y el comportamiento que el criterio no
 define. Las pruebas se generan desde el contrato y cada una cita lo que comprueba.
 
 **Ubicación**: `.quality/evidence/{feature}/acceptance/contract.json`, junto a `results.json`. Se

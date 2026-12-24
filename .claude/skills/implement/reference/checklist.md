@@ -18,6 +18,7 @@
 - [ ] Design-to-code ejecutado con Motion Catalog (si VEG activo)
 - [ ] Mobile hover→tap enforcement aplicado (si proyecto responsive/mobile)
 - [ ] Assets VEG registrados en el proyecto (Paso 6.1b, si aplica)
+- [ ] Contrato y pruebas de cada criterio confirmados antes del primer código (Paso 3.6)
 - [ ] Todas las fases del plan implementadas
 - [ ] Commits parciales por fase
 - [ ] Integracion completada (DI, routing, config)
@@ -26,7 +27,7 @@
 - [ ] Tests con 85%+ coverage
 - [ ] Lint sin errores
 - [ ] PRD con acceptance criteria (AC-XX) localizado
-- [ ] Acceptance tests generados (1 por criterio funcional)
+- [ ] Acceptance tests en verde (1 por criterio funcional), sin cambiarlos para que pasen
 - [ ] Evidencia visual capturada (screenshots/traces)
 - [ ] CI local en verde
 - [ ] Cada criterio con un recibo que pasa (su prueba)

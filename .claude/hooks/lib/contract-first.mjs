@@ -6,9 +6,12 @@
  * con las reglas de lib/acceptance-contract.mjs (las de la tool check_acceptance_contract).
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { contractReport } from './acceptance-contract.mjs';
+import { contractReport, normalizeCondition } from './acceptance-contract.mjs';
+import EXAMEN from './examen-patrones.mjs';
+import { globMatcher } from './impact-radius.mjs';
 
 export const MEASURE = 'contract_first';
 /** Las carpetas de las pruebas de aceptación de cada stack (la convención de CLAUDE.md). */
@@ -119,9 +122,12 @@ export function howToFollow(marker, contractPath) {
 const CODE_EXT = /\.(py|ts|tsx|js|jsx|mjs|cjs|dart|go|rs|rb|java|kt|swift|php|cs|sql|gs|vue|svelte|astro|html|css|scss)$/i;
 const TEST_PATH = /\.(test|spec)\.[^/]+$|(^|\/)(tests?|e2e|__tests__|spec|integration_test)\/|(^|\/)test_[^/]+$|_test\.[^/]+$|\.feature$/i;
 const NOT_CODE = /(^|\/)(\.quality|doc|docs|node_modules)\//;
+/** UC-17301: la configuración de las pruebas y del CI local tampoco es código: se escribe antes que las pruebas. */
+const TEST_SETUP = [...EXAMEN.configuracion_de_pruebas, ...EXAMEN.ci_local].map(globMatcher);
 
 export function isCodePath(rel) {
-  return CODE_EXT.test(rel) && !TEST_PATH.test(rel) && !NOT_CODE.test(rel) && !ACCEPTANCE_PATH.test(rel);
+  return CODE_EXT.test(rel) && !TEST_PATH.test(rel) && !NOT_CODE.test(rel) && !ACCEPTANCE_PATH.test(rel)
+    && !TEST_SETUP.some((matches) => matches(rel));
 }
 
 /** Los casos límite aceptados de la UC activa, con su escenario, del plan_contract.json de la feature. */
@@ -177,4 +183,81 @@ export function missingScenarios(root, cases) {
     else if (!text.includes(foldText(c.name))) out.push(`${label}: ${file} no tiene el escenario «${c.name}»`);
   }
   return out;
+}
+
+// ── Las pruebas de los criterios, antes del código (US-173 · UC-17301) ────────────────────────
+//
+// El marcador de la UC activa dice cómo se comprueba cada criterio (`ac_verification`, de la respuesta de
+// start_uc). Los de prueba automática necesitan, antes del código, una prueba de la UC que cite una de sus
+// postcondiciones. Los que se comprueban a mano, leyendo o midiendo solo se enseñan.
+
+const UC_ID = /^UC-(\d{1,6}[a-z]?)$/i;
+/** Ni la evidencia ni la documentación son pruebas, aunque una de sus carpetas se llame `e2e` o `spec`. */
+const NOT_A_TEST = /^docs?\/|(^|\/)(\.quality|node_modules)\//;
+const MAX_TEST_BYTES = 1_000_000;
+const POST_CITATION = /(?<![a-z0-9])AC-\d{1,4}\.post\d{1,4}(?!\d)/gi;
+/** Lo único que no lleva prueba automática. Un criterio sin declarar, o con otro valor, sí la lleva. */
+const NOT_AUTOMATED = new Map([['manual_test', 'a mano'], ['review', 'leyendo'], ['measurement', 'midiendo']]);
+
+/**
+ * ¿Esta ruta relativa es una prueba de la UC? Una ruta de pruebas con el id de la UC en su nombre o en una
+ * carpeta: UC-701, UC_701, uc701, uc-701 o UC701AvisosTest.php (las clases de PHPUnit no admiten guiones). Los
+ * ids pueden acabar en una letra, así que ni UC-7011 ni UC-701a valen para UC-701: detrás del id no va un número
+ * ni una letra, salvo la mayúscula que empieza otra palabra («Avisos», «Test»).
+ */
+export function isUcTestPath(rel, ucId) {
+  const id = UC_ID.exec(String(ucId || ''))?.[1];
+  if (!id || NOT_A_TEST.test(rel) || !(TEST_PATH.test(rel) || ACCEPTANCE_PATH.test(rel))) return false;
+  const any = id.replace(/[a-z]$/i, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`);
+  return new RegExp(`(?<![A-Za-z0-9])[Uu][Cc][-_]?${any}(?![0-9a-z]|[A-Z](?![a-z]))`).test(rel);
+}
+
+/** Las pruebas de la UC, según git: seguidas y nuevas sin ignorar. null si git falla o el id no vale. */
+function ucTestFiles(root, ucId) {
+  const id = UC_ID.exec(String(ucId || ''))?.[1];
+  if (!id) return null;
+  try {
+    const out = execFileSync('git', ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z', '--', `:(icase)*uc*${id}*`], {
+      encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, maxBuffer: 32 * 1024 * 1024,
+    });
+    return [...new Set(out.split('\0'))].filter((rel) => isUcTestPath(rel, ucId));
+  } catch {
+    return null;
+  }
+}
+
+/** Los criterios de los que un fichero cita una postcondición. Uno borrado, ilegible o enorme no cita nada. */
+function citedCriteria(path) {
+  try {
+    const info = statSync(path);
+    if (!info.isFile() || info.size > MAX_TEST_BYTES) return [];
+    return [...readFileSync(path, 'utf-8').matchAll(POST_CITATION)].map(([citation]) => normalizeCondition(citation)[1]);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Los criterios de la UC activa que esperan su prueba (`missing`: ['AC-01']) y los que no llevan prueba
+ * automática (`manual`: ['AC-02 (leyendo)']). Sin `ac_verification` en el marcador (una UC empezada con los
+ * hooks de antes) no hay nada que comprobar. null si git falla: no se puede saber, y nadie se detiene por eso.
+ */
+export function criteriaWithoutTest(root, marker) {
+  const declared = marker?.ac_verification;
+  const pending = new Set();
+  const manual = [];
+  if (!declared || typeof declared !== 'object' || Array.isArray(declared)) return { missing: [], manual };
+  for (const [id, verification] of Object.entries(declared)) {
+    const ac = normalizeCondition(`${id}.post1`)?.[1]; // AC-1 es AC-01
+    if (NOT_AUTOMATED.has(verification)) manual.push(`${ac || id} (${NOT_AUTOMATED.get(verification)})`);
+    else if (ac) pending.add(ac); // un id que no es AC-NN no se puede citar: no se pide
+  }
+  if (!pending.size) return { missing: [], manual };
+  const files = ucTestFiles(root, marker.uc_id);
+  if (!files) return null;
+  for (const rel of files) {
+    for (const ac of citedCriteria(join(root, rel))) pending.delete(ac);
+    if (!pending.size) break;
+  }
+  return { missing: [...pending], manual };
 }

@@ -218,6 +218,11 @@ MUTATORS = [
         p, SimpleNamespace(id="UC-001", meta={}),
         {"repo": "Acme/tienda", "commit": "0" * 40, "rule_version": "1", "fingerprint": "0" * 64, "reason": None,
          "files": [{"path": "tests/x.py", "blob": "0" * 40, "kind": "guardas"}], "code_files": [], "criteria": []})),
+    # US-173 / UC-17303: la comparación del examen de una entrega con su sello.
+    ("record_exam_check", lambda b, p: b.record_exam_check(
+        p, SimpleNamespace(id="UC-001", meta={}),
+        {"repo": "Acme/tienda", "commit": "0" * 40, "rule_version": "1", "on_github": False, "from_base": [],
+         "files": [{"path": "tests/x.py", "blob": "0" * 40, "kind": "guardas"}], "criteria": []})),
 ]
 
 #: Métodos que reciben `board_id` y llevan verbo de escritura en el nombre pero
@@ -437,6 +442,8 @@ READERS = [
     ("get_story_risk", lambda b, p: b.get_story_risk(p, SimpleNamespace(id="US-01", meta={}))),
     # US-173 / UC-17302: los sellos del examen de una UC.
     ("get_exam_seals", lambda b, p: b.get_exam_seals(p, SimpleNamespace(id="UC-001", meta={}))),
+    # US-173 / UC-17303: lo último comprobado de cada entrega.
+    ("get_exam_checks", lambda b, p: b.get_exam_checks(p, SimpleNamespace(id="UC-001", meta={}))),
 ]
 
 #: Devuelven constantes del flujo sin consultar la base: nada que aislar.

@@ -50,6 +50,7 @@ function project({ mode = 'block', review = 'off', reviewKey = 'human_acceptance
       measures: {
         closing_evidence: { mode, ...(mode === 'block' ? { block_since: BLOCK_SINCE } : {}) },
         [reviewKey]: { mode: review, ...(review === 'block' ? { block_since: BLOCK_SINCE } : {}) },
+        sealed_exam: { mode: 'off' }, // UC-17303 tiene las suyas en uc-17303-examen-cambiado.test.mjs
       },
     },
     'doc/tracking/items.json': items,

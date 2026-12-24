@@ -105,7 +105,8 @@ def test_ac07_a_bug_without_a_reproducing_test_goes_to_feedback():
 
 def test_the_acceptance_follows_the_rule_of_the_measure():
     # UC-14903: sin evaluador aislado; en «agresivo» o FreeForm nada más, si no una persona en el panel.
-    review = FIX[_pos(FIX, "4. **La aceptación de una persona**"):_pos(FIX, "## Paso 10")]
+    # Desde UC-17303 es el punto 5: antes va la comprobación del examen.
+    review = FIX[_pos(FIX, "5. **La aceptación de una persona**"):_pos(FIX, "## Paso 10")]
     assert "«agresivo» o en FreeForm" in review and "human_acceptance" in review
     assert "record_review_verdict(" not in FIX and "evaluador aislado (" not in FIX
     assert "no lances ningún subagente de\n     revisión" in review or "no lances ningún subagente de revisión" in review

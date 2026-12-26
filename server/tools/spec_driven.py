@@ -1606,6 +1606,8 @@ async def get_uc(
         Retired criteria (UC-12501) come apart, under `retired_criteria`, with
         their reason, date, who retired them and their receipts; they keep
         their id, which is never used again in that UC.
+        `text_hash` is the hash of a criterion's text that `specbox recibo` signs
+        (UC-17403); only on native boards.
         `exam_seals` is the exam sealed in each repository (UC-17302) and `exam_checks`
         what changed in the last delivery checked (UC-17303); only when there is any.
     """
@@ -1670,6 +1672,8 @@ async def get_uc(
                     "done": ac.done,
                     # UC-12307: how it is checked (None when the criterion does not say).
                     "verification": getattr(ac, "verification", None),
+                    # UC-17403: what `specbox recibo` signs for this criterion; only on native boards.
+                    **({"text_hash": ac.text_hash} if getattr(ac, "text_hash", None) else {}),
                     "evidence": evidence,
                     "verified": verified,
                     "accepted": verified,

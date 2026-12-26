@@ -220,6 +220,12 @@
           },
           {
             "type": "command",
+            "if": "Bash(*specbox* recibo *)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-rounds-guard.mjs\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
             "if": "Bash(*psql*)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/migration-guard.mjs\"",
             "timeout": 10

@@ -21,10 +21,14 @@ ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la h
     de las pruebas.
   - Todavía no marca criterios ni cuenta para cerrar una UC o fusionar.
 
+- **Los hooks, `specbox drift` y `get_uc` entienden `specbox recibo UC-XXX`** (UC-17403): `ci-local-pr-guard` deja abrir la
+  PR con un recibo en verde del commit actual firmado por este equipo, `ci-rounds-guard` lo cuenta como un CI completo, un
+  subagente no puede lanzarlo y `get_uc` da en cada criterio `text_hash`, la huella del texto que se firma (solo native).
+
 ### Migration
 
-- La migración 0046 va antes que el servidor nuevo. Sin ella, las dos tools responden `RECEIPTS_NOT_READY` y no guardan
-  nada; lo demás sigue igual.
+- La migración 0046 va antes que el servidor nuevo. Sin ella no se pueden leer los criterios de una UC en un tablero
+  native (`get_uc` usa su función `ac_text_hash`), y las dos tools responden `RECEIPTS_NOT_READY` y no guardan nada.
 
 ## [6.62.0] - 2026-12-24 — "Precinto"
 

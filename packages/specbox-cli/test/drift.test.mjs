@@ -193,6 +193,30 @@ test("AC-06: en un satélite, el tablero y los planes son los del orquestador, n
   }
 });
 
+test("UC-17403: en la copia de un recibo, el tablero y los planes salen del proyecto y los ficheros, de la copia", async () => {
+  const origen = repoWithBranch();
+  const copia = repoWithBranch();
+  try {
+    rmSync(join(copia, ".claude/project-config.json")); // no va en git: la copia no la tiene
+    write(origen, "doc/plans/US-07-cobros_plan.md", "### Fase 1\n**Criterios:** UC-701 AC-01\n**Ficheros:** del/origen.py\n");
+    write(copia, "server/solo-en-la-copia.py", "x = 1\n");
+    git(copia, "add", "server");
+    git(copia, "commit", "-q", "-m", "feat(UC-701): más");
+    const mcp = fakeMcp(REPORT());
+    const out = [];
+    await runDrift({ root: copia, base: "main" }, deps(mcp, out));
+    assert.equal(mcp.calls.length, 0, "sin la variable, la copia no tiene tablero");
+    await runDrift({ root: copia, base: "main" }, deps(mcp, out, { env: { SPECBOX_RECIBO_ORIGEN: origen } }));
+    const args = mcp.calls[0].arguments;
+    assert.equal(args.board_id, "Acme/cobros");
+    assert.match(args.plan_contents["doc/plans/US-07-cobros_plan.md"], /del\/origen\.py/);
+    assert.ok(args.files.includes("server/solo-en-la-copia.py"));
+  } finally {
+    rmSync(origen, { recursive: true, force: true });
+    rmSync(copia, { recursive: true, force: true });
+  }
+});
+
 test("las UC salen de los commits y de la rama; sin ninguna, del marcador; y las dependencias de cada manifiesto", () => {
   const root = repoWithBranch("feat/sin-uc");
   try {

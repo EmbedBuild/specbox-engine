@@ -1982,7 +1982,8 @@ class NativeBackend(SpecBackend):
         pool = await self._pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM acceptance_criteria WHERE project_id = $1 AND uc_id = $2 ORDER BY id",
+                "SELECT *, ac_text_hash(text) AS text_hash FROM acceptance_criteria "
+                "WHERE project_id = $1 AND uc_id = $2 ORDER BY id",
                 board_id,
                 uc_item_id,
             )
@@ -1993,6 +1994,7 @@ class NativeBackend(SpecBackend):
                 done=r["done"],
                 backend_id=r["id"],
                 internal=r["internal"],
+                text_hash=r["text_hash"],
                 **_ac_receipts(r),
             )
             for r in rows

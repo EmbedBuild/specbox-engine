@@ -1,0 +1,329 @@
+{
+  "feature": "UC-17403",
+  "uc_id": "UC-17403",
+  "us_id": "US-174",
+  "timestamp": "2026-12-26T11:38:06Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 18,
+  "tests_passed": 18,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17403_recibo.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: pasa el CI entero en una copia nueva del commit, sin nada de la carpeta de trabajo, y la borra",
+      "status": "PASS",
+      "duration_ms": 885,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1",
+          "AC-01.pre2"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2",
+          "AC-01.post3",
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "avisa de lo que queda fuera",
+      "status": "PASS",
+      "duration_ms": 865,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre2"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "espera su turno",
+      "status": "PASS",
+      "duration_ms": 2820,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: con Ctrl+C para el CI, borra la copia y no deja recibo",
+      "status": "PASS",
+      "duration_ms": 974,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: cada criterio con la huella de su texto, sus escenarios y su resultado, y el recibo con sus campos justos",
+      "status": "PASS",
+      "duration_ms": 857,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2",
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "dos navegadores y saltados",
+      "status": "PASS",
+      "duration_ms": 941,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "dos ejemplos que se llaman igual son dos escenarios, y los de otra UC no cuentan",
+      "status": "PASS",
+      "duration_ms": 952,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "un JUnit declarado en la rama base cuenta; uno que está en git, no",
+      "status": "PASS",
+      "duration_ms": 1674,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "si el servidor no responde al enviarlo, el recibo queda guardado y «enviar» lo manda igual",
+      "status": "PASS",
+      "duration_ms": 944,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_get_uc_da_la_huella_del_texto_que_calcula_la_base",
+      "status": "PASS",
+      "duration_ms": 1461,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17403_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: dos pasadas del mismo commit dicen lo mismo, aunque los escenarios salgan en otro orden",
+      "status": "PASS",
+      "duration_ms": 1594,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: con el CI en rojo, el recibo dice qué bloque falló, se envía y la orden termina con código 1",
+      "status": "PASS",
+      "duration_ms": 967,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_un_recibo_en_rojo_se_guarda_y_no_marca_ningun_criterio",
+      "status": "PASS",
+      "duration_ms": 1293,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17403_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: el repositorio de al lado, en su sitio y en su commit",
+      "status": "PASS",
+      "duration_ms": 1372,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "el vecino en su rama",
+      "status": "PASS",
+      "duration_ms": 1086,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: con un recibo en verde del commit actual la PR se abre sin repetir el CI",
+      "status": "PASS",
+      "duration_ms": 2470,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: sin recibo, en rojo o de otro commit, la guarda decide como antes",
+      "status": "PASS",
+      "duration_ms": 7020,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: un recibo cambiado después de firmarlo, o firmado con otra clave, no vale",
+      "status": "PASS",
+      "duration_ms": 9115,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17403-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post2"
+        ]
+      }
+    }
+  ]
+}

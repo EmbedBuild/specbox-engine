@@ -39,6 +39,8 @@ export function messages(lang) {
           "           «sin UC», y las dependencias que el plan no declara (--base <rama>, --json)",
           "  recibo alta [--nombre <equipo>]   crea la clave con la que este equipo firma sus recibos en el",
           "           proyecto y la guarda en el llavero del sistema; la autoriza una persona en el panel",
+          "  recibo UC-XXXXX   repite el CI entero de la UC en una copia limpia del commit, firma el resultado de",
+          "           cada criterio y lo envía (--base <rama>); «recibo enviar» manda los que no llegaron",
           "  ritmo    el ritmo por semana con los registros de esta máquina, sin red: UC entregadas,",
           "           llamadas y subagentes por UC, la mediana de llamadas por UC de los proyectos,",
           "           contexto medio (--semanas N, --desde/--hasta <fecha>, --proyecto <nombre>[,<nombre>],",
@@ -89,6 +91,8 @@ export function messages(lang) {
           "           and the dependencies the plan does not declare (--base <branch>, --json)",
           "  recibo alta [--name <computer>]   creates the key this computer signs its receipts with in the",
           "           project and keeps it in the system keychain; a person authorizes it in the panel",
+          "  recibo UC-XXXXX   repeats the UC's whole CI in a clean copy of the commit, signs the result of each",
+          "           criterion and sends it (--base <branch>); «recibo enviar» sends the ones that did not arrive",
           "  ritmo    weekly pace from this computer's logs, offline: UCs delivered, calls and",
           "           subagents per UC, the median of calls per UC across projects, average context",
           "           (--weeks N, --since/--until <date>, --project-name <name>[,<name>], --by-project,",
@@ -432,18 +436,21 @@ export function messages(lang) {
   };
 }
 
-/** UC-17401 — los textos de `specbox recibo alta`. */
+/** UC-17401 y UC-17403 — los textos de `specbox recibo`. */
 function textosRecibo(es) {
+  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  const tiempo = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s} s`);
   return {
     uso: es
-      ? "Uso: specbox recibo alta [--nombre <equipo>]\n  Crea la clave con la que este equipo firma sus recibos y pide permiso: la autoriza una persona en el panel."
-      : "Usage: specbox recibo alta [--name <computer>]\n  Creates the key this computer signs its receipts with and asks for permission: a person authorizes it in the panel.",
+      ? "Uso: specbox recibo alta [--nombre <equipo>]\n  Crea la clave con la que este equipo firma sus recibos y pide permiso: la autoriza una persona en el panel.\n     specbox recibo UC-XXXXX [--base <rama>]\n  Repite el CI entero en una copia limpia del commit, firma el resultado de cada criterio y lo envía.\n     specbox recibo enviar\n  Manda los recibos guardados que no llegaron."
+      : "Usage: specbox recibo alta [--name <computer>]\n  Creates the key this computer signs its receipts with and asks for permission: a person authorizes it in the panel.\n     specbox recibo UC-XXXXX [--base <branch>]\n  Repeats the whole CI in a clean copy of the commit, signs the result of each criterion and sends it.\n     specbox recibo enviar\n  Sends the saved receipts that did not arrive.",
     sinTablero: es
-      ? "Los recibos necesitan un tablero native y este proyecto no lo tiene en .claude/project-config.json (en un satélite, el de su orquestador). No se ha creado ninguna clave."
-      : "Receipts need a native board and this project has none in .claude/project-config.json (in a satellite, its orchestrator's). No key was created.",
+      ? "Los recibos necesitan un tablero native y este proyecto no lo tiene en .claude/project-config.json (en un satélite, el de su orquestador)."
+      : "Receipts need a native board and this project has none in .claude/project-config.json (in a satellite, its orchestrator's).",
     sinCredencial: es
-      ? "Este equipo no está conectado a SpecBox. Ejecuta specbox login y repite el alta. No se ha creado ninguna clave."
-      : "This computer is not connected to SpecBox. Run specbox login and try again. No key was created.",
+      ? "Este equipo no está conectado a SpecBox: se conecta con specbox login."
+      : "This computer is not connected to SpecBox: specbox login connects it.",
+    sinCrearClave: es ? "No se ha creado ninguna clave." : "No key was created.",
     sinLlavero: (kind) => {
       const motivo =
         kind === "secret-service"
@@ -477,6 +484,96 @@ function textosRecibo(es) {
       es
         ? `✓ Equipo autorizado en este proyecto: «${nombre}»\n  Huella: ${huella}`
         : `✓ Computer authorized in this project: “${nombre}”\n  Fingerprint: ${huella}`,
+
+    // Antes de copiar nada.
+    sinCommit: es ? "Aquí no hay un repositorio de git con algún commit." : "There is no git repository with a commit here.",
+    sinCi: es
+      ? "El commit no tiene el CI local del estándar (scripts/ci-local.sh y scripts/ci-local/lib.sh), y el recibo es de ese CI."
+      : "The commit does not have the standard local CI (scripts/ci-local.sh and scripts/ci-local/lib.sh), and the receipt is of that CI.",
+    sinBase: (rama) =>
+      es
+        ? `${rama ? `La rama base ${rama} no está en origin o no tiene` : "No hay una rama base con"} commits en común con esta. Se elige con --base <rama>.`
+        : `${rama ? `The base branch ${rama} is not in origin or has no` : "There is no base branch with"} commits in common with this one. --base <branch> chooses it.`,
+    baseConElCommit: (rama) =>
+      es
+        ? `La rama ${rama} ya lleva este commit: no sirve de base, porque no se vería qué cambia la UC.`
+        : `The branch ${rama} already has this commit: it cannot be the base, because what the UC changes would not show.`,
+    sinNombre: (nombre) =>
+      es
+        ? `El proyecto no tiene un remoto origin con «owner/nombre», y su carpeta, «${nombre}», no sirve de nombre: solo valen letras sin tilde, números, puntos y guiones.`
+        : `The project has no origin remote with “owner/name”, and its folder, “${nombre}”, cannot be the name: only unaccented letters, digits, dots, hyphens and underscores.`,
+    informeFuera: (glob) =>
+      es
+        ? `«${glob}», en specbox.receipt.reports, sale de la raíz del proyecto: los informes van con su ruta desde ella.`
+        : `“${glob}”, in specbox.receipt.reports, leaves the project root: reports go with their path from it.`,
+    sinVecino: (ruta) =>
+      es
+        ? `Falta un repositorio que el proyecto necesita al lado: ${ruta} (specbox.receipt.neighbors) no está o no es la raíz de un repositorio de git.`
+        : `A repository the project needs next to it is missing: ${ruta} (specbox.receipt.neighbors) is not there or is not the root of a git repository.`,
+    llaveroCerrado: (kind) =>
+      es
+        ? `No se pudo leer la clave de este equipo (${STORE_LABEL.es[kind]}). Con el almacén desbloqueado, la orden se puede repetir.`
+        : `This computer's key could not be read (${STORE_LABEL.en[kind]}). Once the store is unlocked, the command can be repeated.`,
+    sinClave: es
+      ? "Este equipo aún no tiene clave para firmar en este proyecto. Se pide con: specbox recibo alta"
+      : "This computer has no key to sign in this project yet. To ask for one: specbox recibo alta",
+    sinAutorizar: (huella) =>
+      es
+        ? `La clave de este equipo (huella ${huella}) no está autorizada en este proyecto. Se pide otra con: specbox recibo alta`
+        : `This computer's key (fingerprint ${huella}) is not authorized in this project. To ask for another one: specbox recibo alta`,
+    sinServidor: (motivo) => (es ? `No se pudo preguntar al servidor: ${motivo}` : `The server could not be asked: ${motivo}`),
+    sinUc: (uc, motivo) => (es ? `El tablero no da los criterios de ${uc}: ${motivo}` : `The board does not give the criteria of ${uc}: ${motivo}`),
+    servidorAnterior: es
+      ? "El servidor es anterior a los recibos del CI: no da la huella del texto de cada criterio."
+      : "The server is older than CI receipts: it does not give the fingerprint of each criterion's text.",
+
+    // La copia y el CI.
+    sinConfirmar: (ficheros, resto) =>
+      es
+        ? `Quedan fuera del recibo ${n(ficheros.length + resto, "fichero", "ficheros")} sin confirmar en git:\n  ${ficheros.join("\n  ")}${resto ? `\n  y ${resto} más` : ""}`
+        : `Left out of the receipt, ${n(ficheros.length + resto, "file", "files")} not committed to git:\n  ${ficheros.join("\n  ")}${resto ? `\n  and ${resto} more` : ""}`,
+    esperando: (nombre) =>
+      es ? `Otro CI está usando Docker: ${nombre}. Este empieza cuando acabe.` : `Another CI is using Docker: ${nombre}. This one starts when it finishes.`,
+    turnoAgotado: (nombre, minutos) =>
+      es
+        ? `${nombre} sigue usando Docker después de ${minutos} minutos de espera. No se ha copiado nada: la orden se puede repetir cuando acabe.`
+        : `${nombre} is still using Docker after waiting ${minutos} minutes. Nothing was copied: the command can be repeated when it finishes.`,
+    copiando: (uc, commit) => (es ? `${uc}: el CI entero en una copia limpia del commit ${commit}` : `${uc}: the whole CI in a clean copy of commit ${commit}`),
+    vecino: (nombre, rama, commit) =>
+      es ? `  Al lado, ${nombre}: ${rama ? `rama ${rama}` : "sin rama"}, commit ${commit}` : `  Next to it, ${nombre}: ${rama ? `branch ${rama}` : "no branch"}, commit ${commit}`,
+    sinBorrar: (carpeta) => (es ? `No se pudo borrar la copia: ${carpeta}` : `The copy could not be deleted: ${carpeta}`),
+    sinPasada: (motivo) => (es ? `No hay recibo: no se pudo pasar el CI en la copia (${motivo})` : `No receipt: the CI could not run in the copy (${motivo})`),
+    parado: es ? "Parado: el CI no sigue, la copia está borrada y no hay recibo." : "Stopped: the CI is not running, the copy is deleted and there is no receipt.",
+    ciCortado: (estado) =>
+      es
+        ? `No hay recibo: el CI se cortó sin terminar o no pasó todos sus bloques. Sus registros: ${estado}`
+        : `No receipt: the CI was cut short or did not run all its blocks. Its logs: ${estado}`,
+
+    // El resultado.
+    informeIlegible: (nombre) => (es ? `El informe ${nombre} no se entiende y no cuenta.` : `The report ${nombre} cannot be understood and does not count.`),
+    criterio: ({ id, result, scenarios }) => {
+      const que = { passed: es ? "pasa" : "passes", failed: es ? "falla" : "fails", no_test: es ? "sin prueba" : "no test" }[result];
+      const cuantos = scenarios.length ? ` · ${es ? n(scenarios.length, "escenario", "escenarios") : n(scenarios.length, "scenario", "scenarios")}` : "";
+      return [`${id} ${que}${cuantos}`, ...scenarios.filter((s) => s.result === "failed").map((s) => `  ✘ ${s.name}`)].join("\n");
+    },
+    enRojo: (bloques, estado) =>
+      es
+        ? `Bloques que fallaron: ${bloques.join(", ") || "ninguno, pero el CI terminó en rojo"}\n  Sus registros: ${estado}`
+        : `Blocks that failed: ${bloques.join(", ") || "none, but the CI ended in red"}\n  Their logs: ${estado}`,
+    resumen: (uc, result, commit, segundos) =>
+      es
+        ? `${result === "green" ? "✓" : "✘"} ${uc}: CI en ${result === "green" ? "verde" : "rojo"} en el commit ${commit}, en ${tiempo(segundos)}`
+        : `${result === "green" ? "✓" : "✘"} ${uc}: CI ${result === "green" ? "green" : "red"} at commit ${commit}, in ${tiempo(segundos)}`,
+
+    // El envío.
+    enviado: (uc, commit) => (es ? `✓ Recibo de ${uc} firmado y enviado (commit ${commit})` : `✓ Receipt of ${uc} signed and sent (commit ${commit})`),
+    rechazado: (uc, commit, motivo, codigo) =>
+      es ? `El servidor no admite el recibo de ${uc} (commit ${commit}): ${motivo} [${codigo}]` : `The server does not accept the receipt of ${uc} (commit ${commit}): ${motivo} [${codigo}]`,
+    sinEnviar: (motivo) =>
+      es
+        ? `El recibo está firmado y guardado, pero no se pudo enviar: ${motivo}\n  Se manda con: specbox recibo enviar`
+        : `The receipt is signed and saved, but could not be sent: ${motivo}\n  To send it: specbox recibo enviar`,
+    nadaPendiente: es ? "No hay recibos pendientes de enviar." : "There are no receipts waiting to be sent.",
   };
 }
 

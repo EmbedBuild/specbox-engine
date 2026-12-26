@@ -15,6 +15,10 @@
  * rojo, también el de un bloque cortado por su límite de tiempo («fallo … límite superado»). Solo cuentan las
  * completas: `inicio.completo` (librería 1.3.0) y, sin él, la orden que se lanzó (sin nombres de bloques).
  *
+ * `specbox recibo UC-…` pasa el CI entero en una copia limpia y cuenta igual (UC-17403), con sus líneas marcadas con
+ * `recibo`: tiene su propia carpeta de estado y puede arrancar mucho después de lanzarse (espera su turno de Docker),
+ * así que cada ejecución se empareja solo con un lanzamiento de su clase.
+ *
  * Todo es puro salvo leer y escribir la cuenta.
  */
 
@@ -22,6 +26,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSy
 import { createHash } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { segments, sinRedirecciones } from './shell-segments.mjs';
+import { argumentosDe } from './subagent-commands.mjs';
 
 export const MEDIDA = 'ci_rounds';
 export const CARPETA = join('.quality', 'ci_rondas');
@@ -179,8 +184,16 @@ function deGestor(w, i, dir, env) {
     j += 1;
     while (j < w.length && w[j].startsWith('-')) j += 1;
   }
-  if (w[j] !== 'ci:local') return null;
+  if (w[j] !== 'ci:local') return deRecibo(w.slice(i), d, env);
   return lanzamiento(w.slice(j + 1), d, env);
+}
+
+/** `specbox recibo UC-…` pasa el CI entero en una copia limpia (UC-17403); `recibo alta` y `recibo enviar`, no. */
+function deRecibo(w, dir, env) {
+  const args = argumentosDe('specbox', w);
+  if (args?.[0] !== 'recibo' || args.some((a) => SIN_LANZAR.has(a))) return null;
+  const accion = args.slice(1).find((a, n, resto) => !a.startsWith('-') && resto[n - 1] !== '--base');
+  return /^UC-\d+[a-z]?$/i.test(accion || '') ? { dir, completo: true, bloques: [], env, recibo: true } : null;
 }
 
 function deTexto(texto, dir0, env0, nivel, out) {
@@ -235,10 +248,8 @@ function deTexto(texto, dir0, env0, nivel, out) {
       }
       continue;
     }
-    if (GESTORES.has(nombre)) {
-      const l = deGestor(w, i, dir, env);
-      if (l) out.push(l);
-    }
+    const l = GESTORES.has(nombre) ? deGestor(w, i, dir, env) : deRecibo(w.slice(i), dir, env);
+    if (l) out.push(l);
   }
 }
 
@@ -264,12 +275,13 @@ export function lanzamientos(command, cwd, env = process.env) {
 /**
  * Lo que dejó la última ejecución de la carpeta de estado (`readCiState` de lib/ci-local-state.mjs) para el
  * repositorio `top`, o null si no cuenta (sin inicio, de otra copia, sin `fin`). `completo` es null con una
- * librería anterior a la 1.3.0.
+ * librería anterior a la 1.3.0. El CI de un recibo corre en una copia: el repositorio lo dice su `origen`.
  */
-export function resultadoDe(state, top) {
-  const { inicio, fin, estados = {} } = state || {};
-  if (!inicio || typeof inicio !== 'object' || !fin) return null;
-  if (inicio.ruta && real(inicio.ruta) !== real(top)) return null;
+export function resultadoDe(state, top, recibo = false) {
+  const { inicio, fin, estados = {}, origen } = state || {};
+  if (!inicio || typeof inicio !== 'object' || !fin || (recibo && !origen)) return null;
+  const ruta = recibo ? origen : inicio.ruta;
+  if (ruta && real(ruta) !== real(top)) return null;
   const segundos = Number(inicio.inicio);
   if (!Number.isFinite(segundos) || segundos <= 0) return null;
   const verde = fin.estado === 'ok';
@@ -286,18 +298,19 @@ export function resultadoDe(state, top) {
     resultado: verde ? 'verde' : 'rojo',
     fallidos,
     motivo: fin.motivo || '',
+    recibo,
   };
 }
 
 /** El lanzamiento de esta UC que arrancó la ejecución: el último de `repo` antes de su arranque, si no contó otra. */
-export function lanzamientoDe(lineas, repo, inicioMs) {
+export function lanzamientoDe(lineas, repo, inicioMs, recibo = false) {
   let elegido = null;
   for (const l of lineas) {
-    if (l.tipo !== 'lanzamiento' || l.repo !== repo || typeof l.at !== 'number') continue;
+    if (l.tipo !== 'lanzamiento' || l.repo !== repo || !!l.recibo !== recibo || typeof l.at !== 'number') continue;
     if (l.at <= inicioMs + HOLGURA_MS && (!elegido || l.at >= elegido.at)) elegido = l;
   }
   if (!elegido) return null;
-  const usado = lineas.some((l) => l.tipo === 'ronda' && l.repo === repo && l.lanzamiento === elegido.at);
+  const usado = lineas.some((l) => l.tipo === 'ronda' && l.repo === repo && !!l.recibo === recibo && l.lanzamiento === elegido.at);
   return usado ? null : elegido;
 }
 
@@ -307,8 +320,9 @@ export function lanzamientoDe(lineas, repo, inicioMs) {
  */
 export function rondaDe({ lineas, ucId, repo, res, ahora = new Date().toISOString() }) {
   if (!res) return null;
-  if (lineas.some((l) => l.tipo === 'ronda' && l.repo === repo && l.id === res.id)) return null;
-  const lanz = lanzamientoDe(lineas, repo, res.inicioMs);
+  const recibo = !!res.recibo;
+  if (lineas.some((l) => l.tipo === 'ronda' && l.repo === repo && !!l.recibo === recibo && l.id === res.id)) return null;
+  const lanz = lanzamientoDe(lineas, repo, res.inicioMs, recibo);
   if (!lanz) return null;
   const completo = res.completo ?? lanz.completo === true;
   if (!completo) return null;
@@ -324,6 +338,7 @@ export function rondaDe({ lineas, ucId, repo, res, ahora = new Date().toISOStrin
     motivo: res.motivo,
     lanzamiento: lanz.at,
     at: ahora,
+    ...(recibo && { recibo }),
   };
 }
 
@@ -332,8 +347,9 @@ export function rojasSeguidas(lineas, repo) {
   const vistas = new Set();
   const rondas = [];
   for (const l of lineas) {
-    if (l.tipo !== 'ronda' || l.repo !== repo || l.completo !== true || vistas.has(l.id)) continue;
-    vistas.add(l.id);
+    const clave = `${l.id}${l.recibo ? ' recibo' : ''}`;
+    if (l.tipo !== 'ronda' || l.repo !== repo || l.completo !== true || vistas.has(clave)) continue;
+    vistas.add(clave);
     rondas.push(l);
   }
   rondas.sort((a, b) => Number(a.id) - Number(b.id));

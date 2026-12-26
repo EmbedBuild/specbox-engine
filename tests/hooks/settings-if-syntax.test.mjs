@@ -82,7 +82,7 @@ const EXPECTED = {
   'ci-local-pr-guard': { Bash: { yes: ['gh pr create --title x --body y', 'cd repositorios/engine && gh pr create --fill'], no: ['gh pr list', 'gh pr merge 1', ...PUSH, ...OTHER] } },
   'ci-rounds-guard': {
     Bash: {
-      yes: ['bash scripts/ci-local.sh', './scripts/ci-local.sh hooks', 'cd repositorios/engine && bash scripts/ci-local.sh', 'pnpm ci:local', 'npm run ci:local -- hooks'],
+      yes: ['bash scripts/ci-local.sh', './scripts/ci-local.sh hooks', 'cd repositorios/engine && bash scripts/ci-local.sh', 'pnpm ci:local', 'npm run ci:local -- hooks', 'specbox recibo UC-1', 'npx -y specbox@6.63.0 recibo UC-1'],
       no: ['gh pr create --fill', 'npm test', ...COMMIT, ...PUSH, ...OTHER],
     },
   },

@@ -13,6 +13,8 @@
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
  *   specbox recibo alta [--nombre <equipo>]   crea la clave con la que este equipo firma sus recibos en el
  *                    proyecto, la guarda en el llavero y pide permiso: la autoriza una persona en el panel (UC-17401)
+ *   specbox recibo UC-XXXXX [--base <rama>]   repite el CI entero de la UC en una copia limpia del commit, firma el
+ *                    resultado de cada criterio y lo envía (UC-17403); «specbox recibo enviar» manda los que no llegaron
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red. UC-15801:
  *                    bloqueos de cada hook, compactaciones, contexto de hooks y lecturas de código
@@ -393,16 +395,17 @@ export async function run(argv, deps = {}) {
     }
     case "recibo":
     case "receipt": {
-      // UC-17401: la clave de este equipo para firmar recibos. La autoriza una persona en el panel.
+      // UC-17401: la clave de este equipo para firmar recibos. UC-17403: el recibo del CI de una UC.
       const almacen = createKeyStore({ platform: deps.platform ?? process.platform, run: deps.runCommand ?? runCommand, home });
       return runRecibo(
         {
           action: opts.args[0],
           nombre: opts.nombre,
+          base: opts.base,
           root: projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd())),
           mcpUrl: config.mcpUrl,
         },
-        { print, printErr, t: t.recibo, env, fetchImpl, headersFor, host: deps.host, almacen },
+        { print, printErr, t: t.recibo, env, home, fetchImpl, headersFor, host: deps.host, almacen, turno: deps.turno, salidaCi: deps.salidaCi },
       );
     }
     case "mutar":

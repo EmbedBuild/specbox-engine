@@ -64,6 +64,7 @@ Out of scope (later cycles): wiring into ``auth_gateway.py`` / ``server.py``
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import asdict
@@ -275,6 +276,7 @@ class NativeBackend(SpecBackend):
 
     STORES_SPEC_META = True  # UC-12307: acceptance_criteria.meta.verification
     STORES_EXAM_SEALS = True  # UC-17302: uc_exam_seals
+    STORES_RECEIPTS = True  # UC-17401: verifiers y uc_receipts
 
     def __init__(self, project_id: str, dev_token: str) -> None:
         """Initialize the backend scoped to a project + a developer session.
@@ -1888,6 +1890,92 @@ class NativeBackend(SpecBackend):
             seen = {name.lower(): shown for name, shown in (_from_jsonb(accepted["exam_seen"]) or {}).items()}
             acceptance = "seen" if seen.get(repo.lower()) == check["fingerprint"] else "unseen"
         return {**check, "repo": repo, "acceptance": acceptance}
+
+    # ── Las claves de los equipos y sus recibos (UC-17401, migración 0046) ──
+
+    async def register_verifier(self, board_id: str, record: dict[str, str]) -> tuple[bool, dict[str, Any]]:
+        """Añade la clave si no está; si está, su fila se queda como estaba. El estado de partida lo pone la base."""
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            created = await conn.fetchval(
+                """
+                INSERT INTO verifiers (project_id, fingerprint, public_key, name, requested_by)
+                VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING true
+                """,
+                board_id,
+                record["fingerprint"],
+                record["public_key"],
+                record["name"],
+                dev.developer_id,
+            )
+        return bool(created), await self.get_verifier(board_id, record["fingerprint"])
+
+    async def get_verifier(self, board_id: str, fingerprint: str) -> dict[str, Any] | None:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT fingerprint, public_key, name, state, requested_at, authorized_by, authorized_at, revoked_at
+                FROM verifiers WHERE project_id = $1 AND fingerprint = $2
+                """,
+                board_id,
+                fingerprint,
+            )
+        if row is None:
+            return None
+        return {k: v.isoformat() if isinstance(v, datetime) else v for k, v in row.items()}
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
+        """Una fila nueva, salvo que ese texto ya esté o haya uno posterior de ese repositorio.
+
+        El bloqueo de la UC ordena dos recibos a la vez, así que el de id mayor es siempre el último que empezó:
+        es lo que mira v_ac_machine_receipt.
+        """
+        dev = await self._require_membership_cached(board_id)
+        pool = await self._pool()
+        uc = (board_id, uc_item.id)
+        digest = hashlib.sha256(record["body"].encode("utf-8")).hexdigest()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", *uc)
+                if await conn.fetchval(
+                    "SELECT 1 FROM uc_receipts WHERE project_id = $1 AND digest = $2", board_id, digest
+                ):
+                    return "unchanged"
+                last = await conn.fetchval(
+                    "SELECT started_at FROM uc_receipts WHERE project_id = $1 AND uc_id = $2 "
+                    "AND lower(repo) = lower($3) ORDER BY id DESC LIMIT 1",
+                    *uc,
+                    record["repo"],
+                )
+                if last is not None and record["started_at"] <= last:
+                    return "superseded"
+                await conn.execute(
+                    """
+                    INSERT INTO uc_receipts
+                        (project_id, uc_id, repo, commit_sha, digest, body, signature, verifier, green, started_at,
+                         duration_s, version, blocks, criteria, neighbors, sent_by)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15::jsonb, $16)
+                    """,
+                    *uc,
+                    record["repo"],
+                    record["commit"],
+                    digest,
+                    record["body"],
+                    record["signature"],
+                    record["verifier"],
+                    record["result"] == "green",
+                    record["started_at"],
+                    record["duration_s"],
+                    record["version"],
+                    _jsonb(record["blocks"]),
+                    _jsonb(record["criteria"]),
+                    _jsonb(record["neighbors"]),
+                    dev.developer_id,
+                )
+        return "saved"
 
     async def get_acceptance_criteria(self, board_id: str, uc_item_id: str) -> list[ChecklistItemDTO]:
         await self._require_read_access(board_id)

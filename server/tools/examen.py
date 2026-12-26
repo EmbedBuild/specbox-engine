@@ -18,14 +18,13 @@ from fastmcp import Context
 from ..auth_gateway import get_session_backend
 from ..coordination.enforcement import effective_policy, mode_of
 from ..examen import (
-    GIT_ID,
     MAX_CODE_FILES,
     MAX_FILES,
     SHOWN_CHANGES,
-    check_files,
     check_paths,
     exam_criteria,
     exam_fingerprint,
+    exam_of,
     seal_summary,
 )
 from . import _mutation_helpers as mh
@@ -35,25 +34,12 @@ logger = structlog.get_logger("examen")
 
 MIN_REASON = 10
 MAX_REASON = 500
-_REPO = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?")
-_RULE_VERSION = re.compile(r"[A-Za-z0-9._-]{1,64}")
 #: Lo que Postgres no guarda en un texto: el carácter nulo y los medios pares de UTF-16.
 _NOT_TEXT = re.compile(r"[\x00\ud800-\udfff]")
 
 
 def _error(code: str, message: str, **extra: Any) -> dict[str, Any]:
     return {"success": False, "code": code, "error": message, **extra}
-
-
-def _exam_of(repo: str, commit: str, rule_version: str, files: Any) -> dict[str, Any]:
-    """El examen de un commit, comprobado. El error dice el campo, nunca el valor."""
-    if len(repo) > 200 or not _REPO.fullmatch(repo):
-        raise ValueError("repo: «name» or «owner/name», 1 to 200 letters, digits, dots, hyphens, underscores")
-    if not GIT_ID.fullmatch(commit):
-        raise ValueError("commit: a full git id of 40 or 64 lowercase hex characters")
-    if not _RULE_VERSION.fullmatch(rule_version):
-        raise ValueError("rule_version: 1 to 64 letters, digits, dots, hyphens and underscores")
-    return {"repo": repo, "commit": commit, "rule_version": rule_version, "files": check_files(files)}
 
 
 async def _find_uc(backend: Any, board_id: str, uc_id: str, unsupported: str) -> tuple[Any, dict[str, Any] | None]:
@@ -103,7 +89,7 @@ async def seal_exam(
         if len(why) > MAX_REASON or _NOT_TEXT.search(why):
             raise ValueError(f"reason: a text of at most {MAX_REASON} characters")
         record = {
-            **_exam_of(repo, commit, rule_version, files),
+            **exam_of(repo, commit, rule_version, files),
             "code_files": check_paths(code_files or [], "code_files", MAX_CODE_FILES),
             "reason": why if len(why) >= MIN_REASON else None,
         }
@@ -170,7 +156,7 @@ async def check_exam(
     """
     try:
         record = {
-            **_exam_of(repo, commit, rule_version, files),
+            **exam_of(repo, commit, rule_version, files),
             "from_base": check_paths(from_base or [], "from_base", MAX_FILES),
             "on_github": on_github,
         }

@@ -314,6 +314,8 @@ class SpecBackend(ABC):
     #: Si el tablero guarda los sellos del examen de una UC (UC-17302). Solo native, en su tabla: un sello
     #: que el cliente pudiera reescribir (el meta de FreeForm) no probaría nada.
     STORES_EXAM_SEALS: bool = False
+    #: Si el tablero guarda las claves de los equipos y los recibos que firman (UC-17401). Solo native, por lo mismo.
+    STORES_RECEIPTS: bool = False
 
     # ── Auth ──────────────────────────────────────────────────────
 
@@ -582,6 +584,28 @@ class SpecBackend(ABC):
         nadie aceptó la UC, «seen» si quien la aceptó vio estos cambios y «unseen» si no.
         """
         raise NotImplementedError("this board does not keep exam checks")
+
+    # ── Las claves de los equipos y sus recibos (UC-17401) ───────
+    # Solo native los guarda (STORES_RECEIPTS), en sus tablas (migración 0046).
+
+    async def register_verifier(self, board_id: str, record: dict[str, str]) -> tuple[bool, dict[str, Any]]:
+        """Apunta como pendiente la clave ``{fingerprint, public_key, name}``: ``(True, la nueva)``.
+
+        ``(False, la que había)`` si esa clave ya estaba: su fila no cambia. Autorizarla es del panel.
+        """
+        raise NotImplementedError("this board does not keep machine keys")
+
+    async def get_verifier(self, board_id: str, fingerprint: str) -> dict[str, Any] | None:
+        """``{fingerprint, public_key, name, state, requested_at, authorized_by, authorized_at, revoked_at}``."""
+        return None
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
+        """Guarda un recibo ya comprobado: los campos de ``read_receipt`` con ``body`` y ``signature``.
+
+        «saved», «unchanged» si es el mismo texto de otra vez, o «superseded», sin guardarlo, si no es
+        posterior al último de ese repositorio.
+        """
+        raise NotImplementedError("this board does not keep machine receipts")
 
     @abstractmethod
     async def mark_acceptance_criterion(

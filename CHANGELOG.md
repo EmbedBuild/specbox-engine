@@ -4,6 +4,28 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+Un equipo puede pedir permiso para firmar recibos de CI en un proyecto, y el servidor guarda los que firma (US-174). Hasta
+ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la había programado.
+
+### Added
+
+- **Las claves de los equipos** (UC-17401). Cada equipo tiene su clave Ed25519: la privada se queda en él y el servidor
+  guarda la pública, con el nombre del equipo, quién la pidió y cuándo. Empieza pendiente y la autoriza en el panel quien
+  administra el proyecto. Ninguna tool autoriza ni revoca una clave.
+- **Tools `register_verifier` y `submit_receipt`** y migración 0046 (`verifiers`, `uc_receipts` y la vista
+  `v_ac_machine_receipt`), solo en tableros native (UC-17401).
+  - Un recibo se guarda si lo firma una clave autorizada en ese proyecto y nombra el mismo tablero, la misma UC y el mismo
+    repositorio que la llamada. Con la clave pendiente, revocada o desconocida se rechaza, con el motivo y el enlace al
+    panel.
+  - Solo llegan nombres, huellas y resultados. Un recibo con un campo de más se rechaza: no viajan ni código ni la salida
+    de las pruebas.
+  - Todavía no marca criterios ni cuenta para cerrar una UC o fusionar.
+
+### Migration
+
+- La migración 0046 va antes que el servidor nuevo. Sin ella, las dos tools responden `RECEIPTS_NOT_READY` y no guardan
+  nada; lo demás sigue igual.
+
 ## [6.62.0] - 2026-12-24 — "Precinto"
 
 `/implement` escribe el contrato y las pruebas de cada criterio antes que el código, y el servidor guarda su sello

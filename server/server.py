@@ -58,6 +58,7 @@ from .tools.engine import register_engine_tools
 from .tools.epics import register_epic_tools  # US-78 UC-7802
 from .tools.evidence_regen import register_evidence_regen_tools
 from .tools.examen import register_examen_tools  # US-173 UC-17302
+from .tools.recibo import register_recibo_tools  # US-174 UC-17401
 from .tools.features import register_feature_tools
 from .tools.hints import register_hint_tools
 from .tools.hooks import register_hook_tools
@@ -248,6 +249,9 @@ register_riesgo_historia_tools(mcp)
 # UC-17302 — seal_exam: las huellas del examen de una UC, guardadas antes de programar.
 # UC-17303 — check_exam: si el examen cambió después, lo ve una persona.
 register_examen_tools(mcp)
+
+# UC-17401 — register_verifier y submit_receipt: la clave de un equipo y los recibos que firma.
+register_recibo_tools(mcp)
 
 # UC-12604 — check_plan_contract: cada criterio con su fase del plan y sus ficheros.
 register_plan_contract_tools(mcp)

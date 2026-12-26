@@ -148,11 +148,39 @@ printf '{"tested_commit":"%s","repo":"%s","branch":"%s"}\n' "$TESTED_COMMIT" "$R
 > exclusiones, capas, convenciones, código muerto) lo mide el CI local del proyecto, que es
 > determinista y no gasta llamadas. `agents/quality-auditor.md` sigue para `/audit`.
 
-1. `bash scripts/ci-local.sh` (o el `ci:local` del proyecto), en la sesión principal: nunca en un
+1. **Con un equipo autorizado, el CI es el recibo** (UC-17404). Se hace así si se cumple todo esto: el tablero es
+   native, `get_uc` da `machine_receipt.authorized_machines` mayor que 0, el proyecto tiene el CI local estándar
+   (`scripts/ci-local/lib.sh`) y la medida `machine_receipt` no está en «off» (`get_enforcement_policy`). Confirma todo
+   en git, también la documentación, y lánzalo en la sesión principal, nunca en un subagente:
+
+   ```bash
+   npx specbox recibo UC-XXX
+   ```
+
+   Es el mismo CI, en una copia limpia del commit y firmado por este equipo: no lances además `scripts/ci-local.sh`. En
+   verde, el servidor marca los criterios que pasan; en rojo, ninguno. Si la rama no sale de `main`, añade
+   `--base <rama>`. Con la UC en dos repositorios, hace falta uno en cada uno.
+
+   | Salida | Qué hacer |
+   |---|---|
+   | 0 | Seguir |
+   | 1 | En rojo o cortado, como un CI en rojo: corregir, confirmar y repetir. Máximo 2 intentos antes de parar e informar |
+   | 2 | Falta algo y no se ha pasado nada: arreglar lo que dice y repetir. Si es que este equipo no tiene clave o no está autorizado, seguir por el punto 2 |
+   | 3 | Firmado, pero sin enviar: `npx specbox recibo enviar` |
+
+   - **Los ficheros, antes.** Si la rama cambia alguno que no está en las **Ficheros:** del plan, apúntalo antes con
+     `mark_ac_batch` (`files` y `phase`, 8.5.1b.4): la puerta de desviación es un bloque de este CI y lo reclama.
+   - **«Sin prueba»**: el CI no ha encontrado la prueba de ese criterio y no lo marca. Si es automático, haz que su prueba
+     nombre la UC y el criterio (`@UC-XXX` y `@AC-NN` en Cucumber; en JUnit, la UC en el fichero y `AC-NN` en el nombre de
+     la prueba) y repite el recibo.
+   - **Después**: un commit que toca código o el examen, también si sale del Paso 7.8, pide otro recibo. Uno de
+     documentación o de evidencias no, pero la PR se abre en el commit del recibo (`ci-local-pr-guard`).
+2. **En los demás casos**, `bash scripts/ci-local.sh` (o el `ci:local` del proyecto), en la sesión principal: nunca en un
    subagente ni en el encargo de una fase (US-157). Todo en verde; si un bloque falla, se corrige en
-   esta sesión y se vuelve a pasar ese bloque. Máximo 2 intentos antes de parar e informar.
-2. Si `veg_images_pending == true`, el resumen de la PR lo dice (Paso 3.5.4).
-3. El resumen del CI (bloques y resultado) va a la PR, en «Test Plan».
+   esta sesión y se vuelve a pasar ese bloque. Máximo 2 intentos antes de parar e informar. Los criterios se marcan en
+   8.5.1b. Si el tablero es native y no hay ningún equipo autorizado, el resumen dice cómo dar de alta uno.
+3. Si `veg_images_pending == true`, el resumen de la PR lo dice (Paso 3.5.4).
+4. El resumen del CI (bloques y resultado) va a la PR, en «Test Plan».
 
 ---
 
@@ -161,6 +189,9 @@ printf '{"tested_commit":"%s","repo":"%s","branch":"%s"}\n' "$TESTED_COMMIT" "$R
 > **UC-14903.** Ya no hay Acceptance Gate en un subagente: el veredicto de cada criterio es el
 > resultado de su prueba de aceptación (Paso 7.5), y su recibo lo lleva en 8.5.1b (`test`,
 > `files`, `phase`, `commit`, `repo`). PRD es obligatorio (el Paso 7.5 ya lo verificó).
+>
+> **Los que firmó el recibo de 7.6 ya están marcados**, con su prueba y su commit: no se marcan a mano. Los que no
+> comprueba una máquina (`verification` manual_test, review o measurement) se siguen marcando con `mark_ac`.
 
 1. Cada criterio vigente de la UC tiene al menos una prueba que lo cita (`results.json`) y el contrato
    está completo: `check_acceptance_contract(..., results_content=<results.json>)` con `ok: true`.

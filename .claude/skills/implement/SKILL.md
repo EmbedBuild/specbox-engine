@@ -60,7 +60,7 @@ Este fichero es el núcleo: el orden de los pasos y las reglas que no se pierden
 | Paso 6.5 | Verificación medida de cada pantalla | Con pantallas | `reference/pruebas.md` |
 | Paso 7 | QA: pruebas, cobertura y lint | Siempre | `reference/pruebas.md` |
 | Paso 7.5 | Ejecutar las pruebas de aceptación y recoger su evidencia | Siempre | `reference/aceptacion-y-ci.md` |
-| Paso 7.6 | CI local en la sesión principal | Siempre | `reference/aceptacion-y-ci.md` |
+| Paso 7.6 | CI local en la sesión principal; con un equipo autorizado, `specbox recibo` | Siempre | `reference/aceptacion-y-ci.md` |
 | Paso 7.7 | El recibo de cada criterio es su prueba | Siempre | `reference/aceptacion-y-ci.md` |
 | Paso 7.8 | Puerta del sistema de diseño | Con tokens del sistema | `reference/aceptacion-y-ci.md` |
 | Paso 8 | Push y PR | Siempre | `reference/cierre.md` |
@@ -90,11 +90,12 @@ eso la tabla los pone en el orden en que se leen, no en el de su número.
 5. **Cada fase, en un subagente `specbox-fase`**, que prueba solo lo que toca (lint, compilación y las pruebas de sus
    ficheros). El CI local, la mutación, las e2e y la aceptación son de la sesión principal. Sin revisores en cadena.
 6. **CI local en verde antes de la PR**, en la sesión principal (`bash scripts/ci-local.sh` o el `ci:local` del
-   proyecto). Nunca se fusiona en rojo ni con el CI de otro commit.
+   proyecto). Con un equipo autorizado, en su lugar `specbox recibo UC-XXX` (7.6): el mismo CI, que además marca los
+   criterios que pasan. Nunca se fusiona en rojo ni con el CI de otro commit.
 7. **El recibo de cada criterio es el resultado de su prueba** (`mark_ac_batch`), con su commit, su fase y sus ficheros.
-   Un criterio sin prueba que pase no se marca.
+   Un criterio sin prueba que pase no se marca, y los que firmó `specbox recibo` no se marcan a mano.
 8. **Fuera de «agresivo», acepta una persona en el panel antes de fusionar.** El autopilot no la da por hecha. Si el
-   examen cambió desde su sello (8.5.1b.5), hace falta en cualquier nivel.
+   examen cambió desde su sello (8.5.1b.5) o hay criterios declarados por el agente (8.5.1c), hace falta en cualquier nivel.
 9. **El tablero, al día en cada transición**: `start_uc`, `mark_ac_batch`, `move_uc(…, "review")`, la fusión y
    `complete_uc` con los ficheros de la PR.
 10. **Inviolables del autopilot**: el coste de imágenes por encima del presupuesto, el push a main y las acciones

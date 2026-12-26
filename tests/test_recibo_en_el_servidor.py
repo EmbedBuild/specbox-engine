@@ -17,8 +17,9 @@ from server.recibo import receipt_evidence
 from server.tools.enforcement import _native_open_ucs
 from server.tools.spec_mutations import update_ac
 from tests.test_spec_gate_start_uc import pg
-from tests.test_uc_17302_sello import REPO, _with
-from tests.test_uc_17303_examen_cambiado import _accept
+from tests.test_uc_17302_sello import EXAM, REPO, _with
+from tests.test_uc_17303_examen_cambiado import _accept, _check
+from tests.test_uc_17401_verificador import _set_state
 from tests.test_uc_17404_recibo import (  # noqa: F401  (alone y board son fixtures)
     CI,
     MEASURE,
@@ -186,3 +187,59 @@ async def test_quien_acepto_sin_ver_los_cambios_del_examen_tiene_que_verlos(boar
     await _accept(board.pool, board.pid, board.dev, seen=seen)
     out = await board.sign(exam=_with(CI, "9" * 40))
     assert out["exam"] == {"status": "changed", "needs_person": not seen}, out
+
+
+# ── Lo que firma un equipo, frente a lo que no (revisión por riesgo de US-174) ──────
+
+
+SIGNED_CHANGES = {
+    "modified": _with(CI, "9" * 40),
+    "deleted": [f for f in EXAM if f["path"] != CI],
+    "added": [*EXAM, {"path": "tests/acceptance/steps/otro.ts", "blob": "9" * 40, "kind": "pasos_compartidos"}],
+}
+
+
+@pg
+@pytest.mark.parametrize("change", SIGNED_CHANGES)
+async def test_comprobar_sin_firma_no_deshace_el_cambio_que_firmo_un_equipo(board: Board, change):  # noqa: F811
+    await board.sign(exam=SIGNED_CHANGES[change])
+    [signed] = (await board.uc())["exam_checks"]
+    [file] = signed["files"]
+    assert file["change"] == change
+    # El mismo examen que el sello, o el cambio como si viniera de la rama principal: lo que mandaría una guarda tocada.
+    for sent in ({}, {"files": SIGNED_CHANGES[change], "from_base": [file["path"]]}):
+        out = await _check(board.pid, board.ctx, **sent)
+        assert (out["status"], out["files"], out["needs_person"]) == ("changed", [file], True), out
+        assert [c["files"] for c in (await board.uc())["exam_checks"]] == [[file]]
+    # Verlo una vez basta: es el mismo cambio, lo mande quien lo mande.
+    await _accept(board.pool, board.pid, board.dev, seen=True)
+    assert (await _check(board.pid, board.ctx))["needs_person"] is False
+
+
+@pg
+async def test_comprobar_sin_firma_suma_lo_que_cambio_despues_del_recibo(board: Board):  # noqa: F811
+    await board.sign(exam=_with(CI, "9" * 40))
+    out = await _check(board.pid, board.ctx, files=_with("playwright.config.ts", "8" * 40))
+    assert [f["path"] for f in out["files"]] == ["playwright.config.ts", CI], out
+
+
+@pg
+async def test_otro_recibo_si_deja_el_examen_como_en_el_sello(board: Board):  # noqa: F811
+    await board.sign(exam=_with(CI, "9" * 40))
+    assert (await board.sign())["exam"]["status"] == "unchanged"
+    assert (await _check(board.pid, board.ctx))["status"] == "unchanged"
+    # Y uno que cambia después sigue contando sin esperar a otro recibo.
+    assert (await _check(board.pid, board.ctx, files=_with(CI, "9" * 40)))["status"] == "changed"
+
+
+@pg
+async def test_un_equipo_revocado_mientras_llega_su_recibo_no_firma_nada(board: Board, monkeypatch):  # noqa: F811
+    async def revoked_meanwhile(*_args):
+        """Entre comprobar la clave y guardar el recibo, una persona la revoca en el panel."""
+        await _set_state(board.pool, board.pid, board.dev, "revoked")
+        return False
+
+    monkeypatch.setattr("server.tools.recibo.exam_is_off", revoked_meanwhile)
+    out = await board.send(board.receipt())
+    assert out.get("code") == "VERIFIER_REVOKED" and out["authorize_url"], out
+    await _nothing_kept(board)

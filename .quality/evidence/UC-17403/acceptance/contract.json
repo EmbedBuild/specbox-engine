@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "uc_id": "UC-17403",
+ "criteria": {
+  "AC-01": {
+   "pre": [
+    {"id": "AC-01.pre1", "text": "Una UC con su rama confirmada, un equipo autorizado en el proyecto y un CI local del estándar"},
+    {"id": "AC-01.pre2", "text": "La carpeta de trabajo tiene cambios sin confirmar, ficheros sin seguimiento, configuración de git y hooks propios"}
+   ],
+   "post": [
+    {"id": "AC-01.post1", "text": "El CI corre entero en otra carpeta, un repositorio nuevo con el commit de la rama, su nombre y las ramas remotas"},
+    {"id": "AC-01.post2", "text": "En la copia no están los cambios sin confirmar, los ficheros sin seguimiento, la configuración de git ni los hooks de la carpeta de trabajo, y la orden nombra los ficheros que deja fuera"},
+    {"id": "AC-01.post3", "text": "La copia se borra al terminar: en verde, en rojo y con Ctrl+C, que además para el CI y no deja recibo"},
+    {"id": "AC-01.post4", "text": "El estado del último CI de la carpeta de trabajo no cambia"}
+   ],
+   "undefined": [
+    "Sin tablero native, credencial, clave autorizada o CI del estándar, la orden termina con código 2 antes de copiar nada y dice qué falta; con la clave pendiente, da el enlace del panel",
+    "Si otro CI usa Docker y el del proyecto también, espera su turno hasta 30 minutos y después termina con código 2 diciendo cuál es (caso 8)"
+   ]
+  },
+  "AC-02": {
+   "pre": [
+    {"id": "AC-02.pre1", "text": "El CI de la copia deja sus informes: Cucumber JSON con @UC y @AC, o JUnit XML con la UC en el fichero y AC-NN en el nombre"}
+   ],
+   "post": [
+    {"id": "AC-02.post1", "text": "Cada criterio de la UC lleva la huella de su texto que da el servidor, los escenarios que lo citan con su resultado, y el suyo: pasa, falla o sin prueba"},
+    {"id": "AC-02.post2", "text": "El recibo lleva el commit, los ficheros del examen con su huella de git, la versión de la orden, cuándo empezó, la duración, los bloques y el resultado, con los campos justos del formato 1"},
+    {"id": "AC-02.post3", "text": "Va firmado con la clave del equipo y el servidor recibe el mismo texto que se firmó"},
+    {"id": "AC-02.post4", "text": "Un escenario que pasa en un navegador y falla en otro cuenta como fallido, y uno saltado en todos no cuenta como pasado"}
+   ],
+   "undefined": [
+    "Dos ejemplos del mismo esquema se llaman igual: son dos escenarios, por su línea",
+    "Un informe que está en git no cuenta: lo pudo escribir el agente",
+    "La duración no cuenta la espera del turno de Docker"
+   ]
+  },
+  "AC-03": {
+   "pre": [
+    {"id": "AC-03.pre1", "text": "Dos pasadas del mismo commit, con los escenarios en otro orden en el informe"}
+   ],
+   "post": [
+    {"id": "AC-03.post1", "text": "Los criterios, sus escenarios y resultados, las huellas del examen y los vecinos salen iguales y en el mismo orden"}
+   ],
+   "undefined": []
+  },
+  "AC-04": {
+   "pre": [
+    {"id": "AC-04.pre1", "text": "Un commit cuyo CI falla en un bloque"}
+   ],
+   "post": [
+    {"id": "AC-04.post1", "text": "El recibo se firma y se envía en rojo, con cada bloque y su estado, y la orden termina con código 1 y nombra los que fallaron"},
+    {"id": "AC-04.post2", "text": "El servidor lo guarda y no marca ningún criterio"}
+   ],
+   "undefined": [
+    "Un CI que se corta sin terminar no deja recibo: no se sabe qué pasó"
+   ]
+  },
+  "AC-05": {
+   "pre": [
+    {"id": "AC-05.pre1", "text": "Un proyecto que declara en specbox.receipt.neighbors, en la rama base, los repositorios que necesita al lado"}
+   ],
+   "post": [
+    {"id": "AC-05.post1", "text": "La copia los lleva en la misma posición, cada uno en su commit actual y sin sus cambios sin confirmar"},
+    {"id": "AC-05.post2", "text": "El recibo lleva el nombre, el repositorio, el commit y la rama de cada vecino, aunque no esté en la principal"}
+   ],
+   "undefined": [
+    "Un vecino declarado que no está en el equipo termina la orden con código 2 antes de copiar nada, y dice cuál"
+   ]
+  },
+  "AC-06": {
+   "pre": [
+    {"id": "AC-06.pre1", "text": "Un recibo en verde del commit actual, firmado por este equipo, y ningún CI pasado en la carpeta de trabajo"}
+   ],
+   "post": [
+    {"id": "AC-06.post1", "text": "ci-local-pr-guard deja abrir la PR y su registro dice que fue por el recibo, sin ningún bloqueo"},
+    {"id": "AC-06.post2", "text": "Un recibo en rojo, de otro commit, cambiado después de firmarlo o firmado con otra clave no vale: la guarda decide como antes"}
+   ],
+   "undefined": []
+  }
+ }
+}

@@ -141,7 +141,8 @@ export function nombreDelRepositorio(root) {
   return basename(root);
 }
 
-function enumerar(rutas, total = rutas.length) {
+/** Las primeras rutas, separadas por comas, y cuántas más hay. */
+export function enumerar(rutas, total = rutas.length) {
   const visibles = rutas.slice(0, MAX_EN_PANTALLA);
   return visibles.join(', ') + (total > visibles.length ? ` y ${total - visibles.length} más` : '');
 }
@@ -312,17 +313,38 @@ function remotoEnGitHub(root) {
 const publicado = (root, commit) => gitONada(root, 'branch', '-r', '--contains', commit) !== '';
 
 /**
+ * Lo que hace falta para mirar un commit de la rama de la UC: `base`, de dónde sale la rama; `deLaRama`, las rutas que
+ * cambia, y `clase`, la función que dice la clase de una ruta en su examen.
+ */
+function ramaDeLaUc({ root, ucId, marcador, commit, commitBase, patrones = PATRONES }) {
+  const base = git(root, 'merge-base', commitBase, commit).trim();
+  const deLaRama = cambiadosEntre(root, base, commit);
+  const clase = clasificador({
+    ucId, contrato: contratoEnElCommit(root, commit, marcador), globs: globsDelProyecto(root, commitBase), pruebas: pruebasDelArreglo(marcador, deLaRama), patrones,
+  });
+  return { base, deLaRama, clase };
+}
+
+const noPideRecibo = casaCon(PATRONES.sin_recibo);
+
+/**
+ * Las rutas que cambian entre el commit del recibo (`desde`) y el de la PR (`hasta`) y piden otro recibo (UC-17404):
+ * las que no son documentación ni evidencias, y las del examen de la UC en cualquiera de los dos commits, estén donde
+ * estén. Lanza si git no puede compararlos.
+ */
+export function cambiosSinRecibo({ root, ucId, marcador, desde, hasta, commitBase }) {
+  const clases = [desde, hasta].map((commit) => ramaDeLaUc({ root, ucId, marcador, commit, commitBase }).clase);
+  return cambiadosEntre(root, desde, hasta).filter((ruta) => !noPideRecibo(ruta) || clases.some((clase) => clase(ruta)));
+}
+
+/**
  * El examen de `commit`, la entrega de la UC, como lo quieren check_exam y el recibo de máquina (UC-17403). Sale de
  * los objetos de git, no del árbol. `sellos`: los que enseña get_uc. `enPr`: el commit es el de una PR, así que está
  * publicado. `patrones`: la regla del examen, si no es la de este fichero.
  */
 export function entregaDelExamen({ root, ucId, marcador, commit, commitBase, sellos = [], enPr = false, patrones = PATRONES }) {
   const repo = nombreDelRepositorio(root);
-  const base = git(root, 'merge-base', commitBase, commit).trim();
-  const deLaRama = cambiadosEntre(root, base, commit);
-  const clase = clasificador({
-    ucId, contrato: contratoEnElCommit(root, commit, marcador), globs: globsDelProyecto(root, commitBase), pruebas: pruebasDelArreglo(marcador, deLaRama), patrones,
-  });
+  const { base, deLaRama, clase } = ramaDeLaUc({ root, ucId, marcador, commit, commitBase, patrones });
   // Con el sello repetido se compara con el primero: volver a sellar no esconde lo que cambió.
   const sello = sellos.find((s) => mismoRepositorio(s.repo, repo));
   const sellado = sello?.first_commit ?? sello?.commit ?? '';

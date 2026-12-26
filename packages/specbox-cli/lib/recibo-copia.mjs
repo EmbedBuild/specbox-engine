@@ -12,10 +12,13 @@ import { promisify } from "node:util";
 const ejecutar = promisify(execFile);
 const PREFIJO = "specbox-recibo-";
 
-/** El entorno sin lo que apuntaría a otro repositorio u otro CI: lo hereda quien lanza la orden desde uno de ellos. */
+/**
+ * El entorno sin lo que apuntaría a otro repositorio u otro CI: lo hereda quien lanza la orden desde uno de ellos. Con
+ * `CLAUDE_PROJECT_DIR`, los hooks que prueba el CI de la copia escribirían en la carpeta de trabajo.
+ */
 export function entornoLimpio(env) {
   const limpio = { ...env };
-  for (const v of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "CI_LOCAL_LOGS"]) delete limpio[v];
+  for (const v of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "CI_LOCAL_LOGS", "CLAUDE_PROJECT_DIR"]) delete limpio[v];
   return limpio;
 }
 

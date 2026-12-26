@@ -191,3 +191,11 @@ def compare_exam(first: dict[str, Any] | None, last: dict[str, Any] | None, reco
         "rule_changed": versions if len(set(versions.values())) > 1 else None,
         "seal": seal,
     }
+
+
+def exam_outcome(check: dict[str, Any] | None) -> dict[str, Any]:
+    """Cómo quedó el examen de una entrega y si aún tiene que verlo una persona. None: no se comparó («off»)."""
+    if check is None:
+        return {"status": "off", "needs_person": False}
+    return {"status": "changed" if check["changed"] else "unchanged",
+            "needs_person": check["changed"] and check["acceptance"] != "seen"}

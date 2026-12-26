@@ -1,0 +1,236 @@
+{
+ "schema": 1,
+ "uc_id": "UC-17404",
+ "criteria": {
+  "AC-01": {
+   "pre": [
+    {
+     "id": "AC-01.pre1",
+     "text": "Un tablero que no ha cambiado el modo de la medida, sea nuevo o ya existente"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-01.post1",
+     "text": "La política trae machine_receipt en «warn», en el servidor y en los hooks"
+    },
+    {
+     "id": "AC-01.post2",
+     "text": "Una UC con criterios automáticos hechos sin firma se cierra, y la respuesta lleva el aviso con sus ids"
+    },
+    {
+     "id": "AC-01.post3",
+     "text": "Con todos los criterios firmados se cierra sin aviso, y la UC guarda cuántos iban firmados"
+    }
+   ],
+   "undefined": [
+    "En «off» no se comprueba ni se dice nada",
+    "En Trello, Plane y FreeForm no hay recibos: en «block» avisa de que hace falta un tablero native y no detiene nada; en «warn» no dice nada",
+    "Una UC empezada antes de que la medida pasara a «block» se cierra con aviso, como en las demás medidas"
+   ]
+  },
+  "AC-02": {
+   "pre": [
+    {
+     "id": "AC-02.pre1",
+     "text": "Una UC con la medida en «block» y un criterio de prueba automática marcado a mano, sin recibo firmado"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-02.post1",
+     "text": "get_uc dice de cada criterio si va firmado, con el equipo, el repositorio, el commit y la fecha, o solo declarado"
+    },
+    {
+     "id": "AC-02.post2",
+     "text": "complete_uc responde AC_WITHOUT_MACHINE_RECEIPT con los criterios que faltan, y la UC se queda como estaba"
+    },
+    {
+     "id": "AC-02.post3",
+     "text": "La fusión se detiene y nombra los criterios que faltan, con la PR en el commit del recibo"
+    },
+    {
+     "id": "AC-02.post4",
+     "text": "Un recibo en verde marca los criterios que pasan, con su prueba y su commit, y la UC se cierra"
+    },
+    {
+     "id": "AC-02.post5",
+     "text": "Un recibo en rojo no marca ninguno"
+    }
+   ],
+   "undefined": [
+    "Un recibo no desmarca nada: si el último está en rojo, el criterio sigue hecho y deja de estar firmado (caso 11)",
+    "Un criterio firmado que se reescribe vuelve a estar solo declarado cuando se marca otra vez (caso 12)",
+    "Reenviar el mismo recibo no marca ni apunta nada otra vez (caso 14)"
+   ]
+  },
+  "AC-03": {
+   "pre": [
+    {
+     "id": "AC-03.pre1",
+     "text": "Un equipo autorizado en el proyecto y una UC con dos criterios"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-03.post1",
+     "text": "Con la firma alterada, de otra UC o de otro repositorio, el recibo se rechaza y la respuesta dice por qué"
+    },
+    {
+     "id": "AC-03.post2",
+     "text": "Con la huella de un criterio que ya cambió o que se retiró, se rechaza y nombra esos criterios"
+    },
+    {
+     "id": "AC-03.post3",
+     "text": "Con la UC sellada solo en otro repositorio, se rechaza y dice que falta sellar en este"
+    },
+    {
+     "id": "AC-03.post4",
+     "text": "Un recibo rechazado no se guarda, no marca ningún criterio y no toca lo que se sabe del examen"
+    }
+   ],
+   "undefined": [
+    "Un criterio añadido después del recibo no lo invalida: queda sin firmar"
+   ]
+  },
+  "AC-04": {
+   "pre": [
+    {
+     "id": "AC-04.pre1",
+     "text": "Una UC con la medida en «block» y todos sus criterios firmados en el recibo de un commit anterior al de la PR"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-04.post1",
+     "text": "Si entre los dos cambia código, la fusión se detiene, nombra esos ficheros y pide otro recibo"
+    },
+    {
+     "id": "AC-04.post2",
+     "text": "Si solo cambian documentación o evidencias, la fusión sigue"
+    },
+    {
+     "id": "AC-04.post3",
+     "text": "Si cambia un fichero del examen, la fusión se detiene aunque esté entre las evidencias"
+    }
+   ],
+   "undefined": [
+    "Sin poder comparar los dos commits, o sin respuesta del servidor, en «block» la fusión se detiene y dice por qué",
+    "Con el último recibo del repositorio en rojo, la fusión se detiene",
+    "Con varias fusiones en una orden, se piden una a una"
+   ]
+  },
+  "AC-05": {
+   "pre": [
+    {
+     "id": "AC-05.pre1",
+     "text": "Una UC con la medida en «block», sus criterios automáticos firmados y uno que no comprueba una máquina"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-05.post1",
+     "text": "Sin la aceptación de una persona, la fusión se detiene también en autopilot «agresivo», y ese criterio aparece como «declarado por el agente»"
+    },
+    {
+     "id": "AC-05.post2",
+     "text": "Con la aceptación de una persona, la fusión sigue"
+    },
+    {
+     "id": "AC-05.post3",
+     "text": "El servidor cuenta aparte los declarados y no impide cerrar la UC por ellos"
+    }
+   ],
+   "undefined": [
+    "Un criterio que no es automático y que un recibo firma cuenta como firmado"
+   ]
+  },
+  "AC-06": {
+   "pre": [
+    {
+     "id": "AC-06.pre1",
+     "text": "Una UC con su examen sellado y un recibo firmado con otras huellas"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-06.post1",
+     "text": "La respuesta del recibo dice que el examen cambió y que hace falta una persona"
+    },
+    {
+     "id": "AC-06.post2",
+     "text": "get_uc lo enseña en exam_checks con los ficheros, sin que nadie llame a check_exam"
+    }
+   ],
+   "undefined": [
+    "Con las mismas huellas del sello, el examen queda como intacto",
+    "Con sealed_exam en «off» no se compara nada"
+   ]
+  },
+  "AC-07": {
+   "pre": [
+    {
+     "id": "AC-07.pre1",
+     "text": "Un proyecto con tablero native, un equipo autorizado, un CI local del estándar y la medida en «warn» o en «block»"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-07.post1",
+     "text": "/implement y /fix piden specbox recibo en lugar de marcar a mano los criterios automáticos; los que no comprueba una máquina se siguen marcando con mark_ac"
+    },
+    {
+     "id": "AC-07.post2",
+     "text": "El resumen de la UC dice cuántos criterios van firmados, en X/Y y porcentaje, y cuáles declara el agente"
+    }
+   ],
+   "undefined": [
+    "Sin equipo autorizado, sin CI local del estándar o con la medida en «off», los criterios se marcan como hasta ahora"
+   ]
+  },
+  "AC-08": {
+   "pre": [
+    {
+     "id": "AC-08.pre1",
+     "text": "Una UC repartida en dos repositorios"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-08.post1",
+     "text": "Un criterio queda firmado si pasa en el recibo de uno y no falla en el del otro"
+    },
+    {
+     "id": "AC-08.post2",
+     "text": "La fusión de cada PR mira el recibo de su repositorio: sin él, se detiene"
+    }
+   ],
+   "undefined": [
+    "Una PR de un repositorio en el que la UC no tiene ni sello ni recibo no es de esta medida"
+   ]
+  },
+  "AC-09": {
+   "pre": [
+    {
+     "id": "AC-09.pre1",
+     "text": "Un proyecto con tablero native sin ningún equipo autorizado"
+    }
+   ],
+   "post": [
+    {
+     "id": "AC-09.post1",
+     "text": "mark_ac_batch marca los criterios como hasta ahora"
+    },
+    {
+     "id": "AC-09.post2",
+     "text": "El cierre dice cómo dar de alta un equipo, con specbox recibo alta, y el resumen de /implement también"
+    },
+    {
+     "id": "AC-09.post3",
+     "text": "En «block», la fusión se detiene y dice cómo dar de alta un equipo; en «warn», avisa y sigue"
+    }
+   ],
+   "undefined": []
+  }
+ }
+}

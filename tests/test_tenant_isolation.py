@@ -231,7 +231,7 @@ MUTATORS = [
         p, SimpleNamespace(id="UC-001", meta={}),
         {"repo": "Acme/tienda", "commit": "0" * 40, "body": "{}", "signature": "x", "verifier": "0" * 64,
          "result": "green", "started_at": datetime.now(timezone.utc), "duration_s": 1, "version": "1",
-         "blocks": [], "criteria": [], "neighbors": []})),
+         "blocks": [], "criteria": [], "neighbors": [], "exam": None})),
 ]
 
 #: Métodos que reciben `board_id` y llevan verbo de escritura en el nombre pero
@@ -455,6 +455,8 @@ READERS = [
     ("get_exam_checks", lambda b, p: b.get_exam_checks(p, SimpleNamespace(id="UC-001", meta={}))),
     # US-174 / UC-17401: la clave de un equipo y su estado.
     ("get_verifier", lambda b, p: b.get_verifier(p, "0" * 64)),
+    # US-174 / UC-17404: qué criterios de una UC firmó un equipo.
+    ("get_machine_receipts", lambda b, p: b.get_machine_receipts(p, SimpleNamespace(id="UC-001", meta={}))),
 ]
 
 #: Devuelven constantes del flujo sin consultar la base: nada que aislar.

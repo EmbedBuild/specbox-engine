@@ -602,11 +602,22 @@ class SpecBackend(ABC):
         """``{fingerprint, public_key, name, state, requested_at, authorized_by, authorized_at, revoked_at}``."""
         return None
 
-    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
+    async def get_machine_receipts(self, board_id: str, uc_item: Any) -> dict[str, Any]:
+        """Qué criterios de la UC firmó un equipo y el último recibo de cada repositorio (UC-17404).
+
+        ``{criteria: {ac_id: {machine, repo, commit, at} | None}, authorized_machines, receipts: [{repo, commit,
+        result: green|red, machine, at}]}``. ``at`` es cuándo empezó y ``authorized_machines`` son los del proyecto.
+        """
+        return {"criteria": {}, "authorized_machines": 0, "receipts": []}
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
         """Guarda un recibo ya comprobado: los campos de ``read_receipt`` con ``body`` y ``signature``.
 
-        «saved», «unchanged» si es el mismo texto de otra vez, o «superseded», sin guardarlo, si no es
-        posterior al último de ese repositorio.
+        ``{status: "saved", marked, exam}``, con los criterios que marca y lo de ``record_exam_check`` (None si el
+        recibo llega con ``exam`` a None, que no compara el examen). Sin guardar nada, solo ``status``: «unchanged»
+        si es el mismo texto de otra vez, «superseded» si no es posterior al último de ese repositorio,
+        «not_sealed_here» si la UC solo se selló en otros, o «criteria_changed» con ``criteria``, los que ya no
+        son los que leyó.
         """
         raise NotImplementedError("this board does not keep machine receipts")
 

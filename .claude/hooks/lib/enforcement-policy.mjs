@@ -49,6 +49,7 @@ export const CATALOG = {
   ci_rounds: { label: 'CI completos por UC', nuevo: 'block', existente: 'block' },
   orchestrator_code: { label: 'código de la sesión principal en /implement', nuevo: 'warn', existente: 'warn' },
   sealed_exam: { label: 'cambios del examen sellado, vistos por una persona', nuevo: 'warn', existente: 'warn' },
+  machine_receipt: { label: 'criterios firmados por una máquina', nuevo: 'warn', existente: 'warn' },
 };
 
 /** Clave → modo de un proyecto nuevo (la forma de siempre de este catálogo). */

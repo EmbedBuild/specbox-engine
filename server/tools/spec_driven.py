@@ -1610,6 +1610,12 @@ async def get_uc(
         (UC-17403); only on native boards.
         `exam_seals` is the exam sealed in each repository (UC-17302) and `exam_checks`
         what changed in the last delivery checked (UC-17303); only when there is any.
+        On native boards, `machine_receipt` of a criterion is who signed it ({machine, repo, commit,
+        at}, or null) and `proof` tells «signed» (by a machine), «declared» (done, but only the
+        session says so) and null (neither) (UC-17404). `machine_receipt` of the UC sums them up:
+        {signed, total, missing: automatic criteria not signed, declared: the ones no machine checks
+        and are not signed, authorized_machines, receipts: the last one of each repository
+        ({repo, commit, result: green|red, machine, at})}.
     """
     backend = await get_session_backend(ctx, items_content=items_content)
     try:
@@ -1773,6 +1779,27 @@ async def get_uc(
             checks = []
         if checks:
             result["exam_checks"] = checks
+        # UC-17404: qué criterios firmó un equipo y cuáles solo declara la sesión.
+        if getattr(backend, "STORES_RECEIPTS", False):
+            try:
+                receipts = await backend.get_machine_receipts(board_id, uc_item)
+            except Exception:  # noqa: BLE001 — un tablero sin las tablas 0046 todavía: sin recibos
+                receipts = None
+            if receipts:
+                from ..coordination.enforcement import machine_receipt_result
+
+                for ac in ac_list:
+                    signed = receipts["criteria"].get(ac["id"])
+                    ac["machine_receipt"] = signed
+                    ac["proof"] = "signed" if signed else "declared" if ac["done"] else None
+                summary = machine_receipt_result([
+                    {"ac_id": ac["id"], "verification": ac["verification"], "signed": bool(ac["machine_receipt"])}
+                    for ac in ac_list
+                ])
+                result["machine_receipt"] = {
+                    **{key: summary[key] for key in ("signed", "total", "missing", "declared")},
+                    **{key: receipts[key] for key in ("authorized_machines", "receipts")},
+                }
 
         return result
     finally:
@@ -2382,6 +2409,11 @@ async def complete_uc(
     «block», or with a skip_enforcement, closes with a warning. `policy_content` is the FreeForm
     doc/tracking/policy.json for the remote MCP (the freeform-fragment hook passes it).
 
+    Then the `machine_receipt` measure (UC-17404), on native boards: every automatic criterion must be
+    signed by an authorized machine (`specbox recibo`). In «block» a UC that misses any returns
+    AC_WITHOUT_MACHINE_RECEIPT with their ids in `missing` and stays as it was; the rest is as above.
+    The count is kept in the UC's `meta.machine_receipt`.
+
     Args:
         board_id: Board/project ID
         uc_id: Use Case ID (e.g., "UC-001")
@@ -2411,8 +2443,9 @@ async def complete_uc(
 
     Returns:
         Completion result with US update status, plus `items_content` (mutated
-        items.json string) when `items_content` was provided, and `closed_files`
-        (how many the UC keeps) when `files` was given.
+        items.json string) when `items_content` was provided, `closed_files`
+        (how many the UC keeps) when `files` was given, and `machine_receipt`
+        ({signed, total, at}) when that measure was checked.
     """
     from ..closed_files import NO_FILES_AT_CLOSE_NOTICE, ClosedFilesError, merge_closed_files, normalize_closed_files
 
@@ -2448,21 +2481,24 @@ async def complete_uc(
         if gate.get("error"):
             return {**gate["error"], **_gate_extras(gate)}
 
-        # Move to done. UC-12603: with the files of its PR, in the same write.
+        # Move to done. UC-12603: with the files of its PR, in the same write. UC-17404: and how many
+        # criteria a machine had signed.
+        counted = {"machine_receipt": gate["machine_receipt"]} if gate.get("machine_receipt") else {}
+        closed_meta: dict[str, Any] = dict(counted)
         stores_files = bool(closed_files) and bool(getattr(backend, "STORES_SPEC_META", False))
         kept_files: list[str] = []
         truncated = False
         if stores_files:
             kept_files, truncated = merge_closed_files((uc_item.meta or {}).get("closed_files"), closed_files)
-            closed_meta: dict[str, Any] = {
-                "closed_files": kept_files, "closed_files_at": datetime.now(timezone.utc).isoformat(),
-            }
+            closed_meta["closed_files"] = kept_files
+            closed_meta["closed_files_at"] = datetime.now(timezone.utc).isoformat()
             if closed_repo:
                 # Una lista por repositorio: una UC con PR en dos repositorios no mezcla sus ficheros.
                 by_repo = dict((uc_item.meta or {}).get("closed_files_by_repo") or {})
                 by_repo[closed_repo], repo_truncated = merge_closed_files(by_repo.get(closed_repo), closed_files)
                 truncated = truncated or repo_truncated
                 closed_meta["closed_files_by_repo"] = by_repo
+        if closed_meta:
             await backend.update_item(board_id, uc_item.id, state="done", meta=closed_meta)
         else:
             await backend.update_item(board_id, uc_item.id, state="done")
@@ -2507,6 +2543,7 @@ async def complete_uc(
             "us_checklist_updated": us_checklist_updated,
             "us_all_done": us_all_done,
             "us_id": item_us_id,
+            **counted,
         }
         if us_state_change:
             result["us_state_change"] = us_state_change
@@ -3518,6 +3555,8 @@ def register_spec_driven_tools(mcp_instance) -> None:
         description="Complete a UC: moves to Done, updates parent US (Done when it was the last UC), adds evidence. "
         "Measure closing_evidence (UC-12401): every criterion done with a receipt that passes; in «block» a "
         "UC that misses any returns AC_WITHOUT_PASSING_EVIDENCE with each criterion and stays as it was. "
+        "Measure machine_receipt (UC-17404), native boards: the same with every automatic criterion signed by an "
+        "authorized machine (specbox recibo) and AC_WITHOUT_MACHINE_RECEIPT. "
         "files (UC-12603): the files its PR changed, kept so that the drift gate reports a later change "
         "in them with this UC."
     )(complete_uc)

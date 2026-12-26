@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import asyncpg
 import structlog
 from fastmcp import Context
 
@@ -258,6 +259,11 @@ async def _native_open_ucs(project_id: str) -> list[dict[str, Any]]:
                    json_agg(json_build_object('ac_id', a.ac_id, 'text', a.text, 'done', a.done,
                                               'evidence', COALESCE(a.meta->'evidence', '[]'::jsonb),
                                               'verdict', a.meta->'verdict',
+                                              'verification', a.meta->>'verification',
+                                              -- UC-17404: por criterio, para no mirar los de las UC cerradas.
+                                              'signed', (SELECT m.signed FROM v_ac_machine_receipt m
+                                                          WHERE m.project_id = a.project_id AND m.uc_id = a.uc_id
+                                                            AND m.ac_id = a.ac_id),
                                               'spec_rules', COALESCE((a.meta->>'spec_rules')::int, 1))
                             ORDER BY a.ac_id) FILTER (WHERE a.ac_id IS NOT NULL),
                    '[]'::json) AS acs,
@@ -1239,10 +1245,11 @@ async def start_gate(
     return out
 
 
-# ── La medida que comprueba complete_uc antes de cerrar una UC (US-124) ──
+# ── Las medidas que comprueba complete_uc antes de cerrar una UC (US-124 y UC-17404) ──
 
 CLOSE_MEASURE = "closing_evidence"
 CLOSE_CODE = "AC_WITHOUT_PASSING_EVIDENCE"
+RECEIPT_MEASURE = "machine_receipt"
 
 
 async def criteria_with_receipts(backend: Any, board_id: str, uc_item: Any) -> list[dict[str, Any]]:
@@ -1269,8 +1276,52 @@ async def criteria_with_receipts(backend: Any, board_id: str, uc_item: Any) -> l
             "done": ac.done,
             "evidence": list(ac.evidence) if stored else from_comments.get(ac.id, []),
             "verdict": ac.verdict if stored else verdicts.get(ac.id),
+            "verification": getattr(ac, "verification", None),
         })
     return out
+
+
+def _unchecked(measure: str, uc_id: str, what: str, why: str) -> dict[str, Any]:
+    """El aviso de una medida de complete_uc que no pudo mirar: la UC se cierra igualmente."""
+    return {
+        "measure": measure,
+        "reason": f"No se pudo comprobar {what} de {uc_id}: {why}",
+        "how_to_continue": "La UC se cierra igualmente. Revisa sus criterios con get_uc.",
+        "message": f"Aviso de SpecBox: no se pudo comprobar {what} de {uc_id} ({why}); la UC se cierra.",
+        "outcome": "unchecked",
+    }
+
+
+async def _check_closing(
+    run: _GateRun, measure: str, uc: dict[str, Any], uc_item: Any, backend: Any
+) -> dict[str, Any] | None:
+    """Mira una medida de complete_uc y la aplica. Devuelve el error si detiene el cierre."""
+    counted = None
+    if measure == CLOSE_MEASURE:
+        result = policy_mod.closing_evidence_result(uc)
+        reason, code = policy_mod.closing_evidence_reason(result), CLOSE_CODE
+        how_to = policy_mod.CLOSING_HOW_TO
+    else:
+        receipts = await backend.get_machine_receipts(run.board_id, uc_item)
+        result = policy_mod.machine_receipt_result(
+            [{**ac, "signed": receipts["criteria"].get(ac["ac_id"]) is not None} for ac in uc["acs"]]
+        )
+        reason, code = policy_mod.machine_receipt_reason(result), policy_mod.MACHINE_RECEIPT_CODE
+        how_to = policy_mod.machine_receipt_how_to(run.uc_id, receipts["authorized_machines"])
+        counted = {"signed": result["signed"], "total": result["total"], "at": run.at}
+    started_at = (getattr(uc_item, "raw", None) or {}).get("started_at")
+    predates = (
+        policy_mod.started_before_block(run.raw, measure, started_at)
+        if started_at is not None
+        else policy_mod.predates_rule(run.raw, measure, uc)
+    )
+    error = await _apply_measure(
+        run, measure, failed=not result["ok"], reason=reason or "",
+        detail={"missing": result["missing"], "total": result["total"]}, how_to=how_to, code=code, predates=predates,
+    )
+    if error is None and counted:
+        run.out[RECEIPT_MEASURE] = counted
+    return error
 
 
 async def closing_gate(
@@ -1283,12 +1334,15 @@ async def closing_gate(
     policy_content: str | None = None,
     developer_id: str = "",
 ) -> dict[str, Any]:
-    """La medida ``closing_evidence`` antes de que complete_uc cierre una UC (UC-12401).
+    """Las medidas ``closing_evidence`` (UC-12401) y ``machine_receipt`` (UC-17404) antes de cerrar una UC.
 
-    Igual que :func:`start_gate`: ``{"error": …}`` si la medida en «block» detiene el cierre (la UC
+    Igual que :func:`start_gate`: ``{"error": …}`` si una medida en «block» detiene el cierre (la UC
     queda en su estado y con su reserva) o ``{"warnings": […]}``. Una UC empezada antes de que la
     medida pasara a «block» se cierra con aviso (``started_at`` frente a ``block_since``; sin fecha de
     inicio, la huella de US-122). Una UC ya hecha no se revalida. Si no puede comprobar, avisa y sigue.
+
+    ``machine_receipt`` solo se mira donde se guardan recibos (native). Entonces deja su recuento en
+    ``out["machine_receipt"]`` para complete_uc. Donde no se guardan, solo avisa si está en «block».
     """
     out: dict[str, Any] = {"warnings": [], "event_lines": []}
     if (getattr(uc_item, "state", "") or "") == "done":
@@ -1296,40 +1350,45 @@ async def closing_gate(
     try:
         backend_type, raw, disk = await _gate_policy(ctx, board_id, policy_content)
         policy = policy_mod.effective_policy(raw, backend_type=backend_type)
-        if not policy["measures"][CLOSE_MEASURE]["active"] or policy_mod.mode_of(policy, CLOSE_MEASURE) == "off":
+        modes = {m: policy_mod.mode_of(policy, m) for m in (CLOSE_MEASURE, RECEIPT_MEASURE)}
+        if not backend.STORES_RECEIPTS:
+            if modes.pop(RECEIPT_MEASURE) == "block":
+                out["warnings"].append({
+                    **policy_mod.warning_for(
+                        RECEIPT_MEASURE,
+                        "Este tablero no guarda recibos de máquina: la medida necesita un tablero native.",
+                        "La UC se cierra sin esta comprobación. Para no ver este aviso, pon la medida en «warn» o en "
+                        "«off» con set_enforcement_mode.",
+                    ),
+                    "outcome": "unchecked",
+                })
+        measures = [m for m, mode in modes.items() if mode != "off" and policy["measures"][m]["active"]]
+        if not measures:
             return out
-        acs = await criteria_with_receipts(backend, board_id, uc_item)
         uc = {"uc_id": uc_id, "name": uc_item.name, "description": uc_item.description,
-              "state": uc_item.state, "acs": acs}
-        result = policy_mod.closing_evidence_result(uc)
-        started_at = (getattr(uc_item, "raw", None) or {}).get("started_at")
-        predates = (
-            policy_mod.started_before_block(raw, CLOSE_MEASURE, started_at)
-            if started_at is not None
-            else policy_mod.predates_rule(raw, CLOSE_MEASURE, uc)
-        )
-        run = _GateRun(
-            board_id=board_id, uc_id=uc_id, developer_id=developer_id, backend_type=backend_type,
-            policy=policy, raw=raw, disk=disk, policy_content=policy_content, out=out,
-            by=developer_id or "complete_uc",
-        )
-        error = await _apply_measure(
-            run, CLOSE_MEASURE, failed=not result["ok"], reason=policy_mod.closing_evidence_reason(result) or "",
-            detail={"missing": result["missing"], "total": result["total"]}, how_to=policy_mod.CLOSING_HOW_TO,
-            code=CLOSE_CODE, predates=predates,
-        )
-        if error is not None:
-            logger.info("complete_uc_blocked", measure=CLOSE_MEASURE, uc_id=uc_id, backend=backend_type)
-            return error
+              "state": uc_item.state, "acs": await criteria_with_receipts(backend, board_id, uc_item)}
     except Exception as e:  # noqa: BLE001 — la medida avisa de que no pudo mirar; complete_uc sigue
         logger.warning("closing_gate_failed", uc_id=uc_id, error=str(e))
-        out["warnings"].append({
-            "measure": CLOSE_MEASURE,
-            "reason": f"No se pudo comprobar la evidencia de {uc_id}: {e}",
-            "how_to_continue": "La UC se cierra igualmente. Revisa sus criterios con get_uc.",
-            "message": f"Aviso de SpecBox: no se pudo comprobar la evidencia de {uc_id} ({e}); la UC se cierra.",
-            "outcome": "unchecked",
-        })
+        out["warnings"].append(_unchecked(CLOSE_MEASURE, uc_id, "la evidencia", str(e)))
+        return out
+    run = _GateRun(
+        board_id=board_id, uc_id=uc_id, developer_id=developer_id, backend_type=backend_type,
+        policy=policy, raw=raw, disk=disk, policy_content=policy_content, out=out,
+        by=developer_id or "complete_uc",
+    )
+    for measure in measures:
+        try:
+            error = await _check_closing(run, measure, uc, uc_item, backend)
+        except Exception as e:  # noqa: BLE001 — que una medida no pueda mirar no impide mirar la otra
+            logger.warning("closing_gate_failed", measure=measure, uc_id=uc_id, error=str(e))
+            # Una base sin la migración 0046 no tiene recibos: en «warn» no hay nada que avisar.
+            if not (isinstance(e, asyncpg.UndefinedTableError) and modes[measure] == "warn"):
+                what = "la evidencia" if measure == CLOSE_MEASURE else "la firma de una máquina"
+                out["warnings"].append(_unchecked(measure, uc_id, what, str(e)))
+            continue
+        if error is not None:
+            logger.info("complete_uc_blocked", measure=measure, uc_id=uc_id, backend=backend_type)
+            return error
     return out
 
 

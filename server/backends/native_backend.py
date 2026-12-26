@@ -75,7 +75,8 @@ import asyncpg
 import structlog
 
 from ..db.pool import get_pool
-from ..examen import SHOWN_FILES, changed_criteria, compare_exam  # UC-17302, UC-17303
+from ..examen import SHOWN_FILES, changed_criteria, compare_exam, exam_criteria  # UC-17302, UC-17303
+from ..recibo import receipt_evidence  # UC-17404
 from ..tools._mutation_helpers import SPEC_RULES_VERSION  # UC-12302
 from ..spec_backend import (
     AC_METADATA_MARK,
@@ -1834,57 +1835,64 @@ class NativeBackend(SpecBackend):
         """
         dev = await self._require_membership_cached(board_id)
         pool = await self._pool()
-        uc = (board_id, uc_item.id)
-        seals = "FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 AND lower(repo) = lower($3) ORDER BY id"
         async with pool.acquire() as conn:
             async with conn.transaction():
                 # El mismo bloqueo que al sellar: el primer sello y el último son de la misma foto.
-                await conn.execute("SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", *uc)
-                first = await conn.fetchrow(
-                    f"SELECT repo, commit_sha, rule_version, files, sealed_at {seals} LIMIT 1", *uc, record["repo"]
-                )
-                last = await conn.fetchrow(
-                    f"SELECT {self._SEAL_COLS}, count(*) OVER () AS total {seals} DESC LIMIT 1", *uc, record["repo"]
-                )
-                repo = first["repo"] if first else record["repo"]
-                number = last["total"] if last else 0
-                check = compare_exam(
-                    {"rule_version": first["rule_version"], "files": _from_jsonb(first["files"])} if first else None,
-                    {**self._seal_row(last), "number": number} if last else None,
-                    record,
-                )
                 await conn.execute(
-                    """
-                    INSERT INTO uc_exam_checks
-                        (project_id, uc_id, repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at,
-                         changed, fingerprint, files, marks, criteria, on_github, checked_by)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14, $15)
-                    ON CONFLICT (project_id, uc_id, lower(repo)) DO UPDATE SET
-                        (repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at, changed,
-                         fingerprint, files, marks, criteria, on_github, checked_by, checked_at) =
-                        (EXCLUDED.repo, EXCLUDED.commit_sha, EXCLUDED.rule_version, EXCLUDED.seal_number,
-                         EXCLUDED.seal_commit, EXCLUDED.sealed_at, EXCLUDED.changed, EXCLUDED.fingerprint,
-                         EXCLUDED.files, EXCLUDED.marks, EXCLUDED.criteria, EXCLUDED.on_github,
-                         EXCLUDED.checked_by, EXCLUDED.checked_at)
-                    """,
-                    *uc,
-                    repo,
-                    record["commit"],
-                    record["rule_version"],
-                    number,
-                    first["commit_sha"] if first else None,
-                    first["sealed_at"] if first else None,
-                    check["changed"],
-                    check["fingerprint"],
-                    _jsonb(check["files"]),
-                    _jsonb(check["marks"]),
-                    _jsonb(check["changed_criteria"]),
-                    record["on_github"],
-                    dev.developer_id,
+                    "SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", board_id, uc_item.id
                 )
-                accepted = await conn.fetchrow(
-                    "SELECT exam_seen FROM uc_acceptances WHERE project_id = $1 AND uc_id = $2", *uc
-                )
+                return await self._compare_exam(conn, dev, (board_id, uc_item.id), record)
+
+    async def _compare_exam(
+        self, conn: Any, dev: "Developer", uc: tuple[str, str], record: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Lo de record_exam_check con la conexión y el bloqueo de la UC de quien llama."""
+        seals = "FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 AND lower(repo) = lower($3) ORDER BY id"
+        first = await conn.fetchrow(
+            f"SELECT repo, commit_sha, rule_version, files, sealed_at {seals} LIMIT 1", *uc, record["repo"]
+        )
+        last = await conn.fetchrow(
+            f"SELECT {self._SEAL_COLS}, count(*) OVER () AS total {seals} DESC LIMIT 1", *uc, record["repo"]
+        )
+        repo = first["repo"] if first else record["repo"]
+        number = last["total"] if last else 0
+        check = compare_exam(
+            {"rule_version": first["rule_version"], "files": _from_jsonb(first["files"])} if first else None,
+            {**self._seal_row(last), "number": number} if last else None,
+            record,
+        )
+        await conn.execute(
+            """
+            INSERT INTO uc_exam_checks
+                (project_id, uc_id, repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at,
+                 changed, fingerprint, files, marks, criteria, on_github, checked_by)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14, $15)
+            ON CONFLICT (project_id, uc_id, lower(repo)) DO UPDATE SET
+                (repo, commit_sha, rule_version, seal_number, seal_commit, sealed_at, changed,
+                 fingerprint, files, marks, criteria, on_github, checked_by, checked_at) =
+                (EXCLUDED.repo, EXCLUDED.commit_sha, EXCLUDED.rule_version, EXCLUDED.seal_number,
+                 EXCLUDED.seal_commit, EXCLUDED.sealed_at, EXCLUDED.changed, EXCLUDED.fingerprint,
+                 EXCLUDED.files, EXCLUDED.marks, EXCLUDED.criteria, EXCLUDED.on_github,
+                 EXCLUDED.checked_by, EXCLUDED.checked_at)
+            """,
+            *uc,
+            repo,
+            record["commit"],
+            record["rule_version"],
+            number,
+            first["commit_sha"] if first else None,
+            first["sealed_at"] if first else None,
+            check["changed"],
+            check["fingerprint"],
+            _jsonb(check["files"]),
+            _jsonb(check["marks"]),
+            _jsonb(check["changed_criteria"]),
+            record["on_github"],
+            dev.developer_id,
+        )
+        accepted = await conn.fetchrow(
+            "SELECT exam_seen FROM uc_acceptances WHERE project_id = $1 AND uc_id = $2", *uc
+        )
         acceptance = "none"
         if accepted:
             seen = {name.lower(): shown for name, shown in (_from_jsonb(accepted["exam_seen"]) or {}).items()}
@@ -1927,11 +1935,43 @@ class NativeBackend(SpecBackend):
             return None
         return {k: v.isoformat() if isinstance(v, datetime) else v for k, v in row.items()}
 
-    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
-        """Una fila nueva, salvo que ese texto ya esté o haya uno posterior de ese repositorio.
+    async def get_machine_receipts(self, board_id: str, uc_item: Any) -> dict[str, Any]:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        uc = (board_id, uc_item.id)
+        async with pool.acquire() as conn:
+            criteria = await conn.fetch(
+                "SELECT ac_id, signed, machine, repo, commit_sha, signed_at AS started_at FROM v_ac_machine_receipt "
+                "WHERE project_id = $1 AND uc_id = $2", *uc
+            )
+            authorized = await conn.fetchval(
+                "SELECT count(*) FROM verifiers WHERE project_id = $1 AND state = 'authorized'", board_id
+            )
+            last = await conn.fetch(
+                """
+                SELECT DISTINCT ON (lower(u.repo)) u.repo, u.commit_sha, u.green, u.started_at, v.name AS machine
+                FROM uc_receipts u
+                JOIN verifiers v ON v.project_id = u.project_id AND v.fingerprint = u.verifier
+                WHERE u.project_id = $1 AND u.uc_id = $2 ORDER BY lower(u.repo), u.id DESC
+                """,
+                *uc,
+            )
+
+        def shown(row: Any) -> dict[str, Any]:
+            return {"machine": row["machine"], "repo": row["repo"], "commit": row["commit_sha"],
+                    "at": row["started_at"].isoformat()}
+
+        return {
+            "criteria": {r["ac_id"]: shown(r) if r["signed"] else None for r in criteria},
+            "authorized_machines": authorized,
+            "receipts": [{**shown(r), "result": "green" if r["green"] else "red"} for r in last],
+        }
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
+        """Una fila nueva con sus marcas y su examen, salvo que ese texto ya esté o el recibo no valga.
 
         El bloqueo de la UC ordena dos recibos a la vez, así que el de id mayor es siempre el último que empezó:
-        es lo que mira v_ac_machine_receipt.
+        es lo que mira v_ac_machine_receipt. Todo va en una transacción: si algo falla, no queda nada.
         """
         dev = await self._require_membership_cached(board_id)
         pool = await self._pool()
@@ -1943,7 +1983,7 @@ class NativeBackend(SpecBackend):
                 if await conn.fetchval(
                     "SELECT 1 FROM uc_receipts WHERE project_id = $1 AND digest = $2", board_id, digest
                 ):
-                    return "unchanged"
+                    return {"status": "unchanged"}
                 last = await conn.fetchval(
                     "SELECT started_at FROM uc_receipts WHERE project_id = $1 AND uc_id = $2 "
                     "AND lower(repo) = lower($3) ORDER BY id DESC LIMIT 1",
@@ -1951,13 +1991,28 @@ class NativeBackend(SpecBackend):
                     record["repo"],
                 )
                 if last is not None and record["started_at"] <= last:
-                    return "superseded"
-                await conn.execute(
+                    return {"status": "superseded"}
+                # NULL si la UC no tiene ningún sello: entonces vale cualquier repositorio.
+                sealed_here = await conn.fetchval(
+                    "SELECT bool_or(lower(repo) = lower($3)) FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2",
+                    *uc,
+                    record["repo"],
+                )
+                if sealed_here is False:
+                    return {"status": "not_sealed_here"}
+                # Bloqueados hasta el final: un criterio que se reescribe a la vez espera, o se ve ya reescrito.
+                current = [self._criterion(r) for r in await conn.fetch(f"{self._CRITERIA_SQL} FOR UPDATE", *uc)]
+                hashes = {ac.id: ac.text_hash for ac in current}
+                changed = [c["id"] for c in record["criteria"] if hashes.get(c["id"]) != c["text_hash"]]
+                if changed:
+                    return {"status": "criteria_changed", "criteria": changed}
+                receipt_id = await conn.fetchval(
                     """
                     INSERT INTO uc_receipts
                         (project_id, uc_id, repo, commit_sha, digest, body, signature, verifier, green, started_at,
                          duration_s, version, blocks, criteria, neighbors, sent_by)
                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15::jsonb, $16)
+                    RETURNING id
                     """,
                     *uc,
                     record["repo"],
@@ -1975,30 +2030,48 @@ class NativeBackend(SpecBackend):
                     _jsonb(record["neighbors"]),
                     dev.developer_id,
                 )
-        return "saved"
+                # En rojo la vista no da ninguno por firmado con este recibo: no se marca nada.
+                signed = await conn.fetch(
+                    "SELECT ac_id, machine FROM v_ac_machine_receipt "
+                    "WHERE project_id = $1 AND uc_id = $2 AND receipt_id = $3 ORDER BY ac_id",
+                    *uc,
+                    receipt_id,
+                )
+                said = {c["id"]: c for c in record["criteria"]}
+                for row in signed:
+                    evidence = receipt_evidence(record, said[row["ac_id"]], row["machine"])
+                    await self._mark_criterion(conn, dev, uc, row["ac_id"], True, evidence)
+                exam = None
+                if record["exam"] is not None:
+                    exam = await self._compare_exam(conn, dev, uc, {
+                        **record["exam"], "repo": record["repo"], "commit": record["commit"],
+                        "criteria": exam_criteria(current),
+                    })
+        return {"status": "saved", "marked": [row["ac_id"] for row in signed], "exam": exam}
+
+    _CRITERIA_SQL = (
+        "SELECT *, ac_text_hash(text) AS text_hash FROM acceptance_criteria "
+        "WHERE project_id = $1 AND uc_id = $2 ORDER BY id"
+    )
+
+    @staticmethod
+    def _criterion(row: Any) -> ChecklistItemDTO:
+        return ChecklistItemDTO(
+            id=row["ac_id"],
+            text=row["text"],
+            done=row["done"],
+            backend_id=row["id"],
+            internal=row["internal"],
+            text_hash=row["text_hash"],
+            **_ac_receipts(row),
+        )
 
     async def get_acceptance_criteria(self, board_id: str, uc_item_id: str) -> list[ChecklistItemDTO]:
         await self._require_read_access(board_id)
         pool = await self._pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT *, ac_text_hash(text) AS text_hash FROM acceptance_criteria "
-                "WHERE project_id = $1 AND uc_id = $2 ORDER BY id",
-                board_id,
-                uc_item_id,
-            )
-        return [
-            ChecklistItemDTO(
-                id=r["ac_id"],
-                text=r["text"],
-                done=r["done"],
-                backend_id=r["id"],
-                internal=r["internal"],
-                text_hash=r["text_hash"],
-                **_ac_receipts(r),
-            )
-            for r in rows
-        ]
+            rows = await conn.fetch(self._CRITERIA_SQL, board_id, uc_item_id)
+        return [self._criterion(r) for r in rows]
 
     async def mark_acceptance_criterion(
         self,
@@ -2011,60 +2084,9 @@ class NativeBackend(SpecBackend):
         marked_by: str | None = None,  # UC-12401: FreeForm only; native signs with the session developer
     ) -> ChecklistItemDTO:
         dev = await self._require_membership_cached(board_id)
-        from ..coordination.audit import OP_MARK_AC, OP_UNMARK_AC, record_destructive
-
         pool = await self._pool()
         async with pool.acquire() as conn:
-            # US-56/UC-5601: one UPDATE moves `done`, records the verdict (who
-            # and when, taken from the session and the server clock — never from
-            # the caller) and appends the receipt, so a concurrent mark can't
-            # leave the AC done without its verdict or drop a receipt.
-            row = await conn.fetchrow(
-                """
-                UPDATE acceptance_criteria
-                SET done = $4::boolean,
-                    meta = meta
-                        || jsonb_build_object(
-                               'verdict',
-                               jsonb_build_object('passed', $4::boolean, 'by', $5::text, 'at', now())
-                           )
-                        || CASE
-                               WHEN $6::jsonb IS NULL THEN '{}'::jsonb
-                               ELSE jsonb_build_object(
-                                   'evidence',
-                                   COALESCE(meta->'evidence', '[]'::jsonb)
-                                   || jsonb_build_array(
-                                          $6::jsonb
-                                          || jsonb_build_object('by', $5::text, 'at', now(), 'passed', $4::boolean)
-                                      )
-                               )
-                           END,
-                    version = version + 1,
-                    updated_at = now()
-                WHERE project_id = $1 AND uc_id = $2 AND ac_id = $3
-                RETURNING *
-                """,
-                board_id,
-                uc_item_id,
-                ac_id,
-                passed,
-                dev.developer_id,
-                _jsonb(evidence) if evidence is not None else None,
-            )
-            if row is None:
-                raise ValueError(f"AC '{ac_id}' not found as child of '{uc_item_id}'")
-            # UC-513: audit the progress mutation AFTER the UPDATE succeeded, on
-            # the same connection. This is what makes the audit_log broadcast
-            # trigger fire so the detail view refreshes live (useProjectRealtime).
-            # UC-6405: con la UC, el panel enseña US › UC › AC y salta al árbol.
-            await record_destructive(
-                conn,
-                developer_id=dev.developer_id,
-                project_id=board_id,
-                operation=OP_MARK_AC if passed else OP_UNMARK_AC,
-                target_id=ac_id,
-                metadata={"uc_id": uc_item_id},
-            )
+            row = await self._mark_criterion(conn, dev, (board_id, uc_item_id), ac_id, passed, evidence)
         return ChecklistItemDTO(
             id=ac_id,
             text=row["text"],
@@ -2073,6 +2095,64 @@ class NativeBackend(SpecBackend):
             internal=row["internal"],
             **_ac_receipts(row),
         )
+
+    async def _mark_criterion(
+        self, conn: Any, dev: "Developer", uc: tuple[str, str], ac_id: str, passed: bool,
+        evidence: dict[str, Any] | None,
+    ) -> Any:
+        """Lo de mark_acceptance_criterion con la conexión de quien llama; devuelve la fila."""
+        from ..coordination.audit import OP_MARK_AC, OP_UNMARK_AC, record_destructive
+
+        # US-56/UC-5601: one UPDATE moves `done`, records the verdict (who
+        # and when, taken from the session and the server clock — never from
+        # the caller) and appends the receipt, so a concurrent mark can't
+        # leave the AC done without its verdict or drop a receipt.
+        row = await conn.fetchrow(
+            """
+            UPDATE acceptance_criteria
+            SET done = $4::boolean,
+                meta = meta
+                    || jsonb_build_object(
+                           'verdict',
+                           jsonb_build_object('passed', $4::boolean, 'by', $5::text, 'at', now())
+                       )
+                    || CASE
+                           WHEN $6::jsonb IS NULL THEN '{}'::jsonb
+                           ELSE jsonb_build_object(
+                               'evidence',
+                               COALESCE(meta->'evidence', '[]'::jsonb)
+                               || jsonb_build_array(
+                                      $6::jsonb
+                                      || jsonb_build_object('by', $5::text, 'at', now(), 'passed', $4::boolean)
+                                  )
+                           )
+                       END,
+                version = version + 1,
+                updated_at = now()
+            WHERE project_id = $1 AND uc_id = $2 AND ac_id = $3
+            RETURNING *
+            """,
+            *uc,
+            ac_id,
+            passed,
+            dev.developer_id,
+            _jsonb(evidence) if evidence is not None else None,
+        )
+        if row is None:
+            raise ValueError(f"AC '{ac_id}' not found as child of '{uc[1]}'")
+        # UC-513: audit the progress mutation AFTER the UPDATE succeeded, on
+        # the same connection. This is what makes the audit_log broadcast
+        # trigger fire so the detail view refreshes live (useProjectRealtime).
+        # UC-6405: con la UC, el panel enseña US › UC › AC y salta al árbol.
+        await record_destructive(
+            conn,
+            developer_id=dev.developer_id,
+            project_id=uc[0],
+            operation=OP_MARK_AC if passed else OP_UNMARK_AC,
+            target_id=ac_id,
+            metadata={"uc_id": uc[1]},
+        )
+        return row
 
     async def set_ac_internal(
         self,

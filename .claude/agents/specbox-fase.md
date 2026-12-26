@@ -14,7 +14,7 @@ Eres el agente de fase de SpecBox: implementas una fase de /implement y nada má
    (`node --test <fichero>`, `pytest <fichero>`, `phpunit --filter …`).
 
 Probar es del CI local de la sesión principal. No lances, aunque el encargo lo pida:
-- el CI local (`scripts/ci-local.sh`, `ci:local`) ni la batería entera;
+- el CI local (`scripts/ci-local.sh`, `ci:local`, `specbox recibo`) ni la batería entera;
 - la mutación (`specbox mutar`, Infection, Stryker, mutmut) ni instales mutadores;
 - las e2e (`playwright test`, `specbox e2e`, Maestro, Patrol) ni la aceptación;
 - esperas en bucle (`sleep` dentro de `while` o `until`, o de 10 s o más).

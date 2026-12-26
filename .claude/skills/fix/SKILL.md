@@ -139,7 +139,8 @@ preguntar. En Trello o Plane la respuesta es `APPROVAL_NOT_SUPPORTED`: sigue y d
 
    En native, `register_native_branch(uc_id, branch)` (la tool no lleva `board_id`: usa el tablero
    de la sesión).
-3. Commit de **la prueba sola**, que falla: `test(UC-XXXX): reproduce <el bug>`. Ejecútala otra vez
+3. Commit de **la prueba sola**, que falla: `test(UC-XXXX): reproduce <el bug>`. Antes, pon `UC-XXXX` en el
+   nombre de su fichero y `AC-01` en el de la prueba: así la encuentra el recibo del Paso 9. Ejecútala otra vez
    en la rama y apunta que falla.
 4. En native, sella el examen antes de tocar el código:
 
@@ -215,6 +216,11 @@ Con más de 5 ficheros, un contrato de API o una migración de datos (UC-12701 A
 3. CI local del proyecto si lo tiene (`bash scripts/ci-local.sh`), push y PR:
    `fix(UC-XXXX): <el bug>`, con el bug, la causa, la prueba (falla antes, pasa después) y los
    ficheros.
+
+   Con un equipo autorizado, en lugar de ese CI va `npx specbox recibo UC-XXXX`, desde la sesión principal y con todo
+   confirmado en git: es el mismo CI en una copia limpia, y deja el criterio firmado. Las condiciones y qué hacer con cada
+   salida están en el Paso 7.6 de /implement (`reference/aceptacion-y-ci.md`). Un commit posterior que toca código pide
+   otro. Con la medida `machine_receipt` en «block», sin la firma no se fusiona.
 4. **Comprobar el examen** (UC-17303), con la PR ya subida:
 
    ```bash
@@ -252,6 +258,8 @@ Con más de 5 ficheros, un contrato de API o una migración de datos (UC-12701 A
 - Historia: US-NN «…»
 - Criterio: «…» (aprobado por <persona>)
 - Prueba: <orden> — falla en <commit de la prueba>, pasa en <commit del arreglo>
+- Criterios firmados por un equipo (solo native): <1/1 (100 %) / 0/1 (0 %), lo declara el agente>. <Sin equipo
+  autorizado: `npx specbox recibo alta` y autorizarlo en el panel>
 - PR: #<n> (fusionada) · ficheros: <N>
 - Aceptación: <persona en el panel / no hace falta (agresivo o FreeForm)>
 ```

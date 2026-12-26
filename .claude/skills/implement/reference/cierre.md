@@ -31,7 +31,7 @@ git diff main..HEAD --stat
 
 ### 8.3 Crear PR
 
-> Antes, el CI local entero en verde en el commit actual (`bash scripts/ci-local.sh`). Si no, el hook
+> Antes, el CI local entero en verde en el commit actual (`bash scripts/ci-local.sh`, o el recibo del Paso 7.6). Si no, el hook
 > `ci-local-pr-guard` detiene `gh pr create` y dice qué falta: bloques en fallo, ejecución de otro
 > commit, parcial, en marcha o interrumpida (UC-14803).
 
@@ -174,6 +174,9 @@ Auto-merge SOLO si se cumplen TODAS estas condiciones:
   UC-14903). En «agresivo» no hace falta: no se lanza ningún evaluador
 - **El examen es el que se selló antes del código o, si cambió, una persona aceptó la UC viendo los cambios**
   (8.5.1b.5; medida `sealed_exam`, UC-17303). También en «agresivo»
+- **Cada criterio automático va firmado por un equipo**: el último recibo del repositorio de la PR está en verde y después
+  no ha cambiado código ni el examen. Si algún criterio no lo comprueba una máquina, una persona aceptó la UC (8.5.1c;
+  medida `machine_receipt`, UC-17404). También en «agresivo»
 - **Si la fusión cierra la historia, su pasada por riesgo está hecha** (8.5.1d, UC-14902): «sin
   riesgo» registrado, o la revisión única hecha con sus hallazgos convertidos en pruebas
 - El usuario ha confirmado modo autopilot
@@ -248,11 +251,22 @@ Antes del merge, escribir el Implementation Status en el PRD:
 > sin demostrar y la fusión no sigue en «block» (en «warn», avisa). El autopilot **para aquí** y
 > el informe dice qué criterio falla: no se fusiona a la espera de arreglarlo después.
 
+**Con un recibo de equipo en verde (Paso 7.6), no marques a mano lo que firmó** (UC-17404): `get_uc` da `proof: "signed"`
+en esos criterios, ya marcados con su prueba y su commit.
+
+- **Qué se marca aquí**: los criterios que no comprueba una máquina, con `mark_ac`. El resto de los pasos (revisión,
+  evidencia, capturas y examen) no cambia.
+- **Los ficheros de cada criterio van antes del recibo**, con `mark_ac_batch` (`files` y `phase`, punto 4), si la rama
+  cambia alguno que el plan no nombra: los reclama la puerta de desviación, que es un bloque del CI. El recibo del equipo
+  no los lleva y no los borra: vale el último justificante que los tenga.
+- **Un commit posterior que toca código o el examen pide otro `specbox recibo UC-XXX`.** Uno de documentación (`doc/`,
+  `docs/`, los `.md` de la raíz, un README o un CHANGELOG) o de `.quality/evidence/`, no.
+
 #### Todos los backends (Trello/Plane/FreeForm):
 1. Llamar `move_uc(board_id, uc_id, "review")` — mueve UC a **Review** (NO a Done)
 2. Adjuntar evidencia: `attach_evidence(board_id, uc_id, "uc", "ag09", evidence_md)` (con el
    contrato de cada criterio, 7.5.9)
-3. Reportar acceptance tests: `mark_ac_batch(board_id, uc_id, results)`, con un recibo por AC
+3. Reportar acceptance tests, salvo los criterios ya firmados: `mark_ac_batch(board_id, uc_id, results)`, con un recibo por AC
    (`{"ac_id", "passed", "evidence": {type: test|screenshot|diff|url|pr, label, link?, detail?,
    commit, repo}}`, US-56/UC-5601): el panel y el portal lo enseñan como prueba de que el criterio se
    cumple. `commit` y `repo` son los de `.quality/evidence/{feature}/tested_commit.json` (7.5.11), y
@@ -311,13 +325,17 @@ Antes del merge, escribir el Implementation Status en el PRD:
 > local y las pruebas de cada criterio. El hook `merge-guard` (medida `human_acceptance`) solo mira
 > si una persona aceptó la UC.
 
-- **Autopilot «agresivo»**: no se pide nada más. No lances ningún subagente de revisión (la única
+- **Autopilot «agresivo»**: no se pide nada más, salvo en los dos casos de abajo. No lances ningún subagente de revisión (la única
   excepción es la pasada por riesgo de la historia, 8.5.1d).
 - **Otros niveles**: una **persona** acepta la UC en revisión desde el panel («Aceptar UC», UC-12404).
   Avisa con el enlace a la UC y espera: no fusiones antes. Si la devuelve, corrige, vuelve a marcar
   los criterios y espera otra vez su aceptación.
 - **Si el examen cambió** (medida `sealed_exam`), hace falta la persona en cualquier nivel, también en «agresivo»: acepta
   la UC en el panel marcando «He visto los cambios del examen». Si cambia otra vez después, tiene que aceptarla otra vez.
+- **Si un criterio va «declarado por el agente»** (medida `machine_receipt`; `get_uc` → `machine_receipt.declared`), también
+  hace falta la persona en cualquier nivel: ninguna máquina lo comprueba. Su aceptación no sustituye a la firma de los
+  automáticos (`machine_receipt.missing`): esos necesitan otro `specbox recibo UC-XXX`. Sin respuesta del servidor, en
+  «block» no se fusiona.
 - En «warn» la fusión sigue y `merge-guard` avisa de lo que falta; en «block» la detiene hasta tenerlo.
 
 ### 8.5.1d Pasada por riesgo al fusionar la historia (UC-14902)
@@ -475,6 +493,11 @@ Si no hay mas cards → finalizar pipeline con resumen global.
 
 ## Output Final
 
+En un tablero native, el resumen dice cuántos criterios van firmados por un equipo y cuáles declara el agente (UC-17404).
+Sale de `get_uc`: `machine_receipt.signed` y `machine_receipt.total`, y los criterios con `proof: "declared"`. Si
+`machine_receipt.authorized_machines` es 0, di también cómo dar de alta un equipo: `npx specbox recibo alta` en él, y que
+quien administra el proyecto lo autorice en el panel, comparando la huella.
+
 ```
 ## ✅ Implementacion Completada
 
@@ -498,6 +521,8 @@ Si no hay mas cards → finalizar pipeline con resumen global.
 - **Archivos creados**: {N}
 - **Archivos modificados**: {N}
 - **Tests**: {N} pasando
+- **Criterios firmados por un equipo**: {signed}/{total} ({X} %) · declara el agente: {AC-NN, … / ninguno}
+- **Sin equipo autorizado** (solo si no hay ninguno): `npx specbox recibo alta` y autorizarlo en el panel
 - **Coverage**: {X}%
 - **Commits**: {N} totales
 - **Diseños Stitch**: {N} pantallas (si aplica)

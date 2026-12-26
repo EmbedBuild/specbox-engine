@@ -1,0 +1,584 @@
+{
+  "feature": "UC-17404",
+  "uc_id": "UC-17404",
+  "us_id": "US-174",
+  "timestamp": "2026-12-26T14:13:37Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 33,
+  "tests_passed": 33,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17404_recibo.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: los hooks tienen la medida en «warn»",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_politica_de_cada_tablero_trae_la_medida_en_warn[native]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_politica_de_cada_tablero_trae_la_medida_en_warn[freeform]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_politica_de_cada_tablero_trae_la_medida_en_warn[trello]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_politica_de_cada_tablero_trae_la_medida_en_warn[plane]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_en_warn_la_uc_se_cierra_y_avisa_de_los_criterios_sin_firmar",
+      "status": "PASS",
+      "duration_ms": 287,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_con_todo_firmado_cierra_sin_aviso_y_guarda_el_recuento",
+      "status": "PASS",
+      "duration_ms": 240,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: un criterio automático sin firmar detiene la fusión, también con la UC aceptada",
+      "status": "PASS",
+      "duration_ms": 1159,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_get_uc_distingue_lo_firmado_de_lo_declarado",
+      "status": "PASS",
+      "duration_ms": 243,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_cerrar_devuelve_los_que_faltan_y_no_mueve_la_uc",
+      "status": "PASS",
+      "duration_ms": 227,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_un_recibo_en_verde_marca_los_que_pasan_y_la_uc_se_cierra",
+      "status": "PASS",
+      "duration_ms": 235,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_un_recibo_en_rojo_no_marca_ninguno",
+      "status": "PASS",
+      "duration_ms": 297,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_una_firma_alterada_otra_uc_u_otro_repositorio",
+      "status": "PASS",
+      "duration_ms": 207,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_la_huella_de_un_criterio_que_ya_cambio[results0]",
+      "status": "PASS",
+      "duration_ms": 243,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2",
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_la_huella_de_un_criterio_que_ya_cambio[results1]",
+      "status": "PASS",
+      "duration_ms": 230,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2",
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_un_criterio_que_se_retiro",
+      "status": "PASS",
+      "duration_ms": 210,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_un_repositorio_en_el_que_no_se_sello",
+      "status": "PASS",
+      "duration_ms": 200,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post3",
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si después del recibo cambia código, la fusión se detiene y nombra los ficheros",
+      "status": "PASS",
+      "duration_ms": 809,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si solo cambian documentación o evidencias, la fusión sigue",
+      "status": "PASS",
+      "duration_ms": 826,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: un fichero del examen pide otro recibo aunque esté entre las evidencias",
+      "status": "PASS",
+      "duration_ms": 1325,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: con la aceptación de una persona, la fusión sigue",
+      "status": "PASS",
+      "duration_ms": 826,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_ac_05_los_declarados_van_aparte_y_no_impiden_cerrar",
+      "status": "PASS",
+      "duration_ms": 260,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: un criterio declarado espera a una persona, también en «agresivo»",
+      "status": "PASS",
+      "duration_ms": 1094,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: un criterio declarado espera a una persona",
+      "status": "PASS",
+      "duration_ms": 875,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_ac_06_otras_huellas_dejan_el_examen_cambiado",
+      "status": "PASS",
+      "duration_ms": 232,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "/implement y /fix piden el recibo, y el resumen cuenta lo firmado",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post1",
+          "AC-07.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-08",
+      "scenario": "AC-08: la PR de cada repositorio necesita el recibo del suyo",
+      "status": "PASS",
+      "duration_ms": 779,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-08.pre1"
+        ],
+        "post": [
+          "AC-08.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-08",
+      "scenario": "test_ac_08_basta_con_que_pase_en_uno_y_no_falle_en_el_otro",
+      "status": "PASS",
+      "duration_ms": 281,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-08.pre1"
+        ],
+        "post": [
+          "AC-08.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-09",
+      "scenario": "AC-09: sin equipo autorizado, en «block» se detiene y dice cómo dar de alta uno",
+      "status": "PASS",
+      "duration_ms": 765,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-09.pre1"
+        ],
+        "post": [
+          "AC-09.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-09",
+      "scenario": "AC-09: sin equipo autorizado, en «warn» lo dice y la fusión sigue",
+      "status": "PASS",
+      "duration_ms": 900,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-09.pre1"
+        ],
+        "post": [
+          "AC-09.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-09",
+      "scenario": "AC-09: el resumen de /implement dice cómo dar de alta un equipo",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17404-recibo.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-09.pre1"
+        ],
+        "post": [
+          "AC-09.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-09",
+      "scenario": "test_ac_09_los_criterios_se_marcan_como_hasta_ahora_y_dice_como_dar_de_alta[warn]",
+      "status": "PASS",
+      "duration_ms": 324,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-09.pre1"
+        ],
+        "post": [
+          "AC-09.post1",
+          "AC-09.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-09",
+      "scenario": "test_ac_09_los_criterios_se_marcan_como_hasta_ahora_y_dice_como_dar_de_alta[block]",
+      "status": "PASS",
+      "duration_ms": 236,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17404_recibo.py",
+      "contract": {
+        "pre": [
+          "AC-09.pre1"
+        ],
+        "post": [
+          "AC-09.post1",
+          "AC-09.post2"
+        ]
+      }
+    }
+  ]
+}

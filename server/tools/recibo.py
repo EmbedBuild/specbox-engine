@@ -2,8 +2,10 @@
 
 Las llama la CLI ``specbox recibo``, con la clave privada en el llavero del equipo: aquí solo llega la pública. Una
 clave nueva queda pendiente y ninguna tool la autoriza ni la revoca: lo hace en el panel quien administra el
-proyecto. Un recibo solo se guarda si lo firma una clave autorizada en ese proyecto. Las reglas están en
-``server/recibo.py``; qué criterios quedan firmados lo dice la vista ``v_ac_machine_receipt`` (migración 0046).
+proyecto. Un recibo solo se guarda si lo firma una clave autorizada en ese proyecto, si la UC se selló en su
+repositorio y si sus criterios son los de hoy. En verde marca los que firma y compara el examen con su sello
+(UC-17404). Las reglas están en ``server/recibo.py``; qué criterios quedan firmados lo dice la vista
+``v_ac_machine_receipt`` (migración 0046).
 """
 
 from __future__ import annotations
@@ -17,10 +19,10 @@ import structlog
 from fastmcp import Context
 
 from ..auth_gateway import get_session_backend
-from ..examen import check_repo, matches
+from ..examen import check_repo, exam_outcome, matches
 from ..recibo import HASH, check_name, fingerprint_of, read_receipt, signature_is_valid
 from . import _mutation_helpers as mh
-from .examen import _error
+from .examen import _error, exam_is_off
 
 logger = structlog.get_logger("recibo")
 
@@ -140,16 +142,29 @@ async def _submit(
             if not same:
                 return _error(f"RECEIPT_OF_ANOTHER_{what.upper()}",
                               f"The signed receipt names another {what} than this call: nothing was saved.")
-        status = await backend.record_receipt(board_id, uc_item, {**record, "body": receipt, "signature": signature})
+        if await exam_is_off(ctx, board_id):
+            record["exam"] = None
+        saved = await backend.record_receipt(board_id, uc_item, {**record, "body": receipt, "signature": signature})
     except asyncpg.UndefinedTableError:
         return _not_ready()
     finally:
         await backend.close()
+    status = saved["status"]
+    if status == "not_sealed_here":
+        return _error("RECEIPT_OF_ANOTHER_REPO",
+                      f"The exam of {uc_id} has no seal in {record['repo']}, only in other repositories: nothing was "
+                      "saved. Run «specbox recibo» in a repository where it was sealed.")
+    if status == "criteria_changed":
+        return _error("RECEIPT_CRITERIA_CHANGED",
+                      f"These criteria of {uc_id} changed or were retired after the receipt read them: "
+                      f"{', '.join(saved['criteria'])}. Nothing was saved: run «specbox recibo {uc_id}» again.",
+                      criteria=saved["criteria"])
     if status == "superseded":
         return _error("RECEIPT_SUPERSEDED",
                       f"{uc_id} already has a receipt of this repository that started at the same time or later.")
-    return {"success": True, "uc_id": uc_id, "status": status,
-            **{key: record[key] for key in ("result", "repo", "commit")}}
+    out = {"success": True, "uc_id": uc_id, "status": status,
+           **{key: record[key] for key in ("result", "repo", "commit")}, "marked": saved.get("marked", [])}
+    return out if status == "unchanged" else {**out, "exam": exam_outcome(saved["exam"])}
 
 
 async def submit_receipt(
@@ -168,14 +183,22 @@ async def submit_receipt(
     only has names, git ids, hashes and results: any other field is rejected, so never send code or test output.
     It must name the same board, UC and repository («name» or «owner/name») as the call.
 
-    The same text again answers «unchanged». A receipt that did not start after the last one of its repository is
-    not kept (RECEIPT_SUPERSEDED). It does not mark any criterion.
+    The same text again answers «unchanged» and changes nothing. A receipt that did not start after the last one of
+    its repository is not kept (RECEIPT_SUPERSEDED), nor one of a repository without a seal of the exam of the UC
+    when others have it (RECEIPT_OF_ANOTHER_REPO), nor one with a criterion that was rewritten or retired
+    (RECEIPT_CRITERIA_CHANGED, with its ids in `criteria`).
+
+    A green receipt marks as done the criteria it signs, with its evidence (UC-17404): those that pass here and do
+    not fail in the last receipt of another repository. A red one marks none, and no receipt ever unmarks. The exam
+    is compared with its seal and kept as check_exam does; with the measure `sealed_exam` in «off», it is not.
 
     Returns:
-        {success, uc_id, status: saved|unchanged, result: green|red, repo, commit}
+        {success, uc_id, status: saved|unchanged, result: green|red, repo, commit, marked: [criterion ids],
+         exam: {status: off|unchanged|changed, needs_person} (only when saved)}
         Errors: INVALID_INPUT, RECEIPTS_NOT_SUPPORTED, UC_NOT_FOUND, VERIFIER_UNKNOWN, VERIFIER_PENDING and
         VERIFIER_REVOKED (with `authorize_url`), SIGNATURE_INVALID, RECEIPT_INVALID, RECEIPT_OF_ANOTHER_BOARD,
-        RECEIPT_OF_ANOTHER_UC, RECEIPT_OF_ANOTHER_REPO, RECEIPT_SUPERSEDED, RECEIPTS_NOT_READY.
+        RECEIPT_OF_ANOTHER_UC, RECEIPT_OF_ANOTHER_REPO, RECEIPT_CRITERIA_CHANGED, RECEIPT_SUPERSEDED,
+        RECEIPTS_NOT_READY.
     """
     out = await _submit(board_id, uc_id, repo, receipt, signature, fingerprint, ctx)
     logger.info("machine_receipt", board=board_id, uc=uc_id, outcome=out.get("code") or out["status"])
@@ -194,5 +217,7 @@ def register_recibo_tools(mcp_instance) -> None:
         description="Keep the signed receipt of a CI run of a UC in a clean copy: the exact JSON text, its Ed25519 "
         "signature and the fingerprint of a key authorized in the project (VERIFIER_PENDING, VERIFIER_REVOKED and "
         "VERIFIER_UNKNOWN say why not). Names, git ids, hashes and results only, never code or test output. The same "
-        "receipt again answers «unchanged». It does not mark criteria. Native boards only (RECEIPTS_NOT_SUPPORTED)."
+        "receipt again answers «unchanged». A green one marks as done the criteria it signs (`marked`), and the exam "
+        "is compared with its seal (`exam`). One with a criterion that changed since is rejected "
+        "(RECEIPT_CRITERIA_CHANGED). Native boards only (RECEIPTS_NOT_SUPPORTED)."
     )(submit_receipt)

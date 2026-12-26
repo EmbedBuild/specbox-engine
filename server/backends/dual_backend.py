@@ -464,7 +464,10 @@ class DualBackendWrapper(SpecBackend):
     async def get_verifier(self, board_id: str, fingerprint: str) -> dict[str, Any] | None:
         return await self.primary.get_verifier(board_id, fingerprint)
 
-    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
+    async def get_machine_receipts(self, board_id: str, uc_item: Any) -> dict[str, Any]:
+        return await self.primary.get_machine_receipts(board_id, uc_item)
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
         return await self.primary.record_receipt(board_id, uc_item, record)
 
     async def get_retired_criteria(self, board_id: str, uc_item_id: str) -> list[dict[str, Any]]:

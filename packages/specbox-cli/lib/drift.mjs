@@ -355,8 +355,12 @@ function messageOf(text, type, id) {
   }
 }
 
-/** Llama a una tool del MCP (initialize, initialized y tools/call) y devuelve su JSON. Lanza un Error corto. */
-export async function callTool({ url, headers = {}, name, args = {}, timeoutMs = 20_000, fetchImpl = fetch }) {
+/**
+ * Llama a una tool del MCP (initialize, initialized y tools/call) y devuelve su JSON. Lanza un Error corto.
+ * Con `board` (un proyecto native) abre antes ese tablero en la misma sesión, como piden las tools que
+ * escriben en él; si no se abre, lanza sin llamar a la tool.
+ */
+export async function callTool({ url, headers = {}, name, args = {}, timeoutMs = 20_000, fetchImpl = fetch, board, clientName = "specbox-drift" }) {
   const control = new AbortController();
   const clock = setTimeout(() => control.abort(), timeoutMs);
   const send = async (body, session) => {
@@ -373,22 +377,31 @@ export async function callTool({ url, headers = {}, name, args = {}, timeoutMs =
   try {
     const init = await send({
       jsonrpc: "2.0", id: 1, method: "initialize",
-      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "specbox-drift", version: "1" } },
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: clientName, version: "1" } },
     });
     if (init.status >= 400 || !init.message?.result) throw new Error(`initialize ${init.status}`);
     await send({ jsonrpc: "2.0", method: "notifications/initialized" }, init.session);
-    const r = await send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name, arguments: args } }, init.session);
-    if (r.status >= 400 || !r.message) throw new Error(`tools/call ${r.status}`);
-    if (r.message.error) throw new Error(`tools/call ${r.message.error.code ?? "error"}`);
-    const result = r.message.result || {};
-    const text = result.content?.find?.((c) => c.type === "text")?.text;
-    if (result.isError) throw new Error(String(text || "la tool respondió con un error").slice(0, 160));
-    if (result.structuredContent) return result.structuredContent;
-    try {
-      return text ? JSON.parse(text) : {};
-    } catch {
-      return { text };
+    let id = 1;
+    const call = async (tool, toolArgs) => {
+      id += 1;
+      const r = await send({ jsonrpc: "2.0", id, method: "tools/call", params: { name: tool, arguments: toolArgs } }, init.session);
+      if (r.status >= 400 || !r.message) throw new Error(`tools/call ${r.status}`);
+      if (r.message.error) throw new Error(`tools/call ${r.message.error.code ?? "error"}`);
+      const result = r.message.result || {};
+      const text = result.content?.find?.((c) => c.type === "text")?.text;
+      if (result.isError) throw new Error(String(text || "la tool respondió con un error").slice(0, 160));
+      if (result.structuredContent) return result.structuredContent;
+      try {
+        return text ? JSON.parse(text) : {};
+      } catch {
+        return { text };
+      }
+    };
+    if (board !== undefined) {
+      const opened = await call("set_auth_token", { api_key: "", token: "", backend_type: "native", project_id: board });
+      if (opened.success !== true) throw new Error(`no se pudo abrir el tablero (${opened.error ?? "sin motivo"})`);
     }
+    return await call(name, args);
   } catch (err) {
     if (err?.name === "AbortError") throw new Error(`sin respuesta en ${Math.round(timeoutMs / 1000)} s`);
     throw new Error(String(err?.message ?? err).slice(0, 160));

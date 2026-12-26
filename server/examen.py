@@ -36,14 +36,27 @@ NOT_AUTOMATED = frozenset({"manual_test", "review", "measurement"})
 
 #: Un id de git: 40 hexadecimales (SHA-1) o 64 (SHA-256).
 GIT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_REPO = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?")
+_RULE_VERSION = re.compile(r"[A-Za-z0-9._-]{1,64}")
 #: Controles y medios pares de UTF-16: ni git los da ni Postgres los guarda.
-_UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def matches(pattern: re.Pattern[str], value: Any) -> bool:
+    """Si ``value`` es un texto que cumple entero el patrón."""
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
+def check_repo(repo: Any, where: str = "repo") -> str:
+    if not matches(_REPO, repo) or len(repo) > 200:
+        raise ValueError(f"{where}: «name» or «owner/name», 1 to 200 letters, digits, dots, hyphens, underscores")
+    return repo
 
 
 def _check_path(path: Any, where: str) -> str:
     if not isinstance(path, str) or not 0 < len(path) <= MAX_PATH:
         raise ValueError(f"{where}: a path of 1 to {MAX_PATH} characters")
-    if _UNPRINTABLE.search(path):
+    if UNPRINTABLE.search(path):
         raise ValueError(f"{where}: a path without control characters")
     if any(part in ("", ".", "..") for part in path.split("/")):
         raise ValueError(f"{where}: a path relative to the repository root, without empty, «.» or «..» segments")
@@ -62,7 +75,7 @@ def check_files(files: Any) -> list[dict[str, str]]:
         if path in seen:
             raise ValueError(f"files[{i}].path: repeated")
         seen.add(path)
-        if not isinstance(entry["blob"], str) or not GIT_ID.fullmatch(entry["blob"]):
+        if not matches(GIT_ID, entry["blob"]):
             raise ValueError(f"files[{i}].blob: a git id of 40 or 64 lowercase hex characters")
         if entry["kind"] not in KINDS:
             raise ValueError(f"files[{i}].kind: one of {', '.join(KINDS)}")
@@ -74,6 +87,16 @@ def check_paths(paths: Any, where: str, most: int) -> list[str]:
     if not isinstance(paths, list) or len(paths) > most:
         raise ValueError(f"{where}: a list of at most {most} paths")
     return sorted({_check_path(p, f"{where}[{i}]") for i, p in enumerate(paths)})
+
+
+def exam_of(repo: Any, commit: Any, rule_version: Any, files: Any) -> dict[str, Any]:
+    """El examen de un commit, comprobado. El error dice el campo, nunca el valor."""
+    check_repo(repo)
+    if not matches(GIT_ID, commit):
+        raise ValueError("commit: a full git id of 40 or 64 lowercase hex characters")
+    if not matches(_RULE_VERSION, rule_version):
+        raise ValueError("rule_version: 1 to 64 letters, digits, dots, hyphens and underscores")
+    return {"repo": repo, "commit": commit, "rule_version": rule_version, "files": check_files(files)}
 
 
 def exam_fingerprint(files: Iterable[dict[str, str]]) -> str:

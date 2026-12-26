@@ -1,0 +1,7 @@
+{
+  "que": "Vector de UC-17401: una firma hecha con Node que comprueba el servidor. La clave privada se descartó al crearlo.",
+  "public_key": "cDiKDMk7DGAG-O09Hql9T2isjQMrLfe_EOr4pjYlbr8",
+  "fingerprint": "dc6cbbddeceeaaa3f2ac5a6b2bd97cdab6ee2628acf61e12a5669dd5a002d503",
+  "text": "{\"board_id\":\"Acme/tienda\",\"uc_id\":\"UC-01\",\"repo\":\"Acme/tienda\",\"nota\":\"El total queda en 120,00 € · ñandú\"}",
+  "signature": "LVGf8dRbDa0m4LqofJs_xpvrDTr56FYAL2VLilazBA-lH5o6L3Ffwi5MSEyh4sFakQfJAfrp9BRR3zciPnErAA"
+}

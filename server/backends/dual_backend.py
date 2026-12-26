@@ -71,6 +71,11 @@ class DualBackendWrapper(SpecBackend):
         """UC-17302: los sellos van al primario, así que cuenta lo que diga él."""
         return bool(getattr(self.primary, "STORES_EXAM_SEALS", False))
 
+    @property
+    def STORES_RECEIPTS(self) -> bool:  # type: ignore[override]  # noqa: N802
+        """UC-17401: las claves y los recibos se guardan en el primario."""
+        return bool(getattr(self.primary, "STORES_RECEIPTS", False))
+
     # ── Mirror guard (the critical guarantee) ─────────────────────
 
     async def _guarded_mirror(
@@ -451,6 +456,16 @@ class DualBackendWrapper(SpecBackend):
 
     async def record_exam_check(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> dict[str, Any]:
         return await self.primary.record_exam_check(board_id, uc_item, record)
+
+    # UC-17401: las claves de los equipos y sus recibos viven en el primario (el espejo no los lleva).
+    async def register_verifier(self, board_id: str, record: dict[str, str]) -> tuple[bool, dict[str, Any]]:
+        return await self.primary.register_verifier(board_id, record)
+
+    async def get_verifier(self, board_id: str, fingerprint: str) -> dict[str, Any] | None:
+        return await self.primary.get_verifier(board_id, fingerprint)
+
+    async def record_receipt(self, board_id: str, uc_item: Any, record: dict[str, Any]) -> str:
+        return await self.primary.record_receipt(board_id, uc_item, record)
 
     async def get_retired_criteria(self, board_id: str, uc_item_id: str) -> list[dict[str, Any]]:
         """Los retirados del primario y los del espejo, unidos por id.

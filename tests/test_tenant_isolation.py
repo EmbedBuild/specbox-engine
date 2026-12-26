@@ -20,6 +20,7 @@ mocks este fallo es invisible.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -223,6 +224,14 @@ MUTATORS = [
         p, SimpleNamespace(id="UC-001", meta={}),
         {"repo": "Acme/tienda", "commit": "0" * 40, "rule_version": "1", "on_github": False, "from_base": [],
          "files": [{"path": "tests/x.py", "blob": "0" * 40, "kind": "guardas"}], "criteria": []})),
+    # US-174 / UC-17401: la clave de un equipo y los recibos que firma.
+    ("register_verifier", lambda b, p: b.register_verifier(
+        p, {"fingerprint": "0" * 64, "public_key": "A" * 43, "name": "intruso"})),
+    ("record_receipt", lambda b, p: b.record_receipt(
+        p, SimpleNamespace(id="UC-001", meta={}),
+        {"repo": "Acme/tienda", "commit": "0" * 40, "body": "{}", "signature": "x", "verifier": "0" * 64,
+         "result": "green", "started_at": datetime.now(timezone.utc), "duration_s": 1, "version": "1",
+         "blocks": [], "criteria": [], "neighbors": []})),
 ]
 
 #: Métodos que reciben `board_id` y llevan verbo de escritura en el nombre pero
@@ -444,6 +453,8 @@ READERS = [
     ("get_exam_seals", lambda b, p: b.get_exam_seals(p, SimpleNamespace(id="UC-001", meta={}))),
     # US-173 / UC-17303: lo último comprobado de cada entrega.
     ("get_exam_checks", lambda b, p: b.get_exam_checks(p, SimpleNamespace(id="UC-001", meta={}))),
+    # US-174 / UC-17401: la clave de un equipo y su estado.
+    ("get_verifier", lambda b, p: b.get_verifier(p, "0" * 64)),
 ]
 
 #: Devuelven constantes del flujo sin consultar la base: nada que aislar.
@@ -451,7 +462,7 @@ READERS = [
 READ_STUBS = ["get_state_id", "get_states", "void_review_verdicts"]
 
 _PREFIJOS_ESCRITURA = ("create_", "update_", "mark_", "set_", "delete_", "archive_", "add_", "emit_", "ingest_", "purge_",
-                       "record_", "retire_", "import_")
+                       "record_", "register_", "retire_", "import_")
 
 
 @pytestmark_pg

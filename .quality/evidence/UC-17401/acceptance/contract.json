@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "uc_id": "UC-17401",
+ "criteria": {
+  "AC-01": {
+   "pre": [
+    {"id": "AC-01.pre1", "text": "Un proyecto con tablero native, un miembro con su credencial y un equipo sin clave para ese proyecto"}
+   ],
+   "post": [
+    {"id": "AC-01.post1", "text": "`specbox recibo alta` crea un par de claves Ed25519 y guarda la privada en el llavero del sistema, aparte de la credencial"},
+    {"id": "AC-01.post2", "text": "El servidor guarda la clave pública con el nombre del equipo, quién la pidió, la fecha de la base y el estado «pendiente»"},
+    {"id": "AC-01.post3", "text": "La huella la calcula el servidor desde la clave pública, y es la misma que enseña la terminal"},
+    {"id": "AC-01.post4", "text": "Repetir el alta conserva la clave y dice en qué estado está: ni una clave autorizada ni una revocada cambian de estado"}
+   ],
+   "undefined": [
+    "Un equipo revocado que repite el alta: crea una clave nueva para ese proyecto y queda pendiente (caso 5 del plan)",
+    "Sin llavero del sistema no hay alta (caso 2); en Windows sirve el almacén cifrado para el usuario",
+    "Sin tablero native no se crea nada y la orden lo dice",
+    "Si el servidor falla después de guardar la clave, la siguiente alta usa la misma"
+   ]
+  },
+  "AC-02": {
+   "pre": [
+    {"id": "AC-02.pre1", "text": "Un recibo bien formado de una UC del tablero, firmado con una clave"}
+   ],
+   "post": [
+    {"id": "AC-02.post1", "text": "Con la clave pendiente responde VERIFIER_PENDING, con la revocada VERIFIER_REVOKED y con una desconocida VERIFIER_UNKNOWN, cada una con su motivo"},
+    {"id": "AC-02.post2", "text": "Un recibo rechazado no se guarda y no marca ningún criterio"},
+    {"id": "AC-02.post3", "text": "Una clave autorizada en un proyecto es desconocida en otro"}
+   ],
+   "undefined": [
+    "El mismo recibo con la clave autorizada sí se guarda: el rechazo es por la clave y no por otra cosa",
+    "Una firma que no es de esa clave o de ese texto responde SIGNATURE_INVALID"
+   ]
+  },
+  "AC-03": {
+   "pre": [
+    {"id": "AC-03.pre1", "text": "Un equipo que hace el alta, con el llavero del sistema simulado"}
+   ],
+   "post": [
+    {"id": "AC-03.post1", "text": "La clave privada, en ninguna de sus formas, aparece en la salida, en los argumentos de otra orden, en los ficheros que deja la orden ni en lo que manda al servidor"},
+    {"id": "AC-03.post2", "text": "gitleaks da 0 hallazgos en el repositorio"}
+   ],
+   "undefined": [
+    "Las claves de las pruebas se crean al ejecutarlas: ninguna va en el repositorio"
+   ]
+  },
+  "AC-04": {
+   "pre": [
+    {"id": "AC-04.pre1", "text": "Una clave pendiente en un proyecto"}
+   ],
+   "post": [
+    {"id": "AC-04.post1", "text": "La respuesta del alta y la terminal dicen que se autoriza en el panel, con el enlace a los verificadores de ese proyecto"},
+    {"id": "AC-04.post2", "text": "Ni register_verifier ni submit_receipt cambian el estado de una clave, y ninguna orden del servidor escribe otro estado que «pendiente»"}
+   ],
+   "undefined": [
+    "Con la clave ya autorizada no se pide ir al panel"
+   ]
+  }
+ }
+}

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.62.0 — "Precinto" (sobre v6.61 "Caballete")<br/>
+  v 6.63.0 — "Lacre" (sobre v6.62 "Precinto")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,22 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.63
+
+**v6.63.0 — "Lacre"** hace que el resultado de las pruebas lo firme una máquina, y no quien escribió el código:
+
+- **El CI, en una copia limpia**: `specbox recibo UC-XXX` repite todas las comprobaciones sobre el commit exacto, en una copia
+  nueva, y firma qué criterios pasan. Lo que solo funciona en tu carpeta ya no cuela.
+- **La clave la autoriza una persona**: cada equipo tiene la suya, guardada en el llavero del sistema. Quien administra el
+  proyecto la autoriza o la revoca en el panel; ningún agente puede hacerlo.
+- **Lo firmado y lo declarado, aparte**: SpecBox dice de cada criterio si lo firmó una máquina o si solo lo dice el agente. Con la
+  medida `machine_receipt` en «block», sin la firma no se fusiona ni se cierra.
+
+Los recibos necesitan un tablero de SpecBox Cloud y el CI local estándar. Ningún proyecto cambia de modo: la medida empieza en
+«warn».
 
 ---
 
@@ -1412,7 +1428,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.62.0 — "Precinto" (over v6.61 "Caballete")
+> v 6.63.0 — "Lacre" (over v6.62 "Precinto")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1426,6 +1442,21 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.63
+
+**v6.63.0 — "Lacre"** ("sealing wax") has the result of the tests signed by a machine, not by whoever wrote the code:
+
+- **The CI, in a clean copy**: `specbox recibo UC-XXX` repeats every check on the exact commit, in a new copy, and signs which
+  criteria pass. What only works in your folder no longer gets through.
+- **A person authorizes the key**: each computer has its own, kept in the system keychain. Whoever administers the project
+  authorizes or revokes it in the panel; no agent can.
+- **Signed and declared, apart**: SpecBox tells you whether a machine signed each criterion or only the agent says so. With the
+  `machine_receipt` measure in «block», nothing is merged or closed without the signature.
+
+Receipts need a SpecBox Cloud board and the standard local CI. No project changes mode: the measure starts in «warn».
+
+---
 
 ## What's new in v6.62
 

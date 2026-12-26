@@ -156,6 +156,30 @@ def seal_summary(seal: dict[str, Any], current_criteria: list[dict[str, Any]]) -
     return out
 
 
+def _changed_paths(first: dict[str, Any] | None, record: dict[str, Any]) -> list[str]:
+    """Las rutas de ``record`` que no son como en el primer sello. Las de ``from_base`` no las cambió la UC."""
+    if not first:
+        return []
+    before, now = ({f["path"]: f["blob"] for f in files} for files in (first["files"], record["files"]))
+    return sorted(p for p in (before.keys() | now.keys()) - set(record["from_base"]) if before.get(p) != now.get(p))
+
+
+def with_signed_changes(
+    first: dict[str, Any] | None, record: dict[str, Any], signed: dict[str, Any]
+) -> dict[str, Any]:
+    """``record``, una entrega sin firma, con lo que cambió según el examen del último recibo y ella da por igual.
+
+    Lo que firmó un equipo solo lo deshace otro recibo: si no, bastaría con mandar después las huellas del sello.
+    """
+    hidden = set(_changed_paths(first, signed)) - set(_changed_paths(first, record))
+    return {
+        **record,
+        "files": [f for f in record["files"] if f["path"] not in hidden]
+        + [f for f in signed["files"] if f["path"] in hidden],
+        "from_base": [p for p in record["from_base"] if p not in hidden],
+    }
+
+
 def compare_exam(first: dict[str, Any] | None, last: dict[str, Any] | None, record: dict[str, Any]) -> dict[str, Any]:
     """Qué cambió del examen entre el sello y la entrega ``record`` = ``{rule_version, files, from_base, criteria}``.
 
@@ -167,8 +191,7 @@ def compare_exam(first: dict[str, Any] | None, last: dict[str, Any] | None, reco
     código ni traer la rama principal obligan a aceptar otra vez.
     """
     before, now = ({f["path"]: f["blob"] for f in files} for files in (first["files"] if first else [], record["files"]))
-    paths = sorted((before.keys() | now.keys()) - set(record["from_base"])) if first else []
-    paths = [p for p in paths if before.get(p) != now.get(p)]
+    paths = _changed_paths(first, record)
     seal = seal_summary(last, record["criteria"]) if last else None
     marks = seal["marks"] if seal else ["ausente"]
     criteria = seal.get("changed_criteria", []) if seal else []

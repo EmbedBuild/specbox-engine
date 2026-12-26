@@ -154,8 +154,9 @@ async def check_exam(
     exam also counts as changed when its seal is «tardío», «repetido», «caducado» or «ausente» (`marks`).
     A changed exam needs a person: accepting the UC in the panel after seeing these changes (`acceptance:
     "seen"`). A commit that leaves the exam alone does not ask for it again. The last check of each repository
-    is kept and get_uc shows it in `exam_checks`. With the measure `sealed_exam` in «off» nothing is compared
-    or kept, and the answer only has `status` and `needs_person`.
+    is kept and get_uc shows it in `exam_checks`. This check is not signed: a file that the last machine receipt of
+    that repository says it changed stays changed until another receipt says otherwise. With the measure
+    `sealed_exam` in «off» nothing is compared or kept, and the answer only has `status` and `needs_person`.
 
     Returns:
         {success, uc_id, status: off|unchanged|changed, repo, commit, files: [{path, change:

@@ -75,7 +75,13 @@ import asyncpg
 import structlog
 
 from ..db.pool import get_pool
-from ..examen import SHOWN_FILES, changed_criteria, compare_exam, exam_criteria  # UC-17302, UC-17303
+from ..examen import (  # UC-17302, UC-17303
+    SHOWN_FILES,
+    changed_criteria,
+    compare_exam,
+    exam_criteria,
+    with_signed_changes,
+)
 from ..recibo import receipt_evidence  # UC-17404
 from ..tools._mutation_helpers import SPEC_RULES_VERSION  # UC-12302
 from ..spec_backend import (
@@ -1832,6 +1838,8 @@ class NativeBackend(SpecBackend):
 
         Los sellos de un repositorio son una sola serie aunque su nombre cambie de mayúsculas: si no, volver a
         sellar con otras escondería lo que cambió. Por eso el número del último es cuántos hay.
+
+        ``record`` no va firmado: lo que da por cambiado el último recibo de ese repositorio sigue cambiado.
         """
         dev = await self._require_membership_cached(board_id)
         pool = await self._pool()
@@ -1841,12 +1849,24 @@ class NativeBackend(SpecBackend):
                 await conn.execute(
                     "SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", board_id, uc_item.id
                 )
-                return await self._compare_exam(conn, dev, (board_id, uc_item.id), record)
+                body = await conn.fetchval(
+                    "SELECT body FROM uc_receipts WHERE project_id = $1 AND uc_id = $2 AND lower(repo) = lower($3) "
+                    "ORDER BY id DESC LIMIT 1",
+                    board_id,
+                    uc_item.id,
+                    record["repo"],
+                )
+                signed = json.loads(body)["exam"] if body else None
+                return await self._compare_exam(conn, dev, (board_id, uc_item.id), record, signed)
 
     async def _compare_exam(
         self, conn: Any, dev: "Developer", uc: tuple[str, str], record: dict[str, Any],
+        signed: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Lo de record_exam_check con la conexión y el bloqueo de la UC de quien llama."""
+        """Lo de record_exam_check con la conexión y el bloqueo de la UC de quien llama.
+
+        ``signed``: el examen del último recibo, si ``record`` no es el de un recibo.
+        """
         seals = "FROM uc_exam_seals WHERE project_id = $1 AND uc_id = $2 AND lower(repo) = lower($3) ORDER BY id"
         first = await conn.fetchrow(
             f"SELECT repo, commit_sha, rule_version, files, sealed_at {seals} LIMIT 1", *uc, record["repo"]
@@ -1856,10 +1876,11 @@ class NativeBackend(SpecBackend):
         )
         repo = first["repo"] if first else record["repo"]
         number = last["total"] if last else 0
+        sealed = {"rule_version": first["rule_version"], "files": _from_jsonb(first["files"])} if first else None
         check = compare_exam(
-            {"rule_version": first["rule_version"], "files": _from_jsonb(first["files"])} if first else None,
+            sealed,
             {**self._seal_row(last), "number": number} if last else None,
-            record,
+            with_signed_changes(sealed, record, signed) if signed else record,
         )
         await conn.execute(
             """
@@ -1980,6 +2001,14 @@ class NativeBackend(SpecBackend):
         async with pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute("SELECT 1 FROM use_cases WHERE project_id = $1 AND id = $2 FOR UPDATE", *uc)
+                # Quien llama ya miró la clave, pero fuera de esta transacción: una revocación a la vez espera aquí.
+                state = await conn.fetchval(
+                    "SELECT state FROM verifiers WHERE project_id = $1 AND fingerprint = $2 FOR SHARE",
+                    board_id,
+                    record["verifier"],
+                )
+                if state != "authorized":
+                    return {"status": "not_authorized", "state": state}
                 if await conn.fetchval(
                     "SELECT 1 FROM uc_receipts WHERE project_id = $1 AND digest = $2", board_id, digest
                 ):

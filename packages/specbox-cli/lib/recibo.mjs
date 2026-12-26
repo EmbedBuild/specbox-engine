@@ -153,8 +153,17 @@ async function preparar({ root, ucId, base: pedida, nombre, mcpUrl }, deps) {
   if (!commit) throw new Falta(t.sinCommit);
   const ciLocal = await oNada(root, "show", `${commit}:scripts/ci-local.sh`);
   if (!ciLocal || !(await oNada(root, "show", `${commit}:scripts/ci-local/lib.sh`))) throw new Falta(t.sinCi);
-  // Otra base, solo de las publicadas y sin este commit: con una que ya lo lleva, un examen cambiado parecería venir de ella.
-  const base = pedida ? `refs/remotes/origin/${pedida.replace(/^origin\//, "")}` : resolveBase(root);
+  // La base es la rama principal publicada: con otra, un examen cambiado parecería venir de ella. --base es para el
+  // repositorio que no tiene main ni master en origin, y tampoco vale una que ya lleve este commit.
+  const enOrigin = (rama) => `refs/remotes/origin/${rama}`;
+  let principal;
+  for (const rama of ["main", "master"]) {
+    if (!principal && (await oNada(root, "rev-parse", "--verify", "--quiet", `${enOrigin(rama)}^{commit}`))) principal = rama;
+  }
+  const otra = pedida?.replace(/^origin\//, "");
+  if (principal && otra && otra !== principal) throw new Falta(t.baseNoPrincipal(principal));
+  const sinRemoto = !(await oNada(root, "remote")).split("\n").includes("origin");
+  const base = principal || otra ? enOrigin(principal ?? otra) : sinRemoto ? resolveBase(root) : "";
   const comun = base && (await oNada(root, "merge-base", base, commit));
   if (!comun) throw new Falta(t.sinBase(pedida));
   if (pedida && comun === commit) throw new Falta(t.baseConElCommit(pedida));

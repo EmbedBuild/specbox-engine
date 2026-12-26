@@ -533,7 +533,7 @@ test('Hallazgo de la revisión por riesgo: la PR de otro repositorio en una rama
   for (const prs of [enTablero('docs/UC-701-prd', 'doc/prd/total.md'), enTablero('feature/UC-702-tablero', 'src/tablero.ts')]) {
     const otra = await fusionar(p, { command, prs });
     assert.equal(otra.code, 0, otra.salida);
-    assert.equal(otra.nota, '');
+    assert.doesNotMatch(otra.nota, /sealed_exam/);
   }
 }));
 

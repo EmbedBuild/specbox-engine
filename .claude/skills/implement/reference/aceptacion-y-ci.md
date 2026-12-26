@@ -158,8 +158,10 @@ printf '{"tested_commit":"%s","repo":"%s","branch":"%s"}\n' "$TESTED_COMMIT" "$R
    ```
 
    Es el mismo CI, en una copia limpia del commit y firmado por este equipo: no lances además `scripts/ci-local.sh`. En
-   verde, el servidor marca los criterios que pasan; en rojo, ninguno. Si la rama no sale de `main`, añade
-   `--base <rama>`. Con la UC en dos repositorios, hace falta uno en cada uno.
+   verde, el servidor marca los criterios que pasan; en rojo, ninguno. El examen se compara
+   siempre con la rama principal: si la rama sale de otra UC sin fusionar, lo que esa cambió del examen sale como cambiado
+   y lo ve una persona. `--base <rama>` es solo para un repositorio sin `main` ni `master` en origin. Con la UC en dos
+   repositorios, hace falta un recibo en cada uno, y antes su sello.
 
    | Salida | Qué hacer |
    |---|---|

@@ -83,18 +83,28 @@ pg_arrancar() { # $1 = sufijo del contenedor → exporta SPECBOX_NATIVE_DSN
 }
 pg_parar() { [ -n "$PG_CONTENEDOR" ] && docker rm -f "$PG_CONTENEDOR" >/dev/null 2>&1; true; }
 
+# Los informes con los que «specbox recibo» sabe qué criterio pasó (UC-17404). El lector de la CLI los busca por su
+# nombre, *junit*.xml, en la carpeta de estado del CI. Cada bloque escribe el suyo y pisa el de la pasada anterior.
+informe() { printf '%s/%s-junit.xml' "$CI_DIR" "$1"; } # $1 = bloque
+pruebas_node() { # $1 = bloque; el resto, los ficheros de node --test
+  local bloque="$1"
+  shift
+  node --test --test-reporter=spec --test-reporter-destination=stdout \
+    --test-reporter=junit --test-reporter-destination="$(informe "$bloque")" "$@"
+}
+
 # ── Bloques ────────────────────────────────────────────────────────────────────────────────────────
 secretos() { ci_secretos; }
 
 dependencias() { cd "$ROOT" && ci_paso "uv sync" uv sync --extra dev; }
 
-python() { cd "$ROOT" && ci_paso "pytest" uv run pytest -m "not native_db" tests; } # sin -q: el «collected» da el total al estado
+python() { cd "$ROOT" && ci_paso "pytest" uv run pytest -m "not native_db" --junitxml="$(informe python)" tests; } # sin -q: el «collected» da el total al estado
 
 native() {
   cd "$ROOT" || return 1
   pg_arrancar native || { pg_parar; return 1; }
   ci_paso "Postgres accesible" uv run python -c "from tests._native_db import reachable; ok, why = reachable(); assert ok, why; print('Postgres reachable')" &&
-    ci_paso "pytest native_db" uv run pytest -m native_db -rs --durations=15 tests
+    ci_paso "pytest native_db" uv run pytest -m native_db -rs --durations=15 --junitxml="$(informe native)" tests
   local rc=$?
   pg_parar
   return "$rc"
@@ -175,13 +185,13 @@ cli() {
   ci_paso "Publicar y esperar a npm" bash scripts/tests/test-npm-publish-and-wait.sh &&
     cd "$ROOT/packages/specbox-cli" &&
     ci_paso "npm ci (Stryker para las pruebas de mutar)" npm ci --no-audit --no-fund &&
-    ci_paso "Pruebas" node --test test/*.test.mjs &&
+    ci_paso "Pruebas" pruebas_node cli test/*.test.mjs &&
     ci_paso "Contenido del paquete" paquete_cli
 }
 
 hooks() {
   cd "$ROOT" || return 1
-  ci_paso "Hooks, documentos y diseño" node --test tests/hooks/*.test.mjs tests/docs/*.test.mjs \
+  ci_paso "Hooks, documentos y diseño" pruebas_node hooks tests/hooks/*.test.mjs tests/docs/*.test.mjs \
     tests/design-review/*.test.mjs tests/design-golden/*.test.mjs tests/visual-setup/*.test.mjs \
     tests/scripts/*.test.mjs tests/skills/*.test.mjs .claude/hooks/lib/*.test.mjs &&
     ci_paso "test-hooks" node .claude/hooks/test-hooks.mjs &&

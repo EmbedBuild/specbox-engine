@@ -345,14 +345,14 @@ test('/implement y /fix piden el recibo, y el resumen cuenta lo firmado', () => 
 
 // ── Los tableros sin recibos ────────────────────────────────────────────────────────────────────
 
+test('con freeform, en «block» avisa de que hace falta un tablero native y no detiene nada', con({ backend: 'freeform' }, async (p) => {
+  const r = await fusionar(p);
+  assert.equal(r.code, 0, r.salida);
+  assert.match(r.nota, /machine_receipt/);
+  assert.match(r.nota, /native/);
+}));
+
+// En Trello y Plane ninguna medida pasa de «warn».
 for (const backend of ['freeform', 'trello', 'plane']) {
-  test(`con ${backend}, en «block» avisa de que hace falta un tablero native y no detiene nada; en «warn», callado`, async () => {
-    await con({ backend }, async (p) => {
-      const r = await fusionar(p);
-      assert.equal(r.code, 0, r.salida);
-      assert.match(r.nota, /machine_receipt/);
-      assert.match(r.nota, /native/);
-    })();
-    await con({ backend, modo: 'warn' }, async (p) => sigue(await fusionar(p)))();
-  });
+  test(`con ${backend}, en «warn» no dice nada`, con({ backend, modo: 'warn' }, async (p) => sigue(await fusionar(p))));
 }

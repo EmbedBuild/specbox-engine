@@ -90,6 +90,9 @@ class ChecklistItemDTO:
     # UC-12307: how the AC is checked — automated_test, manual_test, review or measurement.
     # Native and FreeForm keep it in the AC's meta; Trello and Plane have nowhere to put it.
     verification: str | None = None
+    # UC-17403: the hash of the text a machine receipt signs, as the Native board computes it
+    # (ac_text_hash); None in the other backends.
+    text_hash: str | None = None
 
 
 @dataclass

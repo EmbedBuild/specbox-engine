@@ -54,23 +54,22 @@ const casaCon = (globs) => {
   const reglas = globs.map(globMatcher);
   return (ruta) => reglas.some((casa) => casa(ruta));
 };
-const esGuarda = casaCon(PATRONES.guardas);
-const esCiLocal = casaCon(PATRONES.ci_local);
-const esConfiguracion = casaCon(PATRONES.configuracion_de_pruebas);
-/** Una carpeta de pasos o utilidades dentro de una de pruebas: src/utils/fecha.test.ts no comparte nada. */
-const EN_CARPETA_COMPARTIDA = new RegExp(
-  `(^|/)(tests?|e2e|__tests__|spec|integration_test)/(.+/)?(${PATRONES.carpetas_compartidas.join('|')})/`, 'i',
-);
-
-const esPasoCompartido = (ruta) => isTestPath(ruta) && !CON_ID_DE_UC.test(ruta)
-  && (ACCEPTANCE_PATH.test(ruta) || EN_CARPETA_COMPARTIDA.test(ruta));
 
 /**
  * La función que dice la clase de una ruta en el examen de `ucId`, o null si no es del examen. `pruebas`: las
- * que son de la UC aunque su ruta no lleve el id (las de un arreglo con /fix).
+ * que son de la UC aunque su ruta no lleve el id (las de un arreglo con /fix). `patrones`: otra regla del examen.
  */
-export function clasificador({ ucId, contrato, globs = [], pruebas = [] }) {
+export function clasificador({ ucId, contrato, globs = [], pruebas = [], patrones = PATRONES }) {
   const esDelProyecto = casaCon(globs);
+  const esGuarda = casaCon(patrones.guardas);
+  const esCiLocal = casaCon(patrones.ci_local);
+  const esConfiguracion = casaCon(patrones.configuracion_de_pruebas);
+  // Una carpeta de pasos o utilidades dentro de una de pruebas: src/utils/fecha.test.ts no comparte nada.
+  const enCarpetaCompartida = new RegExp(
+    `(^|/)(tests?|e2e|__tests__|spec|integration_test)/(.+/)?(${patrones.carpetas_compartidas.join('|')})/`, 'i',
+  );
+  const esPasoCompartido = (ruta) => isTestPath(ruta) && !CON_ID_DE_UC.test(ruta)
+    && (ACCEPTANCE_PATH.test(ruta) || enCarpetaCompartida.test(ruta));
   return (ruta) => {
     if (ruta === contrato) return 'contrato';
     if (isUcTestPath(ruta, ucId) || pruebas.includes(ruta)) return 'pruebas_de_la_uc';
@@ -129,12 +128,17 @@ function globsDelProyecto(root, base) {
   }
 }
 
-/** «owner/nombre» del remoto o, si no tiene o es una carpeta, el nombre de la raíz. Nunca una ruta del equipo. */
+/**
+ * «owner/nombre» del remoto o, si no tiene o es una carpeta, el nombre de la raíz. Nunca una ruta del equipo. Se mira
+ * la dirección a la que va git y, si no lo dice, la que está escrita: un `insteadOf` puede llevar a una carpeta.
+ */
 export function nombreDelRepositorio(root) {
-  const url = gitONada(root, 'remote', 'get-url', 'origin');
-  const remoto = /^(?!file:)(?:[a-z][a-z0-9+.-]*:\/\/[^/]+\/|[^/\\:]{2,}:)(.+)$/i.exec(url)?.[1] ?? '';
-  const partes = remoto.replace(/\/+$/, '').replace(/\.git$/, '').split('/').filter(Boolean);
-  return partes.length >= 2 ? partes.slice(-2).join('/') : basename(root);
+  for (const orden of [['remote', 'get-url', 'origin'], ['config', '--get', 'remote.origin.url']]) {
+    const remoto = /^(?!file:)(?:[a-z][a-z0-9+.-]*:\/\/[^/]+\/|[^/\\:]{2,}:)(.+)$/i.exec(gitONada(root, ...orden))?.[1] ?? '';
+    const partes = remoto.replace(/\/+$/, '').replace(/\.git$/, '').split('/').filter(Boolean);
+    if (partes.length >= 2) return partes.slice(-2).join('/');
+  }
+  return basename(root);
 }
 
 function enumerar(rutas, total = rutas.length) {
@@ -308,17 +312,16 @@ function remotoEnGitHub(root) {
 const publicado = (root, commit) => gitONada(root, 'branch', '-r', '--contains', commit) !== '';
 
 /**
- * Compara en el servidor el examen de `commit` (la entrega de la UC) con su sello y devuelve lo que responde
- * check_exam. `sellos`: los que enseña get_uc. `enPr`: el commit es el de una PR, así que está publicado. Lanza
- * un Error con el porqué si no se ha podido comprobar.
+ * El examen de `commit`, la entrega de la UC, como lo quieren check_exam y el recibo de máquina (UC-17403). Sale de
+ * los objetos de git, no del árbol. `sellos`: los que enseña get_uc. `enPr`: el commit es el de una PR, así que está
+ * publicado. `patrones`: la regla del examen, si no es la de este fichero.
  */
-export async function comprobarExamen({ root, marcador, boardId, commit, commitBase, sellos = [], enPr = false, topeMs }) {
-  const ucId = marcador.uc_id;
+export function entregaDelExamen({ root, ucId, marcador, commit, commitBase, sellos = [], enPr = false, patrones = PATRONES }) {
   const repo = nombreDelRepositorio(root);
   const base = git(root, 'merge-base', commitBase, commit).trim();
   const deLaRama = cambiadosEntre(root, base, commit);
   const clase = clasificador({
-    ucId, contrato: contratoEnElCommit(root, commit, marcador), globs: globsDelProyecto(root, commitBase), pruebas: pruebasDelArreglo(marcador, deLaRama),
+    ucId, contrato: contratoEnElCommit(root, commit, marcador), globs: globsDelProyecto(root, commitBase), pruebas: pruebasDelArreglo(marcador, deLaRama), patrones,
   });
   // Con el sello repetido se compara con el primero: volver a sellar no esconde lo que cambió.
   const sello = sellos.find((s) => mismoRepositorio(s.repo, repo));
@@ -327,11 +330,25 @@ export async function comprobarExamen({ root, marcador, boardId, commit, commitB
   const baseDelSello = sellado && gitONada(root, 'merge-base', commitBase, sellado);
   const suyos = new Set(deLaRama);
   const deLaBase = baseDelSello ? cambiadosEntre(root, baseDelSello, base).filter((ruta) => clase(ruta) && !suyos.has(ruta)) : [];
+  return {
+    files: examenDelCommit(root, commit, clase),
+    from_base: deLaBase,
+    on_github: !!sellado && (enPr || publicado(root, commit)) && publicado(root, sellado) && remotoEnGitHub(root),
+    rule_version: patrones.version,
+  };
+}
+
+/**
+ * Compara en el servidor el examen de `commit` con el sello de la UC y devuelve lo que responde check_exam. `sellos`
+ * y `enPr`, como en `entregaDelExamen`. Lanza un Error con el porqué si no se ha podido comprobar.
+ */
+export async function comprobarExamen({ root, marcador, boardId, commit, commitBase, sellos, enPr, topeMs }) {
+  const ucId = marcador.uc_id;
   const respuesta = await preguntarAlTablero({
     boardId, nombre: 'check_exam', topeMs,
     args: {
-      board_id: boardId, uc_id: ucId, repo, commit, rule_version: PATRONES.version, files: examenDelCommit(root, commit, clase), from_base: deLaBase,
-      on_github: !!sellado && (enPr || publicado(root, commit)) && publicado(root, sellado) && remotoEnGitHub(root),
+      board_id: boardId, uc_id: ucId, repo: nombreDelRepositorio(root), commit,
+      ...entregaDelExamen({ root, ucId, marcador, commit, commitBase, sellos, enPr }),
     },
   });
   if (respuesta?.success === true) return respuesta;

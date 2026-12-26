@@ -356,6 +356,55 @@ test('bloque en aviso con el resto en verde cuenta como verde', () => {
   } finally { p.done(); rmSync(base, { recursive: true, force: true }); }
 });
 
+/** El estado del CI de un recibo: su carpeta, la ruta de una copia ya borrada y el proyecto en `origen`. */
+function estadoRecibo(p, base, opciones = {}, origen = p.dir) {
+  const copia = { dir: join(p.top, 'copia', `${basename(p.dir)}-recibo`) };
+  const id = estado(copia, base, { commit: git(p.dir, 'rev-parse', '--short', 'HEAD'), ...opciones });
+  if (origen) writeFileSync(join(base, `${basename(p.dir)}-recibo`, 'origen'), `${origen}\n`);
+  return id;
+}
+
+test('UC-17403: `specbox recibo UC-…` cuenta como un CI completo; `alta`, `enviar` y la ayuda no lanzan nada', () => {
+  const p = repo();
+  const base = baseTemporal();
+  try {
+    for (const command of ['specbox recibo alta', 'specbox recibo alta --nombre UC-1', 'npx specbox recibo enviar', 'specbox recibo UC-1 --help', 'echo "specbox recibo UC-1"']) run(p, command, { base });
+    assert.deepEqual(cuenta(p), []);
+    const formas = ['npx -y specbox@6.63.0 recibo UC-1', 'pnpm dlx specbox recibo UC-1', 'specbox recibo --base main UC-1'];
+    for (const command of formas) {
+      // Un CI_LOCAL_LOGS heredado no cambia la carpeta del recibo: la orden no lo usa.
+      assert.equal(run(p, command, { base, env: { CI_LOCAL_LOGS: join(base, 'otra') } }).code, 0, command);
+      estadoRecibo(p, base, ROJO);
+    }
+    const r = run(p, 'npx specbox recibo UC-1', { base });
+    assert.equal(r.code, 2, 'el cuarto se detiene');
+    assert.match(r.stderr, /ci_rounds/);
+    assert.equal(rondas(p).length, 3);
+    assert.ok(rondas(p).every((x) => x.recibo === true && x.repo === p.real));
+  } finally { p.done(); rmSync(base, { recursive: true, force: true }); }
+});
+
+test('UC-17403: el CI del proyecto y el del recibo se apuntan los dos, cada uno con su lanzamiento', () => {
+  const p = repo();
+  const base = baseTemporal();
+  try {
+    // El recibo se lanza antes y arranca después que el CI normal: espera su turno.
+    assert.equal(run(p, 'specbox recibo UC-1', { base }).code, 0);
+    assert.equal(run(p, CI, { base }).code, 0);
+    const inicio = siguienteInicio();
+    estado(p, base, { ...ROJO, inicio });
+    estadoRecibo(p, base, { ...ROJO, inicio }); // en el mismo segundo
+    assert.equal(run(p, CI, { base }).code, 0);
+    assert.deepEqual(rondas(p).map((x) => !!x.recibo), [false, true]);
+    estado(p, base, ROJO);
+    assert.equal(run(p, 'specbox recibo UC-1', { base }).code, 2, 'dos rojos normales y uno del recibo: tres seguidos');
+
+    estadoRecibo(p, base, {}, join(p.top, 'otro'));
+    run(p, `${CI} hooks`, { base });
+    assert.equal(rondas(p).length, 3, 'el recibo de otro proyecto no cuenta');
+  } finally { p.done(); rmSync(base, { recursive: true, force: true }); }
+});
+
 test('CI de un satélite cuenta en la UC activa por repositorio', () => {
   const outer = repo({ name: 'manager' });
   const inner = repo({ parent: join(outer.dir, 'repositorios'), name: 'engine', marker: false, board: false });

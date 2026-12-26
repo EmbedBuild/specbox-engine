@@ -15,6 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -236,6 +237,46 @@ test('CI_LOCAL_LOGS manda sobre la carpeta común', () => {
     state(p, { ciDir: logs });
     assert.equal(run(p, PR, { env: { CI_LOCAL_LOGS: logs } }).code, 0);
     assert.equal(run(p, PR).code, 2);
+  } finally { p.done(); }
+});
+
+/** Un recibo guardado como lo deja `specbox recibo`, firmado por `equipo` (UC-17403). */
+function recibo(p, equipo, cambios = {}, retocar = (t) => t) {
+  const texto = JSON.stringify({ format: 1, board_id: 'Acme/tienda', uc_id: 'UC-1', repo: 'Acme/tienda', commit: p.head, result: 'green', ...cambios });
+  const signature = sign(null, Buffer.from(texto, 'utf8'), equipo.privateKey).toString('base64url');
+  const dir = join(p.dir, '.quality/recibos');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `UC-1-${p.head.slice(0, 12)}.json`), JSON.stringify({ receipt: retocar(texto), signature, public_key: publica(equipo), sent_at: null }));
+}
+const publica = (equipo) => equipo.publicKey.export({ format: 'jwk' }).x;
+
+test('UC-17403 · un recibo en verde del commit actual, firmado por este equipo, abre la PR; cualquier otro no cambia nada', () => {
+  const p = repo();
+  try {
+    const [este, otro] = [generateKeyPairSync('ed25519'), generateKeyPairSync('ed25519')];
+    const env = { SPECBOX_HOME: join(p.base, 'casa') };
+    const abrir = () => run(p, PR, { env }).code;
+    const ultimo = () => logLines(p).at(-1).resultado;
+    state(p, { fin: 'fallo 40', estados: { dos: 'fallo' } });
+    recibo(p, este);
+    assert.equal(abrir(), 2, 'sin la clave de este equipo no se puede comprobar');
+    mkdirSync(env.SPECBOX_HOME);
+    writeFileSync(join(env.SPECBOX_HOME, 'verificadores.json'), JSON.stringify({ 'Acme/tienda': publica(este) }));
+    assert.equal(abrir(), 0);
+    assert.equal(ultimo(), 'recibo');
+    assert.equal(logLines(p).length, 2, 'un veredicto por PR');
+
+    for (const [caso, poner] of [
+      ['en rojo', () => recibo(p, este, { result: 'red' })],
+      ['de otro commit', () => recibo(p, este, { commit: 'a'.repeat(40) })],
+      ['de otro tablero', () => recibo(p, este, { board_id: 'Acme/otra' })],
+      ['firmado con otra clave, que viene en el fichero', () => recibo(p, otro)],
+      ['cambiado después de firmarlo', () => recibo(p, este, { result: 'red' }, (t) => t.replace('red', 'green'))],
+    ]) {
+      poner();
+      assert.equal(abrir(), 2, caso);
+      assert.equal(ultimo(), 'rojo', caso);
+    }
   } finally { p.done(); }
 });
 

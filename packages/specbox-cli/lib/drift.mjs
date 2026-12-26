@@ -496,7 +496,8 @@ export async function runDrift(opts, deps = {}) {
   if (prefix) {
     return finish(0, "saltado", `La rama ${branch} no lleva UC por diseño (prefijo «${prefix}», specbox.drift.skip_branch_prefixes: ${settings.skipPrefixes.join(", ")}): fuera de la puerta.`);
   }
-  const board = resolveBoard(root);
+  // En la copia limpia de `specbox recibo` no está la configuración del tablero, que no va en git: sale del proyecto.
+  const board = resolveBoard(env.SPECBOX_RECIBO_ORIGEN || root);
   if (board.missingOrchestrator) {
     return finish(0, "sin comprobar", `El repositorio es satélite, pero su orquestador (${board.orchestratorRoot}) no está en este equipo: la puerta no se ejecuta.`);
   }

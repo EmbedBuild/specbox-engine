@@ -56,6 +56,9 @@ test('AC-01: el CI local, la mutación y las e2e quedan vetados, también dentro
     'cd repositorios/specbox-engine && bash scripts/ci-local.sh',
     'cd app; pnpm ci:local 2>&1 | tail -40',
     'CI=1 bash scripts/ci-local.sh hooks',
+    'specbox recibo UC-17403',
+    'npx -y specbox@6.63.0 recibo UC-17403',
+    'node packages/specbox-cli/bin/specbox.mjs recibo enviar',
     'time timeout 600 bash scripts/ci-local.sh',
     'docker compose exec app bash scripts/ci-local.sh',
   ]);

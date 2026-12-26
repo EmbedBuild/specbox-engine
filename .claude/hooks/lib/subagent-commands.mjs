@@ -4,7 +4,7 @@
  * Probar es del CI local de la sesión principal. Dentro de un subagente, `subagent-guard` deniega con la medida
  * `subagent_commands` las órdenes de Bash que `clasificar` reconoce:
  *
- * - ci: `ci-local.sh` y el script `ci:local`;
+ * - ci: `ci-local.sh`, el script `ci:local` y `specbox recibo`, que repite el CI entero en una copia limpia;
  * - mutacion: `infection`, `stryker`, `mutmut` y `specbox mutar`;
  * - e2e: `playwright test`, `maestro test`, `patrol test` y `specbox e2e`;
  * - instalacion: npm, pnpm, yarn, bun, composer, pip, uv, poetry o pipx instalando `@stryker-mutator/*`,
@@ -43,6 +43,7 @@ export const DE_SERIE = Object.freeze(
   [
     { tipo: 'programa', patron: 'ci-local.sh', clase: 'ci' },
     { tipo: 'programa', patron: 'ci:local', clase: 'ci' },
+    { tipo: 'programa', patron: 'specbox recibo', clase: 'ci' },
     { tipo: 'programa', patron: 'infection', clase: 'mutacion' },
     { tipo: 'programa', patron: 'stryker', clase: 'mutacion' },
     { tipo: 'programa', patron: 'mutmut', clase: 'mutacion' },
@@ -215,6 +216,16 @@ function porPatron(w, reglas) {
       if (!subs.includes(sub)) continue;
     }
     return { clase: r.clase, programa: r.patron };
+  }
+  return null;
+}
+
+/** Los argumentos de `programa` en una llamada, tras quitar los envoltorios (`npx -y x@1`, `pnpm dlx x`…), o null. */
+export function argumentosDe(programa, palabras) {
+  let w = palabras;
+  for (let vuelta = 0; w?.length && vuelta < 24; vuelta += 1) {
+    if (nombres(w[0]).includes(programa)) return w.slice(1);
+    w = desenvolver(w)?.palabras;
   }
   return null;
 }

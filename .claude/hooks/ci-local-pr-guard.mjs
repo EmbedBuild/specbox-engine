@@ -9,7 +9,8 @@
  *   - es de otro commit (dice los dos y la orden para repetirlo),
  *   - sigue en marcha, se interrumpió o no existe,
  *   - fue parcial (solo algunos bloques).
- * En verde y completa en el commit actual pasa sin decir nada. Un bloque en «aviso» no para.
+ * En verde y completa en el commit actual pasa sin decir nada. Un bloque en «aviso» no para. Donde la detendría, un
+ * recibo en verde del commit actual firmado por este equipo (`specbox recibo`, UC-17403) también la deja pasar.
  * Un repo sin CI local estándar (sin scripts/ci-local/lib.sh) pasa y el aviso queda en
  * `.quality/logs/ci-local-pr-guard.jsonl`, como cada veredicto.
  *
@@ -21,7 +22,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readHookInput } from './lib/utils.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
-import { ciStateDir, hasStandardCi, judge, prCreateDirs, readCiState } from './lib/ci-local-state.mjs';
+import { ciStateDir, hasStandardCi, judge, prCreateDirs, readCiState, reciboEnVerde } from './lib/ci-local-state.mjs';
 
 const { toolInput, cwd } = readHookInput();
 const dirs = prCreateDirs(toolInput.command, cwd);
@@ -54,7 +55,8 @@ for (const dir of dirs) {
     continue;
   }
   const state = readCiState(ciStateDir(root));
-  const v = judge({ root, head, state });
+  let v = judge({ root, head, state });
+  if (v.verdict === 'block' && reciboEnVerde({ root, head })) v = { verdict: 'pass', resultado: 'recibo' };
   log(root, { resultado: v.resultado, commit: head, ci_commit: state.inicio?.commit || null, raiz: root });
   if (v.verdict === 'block') blockWith(v.title, v.lines);
   if (v.verdict === 'note') notes.push(v.title, ...v.lines);

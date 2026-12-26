@@ -11,8 +11,9 @@
  * la carpeta: el hook hace una sola llamada a git y ninguna a la red.
  */
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { createPublicKey, verify } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { segments } from './shell-segments.mjs';
 
@@ -31,6 +32,11 @@ export function ciStateDir(root, env = process.env) {
   return join(env.CI_LOCAL_BASE || join(tmp, 'ci-local'), basename(root));
 }
 
+/** La del CI que `specbox recibo` pasa en una copia limpia de `root` (UC-17403). La orden no hereda CI_LOCAL_LOGS. */
+export function reciboStateDir(root, env = process.env) {
+  return `${ciStateDir(root, { ...env, CI_LOCAL_LOGS: '' })}-recibo`;
+}
+
 /** «palabra segundos resto…» de `fin` o de un `.estado`. */
 function parseLine(text) {
   const [first = '', seconds = '', ...rest] = String(text || '').trim().split(/\s+/);
@@ -42,6 +48,30 @@ function readText(file) {
     return readFileSync(file, 'utf8');
   } catch {
     return null;
+  }
+}
+
+/**
+ * Si este equipo firmó un recibo en verde de `head` (UC-17403). La clave sale de `verificadores.json`, nunca del
+ * propio recibo: quien pueda escribir el fichero se daría el visto bueno. Uno que no se entiende no vale.
+ */
+export function reciboEnVerde({ root, head, env = process.env }) {
+  try {
+    const claves = JSON.parse(readText(join(env.SPECBOX_HOME || join(homedir(), '.specbox'), 'verificadores.json')));
+    const dir = join(root, '.quality', 'recibos');
+    return readdirSync(dir).filter((f) => f.endsWith(`-${head.slice(0, 12)}.json`)).some((f) => {
+      try {
+        const { receipt, signature } = JSON.parse(readText(join(dir, f)));
+        const { board_id: tablero, commit, result } = JSON.parse(receipt);
+        if (result !== 'green' || commit !== head || !Object.hasOwn(claves, tablero)) return false;
+        const clave = createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: claves[tablero] }, format: 'jwk' });
+        return verify(null, Buffer.from(receipt, 'utf8'), clave, Buffer.from(signature, 'base64url'));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
   }
 }
 
@@ -59,7 +89,8 @@ export function readCiState(dir) {
     const t = readText(join(dir, `${b}.estado`));
     estados[b] = t === null ? null : parseLine(t);
   }
-  return { dir, inicio, fin: finText === null ? null : parseLine(finText), estados };
+  // `origen`: el proyecto del que salió la copia de un recibo; la `ruta` de inicio.json es la de la copia, ya borrada.
+  return { dir, inicio, fin: finText === null ? null : parseLine(finText), estados, origen: (readText(join(dir, 'origen')) || '').trim() };
 }
 
 /** La ruta real (enlaces resueltos; en macOS /var es /private/var), aunque el final ya no exista. */

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * ci-rounds-guard.mjs — PreToolUse de Bash (`if: Bash(*ci-local*)` y `Bash(*ci:local*)`): la sesión principal cuenta
- * sus CI completos por UC y repositorio (US-157 · UC-15704, medida `ci_rounds`).
+ * ci-rounds-guard.mjs — PreToolUse de Bash (`if: Bash(*ci-local*)`, `Bash(*ci:local*)` y `Bash(*specbox* recibo *)`):
+ * la sesión principal cuenta sus CI completos por UC y repositorio (US-157 · UC-15704, medida `ci_rounds`).
  *
  * Sin una orden que lance el CI local (`bash scripts/ci-local.sh`, `./scripts/ci-local.sh`, `pnpm ci:local`…, con
- * `cd <satélite> &&` o la ruta del script delante; lib/ci-rounds.mjs) o sin UC activa, sale enseguida. Con las dos:
+ * `cd <satélite> &&` o la ruta del script delante, o `specbox recibo UC-…`, que lo pasa en una copia limpia y cuenta
+ * igual, UC-17403; lib/ci-rounds.mjs) o sin UC activa, sale enseguida. Con las dos:
  *
  * 1. Apunta en `.quality/ci_rondas/<uc>.jsonl` (raíz del proyecto, fuera de git) el resultado de la ejecución anterior
  *    de ese repositorio si aún no está, leyendo el estado del CI local estándar (lib/ci-local-state.mjs): id (el
@@ -33,7 +34,7 @@ import { readHookInput } from './lib/utils.mjs';
 import { blockWith, noteWith } from './lib/output.mjs';
 import { enterProjectRoot } from './lib/project-root.mjs';
 import { getActiveUC, getProjectConfig } from './lib/config.mjs';
-import { ciStateDir, hasStandardCi, readCiState } from './lib/ci-local-state.mjs';
+import { ciStateDir, hasStandardCi, readCiState, reciboStateDir } from './lib/ci-local-state.mjs';
 import {
   MEDIDA, TOPE, apuntar, huellaDe, lanzamientos, leerCuenta, mensaje, real, resultadoDe, rojasSeguidas, rondaDe,
 } from './lib/ci-rounds.mjs';
@@ -69,9 +70,11 @@ async function comprobar() {
     const repo = repositorio(l.dir);
     if (!repo || !hasStandardCi(repo.top)) continue;
     let lineas = leerCuenta(root, ucId);
-    const res = resultadoDe(readCiState(ciStateDir(repo.top, l.env)), repo.top);
-    const ronda = rondaDe({ lineas, ucId, repo: repo.clave, res });
-    if (ronda && apuntar(root, ucId, ronda)) lineas = [...lineas, ronda];
+    for (const recibo of [false, true]) {
+      const estado = readCiState((recibo ? reciboStateDir : ciStateDir)(repo.top, l.env));
+      const ronda = rondaDe({ lineas, ucId, repo: repo.clave, res: resultadoDe(estado, repo.top, recibo) });
+      if (ronda && apuntar(root, ucId, ronda)) lineas = [...lineas, ronda];
+    }
     const rojas = l.completo ? rojasSeguidas(lineas, repo.clave) : [];
     juicios.push({ l, repo, rojas: rojas.length >= TOPE ? rojas.slice(-TOPE) : null });
   }
@@ -112,7 +115,7 @@ async function comprobar() {
 
   // 3. Apunta los lanzamientos que arrancan.
   for (const j of juicios) {
-    apuntar(root, ucId, { tipo: 'lanzamiento', uc_id: ucId, repo: j.repo.clave, completo: j.l.completo, bloques: j.l.bloques, at: Date.now() });
+    apuntar(root, ucId, { tipo: 'lanzamiento', uc_id: ucId, repo: j.repo.clave, completo: j.l.completo, bloques: j.l.bloques, at: Date.now(), ...(j.l.recibo && { recibo: true }) });
   }
   return notas.length ? { nota: { titulo: notas[0], lineas: notas.slice(1) } } : null;
 }

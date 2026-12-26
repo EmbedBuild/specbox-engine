@@ -36,6 +36,16 @@ ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la h
   - `/implement` y `/fix` lanzan `specbox recibo` en lugar del CI local y de marcar a mano, si hay un equipo autorizado. El
     resumen dice cuántos criterios van firmados y, sin equipo, cómo dar de alta uno.
 
+### Security
+
+- **Lo que firma un equipo solo lo deshace otro recibo** (UC-17404). `check_exam`, que no va firmado, ya no puede dejar «sin
+  cambios» un fichero del examen que el último recibo de ese repositorio da por cambiado.
+- **La PR de otro repositorio también cuenta** (UC-17303 y UC-17404). `merge-guard` pide el sello y el recibo a la PR de una
+  rama que nombra la UC activa, aunque allí no haya ninguno. Una PR que solo lleva documentación sigue sin pedir nada.
+- **`specbox recibo` compara siempre con la rama principal** (UC-17404). `--base` queda para un repositorio que no tiene `main`
+  ni `master` en `origin`: con una rama intermedia, un examen cambiado parecía venir de ella.
+- **Una clave revocada deja de firmar en ese momento** (UC-17402), también si su recibo ya estaba llegando.
+
 ### Fixed
 
 - `encargo-fase.mjs` no escribía nada si se lanzaba desde `~/.claude/skills`, que es un enlace a las skills del engine.

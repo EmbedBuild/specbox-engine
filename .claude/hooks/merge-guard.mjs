@@ -49,7 +49,7 @@ import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforce
 import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } from './lib/closing-evidence.mjs';
 import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import {
-  cambiosSinRecibo, comprobarExamen, commitDeLaBase, enumerar, mismoRepositorio, motivoDelCambio, nombreDelRepositorio, preguntarAlTablero,
+  cambiosSinRecibo, comprobarExamen, commitDeLaBase, enumerar, mismoRepositorio, motivoDelCambio, nombreDelRepositorio, preguntarAlTablero, soloDocumentacion,
 } from './lib/examen.mjs';
 import { argumentosDeLaPr, fusionesDeLaOrden, repoDeLaPr } from './lib/pr-de-la-fusion.mjs';
 import { gitTopOf } from './lib/project-root.mjs';
@@ -192,10 +192,10 @@ async function correr(orden, args, dir) {
 
 const esCommit = (sha) => /^[0-9a-f]{40,64}$/.test(sha);
 
-/** `{ headRefOid, baseRefName, url }` de la PR que se fusiona, o null si `gh` no lo dice. */
+/** `{ headRefOid, baseRefName, url, headRefName, files, changedFiles }` de la PR que se fusiona, o null si `gh` no lo dice. */
 async function prDeLaFusion() {
   try {
-    const pr = JSON.parse(await correr('gh', ['pr', 'view', ...argumentosDeLaPr(fusion), '--json', 'headRefOid,baseRefName,url'], fusion.dir));
+    const pr = JSON.parse(await correr('gh', ['pr', 'view', ...argumentosDeLaPr(fusion), '--json', 'headRefOid,baseRefName,url,headRefName,files,changedFiles'], fusion.dir));
     return esCommit(pr.headRefOid) ? pr : null;
   } catch {
     return null;
@@ -236,6 +236,17 @@ const traerLaPr = (raiz, pr) => (prTraida ??= traer(raiz, pr.headRefOid, String(
 const baseDeLaPr = (raiz, pr) => commitDeLaBase(raiz, `origin/${pr.baseRefName}`) || commitDeLaBase(raiz);
 
 /**
+ * Si la PR de otro repositorio entrega algo de la UC: su rama la nombra y no lleva solo documentación. Sin sello ni
+ * recibo allí, es lo único que la distingue de una PR ajena (revisión por riesgo de US-174).
+ */
+function entregaLaUc({ headRefName, files, changedFiles }) {
+  const ucs = String(headRefName || '').toUpperCase().match(/UC-\d+[A-Z]?(?![0-9A-Z])/g) || [];
+  if (!ucs.includes(String(marker.uc_id).toUpperCase())) return false;
+  // gh enseña como mucho 100 ficheros: si faltan, no se da por documentación.
+  return !(Array.isArray(files) && files.length && files.length === changedFiles && soloDocumentacion(files.map((f) => String(f.path))));
+}
+
+/**
  * Qué pasa con el examen de la PR: null si no es de esta medida, `{ ok: true }` si está intacto o ya lo vio una
  * persona, o `{ motivo, como }`; con `nuncaDetiene`, el aviso de un tablero sin sellos.
  */
@@ -249,7 +260,7 @@ async function examenDeLaPr(datos, pr, sitio) {
   });
   if (!sitio) return sinComprobar(...sinPoderMirar(datos, pr));
   const { repo, deAqui, raiz } = sitio;
-  if (!deAqui && !datos.sellos.some((s) => mismoRepositorio(s.repo, repo))) return null; // otra PR, no la entrega de esta UC
+  if (!deAqui && !datos.sellos.some((s) => mismoRepositorio(s.repo, repo)) && !entregaLaUc(pr)) return null; // otra PR
   if (!raiz) return sinComprobar(`la PR es de ${repo} y esta carpeta no`);
   if (!(await traerLaPr(raiz, pr))) return sinComprobar('el commit de la PR no está en este equipo');
   let r;
@@ -296,7 +307,8 @@ async function reciboDeLaPr(datos, pr, sitio) {
   const nombres = [repo, ...(deAqui ? [nombreDelRepositorio(root)] : [])];
   const delRepo = ({ repo: suyo }) => nombres.some((nombre) => mismoRepositorio(suyo, nombre));
   const [recibo] = firma.receipts.filter(delRepo).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  if (!deAqui && !recibo && !datos.sellos.some(delRepo)) return null; // otra PR, no la entrega de esta UC
+  const selladoAqui = datos.sellos.some(delRepo);
+  if (!deAqui && !recibo && !selladoAqui && !entregaLaUc(pr)) return null; // otra PR
 
   const orden = `«specbox recibo ${marker.uc_id}»`;
   const pideRecibo = (motivo) => ({
@@ -304,7 +316,12 @@ async function reciboDeLaPr(datos, pr, sitio) {
     como: [`Lanza ${orden} en ${repo || 'el repositorio de la PR'}, con el commit de la PR: repite el CI en una copia limpia y firma el resultado.`],
   });
   if (!recibo) {
-    if (firma.authorized_machines !== 0) return pideRecibo(`no hay ningún recibo de máquina de ${repo || 'este repositorio'}.`);
+    if (firma.authorized_machines !== 0) {
+      const pide = pideRecibo(`no hay ningún recibo de máquina de ${repo || 'este repositorio'}.`);
+      // El servidor no guarda el recibo de un repositorio sin sello si la UC se selló en otro.
+      if (datos.sellos.length && !selladoAqui) pide.como.unshift('Sella antes allí el examen de la UC («node .claude/hooks/lib/examen.mjs sellar»): sin sello, ese recibo no se guarda.');
+      return pide;
+    }
     return {
       motivo: 'no hay ningún equipo autorizado para firmar en este proyecto.',
       como: [`Da de alta este equipo con «specbox recibo alta», pide a quien administra el proyecto que lo autorice en el panel y lanza ${orden}.`],

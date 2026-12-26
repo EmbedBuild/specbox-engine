@@ -57,6 +57,11 @@ def _not_supported() -> dict[str, Any]:
                   "This board (FreeForm, Trello or Plane) does not keep machine receipts; only native does.")
 
 
+def _not_authorized(board_id: str, state: str | None) -> dict[str, Any]:
+    code, why = _NOT_AUTHORIZED[state]
+    return _error(code, why, authorize_url=_authorize_url(board_id))
+
+
 def _not_ready() -> dict[str, Any]:
     return _error("RECEIPTS_NOT_READY",
                   "This server does not have the machine receipts tables yet (migration 0046): nothing was saved.")
@@ -123,8 +128,7 @@ async def _submit(
         verifier = await backend.get_verifier(board_id, fingerprint)
         state = verifier["state"] if verifier else None
         if state != "authorized":
-            code, why = _NOT_AUTHORIZED[state]
-            return _error(code, why, authorize_url=_authorize_url(board_id))
+            return _not_authorized(board_id, state)
         # La firma, antes de leer nada: hasta aquí el recibo es un texto que pudo escribir cualquiera.
         if not signature_is_valid(verifier["public_key"], receipt, signature):
             return _error("SIGNATURE_INVALID", "The signature is not of this exact text with the key of this machine.")
@@ -150,10 +154,12 @@ async def _submit(
     finally:
         await backend.close()
     status = saved["status"]
+    if status == "not_authorized":  # la revocaron mientras tanto
+        return _not_authorized(board_id, saved["state"])
     if status == "not_sealed_here":
         return _error("RECEIPT_OF_ANOTHER_REPO",
                       f"The exam of {uc_id} has no seal in {record['repo']}, only in other repositories: nothing was "
-                      "saved. Run «specbox recibo» in a repository where it was sealed.")
+                      "saved. Seal it there first, or run «specbox recibo» in a repository where it was sealed.")
     if status == "criteria_changed":
         return _error("RECEIPT_CRITERIA_CHANGED",
                       f"These criteria of {uc_id} changed or were retired after the receipt read them: "

@@ -522,6 +522,21 @@ test('Hallazgo de la revisión por riesgo: con varias fusiones en una orden, en 
   assert.equal(otra.comprobado.commit, p.entrega);
 }));
 
+test('Hallazgo de la revisión por riesgo: la PR de otro repositorio en una rama de la UC es su entrega, salvo que solo lleve documentación', con({ modo: 'block' }, async (p) => {
+  const enTablero = (headRefName, path) => ({
+    'Acme/tablero#40': { headRefOid: 'e'.repeat(40), baseRefName: 'main', url: 'https://github.com/Acme/tablero/pull/40', headRefName, changedFiles: 1, files: [{ path }] },
+  });
+  const command = 'gh pr merge 40 -R Acme/tablero --squash';
+  const r = await fusionar(p, { command, prs: enTablero('feature/UC-701-tablero', 'src/tablero.ts') });
+  assert.equal(r.code, 2, r.salida);
+  assert.match(r.stderr, /Acme\/tablero/);
+  for (const prs of [enTablero('docs/UC-701-prd', 'doc/prd/total.md'), enTablero('feature/UC-702-tablero', 'src/tablero.ts')]) {
+    const otra = await fusionar(p, { command, prs });
+    assert.equal(otra.code, 0, otra.salida);
+    assert.doesNotMatch(otra.nota, /sealed_exam/);
+  }
+}));
+
 // ── La orden ────────────────────────────────────────────────────────────────────────────────────
 
 test('la orden enseña qué cambió y que lo verá una persona, sin fallar', con({}, async (p) => {

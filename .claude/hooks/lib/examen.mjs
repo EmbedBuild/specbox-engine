@@ -327,6 +327,9 @@ function ramaDeLaUc({ root, ucId, marcador, commit, commitBase, patrones = PATRO
 
 const noPideRecibo = casaCon(PATRONES.sin_recibo);
 
+/** Si todas las rutas son documentación o evidencias. */
+export const soloDocumentacion = (rutas) => rutas.every(noPideRecibo);
+
 /**
  * Las rutas que cambian entre el commit del recibo (`desde`) y el de la PR (`hasta`) y piden otro recibo (UC-17404):
  * las que no son documentación ni evidencias, y las del examen de la UC en cualquiera de los dos commits, estén donde

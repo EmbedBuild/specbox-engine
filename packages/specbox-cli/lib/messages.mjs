@@ -40,7 +40,7 @@ export function messages(lang) {
           "  recibo alta [--nombre <equipo>]   crea la clave con la que este equipo firma sus recibos en el",
           "           proyecto y la guarda en el llavero del sistema; la autoriza una persona en el panel",
           "  recibo UC-XXXXX   repite el CI entero de la UC en una copia limpia del commit, firma el resultado de",
-          "           cada criterio y lo envía (--base <rama>); «recibo enviar» manda los que no llegaron",
+          "           cada criterio y lo envía; «recibo enviar» manda los que no llegaron",
           "  ritmo    el ritmo por semana con los registros de esta máquina, sin red: UC entregadas,",
           "           llamadas y subagentes por UC, la mediana de llamadas por UC de los proyectos,",
           "           contexto medio (--semanas N, --desde/--hasta <fecha>, --proyecto <nombre>[,<nombre>],",
@@ -92,7 +92,7 @@ export function messages(lang) {
           "  recibo alta [--name <computer>]   creates the key this computer signs its receipts with in the",
           "           project and keeps it in the system keychain; a person authorizes it in the panel",
           "  recibo UC-XXXXX   repeats the UC's whole CI in a clean copy of the commit, signs the result of each",
-          "           criterion and sends it (--base <branch>); «recibo enviar» sends the ones that did not arrive",
+          "           criterion and sends it; «recibo enviar» sends the ones that did not arrive",
           "  ritmo    weekly pace from this computer's logs, offline: UCs delivered, calls and",
           "           subagents per UC, the median of calls per UC across projects, average context",
           "           (--weeks N, --since/--until <date>, --project-name <name>[,<name>], --by-project,",
@@ -442,8 +442,8 @@ function textosRecibo(es) {
   const tiempo = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s} s`);
   return {
     uso: es
-      ? "Uso: specbox recibo alta [--nombre <equipo>]\n  Crea la clave con la que este equipo firma sus recibos y pide permiso: la autoriza una persona en el panel.\n     specbox recibo UC-XXXXX [--base <rama>]\n  Repite el CI entero en una copia limpia del commit, firma el resultado de cada criterio y lo envía.\n     specbox recibo enviar\n  Manda los recibos guardados que no llegaron."
-      : "Usage: specbox recibo alta [--name <computer>]\n  Creates the key this computer signs its receipts with and asks for permission: a person authorizes it in the panel.\n     specbox recibo UC-XXXXX [--base <branch>]\n  Repeats the whole CI in a clean copy of the commit, signs the result of each criterion and sends it.\n     specbox recibo enviar\n  Sends the saved receipts that did not arrive.",
+      ? "Uso: specbox recibo alta [--nombre <equipo>]\n  Crea la clave con la que este equipo firma sus recibos y pide permiso: la autoriza una persona en el panel.\n     specbox recibo UC-XXXXX [--base <rama>]\n  Repite el CI entero en una copia limpia del commit, firma el resultado de cada criterio y lo envía. --base, solo si origin no tiene main ni master.\n     specbox recibo enviar\n  Manda los recibos guardados que no llegaron."
+      : "Usage: specbox recibo alta [--name <computer>]\n  Creates the key this computer signs its receipts with and asks for permission: a person authorizes it in the panel.\n     specbox recibo UC-XXXXX [--base <branch>]\n  Repeats the whole CI in a clean copy of the commit, signs the result of each criterion and sends it. --base, only when origin has neither main nor master.\n     specbox recibo enviar\n  Sends the saved receipts that did not arrive.",
     sinTablero: es
       ? "Los recibos necesitan un tablero native y este proyecto no lo tiene en .claude/project-config.json (en un satélite, el de su orquestador)."
       : "Receipts need a native board and this project has none in .claude/project-config.json (in a satellite, its orchestrator's).",
@@ -494,6 +494,10 @@ function textosRecibo(es) {
       es
         ? `${rama ? `La rama base ${rama} no está en origin o no tiene` : "No hay una rama base con"} commits en común con esta. Se elige con --base <rama>.`
         : `${rama ? `The base branch ${rama} is not in origin or has no` : "There is no base branch with"} commits in common with this one. --base <branch> chooses it.`,
+    baseNoPrincipal: (principal) =>
+      es
+        ? `El recibo se compara siempre con origin/${principal}, la rama principal: con otra base, un examen cambiado parecería venir de ella. --base solo hace falta si origin no tiene main ni master.`
+        : `The receipt is always compared with origin/${principal}, the main branch: with another base, a changed exam would seem to come from it. --base is only needed when origin has neither main nor master.`,
     baseConElCommit: (rama) =>
       es
         ? `La rama ${rama} ya lleva este commit: no sirve de base, porque no se vería qué cambia la UC.`

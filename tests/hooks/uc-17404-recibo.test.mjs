@@ -304,6 +304,27 @@ test('una PR de un repositorio sin sello ni recibo de la UC no es de esta medida
   sigue(await fusionar(p, { command: EN_LA_API, prs: prsDeLaApi('b'.repeat(40)) }));
 }));
 
+// Revisión por riesgo de US-174: con -R, la PR de un repositorio donde nadie selló ni firmó pasaba sin decir nada.
+const enRama = (headRefName, ...rutas) => ({
+  [`${API}#12`]: { ...pr('b'.repeat(40), API), headRefName, changedFiles: rutas.length, files: rutas.map((path) => ({ path })) },
+});
+
+test('la PR de otro repositorio en una rama de la UC necesita su recibo, aunque allí no haya sello', con({}, async (p) => {
+  const sellos = [{ repo: REPO, commit: p.firmado, marks: [], files: {} }];
+  const r = await fusionar(p, { command: EN_LA_API, sellos, prs: enRama('feature/uc-701-api', 'src/api.ts', 'README.md') });
+  detenida(r, /ningún recibo de máquina de Acme\/tienda_api/, /specbox recibo UC-701/, /sella/i);
+  // Más ficheros de los que enseña gh: no se da por documentación.
+  const prs = enRama('fix/UC-701', 'README.md');
+  prs[`${API}#12`].changedFiles = 2;
+  detenida(await fusionar(p, { command: EN_LA_API, sellos, prs }), /Acme\/tienda_api/);
+}));
+
+test('la de otra UC, o la de esta que solo lleva documentación, no es de esta medida', con({}, async (p) => {
+  for (const prs of [enRama('feature/UC-7012-api', 'src/api.ts'), enRama('feature/total', 'src/api.ts'), enRama('docs/UC-701-prd', 'doc/prd/total.md', 'README.md')]) {
+    sigue(await fusionar(p, { command: EN_LA_API, prs }));
+  }
+}));
+
 // ── AC-09: sin ningún equipo autorizado ─────────────────────────────────────────────────────────
 
 const SIN_EQUIPO = { signed: 0, missing: ['AC-01', 'AC-02'], authorized_machines: 0, receipts: [] };

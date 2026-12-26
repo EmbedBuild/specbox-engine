@@ -25,12 +25,35 @@ function publicar(root, rama, ficheros, desde = "main") {
   git(root, "switch", "-q", actual);
 }
 
-test("--base: una rama publicada, con sus ajustes; ni una sin publicar ni una que ya lleva el commit", async () => {
+// Revisión por riesgo de US-174: con una rama intermedia de base, la prueba que cambia la UC parecía venir de ella.
+test("--base no cambia la rama principal: con main publicada, el examen se compara siempre con ella", async () => {
+  const p = proyecto();
+  const prueba = `tests/acceptance/features/${UC}.feature`;
+  confirmar(p.root, { [prueba]: "otra cosa\n" });
+  publicar(p.root, "intermedia", null, `feature/${UC}-carrito`);
+  confirmar(p.root, { "precio.txt": "130\n", ...TODO_PASA });
+  const e = await equipo(p);
+  for (const base of ["intermedia", "origin/intermedia", "no-existe"]) {
+    const { code, texto } = await e.orden(UC, "--base", base);
+    assert.equal(code, 2, texto);
+    assert.match(texto, /origin\/main/);
+  }
+  assert.equal(existsSync(p.ciDir), false, "no se copia nada");
+  const { code, texto } = await e.orden(UC, "--base", "main");
+  assert.equal(code, 0, texto);
+  assert.deepEqual(recibido(e).exam.from_base, []);
+});
+
+test("--base, sin main ni master en origin: una rama publicada, con sus ajustes, que no lleve ya el commit", async () => {
   const p = proyecto({ rama: { "datos/junit.xml": `<testsuite name="${UC}"><testcase name="AC-01 suma"/></testsuite>` } });
   publicar(p.root, "develop", { ".claude/settings.json": JSON.stringify({ specbox: { receipt: { reports: ["informes/*.xml"] } } }) });
   publicar(p.root, "copia", null, `feature/${UC}-carrito`);
   git(p.root, "branch", "local", "main");
+  git(p.root, "update-ref", "-d", "refs/remotes/origin/main");
   const e = await equipo(p);
+  const sinPrincipal = await e.orden(UC);
+  assert.equal(sinPrincipal.code, 2, "una rama main que solo está en este equipo no sirve de base");
+  assert.match(sinPrincipal.texto, /--base/);
   for (const [base, porque] of [["copia", /ya lleva este commit/], ["local", /no está en origin/], ["HEAD~1", /no está en origin/], ["no-existe", /no está en origin/]]) {
     const { code, texto } = await e.orden(UC, "--base", base);
     assert.equal(code, 2, texto);
@@ -40,7 +63,7 @@ test("--base: una rama publicada, con sus ajustes; ni una sin publicar ni una qu
   for (const [i, base] of ["develop", "origin/develop"].entries()) {
     const { code, texto } = await e.orden(UC, "--base", base);
     assert.equal(code, 0, texto);
-    assert.equal(recibido(e, i + 1).criteria[0].result, "passed", "el informe lo declara develop, no main");
+    assert.equal(recibido(e, i + 1).criteria[0].result, "passed", "el informe lo declara develop");
   }
 });
 

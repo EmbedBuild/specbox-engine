@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,6 +124,18 @@ test('una fase que no existe o sin **Ficheros:** sale con 1 y lo dice', () => {
     } finally {
       rmSync(raiz, { recursive: true, force: true });
     }
+  }
+});
+
+test('lanzado a través de un enlace a la carpeta de las skills escribe lo mismo', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'encargo-fase-'));
+  try {
+    writeFileSync(join(raiz, 'plan.md'), planCon('**Ficheros:** src/nuevo.mjs'));
+    symlinkSync(join(repoRoot, '.claude/skills'), join(raiz, 'skills'), 'junction');
+    const enlace = join(raiz, 'skills/implement/scripts/encargo-fase.mjs');
+    assert.equal(execFileSync('node', [enlace, 'plan.md', '2'], { cwd: raiz, encoding: 'utf8' }), 'src/nuevo.mjs (nuevo)\n');
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
   }
 });
 

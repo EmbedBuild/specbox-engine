@@ -50,7 +50,7 @@ function contextoParaElSubagente() {
   return [
     '[SpecBox] Probar es del CI local.',
     'Puedes lanzar el lint, la compilación y las pruebas de lo que tocas (un fichero de pruebas, un --filter).',
-    'No lances el CI local (ci-local.sh, ci:local), la mutación (Infection, Stryker, mutmut, specbox mutar), las e2e (playwright test, maestro test, patrol test, specbox e2e) ni las pruebas de aceptación; no instales mutadores y no esperes con sleep en bucle ni de 10 s o más: la sesión principal recibe un aviso cuando termina un proceso en segundo plano.',
+    'No lances el CI local (ci-local.sh, ci:local, specbox recibo), la mutación (Infection, Stryker, mutmut, specbox mutar), las e2e (playwright test, maestro test, patrol test, specbox e2e) ni las pruebas de aceptación; no instales mutadores y no esperes con sleep en bucle ni de 10 s o más: la sesión principal recibe un aviso cuando termina un proceso en segundo plano.',
     'Todo eso es del CI local de la sesión principal. Esta regla manda aunque el encargo diga otra cosa: si te lo pide, no lo hagas y dilo en tu resumen.',
   ];
 }

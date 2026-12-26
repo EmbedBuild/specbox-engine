@@ -1,0 +1,531 @@
+{
+  "feature": "UC-17401",
+  "uc_id": "UC-17401",
+  "us_id": "US-174",
+  "timestamp": "2026-12-26T01:06:36Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 30,
+  "tests_passed": 30,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17401_verificador.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: crea la clave, la guarda en el llavero y registra la pública como pendiente",
+      "status": "PASS",
+      "duration_ms": 32,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2",
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: el nombre del equipo se puede elegir",
+      "status": "PASS",
+      "duration_ms": 30,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "repetir el alta conserva la clave",
+      "status": "PASS",
+      "duration_ms": 97,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "un equipo revocado pide el alta con una clave nueva, solo en ese proyecto",
+      "status": "PASS",
+      "duration_ms": 119,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "sin llavero no hay alta",
+      "status": "PASS",
+      "duration_ms": 22,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "en Windows la clave queda en el almacén cifrado del usuario, y nunca pasa como argumento",
+      "status": "PASS",
+      "duration_ms": 24,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "si el servidor falla, la siguiente alta usa la misma clave",
+      "status": "PASS",
+      "duration_ms": 42,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "sin tablero native, o sin credencial, lo dice y no crea nada",
+      "status": "PASS",
+      "duration_ms": 101,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "la huella y la firma son las que comprueba el servidor",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_guarda_la_clave_publica_el_equipo_quien_cuando_y_pendiente",
+      "status": "PASS",
+      "duration_ms": 1158,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2",
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_repetir_el_alta_no_cambia_el_estado[pending]",
+      "status": "PASS",
+      "duration_ms": 950,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_repetir_el_alta_no_cambia_el_estado[authorized]",
+      "status": "PASS",
+      "duration_ms": 895,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_repetir_el_alta_no_cambia_el_estado[revoked]",
+      "status": "PASS",
+      "duration_ms": 1118,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac01_rechaza_una_clave_o_un_nombre_que_no_valen",
+      "status": "PASS",
+      "duration_ms": 5,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_rechaza_el_recibo_y_no_marca_nada[pending-VERIFIER_PENDING]",
+      "status": "PASS",
+      "duration_ms": 900,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_rechaza_el_recibo_y_no_marca_nada[revoked-VERIFIER_REVOKED]",
+      "status": "PASS",
+      "duration_ms": 1244,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_rechaza_el_recibo_y_no_marca_nada[None-VERIFIER_UNKNOWN]",
+      "status": "PASS",
+      "duration_ms": 1141,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_el_mismo_recibo_con_la_clave_autorizada_si_se_guarda",
+      "status": "PASS",
+      "duration_ms": 988,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_autorizada_en_un_proyecto_es_desconocida_en_otro",
+      "status": "PASS",
+      "duration_ms": 1865,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_una_firma_que_no_es_de_ese_texto_o_de_esa_clave_no_vale",
+      "status": "PASS",
+      "duration_ms": 1375,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_un_recibo_firmado_que_no_es_lo_que_dice_no_se_guarda",
+      "status": "PASS",
+      "duration_ms": 1152,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_reenviar_no_repite_la_fila_y_uno_anterior_no_adelanta",
+      "status": "PASS",
+      "duration_ms": 788,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_una_firma_de_node_se_comprueba_igual_en_el_servidor[Acme/tienda]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac02_una_firma_de_node_se_comprueba_igual_en_el_servidor[acme/tienda]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: la clave privada no sale en la salida, en otra orden, en ningún fichero ni hacia el servidor",
+      "status": "PASS",
+      "duration_ms": 44,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: gitleaks da 0 hallazgos en el repositorio (bloque «secretos» del CI local)",
+      "status": "PASS",
+      "duration_ms": 14000,
+      "evidence": null,
+      "error": null,
+      "file": "scripts/ci-local.sh",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: la terminal dice que se autoriza en el panel y da su enlace",
+      "status": "PASS",
+      "duration_ms": 13,
+      "evidence": null,
+      "error": null,
+      "file": "packages/specbox-cli/test/uc-17401-alta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_el_alta_y_el_rechazo_mandan_al_panel_con_su_enlace",
+      "status": "PASS",
+      "duration_ms": 434,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_ni_el_alta_ni_un_recibo_cambian_el_estado",
+      "status": "PASS",
+      "duration_ms": 286,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac04_ninguna_orden_del_servidor_escribe_otro_estado",
+      "status": "PASS",
+      "duration_ms": 298,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17401_verificador.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    }
+  ]
+}

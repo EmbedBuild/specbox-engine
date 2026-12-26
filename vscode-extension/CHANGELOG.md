@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.63.0] — "Lacre"
+
+- Updating your project's hooks and skills brings signed receipts: an authorized computer repeats the CI in a clean copy of the
+  commit and signs which criteria pass, and SpecBox tells you which ones only the agent says are done.
+- Nothing else changes in what the extension does.
+
 ## [6.62.0] — "Precinto"
 
 - Updating your project's hooks and skills brings tests-first: `/implement` writes the tests of every criterion before the

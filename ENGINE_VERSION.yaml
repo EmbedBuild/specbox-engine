@@ -1,8 +1,8 @@
-version: 6.62.0
-codename: "Precinto"
+version: 6.63.0
+codename: "Lacre"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-24
+release_date: 2026-12-26
 min_claude_code: "1.0.0"
 
 stacks:
@@ -800,7 +800,23 @@ features:
   - exam-check-before-merge
   - measure-sealed-exam
 
+  # New (v6.63.0) — Lacre
+  - machine-verifiers
+  - signed-ci-receipts
+  - clean-copy-ci
+  - measure-machine-receipt
+
 changelog:
+  6.63.0:
+    date: 2026-12-26
+    codename: "Lacre"
+    changes:
+      - "feat: a computer asks to sign a project's CI receipts with its own Ed25519 key («specbox recibo alta»); the private half stays in the system keychain and only a person authorizes or revokes it in the panel; register_verifier and submit_receipt tools and migration 0046 (UC-17401, #542)"
+      - "feat: «specbox recibo UC-XXX» repeats the whole local CI in a clean copy of the commit, signs the result of every criterion and sends it; the CI guards take a green receipt of the current commit as the CI (UC-17403, #543)"
+      - "feat: the server marks the criteria a green receipt signs, get_uc tells signed from declared and, with the new machine_receipt measure in «block», merging and closing only count what a machine signed (UC-17404, #544)"
+      - "feat: /implement and /fix ask for the receipt instead of marking the criteria by hand when a computer is authorized (UC-17404, #544)"
+      - "fix: an unsigned check no longer undoes what a computer signed, the pull request of another repository on the UC's branch also needs its receipt, the receipt is always compared with the main branch, and a revoked key stops signing at once (US-174, #546)"
+      - "fix: encargo-fase.mjs wrote nothing when run from ~/.claude/skills (UC-17404, #544)"
   6.62.0:
     date: 2026-12-24
     codename: "Precinto"

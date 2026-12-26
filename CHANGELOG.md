@@ -2,10 +2,10 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
-## [Unreleased]
+## [6.63.0] - 2026-12-26 — "Lacre"
 
-Un equipo puede pedir permiso para firmar recibos de CI en un proyecto, y el servidor guarda los que firma (US-174). Hasta
-ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la había programado.
+El resultado de las pruebas de una UC lo firma una máquina (US-174). Un equipo autorizado repite el CI en una copia limpia del
+commit, firma qué criterios pasan y lo manda al servidor. Hasta ahora lo contaba la misma sesión que había programado la UC.
 
 ### Added
 
@@ -19,7 +19,11 @@ ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la h
     panel.
   - Solo llegan nombres, huellas y resultados. Un recibo con un campo de más se rechaza: no viajan ni código ni la salida
     de las pruebas.
-
+- **`specbox recibo UC-XXX`** (UC-17403) repite el CI local entero en una copia nueva del commit, sin los cambios sin confirmar ni
+  la configuración del equipo, y borra la copia al acabar. Lee los informes Cucumber y JUnit de las pruebas, firma el resultado
+  de cada criterio y lo envía. Si el servidor no responde, `specbox recibo enviar` lo manda después.
+  - Un proyecto que necesita otro repositorio al lado lo declara en `specbox.receipt.neighbors` de `.claude/settings.json`, y sus
+    informes en `specbox.receipt.reports`. Se leen de la rama principal: una rama no cambia su propio recibo.
 - **Los hooks, `specbox drift` y `get_uc` entienden `specbox recibo UC-XXX`** (UC-17403): `ci-local-pr-guard` deja abrir la
   PR con un recibo en verde del commit actual firmado por este equipo, `ci-rounds-guard` lo cuenta como un CI completo, un
   subagente no puede lanzarlo y `get_uc` da en cada criterio `text_hash`, la huella del texto que se firma (solo native).

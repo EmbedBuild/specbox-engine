@@ -20,6 +20,7 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .ac_evidence import REPO_RE, normalize_evidence
 from .examen import GIT_ID, MAX_FILES, UNPRINTABLE, check_paths, check_repo, exam_of, matches
 
 FORMAT = 1
@@ -174,3 +175,21 @@ def read_receipt(text: str) -> dict[str, Any]:
         if near["branch"] is not None:
             _text(near["branch"], f"{where}.branch", 255)
     return {**receipt, "started_at": started}
+
+
+def receipt_evidence(record: dict[str, Any], criterion: dict[str, Any], machine: str) -> dict[str, Any]:
+    """La evidencia que deja un recibo en un criterio que firma (UC-17404), con la forma de mark_ac.
+
+    Un recibo admite cosas que una evidencia no: un criterio sin el nombre de ninguna prueba, un repositorio sin
+    dueño o un commit SHA-256. Nada de eso puede dejar fuera un recibo que vale: se pone un texto fijo, se omite
+    el repositorio y se abrevia el commit.
+    """
+    names = [s["name"] for s in criterion["scenarios"] if s["result"] == "passed" and s["name"].strip()]
+    label = names[0] if names else "Recibo de máquina"
+    return normalize_evidence({
+        "type": "test",
+        "label": f"{label} y {len(names) - 1} más" if len(names) > 1 else label,
+        "detail": f"Firmado por {machine}",
+        "commit": record["commit"][:40],
+        "repo": record["repo"] if REPO_RE.match(record["repo"]) else None,
+    })

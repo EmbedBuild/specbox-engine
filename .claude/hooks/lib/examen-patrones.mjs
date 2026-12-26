@@ -14,6 +14,10 @@
  *   carpetas_compartidas       nombres de carpeta (no globs), dentro de una de pruebas, de los pasos y las
  *                              utilidades que comparten las pruebas de varias UC.
  *   guardas                    los hooks de SpecBox y su registro.
+ *   sin_recibo                 no elige el examen, así que cambiarla no pide otra versión: lo que puede cambiar entre
+ *                              el commit del recibo de máquina y el de la PR sin pedir otro recibo (UC-17404).
+ *                              Documentación y evidencias, salvo lo que sea del examen. Cualquier otro .md es
+ *                              producto: el contenido de una web, una skill.
  *
  * Las dos primeras no cuentan como código: se pueden escribir antes que las pruebas de los criterios
  * (lib/contract-first.mjs). Las guardas sí. Un nombre parecido no cuenta: vite.config.ts y
@@ -32,5 +36,6 @@ export default {
   ],
   "ci_local": ["scripts/ci-local.*", "scripts/ci-local/**"],
   "carpetas_compartidas": ["steps", "support", "soporte", "helpers", "utils", "utilidades", "comun", "common", "fixtures"],
-  "guardas": [".claude/hooks/**", ".claude/settings.json"]
+  "guardas": [".claude/hooks/**", ".claude/settings.json"],
+  "sin_recibo": ["/*.md", "doc/**", "docs/**", "**/README.md", "**/CHANGELOG.md", ".quality/evidence/**"]
 };

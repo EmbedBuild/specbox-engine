@@ -19,11 +19,33 @@ ahora el resultado de las pruebas de una UC lo contaba la misma sesión que la h
     panel.
   - Solo llegan nombres, huellas y resultados. Un recibo con un campo de más se rechaza: no viajan ni código ni la salida
     de las pruebas.
-  - Todavía no marca criterios ni cuenta para cerrar una UC o fusionar.
 
 - **Los hooks, `specbox drift` y `get_uc` entienden `specbox recibo UC-XXX`** (UC-17403): `ci-local-pr-guard` deja abrir la
   PR con un recibo en verde del commit actual firmado por este equipo, `ci-rounds-guard` lo cuenta como un CI completo, un
   subagente no puede lanzarlo y `get_uc` da en cada criterio `text_hash`, la huella del texto que se firma (solo native).
+- **La fusión solo cuenta lo que va firmado** (UC-17404), con la medida nueva `machine_receipt`. Un recibo en verde marca los
+  criterios que pasan, con su prueba y su commit; uno en rojo no marca ninguno.
+  - `get_uc` dice de cada criterio si va firmado o lo declara el agente (`proof`), y el recuento de la UC
+    (`machine_receipt`). `submit_receipt` responde con los que ha marcado (`marked`) y si el examen cambió (`exam`).
+  - Se rechaza un recibo si un criterio cambió o se retiró después de leerlo (`RECEIPT_CRITERIA_CHANGED`), o si la UC solo
+    se selló en otros repositorios.
+  - En «block», `complete_uc` responde `AC_WITHOUT_MACHINE_RECEIPT` con los criterios automáticos sin firmar. `merge-guard`
+    detiene la fusión por ellos, si el último recibo del repositorio falta o está en rojo, o si después cambió algo que no
+    es documentación ni evidencias. Un criterio que no comprueba una máquina espera a que una persona acepte la UC,
+    también en «agresivo».
+  - `/implement` y `/fix` lanzan `specbox recibo` en lugar del CI local y de marcar a mano, si hay un equipo autorizado. El
+    resumen dice cuántos criterios van firmados y, sin equipo, cómo dar de alta uno.
+
+### Fixed
+
+- `encargo-fase.mjs` no escribía nada si se lanzaba desde `~/.claude/skills`, que es un enlace a las skills del engine.
+
+### Para los proyectos que ya existían
+
+- `machine_receipt` («criterios firmados por una máquina») es una medida nueva y empieza en «warn» en todos los tableros. Quien
+  administra el proyecto la pasa a «block» con `set_enforcement_mode(measure="machine_receipt", mode="block")`. Antes hace
+  falta un equipo autorizado: `specbox recibo alta` y el permiso en el panel.
+- En «block», sin respuesta del servidor no se fusiona. En FreeForm, Trello y Plane no hay recibos y nunca detiene nada.
 
 ### Migration
 

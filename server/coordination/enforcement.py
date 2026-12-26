@@ -110,6 +110,8 @@ MEASURES: dict[str, Measure] = {
         Measure("orchestrator_code", "código de la sesión principal en /implement", "UC-15704", since="6.58.0"),
         # UC-17303: check_exam compara la entrega con el sello, y el hook merge-guard lo pide antes de fusionar.
         Measure("sealed_exam", "cambios del examen sellado, vistos por una persona", "UC-17303", since="6.62.0"),
+        # UC-17404: complete_uc la comprueba tras closing_evidence, y el hook merge-guard antes de fusionar.
+        Measure("machine_receipt", "criterios firmados por una máquina", "UC-17404", since="6.63.0"),
     )
 }
 
@@ -800,6 +802,49 @@ CLOSING_HOW_TO = (
 )
 
 
+#: El código con el que complete_uc no cierra una UC por la medida machine_receipt (UC-17404).
+MACHINE_RECEIPT_CODE = "AC_WITHOUT_MACHINE_RECEIPT"
+
+
+def machine_receipt_result(acs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Qué criterios de una UC van firmados por una máquina y cuáles faltan (UC-17404).
+
+    Cada criterio trae ``ac_id``, ``verification`` y ``signed``, que lo dice la vista v_ac_machine_receipt.
+    ``missing`` son los automáticos sin firmar, que son los que detienen el cierre. ``declared`` son los que no
+    comprueba una máquina y tampoco van firmados: se cuentan aparte. Uno sin ``verification`` es automático.
+    """
+    from ..examen import NOT_AUTOMATED
+
+    unsigned = [ac for ac in acs if not ac["signed"]]
+    missing = [ac["ac_id"] for ac in unsigned if ac["verification"] not in NOT_AUTOMATED]
+    return {
+        "total": len(acs),
+        "signed": len(acs) - len(unsigned),
+        "missing": missing,
+        "declared": [ac["ac_id"] for ac in unsigned if ac["verification"] in NOT_AUTOMATED],
+        "ok": not missing,
+    }
+
+
+def machine_receipt_reason(result: dict[str, Any]) -> str | None:
+    """El motivo, con cada criterio, de que falte la firma de una máquina; None si no falta ninguna."""
+    if result["ok"]:
+        return None
+    return (f"{result['signed']} de {result['total']} criterios firmados por una máquina. "
+            f"Sin firmar: {', '.join(result['missing'])}.")
+
+
+def machine_receipt_how_to(uc_id: str, authorized_machines: int) -> str:
+    """Cómo conseguir la firma que falta: con un equipo autorizado, o dando de alta el primero."""
+    launch = f"`specbox recibo {uc_id}` en el repositorio de la UC"
+    if authorized_machines:
+        return f"Lanza {launch}: ejecuta sus pruebas en una copia limpia y firma el resultado. Después repite complete_uc."
+    return (
+        "Este proyecto no tiene ningún equipo autorizado. Da de alta el tuyo con `specbox recibo alta` y pide a quien "
+        f"administra el proyecto que lo autorice en el panel. Después lanza {launch} y repite complete_uc."
+    )
+
+
 def started_before_block(raw: Any, measure: str, started_at: Any) -> bool:
     """True si la UC empezó antes de que ``measure`` pasara a «block» (UC-12401 AC-06, decisión 2)."""
     entry = _stored(raw)["measures"].get(measure) or {}
@@ -812,6 +857,13 @@ def _eval_closing_evidence(uc: dict[str, Any]) -> str | None:
     if uc.get("state") != "review":
         return None  # solo detiene al cerrar: lo que está en revisión es lo que se cerraría
     return closing_evidence_reason(closing_evidence_result(uc))
+
+
+def _eval_machine_receipt(uc: dict[str, Any]) -> str | None:
+    acs = uc.get("acs") or []
+    if uc.get("state") != "review" or any("signed" not in ac for ac in acs):
+        return None  # como la anterior; un tablero que no guarda recibos no dice «signed»
+    return machine_receipt_reason(machine_receipt_result(acs))
 
 
 def _eval_human_acceptance(uc: dict[str, Any]) -> str | None:
@@ -850,6 +902,7 @@ IMPACT_EVALUATORS = {
     "closing_evidence": _eval_closing_evidence,
     "human_acceptance": _eval_human_acceptance,
     "ac_approval": _eval_ac_approval,
+    "machine_receipt": _eval_machine_receipt,
 }
 NOT_MEASURABLE = {
     "context_budget": "Depende de la sesión de Claude Code, no del tablero.",

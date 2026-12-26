@@ -96,7 +96,8 @@ async def test_ac02_closing_a_uc_without_a_verdict_shows_no_warning():
     items = json.dumps([US, UC_IN_REVIEW, GOOD])  # sin review_verdicts
     out = await complete_uc("ff", "UC-701", CTX, items_content=items, policy_content=json.dumps(stored))
     assert _state(out["items_content"]) == "done"
-    assert "enforcement_warnings" not in out
+    # machine_receipt (UC-17404) en «block» sin tablero native lo dice; las demás no avisan de nada.
+    assert [w["measure"] for w in out["enforcement_warnings"]] == ["machine_receipt"]
     assert not re.search(r"independ|veredicto|verdict", json.dumps({k: v for k, v in out.items() if k != "items_content"}))
 
 

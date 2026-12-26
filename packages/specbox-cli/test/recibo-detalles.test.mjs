@@ -96,6 +96,17 @@ test("un recibo que no vale no se manda dos veces; si lo que falla es el servido
   assert.deepEqual([guardado.rejected, guardado.sent_at], ["RECEIPT_SUPERSEDED", null]);
 });
 
+test("lanzada desde un hook o desde otro CI, el de la copia no hereda nada que apunte a la carpeta de trabajo", async () => {
+  const p = proyecto({ rama: { "scripts/ci-local.sh": "env >\"$SPECBOX_RECIBO_ORIGEN/../entorno\"\nexit 1\n" } });
+  const heredadas = { CLAUDE_PROJECT_DIR: p.root, GIT_DIR: join(p.root, ".git"), GIT_WORK_TREE: p.root, GIT_INDEX_FILE: join(p.root, ".git/index") };
+  const e = await equipo(p);
+  Object.assign(e.env, heredadas);
+  const { code, texto } = await e.orden(UC);
+  assert.equal(code, 1, texto);
+  const entorno = leer(join(p.root, ".."), "entorno").split("\n");
+  assert.deepEqual(entorno.filter((l) => Object.keys(heredadas).some((v) => l.startsWith(`${v}=`))), []);
+});
+
 test("con SIGTERM sale con 143 y mata el CI aunque no quiera parar", async () => {
   const terco = "trap '' TERM\npwd -P >\"$SPECBOX_RECIBO_ORIGEN/../carpeta\"\necho $$ >\"$SPECBOX_RECIBO_ORIGEN/../pid\"\nwhile :; do sleep 0.2; done\n";
   const p = proyecto({ rama: { "scripts/ci-local.sh": terco } });

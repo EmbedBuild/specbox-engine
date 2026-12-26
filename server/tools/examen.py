@@ -25,6 +25,7 @@ from ..examen import (
     exam_criteria,
     exam_fingerprint,
     exam_of,
+    exam_outcome,
     seal_summary,
 )
 from . import _mutation_helpers as mh
@@ -51,6 +52,15 @@ async def _find_uc(backend: Any, board_id: str, uc_id: str, unsupported: str) ->
     if uc_item is None:
         return None, _error("UC_NOT_FOUND", f"Use Case {uc_id} not found", uc_id=uc_id)
     return uc_item, None
+
+
+async def exam_is_off(ctx: Context, board_id: str) -> bool:
+    """Si este tablero tiene la medida ``sealed_exam`` en «off»: entonces no se compara ni se guarda nada.
+
+    Se llama después de buscar la UC, que exige poder leer el tablero: _gate_policy no lo comprueba.
+    """
+    backend_type, raw, _ = await _gate_policy(ctx, board_id, None)
+    return mode_of(effective_policy(raw, backend_type=backend_type), "sealed_exam") == "off"
 
 
 async def seal_exam(
@@ -168,10 +178,8 @@ async def check_exam(
         uc_item, error = await _find_uc(backend, board_id, uc_id, "EXAM_CHECK_NOT_SUPPORTED")
         if error:
             return error
-        # Después de buscar la UC, que exige poder leer el tablero: _gate_policy no lo comprueba.
-        backend_type, raw, _ = await _gate_policy(ctx, board_id, None)
-        if mode_of(effective_policy(raw, backend_type=backend_type), "sealed_exam") == "off":
-            return {"success": True, "uc_id": uc_id, "status": "off", "needs_person": False}
+        if await exam_is_off(ctx, board_id):
+            return {"success": True, "uc_id": uc_id, **exam_outcome(None)}
         criteria = exam_criteria(await backend.get_acceptance_criteria(board_id, uc_item.id))
         try:
             check = await backend.record_exam_check(board_id, uc_item, {**record, "criteria": criteria})
@@ -180,12 +188,13 @@ async def check_exam(
                           "This server cannot keep exam checks yet (migration 0045): nothing was compared.")
     finally:
         await backend.close()
-    status = "changed" if check["changed"] else "unchanged"
-    logger.info("exam_check", board=board_id, uc=uc_id, repo=check["repo"], status=status, files=len(check["files"]))
+    outcome = exam_outcome(check)
+    logger.info("exam_check", board=board_id, uc=uc_id, repo=check["repo"], status=outcome["status"],
+                files=len(check["files"]))
     return {
         "success": True,
         "uc_id": uc_id,
-        "status": status,
+        "status": outcome["status"],
         "repo": check["repo"],
         "commit": commit,
         "files": check["files"][:SHOWN_CHANGES],
@@ -194,7 +203,7 @@ async def check_exam(
         **{key: check[key] for key in ("changed_criteria", "rule_changed") if check[key]},
         "seal": check["seal"],
         "acceptance": check["acceptance"],
-        "needs_person": check["changed"] and check["acceptance"] != "seen",
+        "needs_person": outcome["needs_person"],
     }
 
 

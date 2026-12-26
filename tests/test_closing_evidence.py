@@ -285,7 +285,9 @@ async def test_native_block_keeps_the_uc_in_review_with_its_reservation_then_clo
 
         await mark_ac(pid, "UC-01", "AC-01", True, ctx, evidence={"type": "test", "label": "cobra"})
         closed = await complete_uc(pid, "UC-01", ctx)
-        assert "code" not in closed and "enforcement_warnings" not in closed, closed
+        # Sin recibo de máquina avisa la medida machine_receipt (UC-17404); esta no dice nada.
+        assert "code" not in closed, closed
+        assert "closing_evidence" not in [w["measure"] for w in closed.get("enforcement_warnings", [])], closed
         async with pool.acquire() as conn:
             passes = await conn.fetchval(
                 "SELECT count(*) FROM audit_log WHERE project_id = $1 AND operation = 'enforcement_pass'", pid)

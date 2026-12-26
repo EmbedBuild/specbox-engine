@@ -11,6 +11,8 @@
  *                    de SpecBox de ~/.claude/settings.json, con copia (UC-14805)
  *   specbox drift    la puerta de desviación del CI local (UC-12602): cada fichero de la
  *                    rama con su UC o «sin UC», y las dependencias que el plan no declara
+ *   specbox recibo alta [--nombre <equipo>]   crea la clave con la que este equipo firma sus recibos en el
+ *                    proyecto, la guarda en el llavero y pide permiso: la autoriza una persona en el panel (UC-17401)
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red. UC-15801:
  *                    bloqueos de cada hook, compactaciones, contexto de hooks y lecturas de código
@@ -48,8 +50,9 @@ import { installHelper, packageVersion } from "../lib/install.mjs";
 import { readStdinJson, runInternal } from "../lib/internal.mjs";
 import { LoginError, deviceLogin } from "../lib/login.mjs";
 import { messages, pickLang } from "../lib/messages.mjs";
+import { runRecibo } from "../lib/recibo.mjs";
 import { runRitmo } from "../lib/ritmo.mjs";
-import { createStore } from "../lib/store.mjs";
+import { createKeyStore, createStore, runCommand } from "../lib/store.mjs";
 
 export function parseArgs(argv) {
   const opts = {
@@ -82,6 +85,7 @@ export function parseArgs(argv) {
     else if (arg === "--semanas" || arg === "--weeks") opts.weeks = Number(argv[(i += 1)]);
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
     else if (arg === "--hasta" || arg === "--until") opts.until = argv[(i += 1)];
+    else if (arg === "--nombre" || arg === "--name") opts.nombre = argv[(i += 1)];
     else if (arg === "--proyecto" || arg === "--project-name") {
       // UC-15002: varios proyectos, con comas o repitiendo la opción.
       const names = String(argv[(i += 1)] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -170,6 +174,8 @@ export async function run(argv, deps = {}) {
   const home = specboxHome(env);
   const store = deps.store ?? createStore({ home });
   const account = accountFor(config.mcpUrl);
+  // La identidad de este equipo para el MCP: la usan drift y recibo.
+  const headersFor = deps.headersFor ?? (async (o) => (await import("../lib/mcp-headers.mjs")).headersFor({ ...o, store }));
 
   // Órdenes internas de la extensión de VSCode (JSON por stdin/stdout).
   if (typeof opts.command === "string" && opts.command.startsWith("_")) {
@@ -380,10 +386,23 @@ export async function run(argv, deps = {}) {
     case "drift": {
       // UC-12602: la puerta de desviación. El tablero se lee con la identidad de este equipo.
       const root = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
-      const headersFor = deps.headersFor ?? (async (o) => (await import("../lib/mcp-headers.mjs")).headersFor({ ...o, store }));
       return runDrift(
         { root, base: opts.base, json: opts.json, summaryFile: opts.summary, mcpUrl: config.mcpUrl },
         { print, env, fetchImpl, headersFor },
+      );
+    }
+    case "recibo":
+    case "receipt": {
+      // UC-17401: la clave de este equipo para firmar recibos. La autoriza una persona en el panel.
+      const almacen = createKeyStore({ platform: deps.platform ?? process.platform, run: deps.runCommand ?? runCommand, home });
+      return runRecibo(
+        {
+          action: opts.args[0],
+          nombre: opts.nombre,
+          root: projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd())),
+          mcpUrl: config.mcpUrl,
+        },
+        { print, printErr, t: t.recibo, env, fetchImpl, headersFor, host: deps.host, almacen },
       );
     }
     case "mutar":

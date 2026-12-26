@@ -37,6 +37,8 @@ export function messages(lang) {
           "           actualiza sin pisar los que cambiaste (--overwrite <hook> para sustituirlo)",
           "  drift    puerta de desviación: cada fichero de la rama con la UC que lo reclama o",
           "           «sin UC», y las dependencias que el plan no declara (--base <rama>, --json)",
+          "  recibo alta [--nombre <equipo>]   crea la clave con la que este equipo firma sus recibos en el",
+          "           proyecto y la guarda en el llavero del sistema; la autoriza una persona en el panel",
           "  ritmo    el ritmo por semana con los registros de esta máquina, sin red: UC entregadas,",
           "           llamadas y subagentes por UC, la mediana de llamadas por UC de los proyectos,",
           "           contexto medio (--semanas N, --desde/--hasta <fecha>, --proyecto <nombre>[,<nombre>],",
@@ -85,6 +87,8 @@ export function messages(lang) {
           "           update them without overwriting the ones you changed (--overwrite <hook>)",
           "  drift    drift gate: each file of the branch with the UC that claims it or «sin UC»,",
           "           and the dependencies the plan does not declare (--base <branch>, --json)",
+          "  recibo alta [--name <computer>]   creates the key this computer signs its receipts with in the",
+          "           project and keeps it in the system keychain; a person authorizes it in the panel",
           "  ritmo    weekly pace from this computer's logs, offline: UCs delivered, calls and",
           "           subagents per UC, the median of calls per UC across projects, average context",
           "           (--weeks N, --since/--until <date>, --project-name <name>[,<name>], --by-project,",
@@ -424,6 +428,55 @@ export function messages(lang) {
         ? `✓ Dispositivo desconectado: «${name}».${remote ? "" : "\n  ⚠ No se pudo avisar al panel: desconéctalo también en Perfil → Dispositivos conectados."}\n  Claude Code seguirá configurado y se conectará sin cuenta hasta que vuelvas a ejecutar specbox login.`
         : `✓ Device disconnected: “${name}”.${remote ? "" : "\n  ⚠ The panel could not be told: disconnect it also in Profile → Connected devices."}\n  Claude Code stays configured and connects without an account until you run specbox login again.`,
     actualizar: textosActualizar(es),
+    recibo: textosRecibo(es),
+  };
+}
+
+/** UC-17401 — los textos de `specbox recibo alta`. */
+function textosRecibo(es) {
+  return {
+    uso: es
+      ? "Uso: specbox recibo alta [--nombre <equipo>]\n  Crea la clave con la que este equipo firma sus recibos y pide permiso: la autoriza una persona en el panel."
+      : "Usage: specbox recibo alta [--name <computer>]\n  Creates the key this computer signs its receipts with and asks for permission: a person authorizes it in the panel.",
+    sinTablero: es
+      ? "Los recibos necesitan un tablero native y este proyecto no lo tiene en .claude/project-config.json (en un satélite, el de su orquestador). No se ha creado ninguna clave."
+      : "Receipts need a native board and this project has none in .claude/project-config.json (in a satellite, its orchestrator's). No key was created.",
+    sinCredencial: es
+      ? "Este equipo no está conectado a SpecBox. Ejecuta specbox login y repite el alta. No se ha creado ninguna clave."
+      : "This computer is not connected to SpecBox. Run specbox login and try again. No key was created.",
+    sinLlavero: (kind) => {
+      const motivo =
+        kind === "secret-service"
+          ? es
+            ? "En Linux hace falta secret-tool (paquete libsecret-tools) y una sesión con llavero."
+            : "On Linux you need secret-tool (package libsecret-tools) and a session with a keyring."
+          : es
+            ? `No se pudo leer o guardar la clave (${STORE_LABEL.es[kind]}). Desbloquéalo y repite el alta.`
+            : `The key could not be read or saved (${STORE_LABEL.en[kind]}). Unlock it and try again.`;
+      return `${motivo} ${es ? "No se ha registrado ninguna clave nueva." : "No new key was registered."}`;
+    },
+    fallo: (motivo) =>
+      es
+        ? `No se pudo completar el alta: ${motivo}\n  La clave se queda en el almacén de este equipo: la próxima alta usa la misma.`
+        : `The request could not be completed: ${motivo}\n  The key stays in this computer's store: the next attempt uses the same one.`,
+    noAdmitido: es ? "el servidor aún no admite recibos firmados." : "the server does not support signed receipts yet.",
+    otraHuella: es
+      ? "la huella que da el servidor no es la de la clave de este equipo."
+      : "the fingerprint the server gives is not the one of this computer's key.",
+    estadoDesconocido: (estado) =>
+      es ? `el servidor deja la clave en el estado «${estado}».` : `the server leaves the key in the state “${estado}”.`,
+    revocado: (huella) =>
+      es
+        ? `La clave de este equipo (huella ${huella}) estaba revocada en este proyecto: se crea otra, solo para él.`
+        : `This computer's key (fingerprint ${huella}) was revoked in this project: a new one is created, only for it.`,
+    pendiente: (nombre, huella, enlace) =>
+      es
+        ? `Alta pendiente: «${nombre}»\n  Huella: ${huella}\n  La autoriza en el panel una persona que administre el proyecto, si ve allí esta misma huella:\n  ${enlace}`
+        : `Request pending: “${nombre}”\n  Fingerprint: ${huella}\n  A person who manages the project authorizes it in the panel, if they see this same fingerprint there:\n  ${enlace}`,
+    autorizado: (nombre, huella) =>
+      es
+        ? `✓ Equipo autorizado en este proyecto: «${nombre}»\n  Huella: ${huella}`
+        : `✓ Computer authorized in this project: “${nombre}”\n  Fingerprint: ${huella}`,
   };
 }
 

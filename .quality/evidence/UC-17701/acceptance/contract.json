@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17701",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        {
+          "id": "AC-01.pre1",
+          "text": "Un proyecto en autopilot «equilibrado» o «agresivo» con la regla en «block», y una sesión con una UC en curso que lanzó la persona, sin nada en segundo plano"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-01.post1",
+          "text": "Si el turno va a terminar sin decir un motivo, la sesión continúa sin que la persona escriba, y el tablero no la da por parada"
+        },
+        {
+          "id": "AC-01.post2",
+          "text": "El aviso que recibe dice qué UC tiene a medias, los seis motivos y la línea con la que se declaran, y que siga con la opción recomendada y la publique en la cola de decisiones"
+        },
+        {
+          "id": "AC-01.post3",
+          "text": "Con la regla en «block», una decisión que se preguntaría se aplaza con su opción recomendada aunque el proyecto no haya encendido la cola"
+        }
+      ],
+      "undefined": [
+        "Lanzar es escribir «/implement» con una UC, una historia, una épica o su plan, o nombrarlas en una frase si la sesión arranca después una UC suya",
+        "Preparar el plan de una historia no la lanza",
+        "Un id que viene en un texto pegado, en la selección del editor o en el aviso de otra tarea no lanza nada",
+        "Una sesión que trabaja sin decir un motivo recibe veinte avisos como mucho por cada UC entre dos mensajes de la persona, aunque haga algo entre uno y otro",
+        "La UC de un satélite cuenta igual, esté la sesión en su carpeta o en la del orquestador"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        {
+          "id": "AC-02.pre1",
+          "text": "La regla en «block» y una sesión que acaba de cerrar una UC de la historia o de la épica que lanzó la persona"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-02.post1",
+          "text": "Si queda una UC con sus criterios aprobados, la sesión continúa y el aviso dice cuál es la siguiente: de esa historia o de esa épica, aunque el tablero tenga otras"
+        },
+        {
+          "id": "AC-02.post2",
+          "text": "Si no queda ninguna, el turno termina con el resumen de la sesión, sin aviso, y no queda en espera"
+        },
+        {
+          "id": "AC-02.post3",
+          "text": "Quien pide la siguiente UC de una historia recibe solo las suyas pendientes: ninguna si no quedan, y un error si la historia no existe"
+        }
+      ],
+      "undefined": [
+        "Si la persona lanzó una sola UC, al cerrarla el turno termina aunque queden otras en la historia",
+        "Si la siguiente no tiene sus criterios aprobados, el turno termina y queda en espera con el motivo «criterios por aprobar» y esa UC",
+        "En un tablero que no pide aprobar los criterios (esa medida en «off»), vale la siguiente UC aunque no los tenga aprobados",
+        "En una sesión abierta en un satélite, la siguiente es de ese satélite; en el orquestador, de cualquiera"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        {
+          "id": "AC-03.pre1",
+          "text": "Una sesión con una UC en curso que lanzó la persona, con la regla en «warn» o en «block»"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-03.post1",
+          "text": "Con cualquiera de los seis motivos en la última línea, el turno termina sin aviso de la regla"
+        },
+        {
+          "id": "AC-03.post2",
+          "text": "El tablero queda con el motivo, la UC y la frase con lo que necesita"
+        }
+      ],
+      "undefined": [
+        "Con la UC en revisión a falta de la aceptación y sin la línea, el motivo que queda es «UC por aceptar»"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        {
+          "id": "AC-04.pre1",
+          "text": "La regla en «block» y una sesión que se para con «UC por aceptar» o con «criterios por aprobar»"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-04.post1",
+          "text": "Si la persona ya aceptó esa UC, la sesión continúa y el aviso dice quién la aceptó y cuándo"
+        },
+        {
+          "id": "AC-04.post2",
+          "text": "Si la persona ya aprobó esos criterios, la sesión continúa y el aviso dice quién los aprobó y cuándo"
+        }
+      ],
+      "undefined": [
+        "Si el examen cambió después de aceptarla, sigue haciendo falta la persona y la sesión se para",
+        "En «warn» el turno termina y queda como parada sin motivo: ya no espera a nadie"
+      ]
+    },
+    "AC-05": {
+      "pre": [
+        {
+          "id": "AC-05.pre1",
+          "text": "La regla en «block» y una sesión con una UC en curso que lanzó la persona, que se para sin decir un motivo"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-05.post1",
+          "text": "Tras dos avisos sin hacer nada entre ellos, el turno termina y la sesión queda registrada como «sin motivo», con su UC"
+        },
+        {
+          "id": "AC-05.post2",
+          "text": "Una orden, un fichero escrito o editado o una tool MCP entre dos avisos pone la cuenta a cero"
+        }
+      ],
+      "undefined": [
+        "Un mensaje de la persona también la pone a cero"
+      ]
+    },
+    "AC-06": {
+      "pre": [
+        {
+          "id": "AC-06.pre1",
+          "text": "La regla en «block» y una UC en curso"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-06.post1",
+          "text": "Si la persona no lanzó trabajo en esa sesión, o es otra sesión de la misma carpeta, el turno termina sin aviso"
+        },
+        {
+          "id": "AC-06.post2",
+          "text": "En autopilot «low» o «conservador» el turno termina sin aviso"
+        },
+        {
+          "id": "AC-06.post3",
+          "text": "Con trabajo en segundo plano en marcha (una orden, un subagente o una tarea programada) el turno termina sin aviso"
+        },
+        {
+          "id": "AC-06.post4",
+          "text": "Si la persona pidió parar, el turno termina sin aviso, y también los siguientes, hasta que relanza el trabajo"
+        },
+        {
+          "id": "AC-06.post5",
+          "text": "Si el tablero no responde, el turno termina sin aviso en tres segundos como mucho"
+        }
+      ],
+      "undefined": [
+        "La señal de UC-17703 no cambia: una sesión con su UC en curso que se para sin motivo queda «parada sin motivo», actúe o no la regla. No, si la persona pidió parar: ya lo sabe",
+        "Un servidor de desarrollo abierto no es trabajo en marcha: con uno, la regla actúa",
+        "«para» solo cuenta como orden cuando el mensaje la da; en «para la UC-4702 usa la otra rama» es una preposición",
+        "Pedir otra cosa con un comando («/plan», «/handoff»…) también deja la regla en pausa hasta que la persona relanza el trabajo"
+      ]
+    },
+    "AC-07": {
+      "pre": [
+        {
+          "id": "AC-07.pre1",
+          "text": "Una sesión con una UC en curso que lanzó la persona, que se para sin decir un motivo"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-07.post1",
+          "text": "En «off» el turno termina sin aviso y la regla no apunta nada"
+        },
+        {
+          "id": "AC-07.post2",
+          "text": "En «warn» el turno termina sin aviso, queda registrada como «sin motivo» y el aviso se apunta en el tablero, con su UC"
+        },
+        {
+          "id": "AC-07.post3",
+          "text": "En «block» la sesión continúa y el bloqueo se apunta en el tablero, con su UC"
+        },
+        {
+          "id": "AC-07.post4",
+          "text": "Un proyecto que no ha elegido modo, nuevo o de antes, está en «warn»"
+        }
+      ],
+      "undefined": [
+        "Lo que se apunta lleva la UC y la clave del motivo, nunca la frase ni texto de la conversación",
+        "Trello, Plane y FreeForm no guardan la espera: la regla no actúa"
+      ]
+    },
+    "AC-08": {
+      "pre": [
+        {
+          "id": "AC-08.pre1",
+          "text": "Autopilot «agresivo», la regla en «block» y la UC lanzada en revisión, sin aceptar"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-08.post1",
+          "text": "Si el examen cambió desde su sello, o un criterio solo lo declara el agente, el turno termina con el motivo «UC por aceptar»"
+        },
+        {
+          "id": "AC-08.post2",
+          "text": "Si no, la sesión continúa y el aviso dice que puede fusionar"
+        }
+      ],
+      "undefined": [
+        "Si no se puede comprobar el examen, vale el motivo y el turno termina",
+        "Fuera de «agresivo», la aceptación hace falta siempre"
+      ]
+    }
+  }
+}

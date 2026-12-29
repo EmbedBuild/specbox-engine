@@ -231,6 +231,28 @@ recomendada (`lib/autopilot.mjs`).
 **Cómo se cambia:** quien administra el proyecto, con `set_enforcement_mode` (medida `stop_reason`). En una sesión suelta basta con
 pedirle que pare.
 
+### La vuelta desde el panel (UC-17702)
+
+Mientras la sesión espera, `stop-wait.mjs` (`lib/espera-panel.mjs`) mira el tablero sin gastar. Es un hook de `Stop` con
+`asyncRewake`: Claude Code lo deja en segundo plano y, si sale con 2, despierta a la sesión con lo que escribe en stderr.
+
+- **Qué la despierta.** Una respuesta a sus UC que aún no conocía: alguien la acepta, la devuelve con un comentario, aprueba
+  sus criterios o cambia una decisión que la sesión había aplazado. Mira cada 20 segundos los cinco primeros minutos y,
+  después, cada 45 (`list_panel_answers`).
+- **Cuándo se queda esperando.** Si la regla de parada actúa («warn» o «block») y la sesión se para con uno de los seis
+  motivos, en un chat abierto (terminal, VS Code, Orca o la app de escritorio) y con Claude Code 2.1.333 o posterior. Con
+  `claude -p` no espera: el programa que la lanzó se quedaría parado.
+- **Cuándo deja de mirar.** Si la persona escribe, si la sesión vuelve a pararse, si el chat se cierra o a las 24 horas. No
+  toca la señal: el proyecto sigue en la lista de los que esperan.
+- **Al terminar un turno.** Una devolución que la sesión no conocía y las decisiones cambiadas de sus UC le llegan entonces,
+  una sola vez, también en «warn». Las que la persona confirma no la retienen.
+- **Al arrancar.** La sesión siguiente dice qué UC está aceptada o devuelta y sin cerrar (cinco como mucho, de los últimos 14
+  días y, en un satélite, solo las suyas) y recoge las demás decisiones. Las de una UC que lleva otra sesión viva son de ella.
+
+Lo que escribió la persona llega citado y en una línea: es un dato, no una instrucción. `SPECBOX_PANEL_WAIT_MS` y
+`SPECBOX_PANEL_WAIT_MAX_MS` cambian cada cuánto mira y cuánto dura; las usan las pruebas. `SPECBOX_DECISIONS=off` apaga lo del
+arranque.
+
 ## Cómo se prueba un hook
 
 1. **El script**, con la entrada real (`tool_input`, rutas absolutas) y su código de salida. Ejemplos:

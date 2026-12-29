@@ -1,8 +1,8 @@
-version: 6.63.0
-codename: "Lacre"
+version: 6.64.0
+codename: "Timbre"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-26
+release_date: 2026-12-29
 min_claude_code: "1.0.0"
 
 stacks:
@@ -806,7 +806,22 @@ features:
   - clean-copy-ci
   - measure-machine-receipt
 
+  # New (v6.64.0) — Timbre
+  - waiting-reasons
+  - stop-only-with-a-reason
+  - panel-answers-wake-the-session
+  - measure-stop-reason
+
 changelog:
+  6.64.0:
+    date: 2026-12-29
+    codename: "Timbre"
+    changes:
+      - "feat: the board keeps why a session waits for the person, for which UC and since when; the wait lasts until someone answers, and one notice is recorded after a minute; stop-reason-guard hook and migration 0047 (UC-17703, #548)"
+      - "feat: with the new stop_reason measure in «block», a session with work the person launched only ends its turn with one of six reasons; otherwise it goes on, and after closing a UC it takes the next one of the story; find_next_uc(us=…) (UC-17701, #549)"
+      - "feat: a session that waits goes on by itself when the person answers in the panel: accepting the UC, returning it with a comment, approving its criteria or changing a decision; no model calls while it waits; stop-wait hook and list_panel_answers tool (UC-17702, #550)"
+      - "feat: hook calls to the hosted MCP have their own quota, apart from the sessions' (UC-17702, #550)"
+      - "fix: two sessions in the same folder no longer erase each other's heartbeat, and an idle terminal no longer counts as waiting (UC-17703, #548; UC-17701, #549)"
   6.63.0:
     date: 2026-12-26
     codename: "Lacre"

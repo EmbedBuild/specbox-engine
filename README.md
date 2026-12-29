@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.63.0 — "Lacre" (sobre v6.62 "Precinto")<br/>
+  v 6.64.0 — "Timbre" (sobre v6.63 "Lacre")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,20 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.64
+
+**v6.64.0 — "Timbre"** hace que las sesiones solo se paren cuando hace falta una persona, y que sigan solas cuando contesta:
+
+- **Solo se para con un motivo**: hay seis, como «UC por aceptar» o «decisión de producto». Con la medida `stop_reason` en «block»,
+  una sesión con trabajo que le encargaste no termina sin decir uno: sigue, y al cerrar una UC pasa a la siguiente de la historia.
+- **Contestas en el panel y la sesión sigue**: aceptas una UC, la devuelves con un comentario o cambias una decisión, y en menos
+  de un minuto continúa sola, sin escribirle en el chat. Mientras espera no gasta: no llama al modelo.
+- **El tablero sabe quién espera, por qué y desde cuándo**, aunque se apague el ordenador, y avisa cuando pasa un minuto.
+
+Todo esto necesita un tablero de SpecBox Cloud. Ningún proyecto cambia de modo: la medida empieza en «warn».
 
 ---
 
@@ -1428,7 +1442,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.63.0 — "Lacre" (over v6.62 "Precinto")
+> v 6.64.0 — "Timbre" (over v6.63 "Lacre")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1442,6 +1456,20 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.64
+
+**v6.64.0 — "Timbre"** ("doorbell") makes sessions stop only when a person is needed, and go on by themselves once they answer:
+
+- **It only stops with a reason**: there are six, such as «UC to accept» or «product decision». With the `stop_reason` measure in
+  «block», a session with work you gave it does not end without one: it goes on, and after closing a UC it takes the next one.
+- **You answer in the panel and the session goes on**: accept a UC, return it with a comment or change a decision, and in under a
+  minute it continues by itself, with nothing to type in the chat. While it waits it costs nothing: no model calls.
+- **The board knows who waits, why and since when**, even with the computer off, and lets you know after a minute.
+
+All of this needs a SpecBox Cloud board. No project changes mode: the measure starts in «warn».
+
+---
 
 ## What's new in v6.63
 

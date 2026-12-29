@@ -4,8 +4,11 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
-Las sesiones solo se paran cuando hace falta la persona (US-177). El primer paso es que el tablero sepa qué sesión espera, por
-qué y desde cuándo, aunque el equipo se apague.
+## [6.64.0] - 2026-12-29 — "Timbre"
+
+Las sesiones solo se paran cuando hace falta la persona, y siguen solas cuando contesta (US-177). El tablero sabe qué sesión
+espera, por qué y desde cuándo; con la regla en «block», una sesión con trabajo a medias no se para sin decirlo; y lo que la
+persona responde en el panel la reanuda, sin escribir en el chat.
 
 ### Added
 
@@ -61,6 +64,13 @@ qué y desde cuándo, aunque el equipo se apague.
   los argumentos del proceso que lo envía.
 - `.quality/active_uc.json` apunta qué sesión lleva la UC (`session_id`): la que hizo `start_uc` o la última que la cambió
   (UC-17703).
+
+### Security
+
+- La frase con la que una sesión dice lo que necesita solo la ven los miembros del proyecto, y una que menciona una credencial no
+  se guarda.
+- Lo que la persona escribe al devolver una UC llega a la sesión citado y marcado como dato, nunca como una instrucción.
+- `list_panel_answers` solo responde a los miembros del proyecto, y no dice si existe lo que no es suyo.
 
 ### Para los proyectos que ya existían
 

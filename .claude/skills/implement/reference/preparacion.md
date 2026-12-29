@@ -44,9 +44,9 @@ Before starting, check for existing checkpoint:
 
 Antes de cada gate o pregunta, llama a `evaluateDecision(decision_key, context)` desde `.claude/hooks/lib/autopilot.mjs`. Si retorna `auto`, aplica el default + log; si `ask`, pregunta; si `block`, bloquea con el mensaje del helper.
 
-**Decisiones aplazadas (US-99 · UC-9902).** Con `autopilot.queue_enabled` y un `defaultOption` en el contexto, una
-decisión que se preguntaría vuelve como `queue` (nunca las inviolables ni las que fijó la persona con
-`always_ask_overrides`). Entonces, sin parar:
+**Decisiones aplazadas (US-99 · UC-9902).** Con `autopilot.queue_enabled`, o con la medida `stop_reason` en «block»
+(UC-17701), y un `defaultOption` en el contexto, una decisión que se preguntaría vuelve como `queue` (nunca las inviolables
+ni las que fijó la persona con `always_ask_overrides`). Entonces, sin parar:
 
 1. Aplica `defaultOption` y sigue.
 2. Anótala en el proyecto con `enqueue_decision_tool` (devuelve el id `dq-…`).
@@ -58,6 +58,11 @@ decisión que se preguntaría vuelve como `queue` (nunca las inviolables ni las 
 
 `list_pending_decisions` lista las que siguen esperando; `resolve_decision` la resuelve desde una sesión si la persona
 contesta en el chat.
+
+**Cuándo se para la sesión (UC-17701, medida `stop_reason`).** Solo por uno de los seis motivos de la regla 12 del núcleo, con
+su línea al final del mensaje. En «block», un turno que va a terminar sin motivo sigue: el aviso dice qué UC está a medias, cuál
+es la siguiente o quién aceptó ya lo que se esperaba. Se apaga cuando la persona pide parar, y no actúa con trabajo en
+segundo plano. En «warn» termina igual y queda en el tablero como «sin motivo».
 
 | Pregunta / gate | decision_key | Default si auto |
 |-----------------|--------------|------------------|
@@ -106,7 +111,7 @@ Que recibi?
 2. Si US-XX:
    - Llamar `get_us(board_id, us_id)` → datos de la US
    - Llamar `list_uc(board_id, us_id)` → listar UCs hijos
-   - Llamar `find_next_uc(board_id)` → determinar primer UC a ejecutar
+   - Llamar `find_next_uc(board_id, us="US-XX")` → la primera UC pendiente de esa historia
    - Buscar plan adjunto: `get_evidence(board_id, us_id, "us", "plan")`
    - Si hay plan en `doc/plans/` → cargar plan local
    - Si no hay plan → ERROR: "Ejecuta /plan US-XX primero"
@@ -151,7 +156,8 @@ En un satélite, `find_next_uc(board_id, satellite="<clave>")` sustituye a const
 
 **Criterios sin aprobar (UC-12502, medida `ac_approval`).** Si `start_uc` responde
 `AC_NOT_APPROVED`, o `find_next_uc` responde `NO_APPROVED_UC`, **para y pide la aprobación a la
-persona**: enséñale los criterios (`get_uc`) y, si dice que sí, regístrala con
+persona**: enséñale los criterios (`get_uc`), acaba el mensaje con
+`Te espero: criterios por aprobar · UC-XXXX · <cuántos son>` y, si dice que sí, regístrala con
 `approve_criteria(board_id, uc_ids=[...])` desde la sesión principal. El autopilot no aprueba nunca,
 en ningún nivel (`decision_key` `criteria_approval`). En «warn», `start_uc` arranca y su respuesta
 trae el aviso; dilo en el resumen de la UC.

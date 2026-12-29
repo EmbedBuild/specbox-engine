@@ -179,7 +179,7 @@ Te espero: <motivo> · UC-XXXX · <lo que necesito>
 
 `stop-reason-guard.mjs` la busca al acabar el turno, en las cinco últimas líneas del mensaje, y la manda
 al tablero con el latido (`lib/parada.mjs`, `lib/heartbeat-send.mjs`). Vale con o sin tildes, en
-mayúsculas o en negrita; sin UC en la línea, es la activa. Solo manda la señal: no detiene nada ni habla.
+mayúsculas o en negrita; sin UC en la línea, es la activa.
 
 | Motivo | Cuándo vale |
 |---|---|
@@ -195,6 +195,40 @@ de la sesión que lleva la UC en curso, si no dice por qué se para y no deja na
 
 **Qué ve la persona:** la espera en el tablero al momento, con su motivo, su UC y su frase, y un aviso si
 al minuto sigue en pie. Se quita cuando contesta o cuando la sesión vuelve a trabajar.
+
+### La regla de parada (medida `stop_reason`, UC-17701)
+
+Una sesión con trabajo que lanzó la persona solo termina su turno con uno de los seis motivos. Sin él, sigue. Lo decide
+`stop-reason-guard.mjs` (`lib/parada-regla.mjs`) en este orden, y en cuanto algo dice que no actúa, el turno termina como
+siempre:
+
+1. **Si esta sesión tiene trabajo lanzado.** Lo lanza `/implement` con una UC, una historia, una épica o su plan, o una frase
+   que las nombra si la sesión arranca después una UC suya. Preparar un plan no lanza nada, y no cuentan los textos pegados,
+   la selección del editor ni los avisos de otras tareas. Se guarda por sesión en `.quality/parada/`
+   (`lib/parada-estado.mjs`): otra sesión de la misma carpeta no lo tiene.
+2. **Si la persona pidió parar** («para», «espera», «no sigas»…) o pidió otra cosa con un comando: la regla queda en pausa
+   hasta que relanza el trabajo («sigue», «dale», `/implement`…).
+3. **Si queda algo en segundo plano**: una orden, un subagente o una tarea programada. Un servidor de desarrollo no cuenta.
+   Estas tres primeras no usan la red.
+4. **El proyecto**: un tablero native, el autopilot en «equilibrado» o «agresivo» y la medida en «warn» o «block».
+5. **El tablero.** Con un motivo, si ya está resuelto: la UC aceptada, los criterios aprobados, o una fusión que en «agresivo»
+   no necesita a la persona. Sin motivo, qué UC está a medias o cuál es la siguiente del encargo. Todo en tres segundos como
+   mucho: si el tablero no responde, el turno termina.
+
+| Modo | Un turno sin motivo | En el tablero |
+|---|---|---|
+| `off` | termina | nada |
+| `warn`, el de partida | termina y queda «sin motivo» | un `warned` |
+| `block` | sigue: el aviso dice qué UC toca y cómo pararse bien | un `blocked` y, cuando se para con un motivo, un `passed` |
+
+Lo que se apunta lleva la UC y la clave del motivo, nunca la frase. Para no gastar cupo en bucle hay dos topes: dos avisos
+seguidos sin hacer nada entre ellos y veinte por UC entre dos mensajes de la persona. Al llegar, la sesión se para y queda
+«sin motivo».
+
+Con la medida en «block» la cola de decisiones cuenta como encendida: lo que se preguntaría se aplaza con su opción
+recomendada (`lib/autopilot.mjs`).
+
+**Cómo se cambia:** en el panel o con `set_enforcement_mode` (medida `stop_reason`). En una sesión, pidiéndole que pare.
 
 ## Cómo se prueba un hook
 

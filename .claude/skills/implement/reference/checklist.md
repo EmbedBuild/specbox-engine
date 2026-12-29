@@ -33,6 +33,7 @@
 - [ ] CI local en verde
 - [ ] Cada criterio con un recibo que pasa (su prueba)
 - [ ] Fuera de «agresivo», la UC aceptada por una persona en el panel
+- [ ] Si la sesión se para antes de acabar, uno de los seis motivos en la última línea (`stop_reason`)
 - [ ] Examen comprobado tras subir la PR (8.5.1b.5) y, si cambió, visto por una persona en cualquier nivel
 - [ ] PR creada con secciones Design Review (si hay pantallas) y Acceptance Evidence
 - [ ] Work item actualizado (si aplica)
@@ -66,7 +67,7 @@
 | `get_us(board_id, us_id)` | Paso 0: cargar datos de la US |
 | `list_uc(board_id, us_id)` | Paso 0: listar UCs hijos |
 | `get_uc(board_id, uc_id)` | Paso 0: detalle completo del UC (ACs, pantallas) |
-| `find_next_uc(board_id, epic?, satellite?)` | Paso 0/8.5: determinar siguiente UC a implementar (por épica o satélite, US-78) |
+| `find_next_uc(board_id, us?, epic?, satellite?)` | Paso 0/8.5: determinar siguiente UC a implementar (por historia, UC-17701; por épica o satélite, US-78) |
 | `start_uc(board_id, uc_id)` | Paso 0: mover UC (y su US) a In Progress + timestamp |
 | `complete_uc(board_id, uc_id, evidence, files, repo)` | Paso 8.5: mover UC a Done + actualizar US (a Done si era el ultimo UC); `files` y `repo` = los de su PR (UC-12603) |
 | `move_us(board_id, us_id, target)` | Solo correcciones manuales: start_uc / move_uc / complete_uc ya mueven la US (UC-4305) |

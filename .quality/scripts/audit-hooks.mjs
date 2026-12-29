@@ -46,6 +46,7 @@ const DESCRIPTIONS = {
   'pre-prd-discovery-check': 'Discovery gate before /prd',
   'app-docs-sync-guard': 'Canonical docs drift on commit',
   'session-heartbeat': 'Session heartbeat to the board, in the background (UC-9901)',
+  'stop-reason-guard': 'Tells the board why the session stopped or what it asks, in the background; never blocks (UC-17703)',
   'ci-local-pr-guard': 'No PR without the local CI green and complete on the current commit (UC-14803)',
   'subagent-guard': 'Life cap of each subagent: note, summary request, stop; protects its call count (UC-15703)',
   'subagent-start': 'Records when each subagent starts (UC-15703)',

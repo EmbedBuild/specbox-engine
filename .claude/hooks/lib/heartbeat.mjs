@@ -4,8 +4,11 @@
  * Calcula qué decir al board (UC, fase, si espera) a partir del evento del hook y de lo que hay
  * en el repo, y decide si toca enviarlo: al empezar y al cerrar siempre; si cambió la UC, la fase
  * o la espera, en el acto; si no, como mucho cada dos minutos (AC-01). Solo campos enumerados o de
- * forma fija: nunca texto de la conversación ni de las specs.
+ * forma fija, y nunca texto de la conversación ni de las specs, con una excepción (UC-17703): cuando
+ * espera con motivo lleva la frase que la sesión escribe para la persona, o la pregunta que le hace.
  */
+
+import { MOTIVOS, frase, leerMotivo } from './parada.mjs';
 
 /** Cada cuánto, como mucho, se repite un latido sin cambios. */
 export const INTERVALO_MS = 2 * 60 * 1000;
@@ -14,7 +17,8 @@ export const INTERVALO_MS = 2 * 60 * 1000;
 export const FASES = ['idle', 'discovery', 'prd', 'plan', 'design', 'implement', 'tests', 'review', 'release'];
 
 const UC = /^UC-[0-9]{1,6}[a-z]?$/;
-const SESION = /^[A-Za-z0-9-]{8,64}$/;
+/** El id de sesión que acepta el board; también es el nombre de su fichero de estado. */
+export const SESION = /^[A-Za-z0-9-]{8,64}$/;
 
 /** La UC activa: la del marcador si es reciente, si no la de la rama `feature/UC-1234-…`. */
 export function ucActiva({ marcador, rama } = {}) {
@@ -85,19 +89,68 @@ export function esperaTras(evento, entrada = {}, anterior = 'none') {
   return anterior;
 }
 
+const hay = (lista) => Array.isArray(lista) && lista.length > 0;
+
+/** Lo que se espera a mitad de un turno: cuando el turno acaba, ya no se espera. */
+const DEL_TURNO = ['question', 'permission'];
+
+/**
+ * La espera tras el evento, con su motivo (UC-17703): `{ waiting, motivo, detalle, uc }`. Mientras se
+ * conserva una espera con motivo se conserva también SU UC: con otra, el servidor contaría una nueva.
+ */
+export function esperaConMotivo({ evento, entrada = {}, anterior, uc = null, marcador }) {
+  const antes = {
+    waiting: anterior?.waiting ?? 'none',
+    motivo: anterior?.waiting_reason ?? null,
+    detalle: anterior?.waiting_detail ?? null,
+  };
+  const igual = { ...antes, uc: antes.motivo ? anterior.uc_id ?? null : uc };
+  const libre = { waiting: 'none', motivo: null, detalle: null, uc };
+  const por = (motivo, detalle = null, suUc = uc) => ({ waiting: MOTIVOS[motivo].waiting, motivo, detalle, uc: suUc });
+
+  if (evento === 'Stop') {
+    // Un permiso negado no lanza PostToolUse: es el final del turno el que quita la espera.
+    const base = DEL_TURNO.includes(antes.motivo) ? libre : igual;
+    if (typeof entrada.last_assistant_message !== 'string') return base; // un Claude Code que aún no lo dice
+    const dicho = leerMotivo(entrada.last_assistant_message);
+    if (dicho) return por(dicho.motivo, dicho.detalle, dicho.uc ?? uc);
+    if (base.motivo) return base; // sigue en pie: una herramienta o un mensaje de la persona lo habrían quitado
+    if (hay(entrada.background_tasks) || hay(entrada.session_crons)) return base; // sigue sola: no está parada
+    const suya = UC.test(marcador?.uc_id || '') && marcador.session_id === entrada.session_id;
+    return suya ? por('no_reason', null, marcador.uc_id) : base;
+  }
+  if (evento === 'PreToolUse') {
+    if (entrada.tool_name !== 'AskUserQuestion') return igual;
+    return por('question', frase(entrada.tool_input?.questions?.[0]?.question));
+  }
+  // Un subagente trabaja mientras la sesión espera: lo suyo solo contesta a un permiso.
+  if (evento === 'PostToolUse' && entrada.agent_id && antes.waiting !== 'permission') return igual;
+  if (evento === 'Notification') {
+    if (antes.motivo) return igual; // una pregunta con opciones también lanza el aviso de permiso
+    const waiting = esperaTras(evento, entrada, antes.waiting);
+    return waiting === 'permission' ? por('permission') : { ...libre, waiting };
+  }
+  return esperaTras(evento, entrada, antes.waiting) === 'none' ? libre : igual;
+}
+
 /** El latido que se enviaría, o null si no hay sesión o proyecto native que decir. */
 export function latido({ evento, entrada = {}, proyecto, marcador, rama, pipeline, checkpoint, checkpointEdadS, anterior }) {
   const sesion = String(entrada.session_id || '');
   if (!SESION.test(sesion) || !proyecto) return null;
-  const uc = ucActiva({ marcador, rama });
-  return {
+  const espera = esperaConMotivo({
+    evento, entrada, marcador, uc: ucActiva({ marcador, rama }), anterior: anterior?.session_id === sesion ? anterior : null,
+  });
+  const nuevo = {
     project_id: proyecto,
     session_id: sesion,
-    uc_id: uc,
-    phase: faseActual({ pipeline, checkpoint, checkpointEdadS, uc }),
-    waiting: esperaTras(evento, entrada, anterior?.session_id === sesion ? anterior.waiting : 'none'),
+    uc_id: espera.uc,
+    phase: faseActual({ pipeline, checkpoint, checkpointEdadS, uc: espera.uc }),
+    waiting: espera.waiting,
     ended: evento === 'SessionEnd',
   };
+  if (espera.motivo) nuevo.waiting_reason = espera.motivo;
+  if (espera.motivo && espera.detalle) nuevo.waiting_detail = espera.detalle;
+  return nuevo;
 }
 
 /** ¿Toca enviarlo? Al empezar y al cerrar, siempre; si cambió algo, ya; si no, cada dos minutos. */
@@ -105,6 +158,8 @@ export function tocaEnviar(nuevo, anterior, ahora) {
   if (!nuevo) return false;
   if (nuevo.ended) return true;
   if (!anterior || anterior.session_id !== nuevo.session_id) return true;
-  for (const k of ['uc_id', 'phase', 'waiting']) if (anterior[k] !== nuevo[k]) return true;
+  for (const k of ['uc_id', 'phase', 'waiting', 'waiting_reason', 'waiting_detail']) {
+    if ((anterior[k] ?? null) !== (nuevo[k] ?? null)) return true;
+  }
   return ahora - (anterior.sent_at || 0) >= INTERVALO_MS;
 }

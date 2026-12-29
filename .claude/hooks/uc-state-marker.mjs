@@ -16,11 +16,16 @@
  * UC-15704: `complete_uc` de una UC borra también su cuenta de CI completos (.quality/ci_rondas/<uc>.jsonl, la de
  * ci-rounds-guard): una UC reabierta empieza de cero. `release_uc` no la toca (la UC sigue abierta).
  *
+ * UC-17703: el marcador guarda la sesión que lleva la UC (`session_id`), para que solo ella diga que se ha parado
+ * sin motivo: la que hizo start_uc, o la última que la cambió con una de `LA_CAMBIAN`. Leerla no la hace suya.
+ *
  * Nunca bloquea ni escribe al agente: si no puede, se calla.
  */
 
 import { parseToolName } from './lib/freeform-fragment.mjs';
-import { acIdsFrom, acVerificationFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, writeMarker } from './lib/uc-state.mjs';
+import {
+  acIdsFrom, acVerificationFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, takeMarker, writeMarker,
+} from './lib/uc-state.mjs';
 import { borrarCuenta } from './lib/ci-rounds.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
@@ -31,13 +36,18 @@ if (event !== 'PostToolUse' || !parsed) process.exit(0);
 
 const root = projectRoot({ cwd }); // UC-14805: la del proyecto, también desde otra carpeta
 
+/** Las tools que cambian una UC: quien las usa trabaja en ella. */
+const LA_CAMBIAN = ['mark_ac', 'mark_ac_batch', 'move_uc', 'attach_evidence', 'register_native_branch', 'seal_exam'];
+
 const response = payload.tool_response;
+const sesion = typeof payload.session_id === 'string' ? payload.session_id : '';
 try {
   if (parsed.tool === 'start_uc') {
     const marker = markerFrom(response);
     if (marker) {
       const acIds = acIdsFrom(response);
-      writeMarker(root, acIds.length ? { ...marker, ac_ids: acIds, ac_verification: acVerificationFrom(response) } : marker);
+      const conAcs = acIds.length ? { ...marker, ac_ids: acIds, ac_verification: acVerificationFrom(response) } : marker;
+      writeMarker(root, sesion ? { ...conAcs, session_id: sesion } : conAcs);
       recordMove(root, marker.uc_id, 'in_progress'); // la UC vuelve a estar en curso
     }
   } else if (parsed.tool === 'mark_ac_batch') {
@@ -50,6 +60,8 @@ try {
       if (parsed.tool === 'complete_uc') borrarCuenta(root, toolInput.uc_id);
     }
   }
+  // attach_evidence nombra la UC (o la historia) en target_id.
+  if (LA_CAMBIAN.includes(parsed.tool) && !isError(response)) takeMarker(root, toolInput.uc_id || toolInput.target_id, sesion);
 } catch {
   // el marcador es una ayuda para los hooks: nunca la razón de que falle una tool
 }

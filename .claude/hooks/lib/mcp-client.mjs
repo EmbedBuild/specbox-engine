@@ -62,9 +62,13 @@ function resultadoDe(mensaje) {
  * Llama a la tool `nombre` con `args` y devuelve su resultado (el JSON que devuelve la tool).
  * Con `tablero` (un proyecto native, «Org/repo»), antes abre ese tablero en la misma sesión con
  * `set_auth_token` y el token de la conexión; si no se abre, lanza sin llamar a la tool.
+ * `seguir` se evalúa con la sesión ya abierta, justo antes de la tool: si dice que no, devuelve null
+ * sin llamarla (un latido que otro superó mientras se abría la conexión, UC-17703).
  * Lanza un Error corto (sin cabeceras ni token) si algo falla o pasa de `topeMs`.
  */
-export async function llamarTool({ url, cabeceras = {}, nombre, args = {}, topeMs = 3000, fetchImpl = fetch, tablero }) {
+export async function llamarTool({
+  url, cabeceras = {}, nombre, args = {}, topeMs = 3000, fetchImpl = fetch, tablero, seguir,
+}) {
   if (tablero !== undefined && !String(tablero).trim()) throw new Error('sin tablero que abrir');
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), topeMs);
@@ -103,6 +107,7 @@ export async function llamarTool({ url, cabeceras = {}, nombre, args = {}, topeM
       const abierto = await llamar('set_auth_token', { api_key: '', token: '', backend_type: 'native', project_id: String(tablero).trim() });
       if (abierto?.success !== true) throw new Error('no se pudo abrir el tablero');
     }
+    if (seguir && !seguir()) return null;
     return await llamar(nombre, args);
   } catch (err) {
     if (err?.name === 'AbortError') throw new Error(`tope de ${topeMs} ms`);

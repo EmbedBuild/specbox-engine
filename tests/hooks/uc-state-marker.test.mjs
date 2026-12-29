@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +42,11 @@ function project() {
   };
 }
 
-function hook(p, tool, input, response) {
-  const payload = { hook_event_name: 'PostToolUse', tool_name: `mcp__SpecBox-MCP__${tool}`, tool_input: input, tool_response: response, cwd: p.dir };
+function hook(p, tool, input, response, sesion) {
+  const payload = {
+    hook_event_name: 'PostToolUse', session_id: sesion, tool_name: `mcp__SpecBox-MCP__${tool}`,
+    tool_input: input, tool_response: response, cwd: p.dir,
+  };
   const res = spawnSync(process.execPath, [HOOK], { cwd: p.dir, input: JSON.stringify(payload), encoding: 'utf8' });
   return { code: res.status, out: res.stdout, err: res.stderr };
 }
@@ -110,6 +113,34 @@ test('un error de la tool no escribe ni borra nada', () => {
     assert.equal(p.marker()?.uc_id, 'UC-12216');
     hook(p, 'release_uc', { uc_id: 'UC-12216' }, { structuredContent: { success: false, code: 'NOT_OWNER' } });
     assert.equal(p.marker()?.uc_id, 'UC-12216');
+  } finally {
+    p.done();
+  }
+});
+
+// UC-17703: solo la sesión que lleva la UC dice que se ha parado sin motivo.
+test('el marcador guarda la sesión que lleva la UC: la que la empezó o la última que la cambió', () => {
+  const p = project();
+  const ruta = join(p.dir, '.quality/active_uc.json');
+  const FECHA = new Date('2026-11-18T10:00:00Z');
+  const lleva = () => p.marker().session_id;
+  try {
+    hook(p, 'start_uc', { uc_id: 'UC-12216' }, remote({ active_uc_marker: MARKER }), 'sesion-1');
+    assert.deepEqual(p.marker(), { ...MARKER, session_id: 'sesion-1' });
+    utimesSync(ruta, FECHA, FECHA);
+
+    hook(p, 'get_uc', { uc_id: 'UC-12216' }, remote({ uc_id: 'UC-12216' }), 'sesion-2');
+    assert.equal(lleva(), 'sesion-1', 'leerla no la hace suya');
+    hook(p, 'mark_ac_batch', { uc_id: 'UC-99999' }, remote({ uc_id: 'UC-99999', details: [] }), 'sesion-2');
+    assert.equal(lleva(), 'sesion-1', 'cambiar otra UC, tampoco');
+    hook(p, 'mark_ac_batch', { uc_id: 'UC-12216' }, remote({ error: 'sin permiso' }), 'sesion-2');
+    assert.equal(lleva(), 'sesion-1', 'ni un cambio que no entró');
+
+    hook(p, 'mark_ac_batch', { uc_id: 'UC-12216' }, remote({ uc_id: 'UC-12216', details: [] }), 'sesion-2');
+    assert.equal(lleva(), 'sesion-2');
+    hook(p, 'attach_evidence', { target_id: 'UC-12216', target_type: 'uc' }, remote({ success: true }), 'sesion-3');
+    assert.deepEqual(p.marker(), { ...MARKER, session_id: 'sesion-3' }, 'lo demás del marcador sigue igual');
+    assert.equal(statSync(ruta).mtimeMs, FECHA.getTime(), 'la fecha dice desde cuándo está activa: se conserva');
   } finally {
     p.done();
   }

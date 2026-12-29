@@ -13,18 +13,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { INTERVALO_MS, esperaTras, faseActual, latido, tocaEnviar, ucActiva } from '../../.claude/hooks/lib/heartbeat.mjs';
 import { llamarTool, mensajeDe } from '../../.claude/hooks/lib/mcp-client.mjs';
-import { anotarFallo, enviarLatido } from '../../.claude/hooks/lib/heartbeat-send.mjs';
+import { anotarFallo, enviarApuntado, enviarLatido } from '../../.claude/hooks/lib/heartbeat-send.mjs';
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 const hook = join(repoRoot, '.claude/hooks/session-heartbeat.mjs');
+const hookDeParada = join(repoRoot, '.claude/hooks/stop-reason-guard.mjs');
 const SESION = '3f2c9a1e-7b44-4d2a-9c11-0a5b6e7d8f90';
+const OTRA = '9a8b7c6d-0000-4000-8000-123456789abc';
+const BLOQUEO = 'Te espero: bloqueo · UC-4702 · una clave';
 
 // ── Qué dice el latido ─────────────────────────────────────────────────
 
@@ -61,8 +64,9 @@ test('el latido solo lleva campos enumerados y pesa menos de 1 KB, aunque la not
     proyecto: 'EmbedBuild/specbox-manager',
     rama: 'feature/UC-9901-latido-de-sesion',
   });
-  assert.deepEqual(Object.keys(l).sort(), ['ended', 'phase', 'project_id', 'session_id', 'uc_id', 'waiting']);
-  assert.equal(l.waiting, 'permission');
+  const campos = ['ended', 'phase', 'project_id', 'session_id', 'uc_id', 'waiting', 'waiting_reason'];
+  assert.deepEqual(Object.keys(l).sort(), campos, 'el motivo sí (UC-17703), pero ninguna frase');
+  assert.deepEqual([l.waiting, l.waiting_reason], ['permission', 'permission']);
   assert.ok(Buffer.byteLength(JSON.stringify(l)) < 1024);
   assert.ok(!JSON.stringify(l).includes('secreto'));
 });
@@ -83,25 +87,63 @@ test('se manda al empezar, al cerrar, al cambiar algo o a los dos minutos', () =
   assert.equal(tocaEnviar({ ...base, waiting: 'permission' }, enviado, t0 + 1000), true, 'empieza a esperar');
   assert.equal(tocaEnviar({ ...base, ended: true }, enviado, t0 + 1000), true, 'al cerrar');
   assert.equal(INTERVALO_MS, 120_000);
+
+  const espera = { ...base, waiting: 'decision', waiting_reason: 'blocked', waiting_detail: 'una clave' };
+  const apuntada = { ...espera, sent_at: t0 };
+  assert.equal(tocaEnviar(espera, apuntada, t0 + 1000), false, 'la misma espera');
+  assert.equal(tocaEnviar({ ...espera, waiting_reason: 'uc_acceptance' }, apuntada, t0 + 1000), true, 'otro motivo');
+  assert.equal(tocaEnviar({ ...espera, waiting_detail: 'otra clave' }, apuntada, t0 + 1000), true, 'otra frase');
+});
+
+// ── Al acabar el turno (UC-17703) ──────────────────────────────────────
+
+/** Lo que dice el latido al pararse la sesión, que lleva UC-4700, si el anterior decía `anterior`. */
+function alPararse(anterior, texto, marcador = { uc_id: 'UC-4700', session_id: SESION }) {
+  const l = latido({
+    evento: 'Stop',
+    entrada: { session_id: SESION, last_assistant_message: texto },
+    proyecto: 'A/b',
+    marcador,
+    anterior: { session_id: SESION, uc_id: 'UC-4701', ...anterior },
+  });
+  return [l.waiting, l.waiting_reason ?? null, l.waiting_detail ?? null, l.uc_id];
+}
+
+test('al acabar el turno, ni una pregunta ni un permiso siguen esperando', () => {
+  const pregunta = { waiting: 'decision', waiting_reason: 'question', waiting_detail: '¿Qué nombre lleva?' };
+  const permiso = { waiting: 'permission', waiting_reason: 'permission' };
+  for (const anterior of [pregunta, permiso]) {
+    for (const texto of ['Vale, lo dejo como estaba.', undefined]) {
+      assert.deepEqual(alPararse(anterior, texto, null), ['none', null, null, null], `${anterior.waiting_reason}: ${texto}`);
+    }
+  }
+});
+
+test('un motivo que sigue en pie se conserva, con su UC y su frase, y uno nuevo lo cambia', () => {
+  const anterior = { waiting: 'decision', waiting_reason: 'uc_acceptance', waiting_detail: 'en el panel' };
+  const SIN = 'El CI ha acabado en verde.';
+  assert.deepEqual(alPararse(anterior, SIN), ['decision', 'uc_acceptance', 'en el panel', 'UC-4701']);
+  assert.deepEqual(alPararse(anterior, BLOQUEO), ['decision', 'blocked', 'una clave', 'UC-4702']);
+  assert.deepEqual(alPararse({ waiting: 'none' }, SIN), ['decision', 'no_reason', null, 'UC-4700'], 'sin nada en pie');
 });
 
 // ── El hook ────────────────────────────────────────────────────────────
 
-function repo({ native = true } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'heartbeat-'));
-  spawnSync('git', ['init', '-q', '-b', 'feature/UC-9901-latido'], { cwd: dir });
+function repo({ native = true, dir = mkdtempSync(join(tmpdir(), 'heartbeat-')), tablero = 'EmbedBuild/demo' } = {}) {
   mkdirSync(join(dir, '.claude'), { recursive: true });
-  if (native) writeFileSync(join(dir, '.claude/project-config.json'), JSON.stringify({ boardId: 'EmbedBuild/demo', backend_type: 'native' }));
+  spawnSync('git', ['init', '-q', '-b', 'feature/UC-9901-latido'], { cwd: dir });
+  const config = JSON.stringify({ boardId: tablero, backend_type: 'native' });
+  if (native) writeFileSync(join(dir, '.claude/project-config.json'), config);
   return dir;
 }
 
 function correr(dir, entrada, env = {}) {
   const t0 = Date.now();
-  const r = spawnSync(process.execPath, [hook], {
+  const r = spawnSync(process.execPath, [entrada.hook_event_name === 'Stop' ? hookDeParada : hook], {
     cwd: dir,
     input: JSON.stringify(entrada),
     encoding: 'utf8',
-    env: { ...process.env, SPECBOX_HEARTBEAT_DRY_RUN: join(dir, 'enviados.jsonl'), ...env },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: '', SPECBOX_HEARTBEAT_DRY_RUN: join(dir, 'enviados.jsonl'), ...env },
   });
   return { ...r, ms: Date.now() - t0 };
 }
@@ -149,6 +191,50 @@ test('sin board native, o apagado, no hace nada', () => {
   }
 });
 
+test('una espera que empieza en un satélite se quita al contestar desde el orquestador', () => {
+  const raiz = repo();
+  const satelite = repo({ dir: join(raiz, 'repositorios/api') });
+  const ajeno = repo({ dir: join(raiz, 'repositorios/ajeno'), tablero: 'EmbedBuild/ajeno' });
+  const env = { CLAUDE_PROJECT_DIR: raiz, SPECBOX_HEARTBEAT_DRY_RUN: join(raiz, 'enviados.jsonl') };
+  const pasa = (dir, evento, mas = {}) => correr(dir, { hook_event_name: evento, session_id: SESION, cwd: dir, ...mas }, env);
+  try {
+    pasa(raiz, 'SessionStart');
+    pasa(satelite, 'Stop', { last_assistant_message: BLOQUEO });
+    pasa(raiz, 'UserPromptSubmit');
+    assert.deepEqual(enviados(raiz).map((l) => l.waiting_reason ?? l.waiting), ['none', 'blocked', 'none']);
+    assert.equal(existsSync(join(satelite, '.quality')), false, 'el satélite no guarda nada de la sesión');
+    pasa(ajeno, 'PostToolUse', { tool_name: 'Bash' });
+    assert.equal(enviados(raiz).at(-1).project_id, 'EmbedBuild/ajeno', 'a otro tablero se le dice al momento');
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+});
+
+test('dos sesiones en la misma carpeta no se pisan el estado, y git no ve ninguno', () => {
+  const dir = repo();
+  const carpeta = join(dir, '.quality/heartbeat');
+  const estado = (sesion) => JSON.parse(readFileSync(join(carpeta, `${sesion}.json`), 'utf8'));
+  try {
+    correr(dir, { hook_event_name: 'Stop', session_id: SESION, last_assistant_message: BLOQUEO });
+    correr(dir, { hook_event_name: 'SessionStart', session_id: OTRA });
+    assert.deepEqual([estado(SESION).waiting_reason, estado(OTRA).waiting], ['blocked', 'none']);
+
+    const sinSeguir = spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: dir, encoding: 'utf8' }).stdout;
+    assert.match(sinSeguir, /\.quality\/\.gitignore/);
+    assert.doesNotMatch(sinSeguir, /heartbeat/);
+    const delProyecto = readFileSync(join(dir, '.quality/.gitignore'), 'utf8').trim().split('\n');
+    assert.deepEqual(delProyecto, ['heartbeat_state.json', 'heartbeat_error.json', 'logs/heartbeat.log']);
+
+    // La limpieza quita el estado de hace más de ocho días, nunca el .gitignore que lo esconde.
+    const hace9dias = new Date(Date.now() - 9 * 86_400_000);
+    for (const f of ['.gitignore', `${SESION}.json`]) utimesSync(join(carpeta, f), hace9dias, hace9dias);
+    correr(dir, { hook_event_name: 'SessionStart', session_id: OTRA });
+    assert.deepEqual(readdirSync(carpeta).sort(), ['.gitignore', `${OTRA}.json`]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('el hook no espera al envío: vuelve enseguida aunque el board no responda', () => {
   const dir = repo();
   try {
@@ -188,6 +274,44 @@ test('enviarLatido no lanza: sin credencial o con el board caído, anota y devue
     const registro = readFileSync(join(dir, '.quality/logs/heartbeat.log'), 'utf8');
     assert.ok(registro.includes('latido no enviado'));
     assert.ok(!registro.includes('Bearer'), 'la credencial nunca va al registro');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('el latido apuntado se repite si falla; un rechazo definitivo no, y el que otro superó no se manda', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'heartbeat-cola-'));
+  const ruta = join(dir, '.quality/heartbeat', `${SESION}.json`);
+  const espera = { project_id: 'A/b', session_id: SESION, waiting: 'decision', waiting_reason: 'blocked' };
+  const apuntar = (sent_at) => writeFileSync(ruta, JSON.stringify({ ...espera, sent_at }));
+  /** Manda el latido 7: cómo acaba, los intentos y las llamadas a la tool. `respuestas`: la de cada intento (null, se cae). */
+  const mandar = async (respuestas, { alAbrir = () => {}, ...opciones } = {}) => {
+    let intentos = 0;
+    let llamadas = 0;
+    const fetchImpl = async (url, opts) => {
+      const { method } = JSON.parse(opts.body);
+      if (method === 'initialize') {
+        intentos += 1;
+        alAbrir();
+      }
+      if (method === 'tools/call') llamadas += 1;
+      const respuesta = respuestas[Math.min(intentos, respuestas.length) - 1];
+      if (!respuesta) throw new TypeError('fetch failed');
+      return servidorFalso(respuesta).fetchImpl(url, opts);
+    };
+    const comun = { raiz: dir, sesion: SESION, marca: 7, insistir: true, esperas: [0, 0, 0], fetchImpl };
+    const fin = await enviarApuntado({ ...comun, cabeceras: { Authorization: 'Bearer x' }, ...opciones });
+    return [fin, intentos, llamadas];
+  };
+  try {
+    mkdirSync(dirname(ruta), { recursive: true });
+    apuntar(7);
+    assert.deepEqual(await mandar([null, null, { success: true }]), ['enviado', 3, 1]);
+    assert.deepEqual(await mandar([null]), ['fallo', 4, 0], 'el primero y sus tres repeticiones');
+    assert.deepEqual(await mandar([null], { insistir: false }), ['fallo', 1, 0]);
+    assert.deepEqual(await mandar([{ success: false, code: 'PROJECT_NOT_VISIBLE' }]), ['definitivo', 1, 1]);
+    assert.deepEqual(await mandar([{ success: true }], { alAbrir: () => apuntar(8) }), ['superado', 1, 0], 'mientras abría');
+    assert.deepEqual(await mandar([{ success: true }]), ['superado', 0, 0], 'antes de empezar');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

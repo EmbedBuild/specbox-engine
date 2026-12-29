@@ -2,6 +2,36 @@
 
 All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented here.
 
+## [Unreleased]
+
+Las sesiones solo se paran cuando hace falta la persona (US-177). El primer paso es que el tablero sepa qué sesión espera, por
+qué y desde cuándo, aunque el equipo se apague.
+
+### Added
+
+- **El tablero guarda por qué espera una sesión** (UC-17703), con la migración 0047. `report_session_heartbeat` admite
+  `waiting_reason`, de una lista cerrada, y `waiting_detail`, una línea de 200 caracteres con lo que necesita de la persona.
+  - Una espera con motivo dura hasta que la sesión continúa, se cierra o pasan 7 días. Antes se perdía a los 15 minutos.
+  - `get_live_session` da el motivo, su texto («Espera que aceptes UC-4701») y la frase, que solo ven los miembros del proyecto.
+    Una frase que menciona una credencial no se guarda; la espera, sí.
+  - Al pasar un minuto queda un solo aviso en `notification_events`, con el motivo, la UC y quién lleva la sesión. También por
+    un permiso sin contestar y por una parada sin motivo.
+  - Con los hooks anteriores, o con la base sin la migración, el latido funciona como hasta ahora.
+- **Los hooks dicen por qué se para una sesión** (UC-17703), con `stop-reason-guard`. Solo manda la señal: no detiene nada.
+  - Lee al final del mensaje la línea «Te espero: <motivo> · UC-XXXX · <lo que necesito>». Los seis motivos están en
+    `doc/guides/hooks.md`.
+  - Registra también la pregunta con opciones, el permiso sin contestar y la parada sin motivo de la sesión que lleva la UC
+    en curso.
+  - Si el tablero no responde, la señal se repite sola hasta cuatro minutos. Una espera que ya acabó no vuelve.
+
+### Changed
+
+- **El latido se guarda por sesión**, en `.quality/heartbeat/<sesión>.json` y siempre en la carpeta con la que se abrió
+  (UC-17703). Con un fichero por proyecto, dos sesiones a la vez se borraban la espera una a otra. El latido ya no viaja en
+  los argumentos del proceso que lo envía.
+- `.quality/active_uc.json` apunta qué sesión lleva la UC (`session_id`): la que hizo `start_uc` o la última que la cambió
+  (UC-17703).
+
 ## [6.63.0] - 2026-12-26 — "Lacre"
 
 El resultado de las pruebas de una UC lo firma una máquina (US-174). Un equipo autorizado repite el CI en una copia limpia del

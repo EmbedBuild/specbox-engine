@@ -1,0 +1,274 @@
+{
+  "feature": "UC-17701",
+  "uc_id": "UC-17701",
+  "us_id": "US-177",
+  "timestamp": "2026-12-29T12:17:19Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 16,
+  "tests_passed": 16,
+  "tests_failed": 0,
+  "test_file": "tests/hooks/uc-17701-parada.test.mjs",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[block-queue]",
+      "status": "PASS",
+      "duration_ms": 2,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[warn-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[off-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[None-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_que_encendio_el_proyecto_no_depende_de_la_medida",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_la_siguiente_de_una_historia_es_suya_y_va_en_su_orden",
+      "status": "PASS",
+      "duration_ms": 2,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_ninguna_si_no_quedan_y_un_error_si_la_historia_no_existe",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_un_proyecto_que_no_ha_elegido_modo_esta_en_warn[de antes]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_un_proyecto_que_no_ha_elegido_modo_esta_en_warn[nuevo]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_el_evento_lleva_la_uc_y_la_clave_del_motivo",
+      "status": "PASS",
+      "duration_ms": 3,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[dos arreglos sin resultado]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[UC_ACCEPTANCE]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[no_reason ]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[None]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[texto5]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    }
+  ]
+}

@@ -144,8 +144,23 @@ DEFAULT_BUDGET_EUR = 5.0
 # ── Config ───────────────────────────────────────────────────────────
 
 
+def _stop_reason_blocks(root: Any) -> bool:
+    """La última copia de la política del tablero, aunque haya caducado, tiene `stop_reason` en «block» (UC-17701)."""
+    try:
+        value = json.loads((root / ".quality" / "enforcement_policy.json").read_text(encoding="utf-8"))
+        for key in ("policy", "measures", "stop_reason", "mode"):
+            value = value[key]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return value == "block"
+
+
 def load_autopilot_config(project_path: str | Path = ".") -> dict[str, Any]:
-    """Read `.claude/settings.local.json` -> `specbox.autopilot`."""
+    """Read `.claude/settings.local.json` -> `specbox.autopilot`.
+
+    `queue_enabled` is also True when the board has the measure `stop_reason` in «block» (UC-17701): a
+    session that may not stop to ask leaves the decision in the queue with its recommended option.
+    """
     settings_path = as_path(project_path) / ".claude" / "settings.local.json"
     cfg: dict[str, Any] = {}
     if settings_path.exists():
@@ -163,7 +178,7 @@ def load_autopilot_config(project_path: str | Path = ".") -> dict[str, Any]:
         ) if isinstance(cfg.get("image_budget_eur_per_feature"), (int, float)) else DEFAULT_BUDGET_EUR,
         "auto_confirm_overrides": list(cfg.get("auto_confirm_overrides") or []),
         "always_ask_overrides": list(cfg.get("always_ask_overrides") or []),
-        "queue_enabled": cfg.get("queue_enabled") is True,
+        "queue_enabled": cfg.get("queue_enabled") is True or _stop_reason_blocks(as_path(project_path)),
         "queue_auto_resolve_days": int(cfg.get("queue_auto_resolve_days", 7))
         if isinstance(cfg.get("queue_auto_resolve_days"), int)
         else 7,

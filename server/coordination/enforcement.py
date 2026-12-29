@@ -38,6 +38,8 @@ from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
+from .waiting import WAITING_REASONS
+
 MODES: tuple[str, ...] = ("off", "warn", "block")
 SCHEMA = 1
 POLICY_FILE = "policy.json"
@@ -112,6 +114,8 @@ MEASURES: dict[str, Measure] = {
         Measure("sealed_exam", "cambios del examen sellado, vistos por una persona", "UC-17303", since="6.62.0"),
         # UC-17404: complete_uc la comprueba tras closing_evidence, y el hook merge-guard antes de fusionar.
         Measure("machine_receipt", "criterios firmados por una máquina", "UC-17404", since="6.63.0"),
+        # UC-17701: el hook stop-reason-guard la comprueba al terminar cada turno de una sesión con trabajo lanzado.
+        Measure("stop_reason", "motivo para pararse con trabajo a medias", "UC-17701", since="6.64.0"),
     )
 }
 
@@ -531,7 +535,7 @@ EVENT_OUTCOMES = ("blocked", "passed", "warned")
 
 # ── Detalles de un evento (US-157 · UC-15703 AC-06) ─────────────────
 #: Claves cerradas: solo valores cortos o numéricos, nunca texto de la conversación.
-EVENT_DETAIL_KEYS = ("agent_type", "step", "calls", "minutes", "context_tokens", "command_class")
+EVENT_DETAIL_KEYS = ("agent_type", "step", "calls", "minutes", "context_tokens", "command_class", "reason")
 DETAIL_STEPS = ("aviso", "resumen", "corte")
 DETAIL_COMMAND_CLASSES = ("ci", "mutacion", "e2e", "instalacion", "espera")
 _DETAIL_AGENT_TYPE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
@@ -548,9 +552,10 @@ def validate_event_details(details: Any) -> dict[str, Any]:
     """Los ``details`` de un evento, comprobados, o PolicyError ``INVALID_DETAILS`` (US-157 · UC-15703 AC-06).
 
     Claves cerradas: ``agent_type`` (1 a 64 caracteres de ``[A-Za-z0-9_.:-]``), ``step`` (aviso, resumen
-    o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0) y ``command_class``
-    (ci, mutacion, e2e, instalacion o espera). Una clave desconocida, un texto libre o un valor fuera de
-    rango rechaza el evento entero. El mensaje nunca repite el valor recibido. None = sin detalles.
+    o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0), ``command_class``
+    (ci, mutacion, e2e, instalacion o espera) y ``reason`` (la clave de un motivo de ``WAITING_REASONS``,
+    UC-17701). Una clave desconocida, un texto libre o un valor fuera de rango rechaza el evento entero.
+    El mensaje nunca repite el valor recibido. None = sin detalles.
     """
     if details is None:
         return {}
@@ -569,8 +574,8 @@ def validate_event_details(details: Any) -> dict[str, Any]:
         if key == "agent_type":
             if not isinstance(value, str) or not _DETAIL_AGENT_TYPE.fullmatch(value):
                 raise _details_error("agent_type tiene que ser el tipo del subagente: de 1 a 64 letras, números, «_», «.», «:» o «-».")
-        elif key in ("step", "command_class"):
-            allowed = DETAIL_STEPS if key == "step" else DETAIL_COMMAND_CLASSES
+        elif key in ("step", "command_class", "reason"):
+            allowed = {"step": DETAIL_STEPS, "command_class": DETAIL_COMMAND_CLASSES, "reason": WAITING_REASONS}[key]
             if not isinstance(value, str) or value not in allowed:
                 raise _details_error(f"{key} tiene que ser uno de: {', '.join(allowed)}.")
         else:
@@ -918,6 +923,7 @@ NOT_MEASURABLE = {
     "ci_rounds": "Depende de los CI locales lanzados en el repositorio durante la UC, no del tablero.",
     "orchestrator_code": "Depende de los ficheros que escribe la sesión principal durante /implement, no del tablero.",
     "sealed_exam": "Depende de la entrega de cada repositorio: get_uc enseña lo último comprobado en exam_checks.",
+    "stop_reason": "Depende de cómo termina cada turno la sesión, no del tablero.",
 }
 
 

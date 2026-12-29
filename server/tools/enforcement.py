@@ -404,11 +404,13 @@ async def _board_data(target: _Target, board_content: str | None, events_content
 def _event_line(
     measure: str, uc_id: str, outcome: str, at: str, by: str, reason: str = "", details: dict | None = None
 ) -> str:
-    """La línea de doc/tracking/enforcement_events.jsonl; ``details`` (ya validados) van en la misma línea."""
-    event = {"measure": measure, "uc_id": uc_id, "outcome": outcome, "at": at, "by": by}
+    """La línea de doc/tracking/enforcement_events.jsonl; ``details`` (ya validados) van en la misma línea.
+
+    ``reason`` es el motivo escrito de un salto, y manda sobre la clave ``reason`` de los detalles (UC-17701).
+    """
+    event = {"measure": measure, "uc_id": uc_id, "outcome": outcome, "at": at, "by": by, **(details or {})}
     if reason:
         event["reason"] = reason
-    event.update(details or {})
     return json.dumps(event, ensure_ascii=False)
 
 
@@ -720,8 +722,9 @@ async def record_enforcement_event(
 
     ``details`` (opcional, US-157 · UC-15703 AC-06): datos del evento con claves cerradas, sin texto de
     la conversación: ``agent_type`` (tipo del subagente, ≤64 de ``[A-Za-z0-9_.:-]``), ``step`` (aviso,
-    resumen o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0) y
-    ``command_class`` (ci, mutacion, e2e, instalacion o espera). Una clave desconocida, un texto libre o
+    resumen o corte), ``calls`` y ``context_tokens`` (enteros ≥ 0), ``minutes`` (número ≥ 0),
+    ``command_class`` (ci, mutacion, e2e, instalacion o espera) y ``reason`` (UC-17701: por qué se paró la
+    sesión, con la clave de ``waiting_reason``, nunca la frase). Una clave desconocida, un texto libre o
     un valor fuera de rango devuelve ``INVALID_DETAILS`` sin registrar nada. Sin ``details`` todo queda
     como antes (los hooks 6.57.x no lo mandan).
 
@@ -835,8 +838,9 @@ def register_enforcement_tools(mcp_instance) -> None:
             "Registra que una medida de EP-20 detuvo una UC (blocked), la dejó pasar (passed) o avisó "
             "(warned). La usan las medidas de los hooks; un passed en 24 h tras un blocked cuenta como "
             "corregido y un warned no cuenta como ninguno. details (opcional): agent_type, step (aviso, "
-            "resumen, corte), calls, minutes, context_tokens y command_class (ci, mutacion, e2e, "
-            "instalacion, espera); nada de texto libre (INVALID_DETAILS)."
+            "resumen, corte), calls, minutes, context_tokens, command_class (ci, mutacion, e2e, "
+            "instalacion, espera) y reason (la clave de waiting_reason con la que se paró la sesión); "
+            "nada de texto libre (INVALID_DETAILS)."
         )
     )(record_enforcement_event)
     mcp_instance.tool(

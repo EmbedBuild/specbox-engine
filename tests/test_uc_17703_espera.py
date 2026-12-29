@@ -389,8 +389,9 @@ async def test_ac_03_otra_espera_de_la_sesion_registra_su_aviso(sesion):
 async def test_ac_03_el_tablero_mira_cada_diez_segundos_y_sin_nada_que_avisar_no_escribe(sesion):
     # contract: AC-03.pre1, AC-03.post4
     if await sesion.pool.fetchval("SELECT 1 FROM pg_extension WHERE extname = 'pg_cron'"):
+        # Parada o en marcha: el ensayo de una migración para las tareas de su base para que no se crucen con las pruebas.
         tareas = await sesion.pool.fetch(
-            "SELECT schedule FROM cron.job WHERE active AND command ILIKE '%notify_waiting_sessions()%'"
+            "SELECT schedule FROM cron.job WHERE command ILIKE '%notify_waiting_sessions()%'"
         )
         assert [t["schedule"] for t in tareas] == ["10 seconds"]
     await sesion.espera("uc_acceptance")

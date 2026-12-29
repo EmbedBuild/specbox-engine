@@ -185,17 +185,41 @@ Si detectas que estas implementando sin haber llamado a `start_uc`:
 | Situacion | Default (no preguntar) | Razon |
 |-----------|----------------------|-------|
 | Config Stitch no existe | `stitch_designs: PENDING`, continuar | /implement bloqueara en Paso 0.5d |
-| Motion package falla install | BLOQUEAR, no continuar sin motion | VEG Pilar 2 no es opcional |
+| Motion package falla install | BLOQUEAR, no continuar sin motion (motivo «bloqueo») | VEG Pilar 2 no es opcional |
 | VEG images pending al crear PR | Crear PR como **draft**, no bloquear | El usuario revisa cuando puede |
-| start_uc() falla 2 veces | **PARAR pipeline**, no continuar | Trello/Plane desincronizado es peor |
-| La prueba de un criterio falla | Corregir (max 2 intentos), luego PARAR | No preguntar "¿continuo?" |
+| start_uc() falla 2 veces | **PARAR pipeline** con el motivo «bloqueo», no continuar | Trello/Plane desincronizado es peor |
+| La prueba de un criterio falla | Corregir (max 2 intentos), luego PARAR con el motivo «bloqueo» | No preguntar "¿continuo?" |
 | Feedback invalida un criterio | Resolver feedback PRIMERO, luego repetir su prueba | No ofrecer "o re-ejecutar /implement" |
-| PRD no encontrado | **PARAR pipeline** — PRD es obligatorio | Sin PRD no hay AC-XX que validar |
-| Healing budget excedido (8) | **PARAR pipeline**, generar report | No seguir intentando |
+| PRD no encontrado | **PARAR pipeline** con el motivo «decisión de producto» — PRD es obligatorio | Sin PRD no hay AC-XX que validar |
+| Healing budget excedido (8) | **PARAR pipeline** con el motivo «bloqueo», generar report | No seguir intentando |
+
+### Cuándo se para una sesión (US-177)
+
+> Con trabajo lanzado (una UC, una historia o una épica), la sesión solo se para antes de acabarlo por uno de estos seis
+> motivos. En native lo mira `stop-reason-guard` con la medida `stop_reason`: en «warn», el valor de partida, lo apunta; en
+> «block», una sesión sin motivo sigue.
+
+| Motivo | Cuándo vale |
+|--------|-------------|
+| criterios por aprobar | La siguiente UC tiene criterios o plan sin aprobar |
+| UC por aceptar | No se puede fusionar sin la aceptación de la persona |
+| decisión de producto | Lo que falta por definir cambia lo que pide un criterio aprobado |
+| algo irreversible | Borrar datos, gastar dinero, escribir a terceros o publicar donde el autopilot no lo permite |
+| solo lo puede hacer la persona | Una clave, un permiso o una prueba con su teléfono |
+| bloqueo | Dos arreglos seguidos sin resultado |
+
+El motivo va en la última línea del mensaje, con la UC y lo que se necesita de la persona:
+
+```text
+Te espero: <motivo> · UC-XXXX · <lo que necesitas>
+```
+
+Con cualquier otra duda no se para: sigue con la opción recomendada y la publica con `publish_decision`, para que la persona la
+cambie cuando quiera. Si la persona pide parar, se para al momento.
 
 ### Regla de oro del autopilot
 
-**Si no puedes continuar cumpliendo los 3 contratos → PARA y reporta. Nunca degrades silenciosamente.**
+**Si no puedes continuar cumpliendo los 3 contratos → PARA con el motivo «bloqueo» y reporta. Nunca degrades silenciosamente.**
 
 ---
 

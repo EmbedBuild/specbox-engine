@@ -98,8 +98,9 @@ def test_the_five_measures_of_us157_are_in_the_catalog_with_their_defaults():
     for key, (label, uc, new, existing) in expected.items():
         m = pol.MEASURES[key]
         assert (m.label, m.uc, m.new_default, m.existing_default, m.since) == (label, uc, new, existing, "6.58.0")
-    # Después llegaron sealed_exam (UC-17303) y machine_receipt (UC-17404): cada una tiene sus propias pruebas.
-    assert list(pol.MEASURES) == LEGACY_MEASURES + list(expected) + ["sealed_exam", "machine_receipt"]
+    # Después llegaron sealed_exam (UC-17303), machine_receipt (UC-17404) y stop_reason (UC-17701): cada una tiene
+    # sus propias pruebas.
+    assert list(pol.MEASURES) == LEGACY_MEASURES + list(expected) + ["sealed_exam", "machine_receipt", "stop_reason"]
     assert all(pol.MEASURES[k].existing_default == "warn" for k in LEGACY_MEASURES)
 
 
@@ -719,6 +720,16 @@ def test_the_details_error_never_repeats_the_value():
     assert pol.validate_event_details(None) == {} and pol.validate_event_details({}) == {}
     zeros = {"minutes": 0, "calls": 0, "context_tokens": 0}
     assert pol.validate_event_details(zeros) == zeros
+
+
+def test_the_written_reason_of_a_skip_is_not_replaced_by_the_key_of_a_detail():
+    """UC-17701: la línea de FreeForm tiene un solo ``reason``: la frase del salto o la clave del motivo."""
+    from server.tools.enforcement import _event_line
+
+    detalle = {"reason": "no_reason"}
+    salto = _event_line("stop_reason", "UC-1", "skipped", AT, "ana", "Lo pidió el cliente el martes.", detalle)
+    assert json.loads(salto)["reason"] == "Lo pidió el cliente el martes."
+    assert json.loads(_event_line("stop_reason", "UC-1", "warned", AT, "ana", details=detalle))["reason"] == "no_reason"
 
 
 def test_a_warning_counts_neither_as_a_block_nor_as_its_correction():

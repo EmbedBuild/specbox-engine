@@ -17,20 +17,40 @@ qué y desde cuándo, aunque el equipo se apague.
   - Al pasar un minuto queda un solo aviso en `notification_events`, con el motivo, la UC y quién lleva la sesión. También por
     un permiso sin contestar y por una parada sin motivo.
   - Con los hooks anteriores, o con la base sin la migración, el latido funciona como hasta ahora.
-- **Los hooks dicen por qué se para una sesión** (UC-17703), con `stop-reason-guard`. Solo manda la señal: no detiene nada.
+- **Los hooks dicen por qué se para una sesión** (UC-17703), con `stop-reason-guard`.
   - Lee al final del mensaje la línea «Te espero: <motivo> · UC-XXXX · <lo que necesito>». Los seis motivos están en
     `doc/guides/hooks.md`.
   - Registra también la pregunta con opciones, el permiso sin contestar y la parada sin motivo de la sesión que lleva la UC
     en curso.
   - Si el tablero no responde, la señal se repite sola hasta cuatro minutos. Una espera que ya acabó no vuelve.
+- **La regla de parada** (UC-17701), con la medida nueva `stop_reason`, que aplica el mismo hook. En «block», una sesión con una
+  UC a medias que lanzó la persona no termina el turno sin decir uno de los seis motivos: sigue, y al cerrar la UC pasa a la
+  siguiente de la historia o de la épica. Solo en autopilot «equilibrado» o «agresivo».
+  - El tablero apunta cada aviso y cada bloqueo con la UC y la clave del motivo (`reason` en los `details` de
+    `record_enforcement_event`), nunca la frase.
+- **`find_next_uc(us="US-NN")`** da la siguiente UC pendiente de una historia, en el orden de su número (UC-17701). Se combina con
+  `epic`, `satellite` y `uc_scope`. Si no queda ninguna responde `null`, y si la historia no existe, `US_NOT_FOUND`.
 
 ### Changed
 
+- **Con `stop_reason` en «block», la cola de decisiones cuenta como encendida** (UC-17701), aunque el proyecto no tenga
+  `queue_enabled`. Una decisión que se preguntaría se aplaza con su opción recomendada. Lo irreversible se sigue preguntando.
+- **`/implement` dice cuándo se para una sesión** (UC-17701): los seis motivos, con cuándo vale cada uno en
+  `rules/GLOBAL_RULES.md`, y la línea con la que se dicen. Con una historia pide su siguiente UC con `find_next_uc(us=…)` y no
+  salta a las de otra; con una sola UC, acaba al cerrarla.
+- La inactividad del terminal ya no cuenta como espera (UC-17701): que nadie escriba no es un motivo para estar parada.
 - **El latido se guarda por sesión**, en `.quality/heartbeat/<sesión>.json` y siempre en la carpeta con la que se abrió
   (UC-17703). Con un fichero por proyecto, dos sesiones a la vez se borraban la espera una a otra. El latido ya no viaja en
   los argumentos del proceso que lo envía.
 - `.quality/active_uc.json` apunta qué sesión lleva la UC (`session_id`): la que hizo `start_uc` o la última que la cambió
   (UC-17703).
+
+### Para los proyectos que ya existían
+
+- `stop_reason` («motivo para pararse con trabajo a medias») es una medida nueva y empieza en «warn» en todos los tableros: apunta
+  cada parada sin motivo y no detiene a nadie. Quien administra el proyecto la pasa a «block» con
+  `set_enforcement_mode(measure="stop_reason", mode="block")`.
+- En FreeForm, Trello y Plane no se guarda la espera y la regla no actúa.
 
 ## [6.63.0] - 2026-12-26 — "Lacre"
 

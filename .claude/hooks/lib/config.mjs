@@ -3,6 +3,7 @@
  * Zero external dependencies.
  */
 
+import { realpathSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { readJsonFile, fileAge } from './utils.mjs';
 
@@ -90,6 +91,28 @@ export function getProjectConfig(root = '.') {
     recognizedBy: board.recognizedBy,
     freeformRoot: board.freeformRoot,
   };
+}
+
+/** The real path of a folder, or its absolute path if it does not exist. */
+function realDir(dir) {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return resolve(dir);
+  }
+}
+
+/** UC-17701: the key of satellite `root` in its orchestrator's `multirepo.satellites`; '' if it is not one of them. */
+export function getSatelliteKey(root = '.') {
+  const { orchestrator } = boardOf(root);
+  if (!orchestrator) return '';
+  const orchestratorDir = isAbsolute(orchestrator) ? orchestrator : join(root, orchestrator);
+  for (const configFile of ['.claude/project-config.json', '.claude/settings.local.json']) {
+    const satellites = readJsonFile(join(orchestratorDir, configFile))?.multirepo?.satellites;
+    const own = Object.entries(satellites || {}).find(([, s]) => s?.path && realDir(resolve(orchestratorDir, s.path)) === realDir(root));
+    if (own) return own[0];
+  }
+  return '';
 }
 
 /** The `specbox.autopilot` block a folder declares in its settings.local.json, with its level, or null. */

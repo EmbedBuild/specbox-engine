@@ -93,3 +93,15 @@ async def test_ac02_none_when_the_epic_has_nothing_pending_and_unknown_epic():
     assert (await find_next_uc(board_id="ff", ctx=FakeCtx(), items_content=content, epic="EP-99"))["code"] == (
         "EPIC_NOT_FOUND"
     )
+
+
+async def test_uc17701_a_story_combines_with_uc_scope_and_finds_its_ucs_by_parent():
+    """UC-17701: ``us`` con ``uc_scope``, y una UC que solo dice su historia con ``parent_id``."""
+    content = await _content()
+    assert await _next(content, us="US-10", uc_scope=["UC-0901", "UC-1002"]) == "UC-1002"
+    assert await _next(content, us="US-10", uc_scope=["UC-0901"]) is None
+    items = json.loads(content)
+    for item in items:
+        if item["meta"].get("uc_id") == "UC-1001":
+            del item["meta"]["us_id"]
+    assert await _next(json.dumps(items), us="US-10") == "UC-1001"

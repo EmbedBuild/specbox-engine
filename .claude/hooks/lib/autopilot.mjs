@@ -15,9 +15,10 @@
  * never auto-confirm regardless of tier.
  */
 
-import { appendLine } from './utils.mjs';
-import { getAutopilotSettings } from './config.mjs';
-import { join } from 'path';
+import { appendLine, fileAge, readJsonFile } from './utils.mjs';
+import { getAutopilotSettings, getProjectConfig } from './config.mjs';
+import { CACHE_FILE } from './enforcement-policy.mjs';
+import { join, resolve } from 'path';
 
 // ── Decision keys catalog ────────────────────────────────────────────
 //
@@ -89,6 +90,19 @@ const VALID_TIERS = ['low', 'conservador', 'equilibrado', 'agresivo'];
 const DEFAULT_BUDGET_EUR = 5;
 
 /**
+ * UC-17701: con la medida `stop_reason` en «block», la sesión no se para a preguntar y la cola va encendida. Lo dice
+ * la última copia de la política, aunque haya caducado: la del proyecto o, si es un satélite, la de su orquestador.
+ */
+function paradaEnBlock(root) {
+  const [ultima] = [root, resolve(root, getProjectConfig(root).orchestratorRoot)]
+    .map((dir) => join(dir, CACHE_FILE))
+    .map((ruta) => ({ modo: readJsonFile(ruta)?.policy?.measures?.stop_reason?.mode, edad: fileAge(ruta) }))
+    .filter(({ modo }) => modo)
+    .sort((a, b) => a.edad - b.edad);
+  return ultima?.modo === 'block';
+}
+
+/**
  * Load autopilot config from .claude/settings.local.json.
  * Returns a normalized object with `level`, `image_budget_eur_per_feature`,
  * `auto_confirm_overrides`, `always_ask_overrides`. Falls back to safe
@@ -107,7 +121,8 @@ export function loadAutopilotConfig(projectPath = '.') {
       : DEFAULT_BUDGET_EUR,
     auto_confirm_overrides: Array.isArray(cfg.auto_confirm_overrides) ? cfg.auto_confirm_overrides : [],
     always_ask_overrides: Array.isArray(cfg.always_ask_overrides) ? cfg.always_ask_overrides : [],
-    queue_enabled: cfg.queue_enabled === true, // off by default in v5.29.0
+    // Off by default in v5.29.0; la medida `stop_reason` en «block» también la enciende (UC-17701).
+    queue_enabled: cfg.queue_enabled === true || paradaEnBlock(projectPath),
     queue_auto_resolve_days: typeof cfg.queue_auto_resolve_days === 'number' ? cfg.queue_auto_resolve_days : 7,
     raw: cfg,
   };

@@ -72,17 +72,15 @@ export function faseActual({ pipeline, checkpoint, checkpointEdadS, uc } = {}) {
 }
 
 /**
- * Qué espera la sesión según el evento: una notificación de permiso → `permission`; la de
- * inactividad («esperando tu respuesta») → `decision`; la persona escribe o una tool termina →
- * `none`; el resto conserva lo que había.
+ * Qué espera la sesión según el evento: una notificación de permiso → `permission`; la persona escribe
+ * o una tool termina → `none`; el resto conserva lo que había. La de inactividad («esperando tu
+ * respuesta») tampoco cuenta: que nadie escriba no es un motivo para estar parada (UC-17701).
  */
 export function esperaTras(evento, entrada = {}, anterior = 'none') {
   if (evento === 'Notification') {
     const tipo = String(entrada.notification_type || '');
     const texto = String(entrada.message || '');
-    if (tipo === 'permission_prompt' || /permission|permiso/i.test(texto)) return 'permission';
-    if (tipo === 'idle_prompt' || /waiting for your input|esperando/i.test(texto)) return 'decision';
-    return anterior;
+    return tipo === 'permission_prompt' || /permission|permiso/i.test(texto) ? 'permission' : anterior;
   }
   if (evento === 'UserPromptSubmit' || evento === 'PostToolUse') return 'none';
   if (evento === 'SessionStart' || evento === 'SessionEnd') return 'none';
@@ -97,8 +95,10 @@ const DEL_TURNO = ['question', 'permission'];
 /**
  * La espera tras el evento, con su motivo (UC-17703): `{ waiting, motivo, detalle, uc }`. Mientras se
  * conserva una espera con motivo se conserva también SU UC: con otra, el servidor contaría una nueva.
+ * `decision`: lo que decide stop-reason-guard al acabar el turno (UC-17701), 'libre' o `{ motivo, uc }`; sin ella, lo
+ * que diga el mensaje.
  */
-export function esperaConMotivo({ evento, entrada = {}, anterior, uc = null, marcador }) {
+export function esperaConMotivo({ evento, entrada = {}, anterior, uc = null, marcador, decision }) {
   const antes = {
     waiting: anterior?.waiting ?? 'none',
     motivo: anterior?.waiting_reason ?? null,
@@ -108,6 +108,11 @@ export function esperaConMotivo({ evento, entrada = {}, anterior, uc = null, mar
   const libre = { waiting: 'none', motivo: null, detalle: null, uc };
   const por = (motivo, detalle = null, suUc = uc) => ({ waiting: MOTIVOS[motivo].waiting, motivo, detalle, uc: suUc });
 
+  if (evento === 'Stop' && decision) {
+    if (decision === 'libre') return libre;
+    const suUc = decision.uc ?? uc;
+    return antes.motivo === decision.motivo && igual.uc === suUc ? igual : por(decision.motivo, null, suUc); // la misma espera sigue con su frase
+  }
   if (evento === 'Stop') {
     // Un permiso negado no lanza PostToolUse: es el final del turno el que quita la espera.
     const base = DEL_TURNO.includes(antes.motivo) ? libre : igual;
@@ -134,11 +139,11 @@ export function esperaConMotivo({ evento, entrada = {}, anterior, uc = null, mar
 }
 
 /** El latido que se enviaría, o null si no hay sesión o proyecto native que decir. */
-export function latido({ evento, entrada = {}, proyecto, marcador, rama, pipeline, checkpoint, checkpointEdadS, anterior }) {
+export function latido({ evento, entrada = {}, proyecto, marcador, rama, pipeline, checkpoint, checkpointEdadS, anterior, decision }) {
   const sesion = String(entrada.session_id || '');
   if (!SESION.test(sesion) || !proyecto) return null;
   const espera = esperaConMotivo({
-    evento, entrada, marcador, uc: ucActiva({ marcador, rama }), anterior: anterior?.session_id === sesion ? anterior : null,
+    evento, entrada, marcador, decision, uc: ucActiva({ marcador, rama }), anterior: anterior?.session_id === sesion ? anterior : null,
   });
   const nuevo = {
     project_id: proyecto,

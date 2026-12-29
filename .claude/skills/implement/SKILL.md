@@ -102,3 +102,13 @@ eso la tabla los pone en el orden en que se leen, no en el de su número.
     destructivas nunca se confirman solas.
 11. **Checkpoint tras cada fase** (`node .claude/hooks/implement-checkpoint.mjs {feature} {N} {fase}`) y
     `pipeline_state.json` al día: es lo que permite retomar.
+12. **Parar solo con motivo** (medida `stop_reason`). Hasta acabar lo que lanzó la persona, el turno solo termina por uno
+    de estos seis motivos: «criterios por aprobar», «UC por aceptar», «decisión de producto», «algo irreversible», «solo lo
+    puede hacer la persona» o «bloqueo». Se dice en la última línea del mensaje:
+
+    ```text
+    Te espero: <motivo> · UC-XXXX · <lo que necesitas>
+    ```
+
+    Con cualquier otra duda, sigue con la opción recomendada y publícala con `publish_decision` (Paso 0.0). Cuándo vale cada
+    motivo está en `rules/GLOBAL_RULES.md`, «Cuándo se para una sesión».

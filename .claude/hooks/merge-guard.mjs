@@ -47,7 +47,7 @@ import { blockWith, noteWith } from './lib/output.mjs';
 import { leerPolitica, modoDe } from './lib/enforcement-policy.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './lib/enforcement-events.mjs';
 import { closingEvidence, closingReason, freeformCriteria, startedBeforeBlock } from './lib/closing-evidence.mjs';
-import { HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
+import { aceptacionParaFusionar, HUMAN_HOW_TO, humanAcceptance } from './lib/human-acceptance.mjs';
 import {
   cambiosSinRecibo, comprobarExamen, commitDeLaBase, enumerar, mismoRepositorio, motivoDelCambio, nombreDelRepositorio, preguntarAlTablero, soloDocumentacion,
 } from './lib/examen.mjs';
@@ -348,7 +348,9 @@ async function reciboDeLaPr(datos, pr, sitio) {
   }
 
   if (!firma.declared.length) return { ok: true };
-  const persona = humanAcceptance({ humanAcceptance: datos.humanAcceptance, verdicts: datos.verdicts, level: '', backendType: config.backendType });
+  const persona = aceptacionParaFusionar({
+    humanAcceptance: datos.humanAcceptance, verdicts: datos.verdicts, declared: firma.declared, level, backendType: config.backendType,
+  });
   if (persona.ok) return { ok: true };
   return {
     motivo: `${firmados} Solo declarado por el agente: ${firma.declared.join(', ')}. ${persona.reason_code === 'returned' ? persona.reason : 'Falta que una persona acepte la UC.'}`,

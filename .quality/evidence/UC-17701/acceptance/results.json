@@ -1,0 +1,971 @@
+{
+  "feature": "UC-17701",
+  "uc_id": "UC-17701",
+  "us_id": "US-177",
+  "timestamp": "2026-12-29T12:17:43Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 56,
+  "tests_passed": 56,
+  "tests_failed": 0,
+  "test_file": "tests/hooks/uc-17701-parada.test.mjs",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: en «equilibrado», con una UC a medias y sin motivo, la sesión sigue y el aviso dice cómo",
+      "status": "PASS",
+      "duration_ms": 2263,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: en «agresivo», con una UC a medias y sin motivo, la sesión sigue y el aviso dice cómo",
+      "status": "PASS",
+      "duration_ms": 2081,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: /implement y las reglas de todo proyecto enseñan la línea y los seis motivos, como los lee la regla",
+      "status": "PASS",
+      "duration_ms": 4,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: el encargo en una frase vale lo mismo que /implement, y preparar su plan no lanza nada",
+      "status": "PASS",
+      "duration_ms": 2849,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: valen el id en minúsculas, la ruta del plan y el contexto del editor delante; lo pegado, lo seleccionado y el aviso de otra tarea, no",
+      "status": "PASS",
+      "duration_ms": 2386,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: la UC de un satélite cuenta igual, esté la sesión en su carpeta o en la del orquestador",
+      "status": "PASS",
+      "duration_ms": 2694,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: con la regla en «block», la cola de decisiones cuenta como encendida",
+      "status": "PASS",
+      "duration_ms": 2536,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: una sesión que trabaja en la misma UC sin decir un motivo no recibe avisos sin fin",
+      "status": "PASS",
+      "duration_ms": 7537,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[block-queue]",
+      "status": "PASS",
+      "duration_ms": 2,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[warn-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[off-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_se_enciende_sola_solo_en_block[None-ask]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_cola_que_encendio_el_proyecto_no_depende_de_la_medida",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: al cerrar una UC sigue con la siguiente aprobada de su historia, y al acabar la última se para",
+      "status": "PASS",
+      "duration_ms": 1454,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: con una épica, la siguiente puede ser de otra de sus historias",
+      "status": "PASS",
+      "duration_ms": 723,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: una sola UC lanzada se para al cerrarla, aunque queden otras aprobadas en la historia",
+      "status": "PASS",
+      "duration_ms": 925,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: abierta en un satélite, la siguiente es de ese satélite",
+      "status": "PASS",
+      "duration_ms": 1199,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: si la siguiente no tiene sus criterios aprobados, se para esperando que se aprueben",
+      "status": "PASS",
+      "duration_ms": 2059,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_la_siguiente_de_una_historia_es_suya_y_va_en_su_orden",
+      "status": "PASS",
+      "duration_ms": 2,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_ninguna_si_no_quedan_y_un_error_si_la_historia_no_existe",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-01: /implement y las reglas de todo proyecto enseñan la línea y los seis motivos, como los lee la regla",
+      "status": "PASS",
+      "duration_ms": 4,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: en «warn», con cualquiera de los seis motivos se para y queda el motivo, la UC y la frase",
+      "status": "PASS",
+      "duration_ms": 2794,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: en «block», con cualquiera de los seis motivos se para y queda el motivo, la UC y la frase",
+      "status": "PASS",
+      "duration_ms": 2655,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: con la UC en revisión a falta de la aceptación, no hace falta la línea",
+      "status": "PASS",
+      "duration_ms": 830,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si la UC ya está aceptada, sigue y el aviso dice quién y cuándo",
+      "status": "PASS",
+      "duration_ms": 1152,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si los criterios ya están aprobados, sigue y el aviso dice quién y cuándo",
+      "status": "PASS",
+      "duration_ms": 657,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si el examen cambió después de aceptarla, sigue haciendo falta la persona",
+      "status": "PASS",
+      "duration_ms": 1341,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: en «warn», un motivo ya resuelto queda como parada sin motivo",
+      "status": "PASS",
+      "duration_ms": 732,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: tras dos avisos sin hacer nada se para y queda sin motivo; una acción entre ellos pone la cuenta a cero",
+      "status": "PASS",
+      "duration_ms": 2785,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: sin trabajo lanzado, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 729,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: en otra sesión de la misma carpeta, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 861,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: con el CI en segundo plano, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 800,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: con un subagente en segundo plano, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 824,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: con una tarea programada, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 823,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: con el tablero caído, el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 820,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post3",
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: en autopilot «low» el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 798,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: en autopilot «conservador» el turno termina sin aviso",
+      "status": "PASS",
+      "duration_ms": 786,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: si el tablero no contesta, el turno termina en tres segundos como mucho",
+      "status": "PASS",
+      "duration_ms": 3369,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: un servidor de desarrollo abierto no es trabajo en marcha",
+      "status": "PASS",
+      "duration_ms": 2547,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: si la persona pidió parar, no actúa hasta que relanza el trabajo",
+      "status": "PASS",
+      "duration_ms": 7475,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: pedir otra cosa con un comando deja la regla en pausa hasta que se relanza",
+      "status": "PASS",
+      "duration_ms": 1353,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: en «off» no actúa ni apunta nada",
+      "status": "PASS",
+      "duration_ms": 546,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: en «warn» apunta la parada y no la impide",
+      "status": "PASS",
+      "duration_ms": 424,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: sin modo elegido apunta la parada y no la impide",
+      "status": "PASS",
+      "duration_ms": 510,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: en «block» apunta el bloqueo y, cuando se para con un motivo, que se corrigió",
+      "status": "PASS",
+      "duration_ms": 677,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_un_proyecto_que_no_ha_elegido_modo_esta_en_warn[de antes]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_un_proyecto_que_no_ha_elegido_modo_esta_en_warn[nuevo]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_el_evento_lleva_la_uc_y_la_clave_del_motivo",
+      "status": "PASS",
+      "duration_ms": 3,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[dos arreglos sin resultado]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[UC_ACCEPTANCE]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[no_reason ]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[None]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "test_ac_07_la_frase_no_se_apunta[texto5]",
+      "status": "PASS",
+      "duration_ms": 1,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17701_parada.py",
+      "contract": {
+        "pre": [],
+        "post": [
+          "AC-07.post2",
+          "AC-07.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-08",
+      "scenario": "AC-08: por aceptar en agresivo, se para si el examen cambió o si un criterio lo declara el agente",
+      "status": "PASS",
+      "duration_ms": 3854,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-08.pre1"
+        ],
+        "post": [
+          "AC-08.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-08",
+      "scenario": "AC-08: por aceptar en agresivo, si la fusión no necesita a la persona, sigue y el aviso dice que puede fusionar",
+      "status": "PASS",
+      "duration_ms": 949,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17701-parada.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-08.pre1"
+        ],
+        "post": [
+          "AC-08.post2"
+        ]
+      }
+    }
+  ]
+}

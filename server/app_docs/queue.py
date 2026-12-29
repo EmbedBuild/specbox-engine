@@ -1,7 +1,8 @@
 """Decisions queue — defer non-blocking gates instead of asking synchronously.
 
 PR-6 (v5.29.0). Off-by-default: skills consult `autopilot.queue_enabled`
-in `.claude/settings.local.json` and only enqueue when explicitly opted-in.
+in `.claude/settings.local.json` and only enqueue when explicitly opted-in, or
+when the board has the measure `stop_reason` in «block» (UC-17701).
 The user can review pending entries via `/queue review` (PR-14 work).
 
 Storage: `doc/app/decisions_queue.md` — a Markdown file with two top-level

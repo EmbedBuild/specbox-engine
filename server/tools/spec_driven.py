@@ -3179,6 +3179,7 @@ async def find_next_uc(
     satellite: str | None = None,
     include_unapproved: bool = False,
     policy_content: str | None = None,
+    us: str | None = None,
 ) -> dict[str, Any] | None:
     """Find the next Use Case to work on.
 
@@ -3194,6 +3195,9 @@ async def find_next_uc(
             the order of its stories (a story already in progress keeps priority).
             None when the epic has nothing pending — the signal for
             ``/implement EP-NN`` to stop. An unknown epic answers EPIC_NOT_FOUND.
+        us: Optional US-NN (UC-17701): only the pending UCs of that story, in the order of
+            their number; it combines with ``epic``, ``satellite`` and ``uc_scope``. None when
+            the story has nothing pending. An unknown story answers US_NOT_FOUND.
         satellite: Optional satellite key (US-78 / UC-7804): only UCs of that repo.
         items_content: FreeForm content-passing (UC-660). Read-only — pass
             items.json as a string for remote MCP so the lookup reflects the
@@ -3234,6 +3238,12 @@ async def find_next_uc(
             ]
             # The order of its stories, then of their UCs (US-9 before US-10).
             ready_ucs.sort(key=lambda i: (_id_number(_extract_meta_str(i, "us_id")), _id_number(_get_uc_id(i))))
+        # UC-17701: by story, in the order of its UCs.
+        if us:
+            if _find_us_item(items, us) is None:
+                return {"error": f"User Story {us} not found", "code": "US_NOT_FOUND"}
+            of_us = {i.id for i in _get_uc_children(items, us)}
+            ready_ucs = sorted((i for i in ready_ucs if i.id in of_us), key=lambda i: _id_number(_get_uc_id(i)))
 
         # Native: exclude UCs already reserved by another developer [AC-20] so
         # two devs running find_next_uc concurrently get distinct UCs.
@@ -3590,6 +3600,7 @@ def register_spec_driven_tools(mcp_instance) -> None:
     mcp_instance.tool(description="Client-oriented delivery report: per-US progress with completion percentages.")(
         get_delivery_report
     )
-    mcp_instance.tool(description="Find the next UC to work on. Priority: active US focus, then largest ready block.")(
-        find_next_uc
-    )
+    mcp_instance.tool(
+        description="Find the next UC to work on. Priority: active US focus, then largest ready block. "
+        "us (US-NN): only that story's pending UCs, in order; null when none is left, US_NOT_FOUND if it does not exist."
+    )(find_next_uc)

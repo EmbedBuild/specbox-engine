@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getProjectConfig } from './config.mjs';
 import { SESION, latido as calcular, tocaEnviar } from './heartbeat.mjs';
 import { llamarTool } from './mcp-client.mjs';
+import { PARADA } from './parada-estado.mjs';
 import { enterProjectRoot } from './project-root.mjs';
 import { fileAge, git, mkdir, readHookInput, readJsonFile } from './utils.mjs';
 
@@ -184,13 +185,13 @@ function ramaActual() {
   return git('branch --show-current');
 }
 
-/** Quita el estado de las sesiones que ya no pueden estar esperando. */
+/** Quita el estado de las sesiones que ya no pueden estar esperando: el del latido y el de su encargo (UC-17701). */
 function limpiarEstados(raiz) {
-  const carpeta = join(raiz, ESTADOS);
-  if (!existsSync(carpeta)) return;
-  for (const nombre of readdirSync(carpeta)) {
-    const ruta = join(carpeta, nombre);
-    if (nombre !== '.gitignore' && fileAge(ruta) > VIDA_ESTADO_S) rmSync(ruta, { force: true });
+  for (const carpeta of [join(raiz, ESTADOS), join(raiz, PARADA)].filter((c) => existsSync(c))) {
+    for (const nombre of readdirSync(carpeta)) {
+      const ruta = join(carpeta, nombre);
+      if (nombre !== '.gitignore' && fileAge(ruta) > VIDA_ESTADO_S) rmSync(ruta, { force: true });
+    }
   }
 }
 
@@ -201,13 +202,17 @@ function marcadorVigente(sesion) {
   return fileAge(ruta) < 86400 || marcador?.session_id === sesion ? marcador : null;
 }
 
-/** El latido del evento que recibe el hook por stdin: si toca, lo apunta y lanza su envío sin esperarlo. */
-export function mandarLatido() {
+/**
+ * El latido del evento que recibe el hook: si toca, lo apunta y lanza su envío sin esperarlo. Lee la entrada de stdin y
+ * entra en la carpeta del proyecto, salvo que se le pase `leida`: quien ya la leyó llama desde esa carpeta. `decision`:
+ * lo que decide la guarda al acabar el turno, como en `esperaConMotivo`.
+ */
+export function mandarLatido(leida = null, decision = undefined) {
   if (process.env.SPECBOX_HEARTBEAT === 'off') return;
-  const { event, payload, cwd } = readHookInput();
+  const { event, payload, cwd } = leida ?? readHookInput();
   const sesion = String(payload.session_id || '');
   if (!SESION.test(sesion)) return;
-  enterProjectRoot(cwd); // UC-14805: el tablero, la UC, la rama y el pipeline, los de donde está la sesión
+  if (!leida) enterProjectRoot(cwd); // UC-14805: el tablero, la UC, la rama y el pipeline, los de donde está la sesión
   const { boardId, backendType } = getProjectConfig();
   if (backendType !== 'native' || !boardId) return;
 
@@ -229,6 +234,7 @@ export function mandarLatido() {
     checkpoint: checkpoint.datos,
     checkpointEdadS: checkpoint.edad,
     anterior,
+    decision,
   });
   const ahora = Date.now();
   if (!tocaEnviar(nuevo, anterior, ahora)) return;

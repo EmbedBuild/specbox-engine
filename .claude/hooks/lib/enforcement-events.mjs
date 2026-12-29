@@ -4,7 +4,7 @@
  * native: `record_enforcement_event` con la identidad del dispositivo (2,5 s); FreeForm: una línea en
  * doc/tracking/enforcement_events.jsonl. Un `passed` tras un `blocked` de la misma medida y UC cuenta
  * como corregido; un `warned` (US-157) no corrige ni deshace el bloqueo pendiente. `details` (claves
- * cerradas: agent_type, step, calls, minutes, context_tokens, command_class) va tal cual a la tool, que
+ * cerradas: agent_type, step, calls, minutes, context_tokens, command_class, reason) va tal cual a la tool, que
  * lo valida, y en FreeForm a la misma línea. Nunca lanza.
  */
 
@@ -40,7 +40,7 @@ function conDetalles(evento, details) {
 
 /**
  * Registra `blocked`, `passed` o `warned` de `measure` en `ucId`. `config` = getProjectConfig().
- * `details` (opcional) va tal cual a la tool; sin él, la llamada es la de siempre.
+ * `details` (opcional) va tal cual a la tool; sin él, la llamada es la de siempre. `conexion`: como en leerPolitica.
  */
 export async function recordEnforcementEvent({
   root = process.cwd(),
@@ -53,6 +53,7 @@ export async function recordEnforcementEvent({
   env = process.env,
   fetchImpl = fetch,
   cabeceras: cabecerasDadas,
+  conexion,
 }) {
   if (!ucId || !config) return false;
   // Solo un bloqueo o un paso cambian el bloqueo pendiente: un aviso no lo corrige ni lo deshace.
@@ -75,7 +76,9 @@ export async function recordEnforcementEvent({
     }
   }
   if (config.backendType !== 'native' || !config.boardId || env.SPECBOX_ENFORCEMENT_POLICY === 'off') return false;
+  const args = { measure, uc_id: ucId, outcome, board_id: config.boardId, ...(details !== undefined ? { details } : {}) };
   try {
+    if (conexion) return !!(await conexion.llamar('record_enforcement_event', args))?.success;
     const url = env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
     const cabeceras = cabecerasDadas ?? (await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url }));
     if (!cabeceras.Authorization) return false;
@@ -83,7 +86,7 @@ export async function recordEnforcementEvent({
       url,
       cabeceras,
       nombre: 'record_enforcement_event',
-      args: { measure, uc_id: ucId, outcome, board_id: config.boardId, ...(details !== undefined ? { details } : {}) },
+      args,
       topeMs: 2500,
       fetchImpl,
     });

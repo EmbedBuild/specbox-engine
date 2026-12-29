@@ -80,6 +80,18 @@ class TestLoadAutopilotConfig:
         assert cfg["auto_confirm_overrides"] == ["veg_preview"]
         assert cfg["always_ask_overrides"] == ["tokens_confirmation"]
 
+    @pytest.mark.parametrize("copia", [
+        "{roto", "null", "[]", '{"policy": null}', '{"policy": {"measures": []}}',
+        '{"policy": {"measures": {"stop_reason": "block"}}}', '{"policy": {"measures": {"ci_rounds": {"mode": "block"}}}}',
+    ])
+    def test_a_broken_policy_copy_leaves_the_queue_as_it_was(self, tmp_path, copia):
+        """UC-17701: solo `stop_reason` en «block» enciende la cola."""
+        (tmp_path / ".quality").mkdir()
+        (tmp_path / ".quality" / "enforcement_policy.json").write_text(copia, encoding="utf-8")
+        assert load_autopilot_config(tmp_path)["queue_enabled"] is False
+        _write_settings(tmp_path, "agresivo", queue_enabled=True)
+        assert load_autopilot_config(tmp_path)["queue_enabled"] is True
+
 
 # ── evaluate_decision: tier defaults ─────────────────────────────────
 

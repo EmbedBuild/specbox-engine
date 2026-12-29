@@ -273,3 +273,25 @@ test('readTrackingBundle honours the path-traversal guard via a non-repo root', 
     rmSync(notARepo, { recursive: true, force: true });
   }
 });
+
+test('abrirSesion: varias llamadas por la misma conexión, cada una con su id, y un tope común (UC-17701)', async () => {
+  const { abrirSesion } = await import('./mcp-client.mjs');
+  const pedidos = [];
+  const fetchImpl = async (_url, { headers, body, signal }) => {
+    const m = JSON.parse(body);
+    pedidos.push([m.id, m.params?.name ?? m.method, headers['mcp-session-id'] ?? null]);
+    if (m.params?.name === 'muda') await new Promise((_, no) => { signal.addEventListener('abort', () => no(signal.reason)); });
+    const result = { structuredContent: { success: true, eco: m.params?.arguments?.x } };
+    return new Response(m.id === undefined ? null : JSON.stringify({ jsonrpc: '2.0', id: m.id, result }), {
+      status: m.id === undefined ? 202 : 200, headers: { 'content-type': 'application/json', 'mcp-session-id': 's1' },
+    });
+  };
+  const sesion = await abrirSesion({ url: 'http://tablero/mcp', tablero: 'Acme/tienda', topeMs: 200, fetchImpl });
+  assert.equal((await sesion.llamar('una', { x: 1 })).eco, 1);
+  assert.equal((await sesion.llamar('otra', { x: 2 })).eco, 2);
+  await assert.rejects(sesion.llamar('muda'), /^Error: tope de 200 ms$/);
+  sesion.cerrar();
+  assert.deepEqual(pedidos, [
+    [1, 'initialize', null], [undefined, 'notifications/initialized', 's1'], [2, 'set_auth_token', 's1'], [3, 'una', 's1'], [4, 'otra', 's1'], [5, 'muda', 's1'],
+  ]);
+});

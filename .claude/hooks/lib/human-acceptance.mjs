@@ -40,6 +40,20 @@ export function humanAcceptance({ humanAcceptance: accepted = null, verdicts = [
   };
 }
 
+/**
+ * La aceptación que pide la fusión. «Agresivo» la ahorra, salvo con criterios que solo declara el agente (`declared`,
+ * UC-17404) o con el examen sin comprobar: ahí hace falta la persona en cualquier nivel.
+ */
+export const aceptacionParaFusionar = ({ declared = [], examenSinComprobar = false, level = '', ...uc }) =>
+  humanAcceptance({ ...uc, level: declared.length || examenSinComprobar ? '' : level });
+
+/**
+ * Si una UC en revisión necesita a la persona para fusionarse (UC-17701): su examen cambió y no lo ha visto, o falta su
+ * aceptación. `examen`: lo que responde check_exam; null si no se ha podido comprobar.
+ */
+export const necesitaPersona = ({ examen = null, ...uc }) =>
+  examen?.needs_person === true || !aceptacionParaFusionar({ ...uc, examenSinComprobar: !examen }).ok;
+
 export const HUMAN_HOW_TO =
   'Una persona revisa la UC en revisión y la acepta desde el panel («Aceptar UC»). En autopilot ' +
   '«agresivo» no hace falta.';

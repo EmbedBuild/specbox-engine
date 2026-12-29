@@ -330,6 +330,9 @@ en esos criterios, ya marcados con su prueba y su commit.
 - **Otros niveles**: una **persona** acepta la UC en revisión desde el panel («Aceptar UC», UC-12404).
   Avisa con el enlace a la UC y espera: no fusiones antes. Si la devuelve, corrige, vuelve a marcar
   los criterios y espera otra vez su aceptación.
+- **Siempre que haga falta la persona**, acaba el mensaje con `Te espero: UC por aceptar · UC-XXXX · aceptarla en el panel`
+  (medida `stop_reason`, UC-17701): así sale en el tablero lo que espera y desde cuándo. Si ya la aceptó, o si la fusión no la
+  necesita, no te pares: fusiona.
 - **Si el examen cambió** (medida `sealed_exam`), hace falta la persona en cualquier nivel, también en «agresivo»: acepta
   la UC en el panel marcando «He visto los cambios del examen». Si cambia otra vez después, tiene que aceptarla otra vez.
 - **Si un criterio va «declarado por el agente»** (medida `machine_receipt`; `get_uc` → `machine_receipt.declared`), también
@@ -465,19 +468,24 @@ siguiente cambio de docs. No pases `with_behavior_doc` ni `behavior_doc_us_ids` 
 → Si devuelve None: la épica no tiene más UC pendientes → parar y resumir con get_epic
 ```
 
-#### Si origen es Trello (US-XX mode):
+#### Si origen es una historia (US-XX mode), en cualquier tablero:
 ```
-→ Llamar find_next_uc(board_id) para obtener siguiente UC en Backlog
-→ Si hay UC disponible:
+→ Llamar find_next_uc(board_id, us="US-XX") para la siguiente UC de la historia
+  (en un satélite, también satellite=<clave>)
+→ Si devuelve una UC:
   → start_uc(board_id, uc_id) — mueve el UC (y su US, si hace falta) a In Progress
   → Volver a Paso 0.1a con el nuevo UC
   → El nuevo feature branch parte del main actualizado (post-merge)
   → CERO conflictos garantizados
-→ Si no hay mas UCs en Backlog:
-  → Verificar si todos los UCs de la US estan en Review o Done
+→ Si devuelve None: la historia no tiene más UC pendientes
   → La US ya esta en Review sola (UC-4305); pasara a Done cuando el humano
     complete el ultimo UC — no llamar a move_us
-  → Finalizar pipeline con resumen global
+  → Finalizar pipeline con resumen global. No saltes a UC de otras historias
+```
+
+#### Si origen es una sola UC (UC-XXX mode):
+```
+→ Al cerrarla, parar y resumir, aunque queden otras en su historia
 ```
 
 #### Si origen es plan local:

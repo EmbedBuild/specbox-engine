@@ -87,7 +87,8 @@ function git(root, ...args) {
   });
 }
 /** Lo mismo, o '' si git falla. */
-const gitONada = (root, ...args) => {
+/** Lo que responde git, o '' si falla. */
+export const gitONada = (root, ...args) => {
   try {
     return git(root, ...args).trim();
   } catch {
@@ -365,16 +366,17 @@ export function entregaDelExamen({ root, ucId, marcador, commit, commitBase, sel
 
 /**
  * Compara en el servidor el examen de `commit` con el sello de la UC y devuelve lo que responde check_exam. `sellos`
- * y `enPr`, como en `entregaDelExamen`. Lanza un Error con el porqué si no se ha podido comprobar.
+ * y `enPr`, como en `entregaDelExamen`. `pregunta(tool, args)`: por una conexión ya abierta; sin ella, abre la suya.
+ * Lanza un Error con el porqué si no se ha podido comprobar.
  */
-export async function comprobarExamen({ root, marcador, boardId, commit, commitBase, sellos, enPr, topeMs }) {
+export async function comprobarExamen({
+  root, marcador, boardId, commit, commitBase, sellos, enPr, topeMs,
+  pregunta = (nombre, args) => preguntarAlTablero({ boardId, nombre, args, topeMs }),
+}) {
   const ucId = marcador.uc_id;
-  const respuesta = await preguntarAlTablero({
-    boardId, nombre: 'check_exam', topeMs,
-    args: {
-      board_id: boardId, uc_id: ucId, repo: nombreDelRepositorio(root), commit,
-      ...entregaDelExamen({ root, ucId, marcador, commit, commitBase, sellos, enPr }),
-    },
+  const respuesta = await pregunta('check_exam', {
+    board_id: boardId, uc_id: ucId, repo: nombreDelRepositorio(root), commit,
+    ...entregaDelExamen({ root, ucId, marcador, commit, commitBase, sellos, enPr }),
   });
   if (respuesta?.success === true) return respuesta;
   if (respuesta?.code === 'EXAM_CHECKS_NOT_READY') throw new Error('el servidor todavía no compara exámenes');

@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17702",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        { "id": "AC-01.pre1", "text": "Una sesión con trabajo que lanzó la persona, en un chat abierto y con la regla de parada en «warn» o «block», parada con «UC por aceptar»" }
+      ],
+      "post": [
+        { "id": "AC-01.post1", "text": "Cuando la persona acepta esa UC en el panel, la sesión continúa en menos de 60 segundos, sin ningún mensaje en el chat" },
+        { "id": "AC-01.post2", "text": "El aviso que recibe dice qué UC es, quién la aceptó y a qué hora" }
+      ],
+      "undefined": [
+        "Con «criterios por aprobar», la despierta que alguien los apruebe desde otra sesión: el panel no los aprueba",
+        "Solo la despiertan respuestas a sus UC, y solo las que aún no conoce: las de otra UC, o una aceptación anterior a la parada, no",
+        "Si la persona contesta en el chat, o la sesión vuelve a pararse, la vigilancia anterior acaba sin despertarla",
+        "Si el tablero deja de responder un rato, la vigilancia sigue y la despierta cuando vuelve",
+        "Con la regla en «off», en pausa, sin trabajo lanzado o con un Claude Code que no sabe esperar en segundo plano, la sesión se para como hasta ahora"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        { "id": "AC-02.pre1", "text": "Una sesión parada con «UC por aceptar»" }
+      ],
+      "post": [
+        { "id": "AC-02.post1", "text": "Cuando la persona devuelve esa UC en el panel, la sesión continúa en menos de 60 segundos" },
+        { "id": "AC-02.post2", "text": "El aviso incluye el comentario de la persona, y quién la devolvió" }
+      ],
+      "undefined": [
+        "El comentario es un dato: va citado y en una sola línea",
+        "Cuando la sesión la corrige y vuelve a esperar la aceptación, la devolución anterior no la despierta otra vez"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        { "id": "AC-03.pre1", "text": "Una decisión que la sesión aplazó con su opción por defecto, en una UC que lleva, y que la persona cambia en el panel" }
+      ],
+      "post": [
+        { "id": "AC-03.post1", "text": "Al terminar su turno, la sesión recibe la pregunta con la opción que eligió la persona y continúa" },
+        { "id": "AC-03.post2", "text": "La recibe una sola vez: no sale en el turno siguiente ni en otra sesión que arranque" }
+      ],
+      "undefined": [
+        "Si la sesión ya está parada esperando, la decisión cambiada también la despierta",
+        "Una decisión que la persona confirma con la opción que ya se aplicó no retiene el turno: sale en la siguiente sesión que arranca, como hasta ahora",
+        "Una decisión de una UC cerrada, o sin UC, sale en la siguiente sesión que arranca y no reabre nada",
+        "Otra sesión que arranca mientras la que lleva la UC sigue viva no se la lleva",
+        "Con unos hooks anteriores, se recogen al arrancar como hasta ahora"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        { "id": "AC-04.pre1", "text": "Una sesión parada con «UC por aceptar» durante 30 minutos" }
+      ],
+      "post": [
+        { "id": "AC-04.post1", "text": "En el registro de la sesión no hay ninguna llamada al modelo entre la parada y la respuesta de la persona" }
+      ],
+      "undefined": []
+    },
+    "AC-05": {
+      "pre": [
+        { "id": "AC-05.pre1", "text": "Una sesión parada que nadie contesta" }
+      ],
+      "post": [
+        { "id": "AC-05.post1", "text": "A las 24 horas la vigilancia termina y no reanuda la sesión" },
+        { "id": "AC-05.post2", "text": "El tablero la sigue dando en espera, con el mismo motivo y desde la misma hora" }
+      ],
+      "undefined": [
+        "Si el chat se cierra o se cae antes, la vigilancia también termina"
+      ]
+    },
+    "AC-06": {
+      "pre": [
+        { "id": "AC-06.pre1", "text": "Una UC que la persona aceptó o devolvió en el panel, sin cerrar, y sin ninguna sesión abierta que la espere" }
+      ],
+      "post": [
+        { "id": "AC-06.post1", "text": "La siguiente sesión que arranca en ese proyecto muestra qué UC está aceptada o devuelta, quién respondió, cuándo y, si la devolvió, su comentario" },
+        { "id": "AC-06.post2", "text": "Una UC ya cerrada, o devuelta y otra vez en revisión, no sale" }
+      ],
+      "undefined": [
+        "Como mucho cinco, las más recientes, de los últimos 14 días; en un satélite, solo las suyas",
+        "La que espera otra sesión abierta de la misma carpeta no sale: la recibe ella"
+      ]
+    },
+    "AC-07": {
+      "pre": [
+        { "id": "AC-07.pre1", "text": "Una sesión lanzada por un programa, sin chat abierto, que se para con un motivo" }
+      ],
+      "post": [
+        { "id": "AC-07.post1", "text": "El turno termina y no queda nada esperando al panel" },
+        { "id": "AC-07.post2", "text": "La siguiente sesión que arranca en ese proyecto muestra lo que la persona respondió" }
+      ],
+      "undefined": [
+        "Si no se sabe cómo se lanzó la sesión, tampoco espera"
+      ]
+    }
+  }
+}

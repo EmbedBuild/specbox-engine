@@ -201,15 +201,36 @@ _EXPOSURE_HIGH_RE = re.compile(
     re.IGNORECASE,
 )
 
-#: Prefijos de claves reales de los proveedores que usa el ecosistema.
+#: Prefijos de claves reales de los proveedores que usa el ecosistema y de los más comunes.
 _EXPOSURE_KEY_RE = re.compile(
     r"sk_live_|sk_test_|ghp_|gho_|sbp_|spbx_|whsec_|eyJ[A-Za-z0-9_-]{20,}"
+    r"|\bsk-[\w-]{20,}"  # Anthropic, OpenAI, OpenRouter
+    r"|\brk_(?:live|test)_\w{10,}"  # Stripe, restringida
+    r"|\b(?:gh[rsu]|github_pat)_\w{20,}|\bglpat-[\w-]{20,}"  # GitHub y GitLab
+    r"|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[\w-]{30,}"  # AWS y Google
+    r"|\bxox[a-z]-[\w-]{10,}|\bxapp-[\w-]{10,}"  # Slack
+    r"|\bre_(?=\w*\d)\w{20,}|\bsb_secret_\w{10,}"  # Resend y Supabase
+)
+
+#: Lo que delata a una credencial que ningún prefijo anuncia (revisión por riesgo de US-177).
+_EXPOSURE_SHAPE_RE = re.compile(
+    # La cabecera Authorization, una URL con contraseña y una clave privada.
+    r"(?i:\bbearer\s+(?=\S*\d)[\w.~+/=-]{16,})"
+    r"|\w://[^\s/:@]*:[^\s/@]+@"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY"
+    # «La clave es …» y «el token es …», con un valor que mezcla letras y cifras y no es el id de una UC; y un PIN.
+    r"|(?i:\b(?:clave|token)\b(?:\s+[\w-]+){0,5}?\s*(?:\bes\b|[:=])\s*[\"'«`]?"
+    r"(?!(?:uc|us|ac|ep)-\d)(?=\S*\d)(?=\S*[a-z])\S{6,})"
+    r"|(?i:\bpin\b(?:(?:\s+[\w-]+){0,5}?\s*(?:\bes\b|[:=]))?\s*[\"'«`]?\d{4,8}\b)"
+    # 32 letras y cifras seguidas, con mayúsculas y minúsculas: ni un commit ni un UUID ni un id numérico lo son.
+    r"|(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{32,}"
 )
 
 #: Rutas internas con extensión de código. Son la otra mitad del AC-01: quien
 #: paga el proyecto no necesita saber en qué fichero vive la implementación.
+#: Se busca solo desde el principio de cada palabra: desde cada letra, una palabra de 200.000 tenía al servidor 16 s parado.
 _EXPOSURE_PATH_RE = re.compile(
-    r"[A-Za-z0-9_/.-]+\.(py|ts|tsx|jsx|sql|mjs|json|yaml|yml|sh)(?![A-Za-z])"
+    r"(?<![A-Za-z0-9_/.-])[A-Za-z0-9_/.-]+\.(py|ts|tsx|jsx|sql|mjs|json|yaml|yml|sh)(?![A-Za-z])"
 )
 
 
@@ -232,8 +253,11 @@ def detect_ac_exposure(text: str) -> list[str]:
       un valor (`usuario: ...`). Como rol no cuenta.
     - `token` → solo si va seguido de un valor. En este ecosistema `dev_token`
       y `mcp_tokens` son conceptos de dominio con su propia US, no secretos.
+    - `clave` y `PIN` → igual: «la clave de cada pedido es única» no expone nada.
     - Prefijos de clave real (`sk_live_`, `ghp_`, `sbp_`, JWT…) → siempre, sin
-      importar el contexto.
+      importar el contexto. Y lo que tiene la forma de una credencial sin
+      prefijo: una URL con contraseña, una clave privada o 32 letras y cifras
+      al azar.
 
     Medido con esta regla: 12 avisos de credencial en el manager (de 72), y el
     AC-04 de UC-083 de `potencial_digital_2026` —que cita usuario y contraseña
@@ -250,7 +274,7 @@ def detect_ac_exposure(text: str) -> list[str]:
     lower = stripped.lower()
     tags: list[str] = []
 
-    credential = bool(_EXPOSURE_HIGH_RE.search(stripped)) or bool(_EXPOSURE_KEY_RE.search(stripped))
+    credential = any(r.search(stripped) for r in (_EXPOSURE_HIGH_RE, _EXPOSURE_KEY_RE, _EXPOSURE_SHAPE_RE))
     if not credential and "usuario" in lower:
         credential = bool(
             re.search(r"contrase[nñ]|password|credencial", lower)

@@ -411,8 +411,10 @@ de 34 llamadas por minuto, 218 por hora ni 1.100 al día (ventanas deslizantes s
   sesión que espera a la persona, que mira el tablero cada 20 a 45 segundos (hasta 1.920 veces al día). En diciembre de 2026
   eran el 68 % de las llamadas de la identidad con más uso, y un día agotaron el cupo de las sesiones que trabajaban. Desde la
   6.64.0 cuentan aparte: 3.000 por hora y 40.000 al día, que se cambian con `SPECBOX_HOOK_RATE_LIMITS` (el mismo formato). Se
-  reconocen por el nombre de cliente que manda `lib/mcp-client.mjs` (`specbox-heartbeat`). Quien lo copie solo gana ese segundo
-  cupo, con su tope. El minuto de UC-3903 sigue siendo uno para todo.
+  reconocen por el nombre de cliente que manda `lib/mcp-client.mjs` (`specbox-heartbeat`) y por la tool: ese segundo cupo solo
+  cuenta las que llaman los hooks (`HOOK_TOOLS`), así que copiar el nombre no da más llamadas a ninguna otra. Un hook que
+  empieza a llamar a una tool la añade a la lista; lo comprueba `tests/test_us_177_riesgo.py`. El minuto de UC-3903 sigue siendo
+  uno para todo.
 - **UC-11402 — `get_uc` sin las UC hermanas.** `list_story_items(..., with_siblings=False)` lee la
   UC entera y su historia sin descripción ni meta larga; los demás backends lo ignoran. En el board
   del manager, `get_uc` de una UC de la US-89 pasa de 19–20 KB a 3–4 KB. Tests:

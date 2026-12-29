@@ -123,3 +123,9 @@ test('un board native sin credencial arranca igual y sin sección de decisiones'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('UC-17702: con la sesión, la dice al pedirlas', async () => {
+  const { fetchImpl, llamadas } = servidorFalso({ success: true, total: 0, decisions: [] });
+  await recogerDecisiones({ proyecto: 'Acme/tienda', sesion: 's1', env: {}, cabeceras: { Authorization: 'Bearer t' }, fetchImpl });
+  assert.deepEqual(llamadas.find((l) => l.metodo === 'tools/call').params.arguments, { project_id: 'Acme/tienda', session_id: 's1' });
+});

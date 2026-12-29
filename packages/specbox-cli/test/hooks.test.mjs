@@ -629,6 +629,25 @@ test("UC-17703: hooks update añade los tres registros de stop-reason-guard y lo
   }
 });
 
+test("UC-17702: hooks update añade stop-wait con su asyncRewake y su timeout", () => {
+  const out = mkdtempSync(join(tmpdir(), "specbox-pack-"));
+  const root = mkdtempSync(join(tmpdir(), "specbox-project-"));
+  try {
+    packHooks(join(out, "hooks"));
+    const packaged = loadPackaged(join(out, "hooks"));
+    const antes = structuredClone(packaged.settingsHooks);
+    for (const g of antes.Stop) g.hooks = g.hooks.filter((h) => !h.command.includes("stop-wait"));
+    write(root, ".claude/settings.json", JSON.stringify({ hooks: antes }, null, 2));
+    updateHooks({ projectRoot: root, packaged });
+    const { hooks } = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"));
+    const nuevos = hooks.Stop.flatMap((g) => g.hooks).filter((h) => h.command.includes("stop-wait"));
+    assert.deepEqual(nuevos.map((h) => [h.asyncRewake, h.timeout]), [[true, 86400]]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ── UC-12917: hooks update realinea el `if` de un registro que publicó SpecBox ───────────────────
 
 /** La plantilla con el `if` de uc-lifecycle-guard que se le pasa (el de la 6.58 o el de la 6.59). */

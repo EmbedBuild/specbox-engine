@@ -13,9 +13,16 @@
  *
  * Los avisos van aparte, en `<sesión>.avisos.json` ({ uc, seguidos, total }): en PostToolUse corren a la vez los dos
  * hooks que escriben aquí, session-heartbeat (los avisos) y uc-state-marker (las UC).
+ *
+ * La espera de la respuesta del panel (UC-17702) tiene otros tres, cada uno con su dueño:
+ *   <sesión>.turno.json   { huella, at, espera }: la última parada que decidió stop-reason-guard. `espera`, { uc_ids, vistas }
+ *                         si la sesión se queda esperando a la persona. Lo borra lo que acaba con esa espera.
+ *   <sesión>.vistas.json  las respuestas que la sesión ya conoce, las 100 últimas.
+ *   <sesión>.vigia.json   { pid, uc_ids }: el stop-wait que vigila el panel mientras tanto.
  */
 
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { getProjectConfig } from './config.mjs';
 import { writeAtomic } from './freeform-fragment.mjs';
@@ -227,6 +234,70 @@ export function avisosACero(raiz, sesion, { todos = false } = {}) {
   guardarAvisos(raiz, sesion, { uc: leidos.uc, seguidos: 0, total: todos ? 0 : leidos.total });
 }
 
+// ── La espera de la respuesta del panel (UC-17702) ─────────────────────
+
+const TOPE_VISTAS = 100;
+
+/** La de una parada: la guarda y la vigilancia reciben la misma entrada de Stop y sacan la misma. */
+export const huellaDe = ({ prompt_id: turno, stop_hook_active: seguia, last_assistant_message: mensaje }) =>
+  createHash('sha256').update(JSON.stringify([turno ?? null, seguia === true, mensaje ?? null])).digest('hex');
+
+/** La última parada que decidió la guarda, o null si la sesión ya no está en ella. */
+export function leerTurno(raiz, sesion) {
+  const { huella, at, espera } = readJsonFile(rutaDe(raiz, sesion, '.turno')) ?? {};
+  if (typeof huella !== 'string' || !Number.isFinite(at)) return null;
+  const ids = textos(espera?.uc_ids);
+  return { huella, at, espera: ids.length ? { uc_ids: ids, vistas: textos(espera.vistas) } : null };
+}
+
+export function guardarTurno(raiz, sesion, { huella, espera }) {
+  escribir(raiz, rutaDe(raiz, sesion, '.turno'), { huella, at: Date.now(), espera });
+}
+
+/** La sesión deja de estar parada: quien vigilaba esa parada acaba. */
+export const borrarTurno = (raiz, sesion) => rmSync(rutaDe(raiz, sesion, '.turno'), { force: true });
+
+export const leerVistas = (raiz, sesion) => textos(readJsonFile(rutaDe(raiz, sesion, '.vistas')));
+
+/** Suma respuestas a las que la sesión ya conoce. Las de ahora quedan al final: las que se olvidan son las más antiguas. */
+export function sumarVistas(raiz, sesion, claves) {
+  const antes = leerVistas(raiz, sesion);
+  const todas = [...antes.filter((c) => !claves.includes(c)), ...new Set(claves)].slice(-TOPE_VISTAS);
+  if (JSON.stringify(todas) !== JSON.stringify(antes)) escribir(raiz, rutaDe(raiz, sesion, '.vistas'), todas);
+}
+
+/** Si ese proceso sigue en marcha. */
+export function vivo(pid) {
+  if (!Number.isInteger(pid) || pid < 1) return false;
+  try {
+    return process.kill(pid, 0);
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+export const leerVigia = (raiz, sesion) => readJsonFile(rutaDe(raiz, sesion, '.vigia'));
+
+export function guardarVigia(raiz, sesion, ucIds) {
+  escribir(raiz, rutaDe(raiz, sesion, '.vigia'), { pid: process.pid, uc_ids: ucIds });
+}
+
+/** Solo el suyo: otra vigilancia puede haber empezado ya. */
+export function borrarVigia(raiz, sesion) {
+  if (leerVigia(raiz, sesion)?.pid === process.pid) rmSync(rutaDe(raiz, sesion, '.vigia'), { force: true });
+}
+
+/** Las UC cuya respuesta espera ahora otra sesión de la misma carpeta. */
+export function esperadasPorOtras(raiz, sesion) {
+  const carpeta = join(raiz, PARADA);
+  if (!existsSync(carpeta)) return [];
+  return readdirSync(carpeta)
+    .filter((nombre) => nombre.endsWith('.vigia.json') && nombre !== `${sesion}.vigia.json`)
+    .map((nombre) => readJsonFile(join(carpeta, nombre)))
+    .filter((vigia) => vivo(vigia?.pid))
+    .flatMap((vigia) => textos(vigia.uc_ids));
+}
+
 // ── Lo que hacen los hooks ─────────────────────────────────────────────
 
 /** La carpeta con la que se abrió la sesión, que no cambia al pasar a un satélite. `root`: el proyecto en el que está. */
@@ -237,12 +308,16 @@ function esNative(root) {
   return backendType === 'native' && Boolean(boardId);
 }
 
-/** session-heartbeat, ya en la carpeta del proyecto: el mensaje de la persona y, con cada tool, que la sesión avanza. */
+/**
+ * session-heartbeat, ya en la carpeta del proyecto: el mensaje de la persona y, con cada tool, que la sesión avanza. Con
+ * su mensaje o al cerrarse la sesión, nadie sigue esperando la respuesta del panel.
+ */
 export function apuntarEvento({ event, payload }) {
   const sesion = String(payload.session_id || '');
   if (!SESION.test(sesion)) return;
   const raiz = raizDeLaSesion();
   if (event === 'PostToolUse') avisosACero(raiz, sesion);
+  if (event === 'SessionEnd' || (event === 'UserPromptSubmit' && !AJENO.test(payload.prompt ?? ''))) borrarTurno(raiz, sesion);
   if (event !== 'UserPromptSubmit' || !esNative()) return;
   const estado = leerEstado(raiz, sesion);
   const nuevo = trasMensaje(estado, payload.prompt);

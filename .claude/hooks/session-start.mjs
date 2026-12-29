@@ -4,21 +4,27 @@
  *
  * Reads, in order of priority:
  *   1. .quality/handoff.md — full content if fresh (capped at MAX_CHARS); if stale, one line
- *   2. .quality/active_uc.json — UC en progreso
+ *   2. .quality/active_uc.json — UC en progreso (not one another session left in review: what people answered about it
+ *      comes from the board, UC-17702)
  *   3. doc/app/app_spec.md — auto-zones (stack, tracking_backend, autopilot), with the
  *      marker attributes in any order (lib/app-spec-zones.mjs, UC-12205)
  *   4. .quality/evidence/<feature>/checkpoint.json — last phase
  *   5. Board native: decisions a person resolved from the panel, the app or another session
  *      (take_resolved_decisions, US-99 · UC-9902), first in the context; 2.5 s cap, never fails.
+ *   6. Board native: UCs a person accepted or returned that are still open (list_panel_answers, US-177 · UC-17702),
+ *      right after the decisions and with the same cap. Not after a compaction: that session is already at work.
  *
  * Output: JSON to stdout with hookSpecificOutput.additionalContext
  * If nothing relevant exists, exits silently (no context injection).
  */
 
 import { readFileSync, statSync, existsSync } from 'fs';
-import { findFiles, readJsonFile, fileExists } from './lib/utils.mjs';
-import { getProjectConfig } from './lib/config.mjs';
-import { recogerDecisiones, textoDeDecisiones } from './lib/decisiones.mjs';
+import { findFiles, readHookInput, readJsonFile, fileExists } from './lib/utils.mjs';
+import { getProjectConfig, getSatelliteKey } from './lib/config.mjs';
+import { recogerDecisiones, recogerRespuestas, textoDeDecisiones, textoDeRespuestas } from './lib/decisiones.mjs';
+import { SESION } from './lib/heartbeat.mjs';
+import { esperadasPorOtras, raizDeLaSesion } from './lib/parada-estado.mjs';
+import { evidenceDir, MOVED_TO_REVIEW } from './lib/uc-state.mjs';
 import { parseAutoZones } from './lib/app-spec-zones.mjs';
 import { enterProjectRoot } from './lib/project-root.mjs';
 
@@ -51,9 +57,11 @@ function readHandoff() {
   }
 }
 
-function readActiveUC() {
+function readActiveUC(sesion) {
   const data = readJsonFile(ACTIVE_UC_PATH);
   if (!data) return null;
+  const fromAnother = data.session_id && data.session_id !== sesion;
+  if (fromAnother && data.uc_id && existsSync(`${evidenceDir('.', data.uc_id)}/${MOVED_TO_REVIEW}`)) return null;
   return {
     uc_id: data.uc_id || data.feature || 'unknown',
     started_at: data.started_at || null,
@@ -86,11 +94,22 @@ function extractAutoZones(specPath) {
   return Object.keys(zones).length > 0 ? zones : null;
 }
 
-function buildContext(decisiones = []) {
-  const parts = [];
+/** What people answered on the board while this session was not running: the sections for the context, [] if nothing. */
+async function answeredOnBoard({ sesion, source }) {
+  const { boardId, backendType } = getProjectConfig();
+  if (backendType !== 'native' || !boardId) return [];
+  const raiz = raizDeLaSesion();
+  const [decisiones, respuestas] = await Promise.all([
+    recogerDecisiones({ proyecto: boardId, sesion }),
+    source === 'compact' ? [] : recogerRespuestas({ proyecto: boardId, satelite: getSatelliteKey(raiz) }),
+  ]);
+  // The ones another open session is waiting for are told to that session.
+  const contar = respuestas.length ? textoDeRespuestas(respuestas, esperadasPorOtras(raiz, sesion)) : null;
+  return [textoDeDecisiones(decisiones), contar].filter(Boolean);
+}
 
-  const resueltas = textoDeDecisiones(decisiones);
-  if (resueltas) parts.push(resueltas);
+function buildContext({ sesion, answers }) {
+  const parts = [...answers];
 
   const handoff = readHandoff();
   if (handoff && !handoff.stale) {
@@ -101,7 +120,7 @@ function buildContext(decisiones = []) {
   }
 
   if (!handoff || handoff.stale) {
-    const activeUC = readActiveUC();
+    const activeUC = readActiveUC(sesion);
     const checkpoint = readLatestCheckpoint();
     if (activeUC || checkpoint) {
       const lines = ['## SpecBox Live State (no fresh handoff)'];
@@ -136,9 +155,9 @@ function buildContext(decisiones = []) {
 }
 
 async function main() {
-  const { boardId, backendType } = getProjectConfig();
-  const decisiones = backendType === 'native' && boardId ? await recogerDecisiones({ proyecto: boardId }) : [];
-  const ctx = buildContext(decisiones);
+  const { payload } = readHookInput();
+  const sesion = SESION.test(payload.session_id) ? payload.session_id : '';
+  const ctx = buildContext({ sesion, answers: await answeredOnBoard({ sesion, source: payload.source }) });
   if (!ctx) {
     process.exit(0);
   }

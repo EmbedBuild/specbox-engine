@@ -8,11 +8,16 @@
  *   - sin motivo, o con uno ya resuelto, toca seguir con la UC abierta o con la siguiente de lo que se lanzó.
  * En «warn» acaba igual y se apunta; en «block» sigue, con dos avisos seguidos y veinte por UC como mucho.
  *
+ * Y si la persona ha respondido en el panel algo que la sesión no sabe (le devolvió una UC, cambió una decisión), el turno
+ * sigue con eso por delante, también en «warn» (UC-17702). Si la sesión se queda esperando a la persona, deja apuntado por
+ * qué UC: es lo que vigila stop-wait (lib/espera-panel.mjs).
+ *
  * Las preguntas van por una sola conexión y con un tope común. Sin respuesta del tablero no se detiene ni se apunta nada.
  */
 
 import { join } from 'node:path';
 import { getAutopilotSettings, getProjectConfig, getSatelliteKey } from './config.mjs';
+import { avisoDeRespuestas, claveDeRespuesta, recogerCon, respuestasCon } from './decisiones.mjs';
 import { recordCorrectionIfBlocked, recordEnforcementEvent } from './enforcement-events.mjs';
 import { leerPolitica, modoDe } from './enforcement-policy.mjs';
 import { commitDeLaBase, comprobarExamen, gitONada } from './examen.mjs';
@@ -20,13 +25,18 @@ import { cabecerasDelDispositivo, URL_POR_DEFECTO } from './heartbeat-send.mjs';
 import { SESION } from './heartbeat.mjs';
 import { necesitaPersona } from './human-acceptance.mjs';
 import { abrirSesion } from './mcp-client.mjs';
-import { frase, leerMotivo } from './parada.mjs';
-import { cubre, guardarAvisos, guardarEstado, idsDe, leerAvisos, leerEstado, raizDeLaSesion, trasCerrar } from './parada-estado.mjs';
+import { citado, leerMotivo, quienYCuando } from './parada.mjs';
+import {
+  borrarTurno, cubre, guardarAvisos, guardarEstado, guardarTurno, huellaDe, idsDe, leerAvisos, leerEstado, leerVistas, raizDeLaSesion,
+  sumarVistas, trasCerrar,
+} from './parada-estado.mjs';
 import { segments } from './shell-segments.mjs';
 import { readJsonFile } from './utils.mjs';
 
 /** Desde que arranca el hook: el turno acaba en 3 segundos como mucho, y falta mandar la señal. */
 const TOPE_MS = 2800;
+/** Lo que tiene que quedar para recoger una decisión: si la respuesta no llega a tiempo, se pierde. */
+const MARGEN_MS = 400;
 const NIVELES = ['equilibrado', 'agresivo'];
 const SEGUIDOS = 2;
 const POR_UC = 20;
@@ -61,22 +71,6 @@ export function enMarcha({ background_tasks: tareas, session_crons: citas } = {}
 }
 
 // ── El aviso ───────────────────────────────────────────────────────────
-
-/** Un nombre del tablero es un dato: en una línea, entre comillas y recortado. '' si no hay. */
-function citado(texto, tope = 80) {
-  const letras = [...(frase(texto) ?? '').replace(/[«»]/g, '')];
-  if (!letras.length) return '';
-  return `«${letras.length > tope ? `${letras.slice(0, tope - 1).join('')}…` : letras.join('')}»`;
-}
-
-/** «Ana Ruiz» el 28/12 a las 09:05, con la hora del equipo. */
-function quienYCuando({ by, at } = {}) {
-  const quien = citado(by) || 'una persona';
-  const d = new Date(typeof at === 'string' ? at : NaN);
-  if (Number.isNaN(d.getTime())) return quien;
-  const [dia, mes, hora, minuto] = [d.getDate(), d.getMonth() + 1, d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0'));
-  return `${quien} el ${dia}/${mes} a las ${hora}:${minuto}`;
-}
 
 const SIGUE = 'está a medias, sigue con ella.';
 const ARRANCA = 'es la siguiente, arráncala con start_uc.';
@@ -243,8 +237,24 @@ export async function alTerminar(entrada) {
   const raiz = raizDeLaSesion();
   const estado = leerEstado(raiz, sesion);
   if (estado.pausa) return leerMotivo(mensaje) ? null : { sigue: false, senal: 'libre' };
-  if (!estado.alcance?.ids.length || estado.terminado || enMarcha(entrada)) return null;
+  if (!estado.alcance?.ids.length) return null;
 
+  borrarTurno(raiz, sesion); // quien vigilaba la parada anterior acaba aquí
+  let decision = null;
+  try {
+    if (!estado.terminado && !enMarcha(entrada)) decision = await decidirParada({ sesion, mensaje, raiz, estado });
+  } finally {
+    try {
+      guardarTurno(raiz, sesion, { huella: huellaDe(entrada), espera: decision?.espera ?? null });
+    } catch {
+      // Sin apuntarlo nadie vigila el panel; lo decidido vale igual.
+    }
+  }
+  return decision;
+}
+
+/** La decisión de `alTerminar` con trabajo por delante, y `espera`: las UC que hay que vigilar si se queda esperando. */
+async function decidirParada({ sesion, mensaje, raiz, estado }) {
   const root = process.cwd();
   const config = getProjectConfig(root);
   const { boardId, backendType } = config;
@@ -255,20 +265,54 @@ export async function alTerminar(entrada) {
   const aTiempo = (promesa) => Promise.race([promesa, new Promise((_, no) => { setTimeout(() => no(new Error('sin respuesta a tiempo')), quedan()); })]);
   const conexion = conexionCon(boardId, quedan);
   const pregunta = (tool, args) => conexion.llamar(tool, { board_id: boardId, ...args });
+  const alPanel = (tool, args) => aTiempo(conexion.llamar(tool, args)); // las suyas llevan project_id
+  const respondidas = (ucIds) => (ucIds.length ? respuestasCon(alPanel, { proyecto: boardId, ucIds }).catch(() => null) : []);
 
   const politica = await aTiempo(leerPolitica({ root, backendType, boardId, conexion }));
   const modo = modoDe(politica, 'stop_reason');
   if (modo === 'off') return null;
-  const decision = await aTiempo(decidir({
+
+  // La lista, antes que la regla: lo que la persona responda después, o lo ve la regla o despierta a la sesión.
+  const ucIds = [...new Set([...estado.ucs.map((u) => u.id), leerMotivo(mensaje)?.uc].filter(Boolean))];
+  const respuestas = await respondidas(ucIds);
+  const [decision, fallo] = await aTiempo(decidir({
     mensaje, estado, modo, nivel, satelite: getSatelliteKey(raiz), pregunta,
     miraExamen: modoDe(politica, 'sealed_exam') !== 'off', miraRecibo: modoDe(politica, 'machine_receipt') !== 'off',
     avisosDe: (uc) => leerAvisos(raiz, sesion, uc), examenDe: (uc) => examenDeLaUc({ uc, estado, boardId, pregunta }),
-  }));
+  })).then((d) => [d], (err) => [null, err]);
+  if (!decision && !respuestas?.length) throw fallo;
+
+  // La UC que pone la regla, si la sesión no la nombró. Si ya sale con los criterios aprobados, es de ahora mismo: no cuenta como sabida.
+  const suya = decision?.senal?.uc;
+  if (respuestas && suya && !ucIds.includes(suya) && decision.senal.motivo !== 'no_reason') {
+    const deEsa = await respondidas([suya]);
+    if (deEsa) ucIds.push(suya);
+    respuestas.push(...(deEsa ?? []).filter((r) => r.kind !== 'criteria_approved'));
+  }
+
+  const yaVistas = leerVistas(raiz, sesion);
+  const devueltas = (respuestas ?? []).filter((r) => r.kind === 'returned' && !yaVistas.includes(claveDeRespuesta(r)));
+  const conDecision = [...new Set((respuestas ?? []).filter((r) => r.kind === 'decision').map((r) => r.uc_id))];
+  // Una decisión no se da por sabida: se recoge o sigue pendiente.
+  if (respuestas) sumarVistas(raiz, sesion, respuestas.filter((r) => r.kind !== 'decision').map(claveDeRespuesta));
 
   // Si la persona ha escrito mientras se preguntaba, manda su mensaje.
-  if (JSON.stringify(leerEstado(raiz, sesion)) === JSON.stringify(estado)) guardarEstado(raiz, sesion, decision.estado);
-  if (decision.avisos) guardarAvisos(raiz, sesion, decision.avisos);
-  if (decision.evento) {
+  const enElMismoPunto = JSON.stringify(leerEstado(raiz, sesion)) === JSON.stringify(estado);
+  if (decision && enElMismoPunto) {
+    const quedaAlgo = devueltas.length > 0 || conDecision.length > 0;
+    guardarEstado(raiz, sesion, { ...decision.estado, terminado: decision.estado.terminado && !quedaAlgo });
+  }
+  if (decision?.avisos) guardarAvisos(raiz, sesion, decision.avisos);
+
+  // Lo último: lo que se recoge no se entrega dos veces, así que a partir de aquí hay que contarlo.
+  const decisiones = conDecision.length && quedan() > MARGEN_MS
+    ? await recogerCon(alPanel, { proyecto: boardId, ucIds: conDecision, sesion }).catch(() => null) ?? []
+    : [];
+  const nuevo = devueltas.length || decisiones.length ? avisoDeRespuestas({ respuestas: devueltas, decisiones }) : null;
+  if (!decision && !nuevo) throw fallo;
+
+  // Si la regla dejaba acabar el turno y sigue por la respuesta, lo que iba a apuntar no ha pasado.
+  if (decision?.evento && (decision.sigue || !nuevo)) {
     const evento = { root: raiz, config, measure: 'stop_reason', conexion, ...decision.evento };
     // Lo que se corrige es el último aviso de esta sesión, aunque el motivo sea de otra UC.
     const apunte = evento.outcome === 'passed'
@@ -276,5 +320,11 @@ export async function alTerminar(entrada) {
       : recordEnforcementEvent(evento);
     await aTiempo(apunte).catch(() => {}); // la decisión ya está tomada: el apunte que no llega se pierde
   }
-  return decision;
+  if (nuevo) {
+    const { titulo, lineas } = decision?.sigue ? decision.aviso : {};
+    return { sigue: true, senal: 'libre', aviso: { titulo: nuevo.titulo, lineas: [...nuevo.lineas, ...(titulo ? ['', `${titulo}:`, ...lineas] : [])] } };
+  }
+  const seQueda = !decision.sigue && decision.senal !== 'libre' && decision.senal?.motivo !== 'no_reason';
+  const espera = respuestas && ucIds.length && seQueda && enElMismoPunto ? { uc_ids: ucIds, vistas: leerVistas(raiz, sesion) } : null;
+  return { ...decision, espera };
 }

@@ -475,6 +475,12 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-reason-guard.mjs\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-wait.mjs\"",
+            "asyncRewake": true,
+            "timeout": 86400
           }
         ]
       }

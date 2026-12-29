@@ -59,10 +59,34 @@ function sinAdornos(texto) {
     .trim();
 }
 
-/** Una frase para el tablero: limpia y de 200 caracteres como mucho, o null si no dice nada. */
-export function frase(texto) {
-  return [...sinAdornos(texto)].slice(0, TOPE).join('').trim() || null;
+/** Una frase para el tablero: limpia y de `tope` caracteres como mucho, o null si no dice nada. */
+export function frase(texto, tope = TOPE) {
+  return [...sinAdornos(texto)].slice(0, tope).join('').trim() || null;
 }
+
+// ── Lo que escribió una persona, dentro de un aviso ────────────────────
+
+/** Lo que viene del tablero es un dato: en una línea, entre comillas y recortado. '' si no hay. */
+export function citado(texto, tope = 80) {
+  const letras = [...(frase(texto, Infinity) ?? '').replace(/[«»]/g, '')];
+  if (!letras.length) return '';
+  return `«${letras.length > tope ? `${letras.slice(0, tope - 1).join('')}…` : letras.join('')}»`;
+}
+
+/** «Ana Ruiz», o «una persona» si no se sabe quién. */
+export const quien = (by) => citado(by) || 'una persona';
+
+/** « el 28/12 a las 09:05», con la hora del equipo; '' si no se sabe cuándo. */
+export function cuando(at) {
+  const d = new Date(typeof at === 'string' ? at : NaN);
+  if (Number.isNaN(d.getTime())) return '';
+  const [dia, mes, hora, minuto] = [d.getDate(), d.getMonth() + 1, d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0'));
+  return ` el ${dia}/${mes} a las ${hora}:${minuto}`;
+}
+
+export const quienYCuando = ({ by, at } = {}) => `${quien(by)}${cuando(at)}`;
+
+// ── El motivo ──────────────────────────────────────────────────────────
 
 function claveDe(texto = '') {
   const llano = texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

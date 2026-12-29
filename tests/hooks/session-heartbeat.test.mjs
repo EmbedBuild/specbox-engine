@@ -51,7 +51,9 @@ test('la fase sale del pipeline, del checkpoint reciente o de si hay UC', () => 
 test('la espera: permiso, decisión o nada según el evento', () => {
   assert.equal(esperaTras('Notification', { notification_type: 'permission_prompt' }), 'permission');
   assert.equal(esperaTras('Notification', { message: 'Claude needs your permission to use Bash' }), 'permission');
-  assert.equal(esperaTras('Notification', { notification_type: 'idle_prompt' }), 'decision');
+  // UC-17701: que nadie escriba no es una espera, ni por su tipo ni por su texto; se conserva lo que había.
+  assert.equal(esperaTras('Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting for your input' }), 'none');
+  assert.equal(esperaTras('Notification', { message: 'Claude está esperando' }, 'question'), 'question');
   assert.equal(esperaTras('UserPromptSubmit', {}, 'permission'), 'none');
   assert.equal(esperaTras('PostToolUse', {}, 'permission'), 'none');
   assert.equal(esperaTras('Stop', {}, 'decision'), 'decision');

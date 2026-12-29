@@ -226,3 +226,8 @@ test('native: details va tal cual a record_enforcement_event y, sin él, la llam
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('UC-17701: pararse con motivo es la última medida y nace en «warn», también en un tablero nuevo', () => {
+  assert.equal(Object.keys(CATALOG).at(-1), 'stop_reason');
+  for (const origin of ['new', 'existing']) assert.equal(modoDe({ origin, modos: {} }, 'stop_reason'), 'warn');
+});

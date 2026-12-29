@@ -50,6 +50,7 @@ export const CATALOG = {
   orchestrator_code: { label: 'código de la sesión principal en /implement', nuevo: 'warn', existente: 'warn' },
   sealed_exam: { label: 'cambios del examen sellado, vistos por una persona', nuevo: 'warn', existente: 'warn' },
   machine_receipt: { label: 'criterios firmados por una máquina', nuevo: 'warn', existente: 'warn' },
+  stop_reason: { label: 'motivo para pararse con trabajo a medias', nuevo: 'warn', existente: 'warn' },
 };
 
 /** Clave → modo de un proyecto nuevo (la forma de siempre de este catálogo). */
@@ -124,6 +125,7 @@ function deLaCache(root, proyecto) {
 /**
  * La política del proyecto: { origin, backendType, modos, fuente }.
  * `fuente` dice de dónde salió: policy.json, tablero, caché, caché antigua o por defecto.
+ * `conexion`: una ya abierta con el tablero, la de abrirSesion (lib/mcp-client.mjs), para no abrir otra.
  */
 export async function leerPolitica({
   root = process.cwd(),
@@ -135,6 +137,7 @@ export async function leerPolitica({
   cabeceras,
   ahora = Date.now(),
   topeMs = 2500,
+  conexion,
 } = {}) {
   if (CAPPED_BACKENDS.has(backendType)) return { ...modosDe(null, backendType), fuente: 'por defecto' };
 
@@ -152,9 +155,9 @@ export async function leerPolitica({
   if (env.SPECBOX_ENFORCEMENT_POLICY !== 'off') {
     try {
       const url = env.SPECBOX_MCP_URL || URL_POR_DEFECTO;
-      const h = cabeceras ?? (await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url }));
-      if (h.Authorization) {
-        const r = await llamarTool({
+      const h = cabeceras ?? (conexion ? {} : await cabecerasDelDispositivo({ ...env, CLAUDE_CODE_MCP_SERVER_URL: url }));
+      if (conexion || h.Authorization) {
+        const r = conexion ? await conexion.llamar('get_enforcement_policy', { board_id: boardId }) : await llamarTool({
           url,
           cabeceras: h,
           nombre: 'get_enforcement_policy',

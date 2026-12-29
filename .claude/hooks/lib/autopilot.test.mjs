@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, utimesSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
@@ -348,4 +348,35 @@ test('NOT_QUEUEABLE is the same set as INVIOLABLE_FOR_QUEUE in the server', () =
   assert.ok(bloque, 'INVIOLABLE_FOR_QUEUE not found');
   const servidor = [...bloque[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual([...NOT_QUEUEABLE].sort(), servidor);
+});
+
+// ── US-177 · UC-17701: con «stop_reason» en «block», la cola va encendida ──
+
+/** Deja en `dir` la copia de la política con ese modo (o ese texto), guardada hace `dias`. */
+function conCopia(dir, modo, dias = 0) {
+  const ruta = join(dir, '.quality', 'enforcement_policy.json');
+  mkdirSync(join(dir, '.quality'), { recursive: true });
+  writeFileSync(ruta, modo.startsWith('{') ? modo : JSON.stringify({ policy: { measures: { stop_reason: { mode: modo } } } }));
+  const cuando = Date.now() / 1000 - dias * 86400;
+  utimesSync(ruta, cuando, cuando);
+  return dir;
+}
+
+test('la copia de la política con stop_reason en «block» enciende la cola, aunque haya caducado', () => {
+  for (const [modo, dias, cola] of [
+    ['block', 0, true], ['block', 30, true], ['warn', 0, false], ['off', 0, false],
+    ['{"policy":', 0, false], ['{"policy":{"measures":{"ci_rounds":{"mode":"block"}}}}', 0, false],
+  ]) assert.equal(loadAutopilotConfig(conCopia(makeProject('agresivo'), modo, dias)).queue_enabled, cola, modo);
+  assert.equal(loadAutopilotConfig(conCopia(makeProject('agresivo', { queue_enabled: true }), 'warn')).queue_enabled, true);
+});
+
+test('en un satélite vale también la copia de su orquestador, y de las dos, la última', () => {
+  const orquestador = conCopia(makeProject('agresivo'), 'block', 1);
+  const satelite = makeProject('agresivo');
+  writeFileSync(join(satelite, '.claude', 'project-config.json'), JSON.stringify({
+    multirepo: { enabled: true, role: 'satellite', orchestrator: orquestador },
+  }));
+  assert.equal(loadAutopilotConfig(satelite).queue_enabled, true);
+  assert.equal(loadAutopilotConfig(conCopia(satelite, 'warn')).queue_enabled, false);
+  assert.equal(loadAutopilotConfig(conCopia(satelite, 'warn', 2)).queue_enabled, true);
 });

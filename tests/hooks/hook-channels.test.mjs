@@ -15,8 +15,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,6 @@ const EXEMPT = {
   'on-session-end': 'Stop: solo escribe telemetría en .quality/logs',
   'read-tracker': 'PostToolUse de Read: solo anota la lectura, en silencio',
   'session-heartbeat': 'Latido al board (UC-9901): nunca habla con el agente ni bloquea; lo manda en segundo plano',
-  'stop-reason-guard': 'Stop y AskUserQuestion (UC-17703): solo manda la señal al board; nunca habla ni bloquea',
   'uc-state-marker': 'PostToolUse de las tools de SpecBox (UC-12216): solo escribe o borra .quality/active_uc.json, en silencio',
   'uc-usage': 'Stop, SubagentStop y antes de complete_uc (UC-12403): manda los tokens de la UC al board en segundo plano; nunca habla ni bloquea',
   'app-docs-fragment': 'PostToolUse de las tools de SpecBox (UC-12203): escribe la zona roadmap de app_prd.md y solo quita el cuerpo de la respuesta',
@@ -102,8 +102,45 @@ function assertReaches(r, label, expect) {
 
 const hayDart = () => spawnSync('dart', ['--version']).status === 0;
 
+/** El final de un turno con UC-1 lanzada y a medias, en «block» y con un tablero falso que la da en curso (UC-17701). */
+async function finDelTurno(p, mensaje) {
+  const sesion = '3f2c9a1e-7b44-4d2a-9c11-0a5b6e7d8f90';
+  const tablero = createServer((req, res) => {
+    let cuerpo = '';
+    req.on('data', (c) => (cuerpo += c)).on('end', () => {
+      const m = JSON.parse(cuerpo);
+      if (m.id === undefined) return res.writeHead(202).end();
+      const structuredContent = m.params.name === 'get_uc' ? { uc_id: 'UC-1', name: 'Avisos', status: 'in_progress' } : { success: true };
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { structuredContent } }));
+    });
+  });
+  await new Promise((ok) => { tablero.listen(0, '127.0.0.1', ok); });
+  const measures = { stop_reason: { mode: 'block', source: 'set' } };
+  p.write('.quality/enforcement_policy.json', JSON.stringify({ project_id: 'EmbedBuild/demo', fetched_at: Date.now(), policy: { origin: 'existing', measures } }));
+  p.write(`.quality/parada/${sesion}.json`, JSON.stringify({ alcance: { ids: ['UC-1'], desde: '' }, ucs: [{ id: 'UC-1', us: '', ep: '', raiz: p.dir }] }));
+  p.write('.claude/settings.local.json', JSON.stringify({ specbox: { autopilot: { level: 'agresivo' } } }));
+  p.write('casa/bin/mcp-headers.mjs', "export async function headersFor() { return { Authorization: 'Bearer prueba' }; }\n");
+  const env = { ...process.env, SPECBOX_HEARTBEAT: 'off', SPECBOX_HOME: join(p.dir, 'casa'), SPECBOX_MCP_URL: `http://127.0.0.1:${tablero.address().port}/mcp`, CLAUDE_PROJECT_DIR: p.dir };
+  delete env.SPECBOX_ENFORCEMENT_POLICY;
+  const r = { stdout: '', stderr: '' };
+  r.code = await new Promise((ok) => {
+    const hijo = spawn(process.execPath, [join(hooksDir, 'stop-reason-guard.mjs')], { cwd: p.dir, env });
+    for (const canal of ['stdout', 'stderr']) hijo[canal].on('data', (c) => (r[canal] += c));
+    hijo.on('close', ok);
+    hijo.stdin.end(JSON.stringify({ hook_event_name: 'Stop', session_id: sesion, cwd: p.dir, last_assistant_message: mensaje }));
+  });
+  tablero.closeAllConnections();
+  tablero.close();
+  return r;
+}
+
 /** Escenarios que hacen hablar a cada hook: [nombre, expectativa, función que devuelve el resultado]. */
 const SCENARIOS = {
+  'stop-reason-guard': [
+    ['una UC a medias y sin motivo', 'block', (p) => finDelTurno(p, 'Hecho. ¿Sigo?')],
+    ['con su motivo', 'silent', (p) => finDelTurno(p, 'Te espero: bloqueo · UC-1 · dos arreglos sin resultado')],
+    ['sin trabajo lanzado', 'silent', (p) => run('stop-reason-guard', p.dir, 'Stop', '', {}, { SPECBOX_HEARTBEAT: 'off' }, { session_id: 's1', last_assistant_message: 'Hecho.' })],
+  ],
   'no-bypass-guard': [
     ['reset --hard', 'block', (p) => run('no-bypass-guard', p.dir, 'PreToolUse', 'Bash', { command: 'git reset --hard HEAD' })],
     ['--force-with-lease', 'silent', (p) => run('no-bypass-guard', p.dir, 'PreToolUse', 'Bash', { command: 'git push --force-with-lease origin x' })],
@@ -435,10 +472,10 @@ test('ningún hook registrado sale con 1 ni escribe avisos por stdout en texto',
 
 for (const [hook, cases] of Object.entries(SCENARIOS)) {
   for (const [label, expect, scenario, available = () => true] of cases) {
-    test(`${hook}: ${label}`, { skip: available() ? false : 'falta la herramienta que usa' }, () => {
+    test(`${hook}: ${label}`, { skip: available() ? false : 'falta la herramienta que usa' }, async () => {
       const p = repo();
       try {
-        const r = scenario(p);
+        const r = await scenario(p);
         if (expect === 'silent') {
           assert.equal(r.code, 0, `${hook}: ${label}`);
           assert.equal(`${r.stdout}${r.stderr}`.trim(), '', `${hook}: ${label} no tenía que decir nada`);

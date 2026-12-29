@@ -19,14 +19,19 @@
  * UC-17703: el marcador guarda la sesión que lleva la UC (`session_id`), para que solo ella diga que se ha parado
  * sin motivo: la que hizo start_uc, o la última que la cambió con una de `LA_CAMBIAN`. Leerla no la hace suya.
  *
+ * UC-17701: start_uc, complete_uc y release_uc cambian también lo que la sesión sabe de su encargo: qué UC lleva y qué
+ * lanzó la persona (lib/parada-estado.mjs, `.quality/parada/<sesión>.json`).
+ *
  * Nunca bloquea ni escribe al agente: si no puede, se calla.
  */
 
 import { parseToolName } from './lib/freeform-fragment.mjs';
 import {
-  acIdsFrom, acVerificationFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, takeMarker, writeMarker,
+  acIdsFrom, acVerificationFrom, clearMarker, isError, markerFrom, recordMarkedAcs, recordMove, takeMarker, topObject,
+  writeMarker,
 } from './lib/uc-state.mjs';
 import { borrarCuenta } from './lib/ci-rounds.mjs';
+import { apuntarUc } from './lib/parada-estado.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
 
@@ -64,5 +69,18 @@ try {
   if (LA_CAMBIAN.includes(parsed.tool) && !isError(response)) takeMarker(root, toolInput.uc_id || toolInput.target_id, sesion);
 } catch {
   // el marcador es una ayuda para los hooks: nunca la razón de que falle una tool
+}
+
+try {
+  if (['start_uc', 'complete_uc', 'release_uc'].includes(parsed.tool) && !isError(response)) {
+    const dada = topObject(response);
+    const marcador = dada.active_uc_marker ?? {};
+    const uc = {
+      id: toolInput.uc_id || marcador.uc_id, us: dada.us_id || marcador.us_id || '', ep: dada.epic_id || marcador.epic_id || '',
+    };
+    apuntarUc(parsed.tool, uc, { sesion, root });
+  }
+} catch {
+  // sin apuntarlo, la sesión sigue igual
 }
 process.exit(0);

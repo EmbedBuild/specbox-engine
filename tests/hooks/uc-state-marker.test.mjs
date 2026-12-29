@@ -183,3 +183,29 @@ test('las piezas puras leen cualquier forma de respuesta del MCP (AC-04)', () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('UC-17701: start_uc, complete_uc y release_uc cambian las UC que lleva la sesión; un error, no', () => {
+  const p = project();
+  const sesion = '3f2c9a1e-7b44-4d2a-9c11-0a5b6e7d8f90';
+  const ucs = () => JSON.parse(readFileSync(join(p.dir, '.quality/parada', `${sesion}.json`), 'utf-8')).ucs;
+  const lleva = () => ucs().map((u) => u.id);
+  const usa = (tool, uc, respuesta) => {
+    const r = hook(p, tool, { uc_id: uc }, remote(respuesta), sesion);
+    assert.deepEqual([r.code, r.out, r.err], [0, '', '']);
+  };
+  const arrancada = (uc) => ({ uc_id: uc, epic_id: 'EP-12', active_uc_marker: { ...MARKER, uc_id: uc } });
+  try {
+    usa('start_uc', 'UC-12216', arrancada('UC-12216'));
+    assert.deepEqual([ucs()[0].id, ucs()[0].us, ucs()[0].ep], ['UC-12216', 'US-122', 'EP-12']); // la historia, del marcador
+    usa('start_uc', 'UC-12217', arrancada('UC-12217'));
+    usa('start_uc', 'UC-12218', { error: 'la lleva otra persona' });
+    usa('complete_uc', 'UC-12216', { error: 'faltan criterios' });
+    assert.deepEqual(lleva(), ['UC-12216', 'UC-12217']);
+    usa('complete_uc', 'UC-12216', { success: true });
+    assert.deepEqual(lleva(), ['UC-12217']);
+    usa('release_uc', 'UC-12217', { success: true });
+    assert.deepEqual(lleva(), []);
+  } finally {
+    p.done();
+  }
+});

@@ -228,7 +228,8 @@ seguidos sin hacer nada entre ellos y veinte por UC entre dos mensajes de la per
 Con la medida en «block» la cola de decisiones cuenta como encendida: lo que se preguntaría se aplaza con su opción
 recomendada (`lib/autopilot.mjs`).
 
-**Cómo se cambia:** en el panel o con `set_enforcement_mode` (medida `stop_reason`). En una sesión, pidiéndole que pare.
+**Cómo se cambia:** quien administra el proyecto, con `set_enforcement_mode` (medida `stop_reason`). En una sesión suelta basta con
+pedirle que pare.
 
 ## Cómo se prueba un hook
 

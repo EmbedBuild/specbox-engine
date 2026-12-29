@@ -17,7 +17,7 @@ qué y desde cuándo, aunque el equipo se apague.
   - Al pasar un minuto queda un solo aviso en `notification_events`, con el motivo, la UC y quién lleva la sesión. También por
     un permiso sin contestar y por una parada sin motivo.
   - Con los hooks anteriores, o con la base sin la migración, el latido funciona como hasta ahora.
-- **Los hooks dicen por qué se para una sesión** (UC-17703), con `stop-reason-guard`. Solo manda la señal: no detiene nada.
+- **Los hooks dicen por qué se para una sesión** (UC-17703), con `stop-reason-guard`.
   - Lee al final del mensaje la línea «Te espero: <motivo> · UC-XXXX · <lo que necesito>». Los seis motivos están en
     `doc/guides/hooks.md`.
   - Registra también la pregunta con opciones, el permiso sin contestar y la parada sin motivo de la sesión que lleva la UC
@@ -35,7 +35,10 @@ qué y desde cuándo, aunque el equipo se apague.
 
 - **Con `stop_reason` en «block», la cola de decisiones cuenta como encendida** (UC-17701), aunque el proyecto no tenga
   `queue_enabled`. Una decisión que se preguntaría se aplaza con su opción recomendada. Lo irreversible se sigue preguntando.
-
+- **`/implement` dice cuándo se para una sesión** (UC-17701): los seis motivos, con cuándo vale cada uno en
+  `rules/GLOBAL_RULES.md`, y la línea con la que se dicen. Con una historia pide su siguiente UC con `find_next_uc(us=…)` y no
+  salta a las de otra; con una sola UC, acaba al cerrarla.
+- La inactividad del terminal ya no cuenta como espera (UC-17701): que nadie escriba no es un motivo para estar parada.
 - **El latido se guarda por sesión**, en `.quality/heartbeat/<sesión>.json` y siempre en la carpeta con la que se abrió
   (UC-17703). Con un fichero por proyecto, dos sesiones a la vez se borraban la espera una a otra. El latido ya no viaja en
   los argumentos del proceso que lo envía.

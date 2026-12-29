@@ -23,6 +23,15 @@ The identity is the ``developer_id`` the access log resolves (the session's
 token or the transport's); a caller without one is limited by its MCP session
 or, without that, its address.
 
+The calls of the SpecBox hooks have windows of their own (UC-17702). They are
+automatic: the heartbeat of each session, the rule at the end of each turn, and
+a session that waits for the person asking every 20 to 45 seconds, up to 1,920
+a day. In December 2026 they were 68 % of the calls of the busiest identity
+(16,164 of 23,600 in a week), and on the 27th they used up the day of the
+sessions that were working. Now neither side can use up the other's. The hooks
+say who they are with the client name of ``initialize``; a caller that borrows
+it only gets this second budget, with its own cap.
+
 Only on a remote transport: a local stdio server has one person behind it.
 
 Configuration
@@ -30,6 +39,9 @@ Configuration
 ``SPECBOX_RATE_LIMITS`` replaces the defaults without a release, e.g.
 ``"600/h,3000/d"`` (units: ``s``, ``min``, ``h``, ``d``); ``"off"``
 turns the limit off. A malformed value keeps the defaults and logs a warning.
+``SPECBOX_HOOK_RATE_LIMITS`` does the same for the calls of the hooks: by
+default 3,000 per hour and 40,000 per day, room for a dozen sessions waiting at
+once besides the ones that work.
 
 Where it sits
 =============
@@ -59,6 +71,10 @@ logger = structlog.get_logger(__name__)
 
 RATE_LIMITS_ENV = "SPECBOX_RATE_LIMITS"
 DEFAULT_RATE_LIMITS = "1200/h,5000/d"
+HOOK_RATE_LIMITS_ENV = "SPECBOX_HOOK_RATE_LIMITS"
+DEFAULT_HOOK_RATE_LIMITS = "3000/h,40000/d"
+#: The client name of the hooks (``clientInfo`` in ``.claude/hooks/lib/mcp-client.mjs``).
+HOOKS_CLIENT = "specbox-heartbeat"
 CODE_RATE_LIMITED = "RATE_LIMITED"
 
 _UNIT_SECONDS = {"s": 1, "sec": 1, "min": 60, "m": 60, "h": 3600, "hour": 3600, "d": 86400, "day": 86400}
@@ -107,13 +123,22 @@ def parse_limits(raw: str | None) -> tuple[Window, ...]:
     return tuple(sorted(windows.values(), key=lambda w: w.seconds))
 
 
-def limits_from_env() -> tuple[Window, ...]:
-    raw = os.getenv(RATE_LIMITS_ENV)
+def limits_from_env(env: str = RATE_LIMITS_ENV, default: str = DEFAULT_RATE_LIMITS) -> tuple[Window, ...]:
     try:
-        return parse_limits(raw)
+        return parse_limits(os.getenv(env) or default)
     except ValueError as exc:
-        logger.warning("rate_limits_invalid", env=RATE_LIMITS_ENV, reason=str(exc), using=DEFAULT_RATE_LIMITS)
-        return parse_limits(None)
+        logger.warning("rate_limits_invalid", env=env, reason=str(exc), using=default)
+        return parse_limits(default)
+
+
+def hook_limits_from_env() -> tuple[Window, ...]:
+    """The windows of the calls the hooks make (UC-17702)."""
+    return limits_from_env(HOOK_RATE_LIMITS_ENV, DEFAULT_HOOK_RATE_LIMITS)
+
+
+def is_hooks_client(client: str | None) -> bool:
+    """Whether ``client`` («name version», as the access log writes it) is the one of the hooks."""
+    return bool(client) and client.split(" ", 1)[0] == HOOKS_CLIENT
 
 
 class RateLimiter:
@@ -184,14 +209,15 @@ class RateLimitMiddleware(Middleware):  # type: ignore[misc,valid-type]
 
     _FORGET_EVERY = 1000
 
-    def __init__(self, limiter: RateLimiter | None = None, *, remote_only: bool = True) -> None:
+    def __init__(
+        self, limiter: RateLimiter | None = None, hooks: RateLimiter | None = None, *, remote_only: bool = True
+    ) -> None:
         self.limiter = limiter if limiter is not None else RateLimiter(limits_from_env())
+        self.hooks = hooks if hooks is not None else RateLimiter(hook_limits_from_env())
         self._remote_only = remote_only
         self._seen = 0
 
     async def on_call_tool(self, context: MiddlewareContext, call_next: CallNext) -> Any:  # type: ignore[valid-type]
-        if not self.limiter.enabled:
-            return await call_next(context)
         if self._remote_only:
             from ..transport import is_remote_transport
 
@@ -199,24 +225,30 @@ class RateLimitMiddleware(Middleware):  # type: ignore[misc,valid-type]
                 return await call_next(context)
 
         ctx = context.fastmcp_context
+        client, remote, session_id = _request_facts(ctx)
+        limiter = self.hooks if is_hooks_client(client) else self.limiter
+        if not limiter.enabled:
+            return await call_next(context)
         developer_id, _kind, _project = await identity_for_log(ctx)
         if developer_id:
             key = f"developer:{developer_id}"
         else:
-            _client, remote, session_id = _request_facts(ctx)
             key = f"session:{session_id}" if session_id else f"address:{remote or 'unknown'}"
 
         self._seen += 1
         if self._seen % self._FORGET_EVERY == 0:
             self.limiter.forget_idle()
+            self.hooks.forget_idle()
 
-        verdict = self.limiter.check(key)
+        verdict = limiter.check(key)
         if verdict is None:
             return await call_next(context)
 
         window, retry_after_s = verdict
         tool = str(getattr(context.message, "name", "") or "")
-        logger.warning("rate_limited", key=key, tool=tool, limit=window.label, retry_after_s=retry_after_s)
+        logger.warning(
+            "rate_limited", key=key, tool=tool, limit=window.label, retry_after_s=retry_after_s, hooks=limiter is self.hooks
+        )
         result = await envelope_result(context, tool, rate_limited_payload(window, retry_after_s))
         result.meta = {**(result.meta or {}), RESULT_CODE_META_KEY: CODE_RATE_LIMITED}
         return result

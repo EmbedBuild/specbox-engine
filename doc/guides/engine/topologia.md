@@ -407,6 +407,12 @@ de 34 llamadas por minuto, 218 por hora ni 1.100 al día (ventanas deslizantes s
   El rechazo queda en `tool_access_log` con `error_code = RATE_LIMITED` también en las tools que
   devuelven una lista: el código viaja en el `meta` del resultado (`RESULT_CODE_META_KEY`), que
   `classify_result` lee sin mirar el texto. Tests: `tests/test_rate_limit.py`.
+- **UC-17702 — los hooks, con su propio cupo.** Lo que llaman los hooks es automático: los latidos, la regla de parada y una
+  sesión que espera a la persona, que mira el tablero cada 20 a 45 segundos (hasta 1.920 veces al día). En diciembre de 2026
+  eran el 68 % de las llamadas de la identidad con más uso, y un día agotaron el cupo de las sesiones que trabajaban. Desde la
+  6.64.0 cuentan aparte: 3.000 por hora y 40.000 al día, que se cambian con `SPECBOX_HOOK_RATE_LIMITS` (el mismo formato). Se
+  reconocen por el nombre de cliente que manda `lib/mcp-client.mjs` (`specbox-heartbeat`). Quien lo copie solo gana ese segundo
+  cupo, con su tope. El minuto de UC-3903 sigue siendo uno para todo.
 - **UC-11402 — `get_uc` sin las UC hermanas.** `list_story_items(..., with_siblings=False)` lee la
   UC entera y su historia sin descripción ni meta larga; los demás backends lo ignoran. En el board
   del manager, `get_uc` de una UC de la US-89 pasa de 19–20 KB a 3–4 KB. Tests:

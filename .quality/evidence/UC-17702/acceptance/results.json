@@ -1,0 +1,782 @@
+{
+  "feature": "UC-17702",
+  "uc_id": "UC-17702",
+  "us_id": "US-177",
+  "timestamp": "2026-12-29T12:49:54Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 44,
+  "tests_passed": 44,
+  "tests_failed": 0,
+  "test_file": "tests/hooks/uc-17702-vuelta.test.mjs",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: al aceptar la UC en el panel, la sesión sigue en menos de 60 segundos y el aviso dice quién y cuándo",
+      "status": "PASS",
+      "duration_ms": 21882,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: también en «warn», y con «criterios por aprobar» cuando alguien los aprueba",
+      "status": "PASS",
+      "duration_ms": 3301,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: solo la despierta una respuesta a su UC que aún no conoce",
+      "status": "PASS",
+      "duration_ms": 3179,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: si la persona contesta en el chat o la sesión vuelve a pararse, la vigilancia anterior acaba sin despertarla",
+      "status": "PASS",
+      "duration_ms": 4393,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: si el tablero deja de responder un rato, la vigilancia sigue y la despierta cuando vuelve",
+      "status": "PASS",
+      "duration_ms": 2873,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: con la regla apagada, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 1543,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: en autopilot «conservador», la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 1378,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: con un Claude Code anterior, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 1689,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: sin saber la versión de Claude Code, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 827,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: sin decir un motivo, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 534,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: sin trabajo lanzado, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 642,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: si la persona pidió parar, la sesión se para como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 662,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-07: en un chat abierto en VS Code sí espera",
+      "status": "PASS",
+      "duration_ms": 1809,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-07: en un chat abierto en Orca sí espera",
+      "status": "PASS",
+      "duration_ms": 1729,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_para_las_uc_de_una_sesion_salen_tambien_sus_criterios_aprobados_y_sus_decisiones_cambiadas",
+      "status": "PASS",
+      "duration_ms": 375,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_leer_las_respuestas_no_cambia_nada_y_solo_las_ven_los_miembros",
+      "status": "PASS",
+      "duration_ms": 304,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_de_aceptar_en_el_panel_a_que_la_sesion_siga_en_menos_de_60_segundos",
+      "status": "PASS",
+      "duration_ms": 22046,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1",
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: al devolverla con un comentario, la sesión sigue y el aviso lo incluye",
+      "status": "PASS",
+      "duration_ms": 3570,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "AC-02: si la devuelve mientras la sesión trabaja, el comentario le llega una vez, al terminar el turno",
+      "status": "PASS",
+      "duration_ms": 1109,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_de_devolver_con_un_comentario_a_que_la_sesion_lo_reciba",
+      "status": "PASS",
+      "duration_ms": 21466,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1",
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: en «warn», una decisión cambiada en el panel sale una sola vez, al terminar el turno de la sesión que lleva su UC",
+      "status": "PASS",
+      "duration_ms": 1215,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: en «block», una decisión cambiada en el panel sale una sola vez, al terminar el turno de la sesión que lleva su UC",
+      "status": "PASS",
+      "duration_ms": 1226,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: si la sesión ya está esperando, una decisión cambiada la despierta y no se repite",
+      "status": "PASS",
+      "duration_ms": 3562,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: una decisión confirmada con la opción que ya se aplicó no retiene el turno: sale al arrancar otra sesión",
+      "status": "PASS",
+      "duration_ms": 950,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: una decisión de una UC cerrada no la reabre: sale en la siguiente sesión que arranca",
+      "status": "PASS",
+      "duration_ms": 1437,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "AC-03: otra sesión que arranca no se lleva la decisión de una UC que lleva una sesión viva",
+      "status": "PASS",
+      "duration_ms": 767,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_01_para_las_uc_de_una_sesion_salen_tambien_sus_criterios_aprobados_y_sus_decisiones_cambiadas",
+      "status": "PASS",
+      "duration_ms": 375,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_la_sesion_recoge_una_vez_las_decisiones_cambiadas_de_sus_uc",
+      "status": "PASS",
+      "duration_ms": 313,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_otra_sesion_que_arranca_no_se_lleva_las_de_una_uc_que_lleva_una_sesion_viva",
+      "status": "PASS",
+      "duration_ms": 286,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_la_de_una_uc_cerrada_sale_al_arrancar_aunque_la_sesion_siga_viva",
+      "status": "PASS",
+      "duration_ms": 288,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1",
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_con_unos_hooks_anteriores_se_recogen_todas_al_arrancar_como_hasta_ahora",
+      "status": "PASS",
+      "duration_ms": 287,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: sin respuesta en 24 horas, la vigilancia termina sin reanudar la sesión, que sigue en espera en el tablero",
+      "status": "PASS",
+      "duration_ms": 3077,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1",
+          "AC-05.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: si el chat se cae, la vigilancia no se queda sola",
+      "status": "PASS",
+      "duration_ms": 2049,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: si la sesión se cerró mientras esperaba, la siguiente dice qué UC está aceptada o devuelta y sin cerrar",
+      "status": "PASS",
+      "duration_ms": 2332,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: cinco UC como mucho al arrancar, las más recientes, y en un satélite solo las suyas",
+      "status": "PASS",
+      "duration_ms": 737,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "AC-06: la que espera otra sesión abierta no sale en la que arranca: la recibe ella",
+      "status": "PASS",
+      "duration_ms": 5049,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_ac_06_una_uc_aceptada_y_sin_cerrar_sale_con_quien_y_cuando",
+      "status": "PASS",
+      "duration_ms": 238,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_ac_06_una_uc_devuelta_sale_con_su_comentario_hasta_que_vuelve_a_revision",
+      "status": "PASS",
+      "duration_ms": 247,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1",
+          "AC-06.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_ac_06_el_veredicto_de_un_agente_no_es_una_respuesta_de_la_persona",
+      "status": "PASS",
+      "duration_ms": 264,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_ac_06_cinco_como_mucho_las_mas_recientes_de_14_dias_y_en_un_satelite_las_suyas",
+      "status": "PASS",
+      "duration_ms": 315,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-06",
+      "scenario": "test_leer_las_respuestas_no_cambia_nada_y_solo_las_ven_los_miembros",
+      "status": "PASS",
+      "duration_ms": 304,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17702_respuestas.py",
+      "contract": {
+        "pre": [
+          "AC-06.pre1"
+        ],
+        "post": [
+          "AC-06.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: sin chat abierto no espera (sdk-cli), y la siguiente sesión dice lo que la persona respondió",
+      "status": "PASS",
+      "duration_ms": 988,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post1",
+          "AC-07.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: sin chat abierto no espera (sdk-ts), y la siguiente sesión dice lo que la persona respondió",
+      "status": "PASS",
+      "duration_ms": 824,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post1",
+          "AC-07.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-07",
+      "scenario": "AC-07: sin chat abierto no espera (no se sabe cómo se lanzó), y la siguiente sesión dice lo que la persona respondió",
+      "status": "PASS",
+      "duration_ms": 1066,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17702-vuelta.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-07.pre1"
+        ],
+        "post": [
+          "AC-07.post1",
+          "AC-07.post2"
+        ]
+      }
+    }
+  ]
+}

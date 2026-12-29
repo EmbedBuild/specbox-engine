@@ -67,6 +67,7 @@ from .tools.marketplace import register_marketplace_tools  # v6.2.0 UC-643
 from .tools.migration import register_migration_tools
 from .tools.milestone_management import register_milestone_management_tools
 from .tools.onboarding import register_onboarding_tools
+from .tools.panel_answers import register_panel_answers_tools  # US-177 UC-17702
 from .tools.plan_contract import register_plan_contract_tools  # US-126 UC-12604
 from .tools.plans import register_plan_tools
 from .tools.prd_format import register_prd_format_tools  # US-123 UC-12304
@@ -233,6 +234,8 @@ register_session_heartbeat_tools(mcp)
 register_uc_usage_tools(mcp)
 # US-99 UC-9902: las decisiones aplazadas del autopilot en el board.
 register_autopilot_decision_tools(mcp)
+# US-177 UC-17702: lo que la persona respondió en el panel, para la sesión que lo espera.
+register_panel_answers_tools(mcp)
 # US-122 UC-12212: el modo de cada medida de EP-20 por tablero.
 register_enforcement_tools(mcp)
 

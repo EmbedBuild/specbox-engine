@@ -51,6 +51,7 @@
       "mcp__SpecBox-MCP__get_inheritable_values_tool",
       "mcp__SpecBox-MCP__get_last_audit",
       "mcp__SpecBox-MCP__get_live_session",
+      "mcp__SpecBox-MCP__list_panel_answers",
       "mcp__SpecBox-MCP__get_marketplace_stats",
       "mcp__SpecBox-MCP__get_onboarding_status",
       "mcp__SpecBox-MCP__get_onboarding_wizard",
@@ -627,6 +628,12 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-reason-guard.mjs\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-wait.mjs\"",
+            "asyncRewake": true,
+            "timeout": 86400
           }
         ]
       }

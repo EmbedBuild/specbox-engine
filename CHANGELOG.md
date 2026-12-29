@@ -30,6 +30,20 @@ qué y desde cuándo, aunque el equipo se apague.
     `record_enforcement_event`), nunca la frase.
 - **`find_next_uc(us="US-NN")`** da la siguiente UC pendiente de una historia, en el orden de su número (UC-17701). Se combina con
   `epic`, `satellite` y `uc_scope`. Si no queda ninguna responde `null`, y si la historia no existe, `US_NOT_FOUND`.
+- **La respuesta del panel llega a la sesión que espera** (UC-17702), con un hook nuevo, `stop-wait`. Una sesión parada con un
+  motivo mira el tablero en segundo plano, sin llamadas al modelo, y sigue sola en menos de un minuto cuando la persona acepta
+  su UC, la devuelve con un comentario, aprueba sus criterios o cambia una decisión que había aplazado.
+  - Deja de mirar si la persona escribe, si el chat se cierra o a las 24 horas. Con `claude -p` no espera.
+  - Una devolución o una decisión cambiada mientras la sesión trabaja le llega al terminar el turno, una sola vez.
+  - Una sesión que arranca dice qué UC está aceptada o devuelta y sin cerrar, cinco como mucho.
+- **`list_panel_answers`** da lo que la persona respondió en el panel y aún no está cerrado (UC-17702): qué UC, quién, cuándo y,
+  si la devolvió, su comentario. Solo lee, y solo responde a los miembros del proyecto.
+  - Sin `uc_ids`, las UC aceptadas o devueltas en los últimos 14 días, cinco como mucho. `satellite` deja solo las suyas.
+  - Con `uc_ids` (de 1 a 50), todo lo de esas UC: también sus criterios aprobados y las decisiones que la persona cambió.
+- **`take_resolved_decisions` admite `uc_ids` y `session_id`** (UC-17702). Con `uc_ids`, la sesión que lleva una UC recoge solo
+  las decisiones en las que la persona eligió otra opción. Con `session_id`, una sesión que arranca recoge todas menos las de
+  una UC sin cerrar que lleva otra sesión viva.
+  - Los hooks anteriores la llaman sin ninguno de los dos y las recogen todas al arrancar, como hasta ahora.
 
 ### Changed
 
@@ -39,6 +53,9 @@ qué y desde cuándo, aunque el equipo se apague.
   `rules/GLOBAL_RULES.md`, y la línea con la que se dicen. Con una historia pide su siguiente UC con `find_next_uc(us=…)` y no
   salta a las de otra; con una sola UC, acaba al cerrarla.
 - La inactividad del terminal ya no cuenta como espera (UC-17701): que nadie escriba no es un motivo para estar parada.
+- **Las llamadas de los hooks tienen su propio cupo en el MCP alojado** (UC-17702): 3.000 por hora y 40.000 al día, que se
+  cambian con `SPECBOX_HOOK_RATE_LIMITS`. Compartían las 5.000 al día de la persona, y los latidos de muchas sesiones podían
+  dejar sin tablero a las que trabajaban. El cupo de las sesiones no cambia.
 - **El latido se guarda por sesión**, en `.quality/heartbeat/<sesión>.json` y siempre en la carpeta con la que se abrió
   (UC-17703). Con un fichero por proyecto, dos sesiones a la vez se borraban la espera una a otra. El latido ya no viaja en
   los argumentos del proceso que lo envía.

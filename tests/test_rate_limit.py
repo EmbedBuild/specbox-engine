@@ -11,14 +11,20 @@
 AC-04 (no legitimate identity of the last 30 days reaches the defaults) is
 measured on production's ``tool_access_log``; AC-05 is read there too, after
 the deploy.
+
+UC-17702 (US-177): the calls of the hooks have windows of their own, so that a
+session waiting for the person never uses up the calls of the ones that work.
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.types import Implementation
 
 from server.coordination import access_log as al
 from server.coordination import rate_limit as rl
@@ -60,6 +66,17 @@ def test_a_malformed_value_keeps_the_defaults(monkeypatch, raw):
         parse_limits(raw)
     monkeypatch.setenv(rl.RATE_LIMITS_ENV, raw)
     assert rl.limits_from_env() == parse_limits(None)
+
+
+def test_uc17702_the_hooks_have_their_own_variable_and_defaults(monkeypatch):
+    # A dozen sessions waiting all day (1,920 calls each) and the heartbeats of the ones that work.
+    assert rl.hook_limits_from_env() == (Window(3000, 3600), Window(40000, 86400))
+    monkeypatch.setenv(rl.RATE_LIMITS_ENV, "10/h")
+    monkeypatch.setenv(rl.HOOK_RATE_LIMITS_ENV, "7/min")
+    assert (rl.limits_from_env(), rl.hook_limits_from_env()) == ((Window(10, 3600),), (Window(7, 60),))
+    monkeypatch.setenv(rl.HOOK_RATE_LIMITS_ENV, "off")
+    limits = RateLimitMiddleware(remote_only=False)
+    assert limits.limiter.enabled and not limits.hooks.enabled
 
 
 # ── Sliding windows (AC-01) ─────────────────────────────────────────
@@ -175,6 +192,40 @@ async def test_ac01_ac02_the_tool_does_not_run_and_the_log_says_rate_limited(ser
         ("tabla", "error", "RATE_LIMITED"),
     ]
     assert {r.developer_id for r in records} == {"dev-poller"}
+
+
+async def test_uc17702_the_hooks_and_the_sessions_never_use_up_each_others_calls(monkeypatch):
+    monkeypatch.setenv(TRANSPORT_ENV, "http")
+
+    async def identified(_ctx: Any) -> tuple[str | None, str, str | None]:
+        return "dev-ana", al.KIND_DEVELOPER, "Acme/tienda"
+
+    monkeypatch.setattr(rl, "identity_for_log", identified)
+    mcp = FastMCP(name="t-rate-limit-hooks")
+
+    @mcp.tool
+    def list_panel_answers() -> dict:
+        return {"success": True}
+
+    clock = _Clock()
+    mcp.add_middleware(RateLimitMiddleware(RateLimiter((Window(2, 60),), clock=clock), RateLimiter((Window(4, 60),), clock=clock)))
+
+    async def calls(client: Client, times: int) -> list[str]:
+        out = [await client.call_tool("list_panel_answers", {}, raise_on_error=False) for _ in range(times)]
+        return [(r.structured_content or {}).get("code", "ok") for r in out]
+
+    hooks = Client(mcp, client_info=Implementation(name=rl.HOOKS_CLIENT, version="1"))
+    session = Client(mcp, client_info=Implementation(name="claude-code", version="2.1.358"))
+    alike = Client(mcp, client_info=Implementation(name=f"{rl.HOOKS_CLIENT}-otro", version="1"))
+    async with hooks, session, alike:
+        assert await calls(hooks, 5) == ["ok"] * 4 + ["RATE_LIMITED"]
+        assert await calls(session, 3) == ["ok"] * 2 + ["RATE_LIMITED"], "the waiting ones leave the session its calls"
+        assert await calls(alike, 1) == ["RATE_LIMITED"], "only that exact name counts as the hooks"
+
+
+def test_uc17702_the_name_is_the_one_the_hooks_send():
+    source = (Path(__file__).resolve().parents[1] / ".claude/hooks/lib/mcp-client.mjs").read_text(encoding="utf-8")
+    assert re.findall(r"clientInfo: \{ name: '([^']+)'", source) == [rl.HOOKS_CLIENT]
 
 
 async def test_waiting_is_enough_to_get_through_again(server):

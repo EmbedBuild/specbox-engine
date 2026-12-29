@@ -29,8 +29,9 @@ a session that waits for the person asking every 20 to 45 seconds, up to 1,920
 a day. In December 2026 they were 68 % of the calls of the busiest identity
 (16,164 of 23,600 in a week), and on the 27th they used up the day of the
 sessions that were working. Now neither side can use up the other's. The hooks
-say who they are with the client name of ``initialize``; a caller that borrows
-it only gets this second budget, with its own cap.
+say who they are with the client name of ``initialize``, and their windows only
+count the tools they call (:data:`HOOK_TOOLS`): a caller that borrows the name
+gets no extra calls for any other tool.
 
 Only on a remote transport: a local stdio server has one person behind it.
 
@@ -75,6 +76,24 @@ HOOK_RATE_LIMITS_ENV = "SPECBOX_HOOK_RATE_LIMITS"
 DEFAULT_HOOK_RATE_LIMITS = "3000/h,40000/d"
 #: The client name of the hooks (``clientInfo`` in ``.claude/hooks/lib/mcp-client.mjs``).
 HOOKS_CLIENT = "specbox-heartbeat"
+#: The tools the hooks call; ``tests/test_us_177_riesgo.py`` compares them with ``.claude/hooks``. One that is missing
+#: still works, with the windows of the person.
+HOOK_TOOLS = frozenset({
+    "check_exam",
+    "find_next_uc",
+    "get_enforcement_policy",
+    "get_uc",
+    "get_uc_reservation",
+    "list_panel_answers",
+    "record_enforcement_event",
+    "report_session_heartbeat",
+    "report_uc_usage",
+    "seal_exam",
+    "set_auth_token",
+    "story_risk_status",
+    "take_resolved_decisions",
+    "use_enforcement_skip",
+})
 CODE_RATE_LIMITED = "RATE_LIMITED"
 
 _UNIT_SECONDS = {"s": 1, "sec": 1, "min": 60, "m": 60, "h": 3600, "hour": 3600, "d": 86400, "day": 86400}
@@ -226,7 +245,8 @@ class RateLimitMiddleware(Middleware):  # type: ignore[misc,valid-type]
 
         ctx = context.fastmcp_context
         client, remote, session_id = _request_facts(ctx)
-        limiter = self.hooks if is_hooks_client(client) else self.limiter
+        tool = str(getattr(context.message, "name", "") or "")
+        limiter = self.hooks if is_hooks_client(client) and tool in HOOK_TOOLS else self.limiter
         if not limiter.enabled:
             return await call_next(context)
         developer_id, _kind, _project = await identity_for_log(ctx)
@@ -245,7 +265,6 @@ class RateLimitMiddleware(Middleware):  # type: ignore[misc,valid-type]
             return await call_next(context)
 
         window, retry_after_s = verdict
-        tool = str(getattr(context.message, "name", "") or "")
         logger.warning(
             "rate_limited", key=key, tool=tool, limit=window.label, retry_after_s=retry_after_s, hooks=limiter is self.hooks
         )

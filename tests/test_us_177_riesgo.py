@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from server.coordination import access_log as al
 from server.coordination import rate_limit as rl
 from server.coordination.rate_limit import RateLimiter, RateLimitMiddleware, parse_limits
 from server.coordination.waiting import clean_detail
+from server.tools._mutation_helpers import detect_ac_exposure
 from server.transport import TRANSPORT_ENV
 
 HOOKS = Path(__file__).resolve().parents[1] / ".claude/hooks"
@@ -96,6 +98,7 @@ def test_hallazgo_2_una_credencial_no_se_guarda_aunque_nada_la_anuncie(credencia
     "clave: Girasol-2026",
     "El token es girasol9",
     "El PIN es 4821",
+    "El PIN de la caja es 4821",
     "Entrar con el PIN 482159",
 ])
 def test_hallazgo_2_una_clave_o_un_pin_con_su_valor_no_se_guarda(frase):
@@ -107,6 +110,7 @@ def test_hallazgo_2_una_clave_o_un_pin_con_su_valor_no_se_guarda(frase):
     "¿La clave del pedido es UC-17702 o su número?",
     "El PIN es de 4 cifras. ¿Lo dejo en 6?",
     "¿El token de reserva caduca a los 30 minutos?",
+    "¿Dejo la vuelta en /issue-token?return_to=https://example.com/v2?",
     "Aceptar UC-17702 en https://cloud.specbox.build/seguimiento?uc=UC-17702",
     "¿Fusiono el commit 4a47f75d0c1e2b3a4d5e6f708192a3b4c5d6e7f8?",
     "Ver el proyecto 12079648551704295605 y la sesión 7922085d-46d1-4622-958d-6f545096e42e",
@@ -114,3 +118,11 @@ def test_hallazgo_2_una_clave_o_un_pin_con_su_valor_no_se_guarda(frase):
 ])
 def test_hallazgo_2_lo_que_no_es_una_credencial_se_guarda(frase):
     assert clean_detail(frase) == (frase, None)
+
+
+@pytest.mark.parametrize("trozo", ["a", "sk-", "re_", "aB3", "clave ", "token a ", "pin a b ", "a://", "a:", "bearer ", "-", " "])
+def test_hallazgo_2_un_texto_enorme_no_para_el_servidor(trozo):
+    texto = trozo * (200_000 // len(trozo))
+    empieza = time.perf_counter()
+    detect_ac_exposure(texto)
+    assert time.perf_counter() - empieza < 2

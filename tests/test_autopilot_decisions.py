@@ -6,6 +6,8 @@
   y la trata como resuelta.
 - **AC-03**: la lista de pendientes respeta la pertenencia: un proyecto ajeno responde como si no
   existiera.
+- **UC-17702**: quién recoge una resolución y ``list_panel_answers``, en lo que no mira
+  ``test_uc_17702_respuestas.py``.
 
 Las de Postgres hacen SKIP limpio sin base de datos de desarrollo
 (``docker compose -f docker-compose.dev.yml up -d``).
@@ -13,6 +15,7 @@ Las de Postgres hacen SKIP limpio sin base de datos de desarrollo
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 
@@ -26,6 +29,7 @@ from server.tools.autopilot_decisions import (
     take_resolved_decisions,
     validate_decision,
 )
+from server.tools.panel_answers import list_panel_answers
 from tests._native_db import DSN, reachable
 
 PG_OK, PG_SKIP_REASON = reachable()
@@ -265,6 +269,103 @@ async def test_the_next_session_takes_each_resolution_once():
         )
     finally:
         await _cleanup(pool, project_id, owner, stranger)
+
+
+async def _add_uc(pool, project_id, uc_id="UC-10001", name="Avisos", state="review"):
+    await pool.execute(
+        "INSERT INTO use_cases (project_id, id, name, state) VALUES ($1, $2, $3, $4)", project_id, uc_id, f"{uc_id}: {name}", state
+    )
+
+
+@pytestmark_pg
+async def test_uc17702_a_resolution_waits_only_for_a_live_session_with_that_uc_open():
+    pool = await _pool()
+    project_id, owner, stranger = await _seed(pool)
+    otro, su_owner, su_stranger = await _seed(pool)
+    late = "INSERT INTO session_heartbeats (project_id, session_id, developer_id, uc_id, phase) VALUES ($1, 'sesion-viva', $2, 'UC-10001', 'implement')"
+
+    async def recoge(**quien):
+        out = await take_resolved_decisions(None, project_id=project_id, dev_token=owner[1], **quien)
+        return [d["decision_id"] for d in out["decisions"]]
+
+    async def sin_recoger():
+        await pool.execute("UPDATE autopilot_decisions SET applied_at = NULL WHERE project_id = $1", project_id)
+
+    try:
+        await _add_uc(pool, project_id, state="in_progress")
+        await _add_uc(pool, otro, state="in_progress")
+        await _publish(project_id, owner[1])
+        await resolve_decision(None, DQ, "nueva", project_id=project_id, dev_token=owner[1])
+
+        # La sesión de otro proyecto con una UC del mismo número no la retiene.
+        await pool.execute(late, otro, su_owner[0])
+        assert await recoge(session_id="sesion-nueva") == [DQ]
+        await sin_recoger()
+        # La de este, sí: hasta que lleva quince minutos callada sin motivo.
+        await pool.execute(late, project_id, owner[0])
+        assert await recoge(session_id="sesion-nueva") == []
+        await pool.execute(
+            "UPDATE session_heartbeats SET last_beat_at = now() - interval '16 minutes' WHERE project_id = $1", project_id
+        )
+        assert await recoge(session_id="sesion-nueva") == [DQ]
+        await sin_recoger()
+        # Una UC que ya no está en el tablero no la lleva nadie.
+        await pool.execute("UPDATE session_heartbeats SET last_beat_at = now() WHERE project_id = $1", project_id)
+        await pool.execute("DELETE FROM use_cases WHERE project_id = $1", project_id)
+        assert await recoge(session_id="sesion-nueva") == [DQ]
+        await sin_recoger()
+        # Dos sesiones a la vez: la recibe una.
+        a_la_vez = await asyncio.gather(*(recoge(uc_ids=["UC-10001"]) for _ in range(4)), recoge(session_id="sesion-nueva"))
+        assert sum(a_la_vez, []) == [DQ]
+
+        for uc_ids in ([], ["UC-1"] * 51):
+            mal = await take_resolved_decisions(None, project_id=project_id, dev_token=owner[1], uc_ids=uc_ids)
+            assert mal["code"] == "INVALID_DECISION"
+    finally:
+        await _cleanup(pool, project_id, owner, stranger)
+        await _cleanup(pool, otro, su_owner, su_stranger)
+
+
+@pytestmark_pg
+async def test_uc17702_the_panel_answers_are_those_of_the_project_and_total_counts_them_all():
+    pool = await _pool()
+    project_id, owner, stranger = await _seed(pool)
+    otro, su_owner, su_stranger = await _seed(pool)
+    ucs = [f"UC-1000{n}" for n in range(1, 8)]
+
+    async def respuestas(**filtros):
+        out = await list_panel_answers(None, project_id=project_id, dev_token=owner[1], **filtros)
+        return out["total"], [(r["kind"], r["uc_id"], r["uc_name"], r["by"]) for r in out["answers"]]
+
+    veredicto = (
+        "INSERT INTO uc_review_verdicts (project_id, uc_id, verdict, by_kind, developer_id, at) "
+        "VALUES ($1, 'UC-10007', 'returned', 'person', $2, now() - interval '15 days')"
+    )
+    try:
+        for pid, dev, name in ((project_id, owner[0], "Avisos"), (otro, su_owner[0], "De otro")):
+            for uc_id in ucs:
+                await _add_uc(pool, pid, uc_id, name)
+            await pool.execute(
+                "INSERT INTO uc_acceptances (project_id, uc_id, accepted_by_developer_id) SELECT project_id, id, $2 FROM use_cases WHERE project_id = $1",
+                pid, dev,
+            )
+        # En este proyecto, UC-10007 se devolvió hace quince días; en el otro sigue aceptada.
+        await pool.execute(veredicto, project_id, owner[0])
+        await pool.execute("UPDATE use_cases SET state = 'in_progress' WHERE project_id = $1 AND id = 'UC-10007'", project_id)
+
+        total, vistas = await respuestas()
+        assert (total, len(vistas)) == (6, 5)
+        assert {(kind, name, by) for kind, _, name, by in vistas} == {("accepted", "Avisos", "Ana Owner")}
+        assert await respuestas(uc_ids=["UC-10007"]) == (1, [("returned", "UC-10007", "Avisos", "Ana Owner")])
+        assert (await respuestas(uc_ids=ucs))[0] == 7, "con sus UC no hay tope ni plazo"
+        assert await respuestas(uc_ids=["UC-10007"], satellite="api") == (0, [])
+
+        for filtro, valor in (("uc_ids", []), ("uc_ids", ["UC-x"]), ("satellite", "../api"), ("project_id", "a b")):
+            mal = await list_panel_answers(None, **{"project_id": project_id, "dev_token": owner[1], filtro: valor})
+            assert mal["code"] == "INVALID_INPUT" and str(valor) not in mal["error"], mal
+    finally:
+        await _cleanup(pool, project_id, owner, stranger)
+        await _cleanup(pool, otro, su_owner, su_stranger)
 
 
 @pytestmark_pg

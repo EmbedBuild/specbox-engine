@@ -10,7 +10,8 @@ Cuatro tools sobre ``autopilot_decisions`` (migración 0032):
 * ``resolve_decision`` — una persona elige una opción (desde una sesión; el panel y la app lo hacen
   por su API con el mismo efecto). Quedan quién, cuándo y qué (AC-02).
 * ``take_resolved_decisions`` — al arrancar, la sesión recoge las resueltas que aún no había
-  aplicado y las da por aplicadas: no vuelve a preguntarlas (AC-02).
+  aplicado y las da por aplicadas: no vuelve a preguntarlas (AC-02). La que lleva una UC recoge
+  también las de su UC al terminar el turno o mientras espera (UC-17702).
 
 Identidad y alcance como el latido (UC-9901): ``resolve_caller_scope``; el proyecto es el
 parámetro o el de la sesión native; si no eres miembro, el proyecto no existe para ti.
@@ -28,7 +29,7 @@ from fastmcp import Context
 from ..app_docs.queue import INVIOLABLE_FOR_QUEUE, _new_engine_id
 from ..coordination.identity import UnauthenticatedError
 from ..coordination.scope import resolve_caller_scope
-from .session_heartbeat import PROJECT_ID, UC_ID, _not_visible, _session_project, _unauthenticated
+from .session_heartbeat import PROJECT_ID, SESSION_ID, UC_ID, _not_visible, _session_project, _unauthenticated
 from ._mutation_helpers import detect_ac_exposure
 
 logger = structlog.get_logger(__name__)
@@ -37,6 +38,26 @@ DECISION_ID = re.compile(r"^dq-[0-9]{8}T[0-9]{6}-[0-9a-f]{4}-[a-z0-9]{1,6}$")
 DECISION_KEY = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 OPTION_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 VIAS = frozenset({"panel", "app", "session"})
+
+#: Cuántas UC admite un filtro.
+MAX_UC_IDS = 50
+
+#: La UC de la decisión ``a`` sigue abierta y la lleva una sesión viva que no es la que pregunta (``$2``). Qué sesión está
+#: viva lo dice la vista: con latido en los últimos 15 minutos o en espera con motivo.
+_HELD_BY_ANOTHER = """
+    SELECT 1 FROM v_project_live_sessions s
+      JOIN use_cases u ON u.project_id = s.project_id AND u.id = s.uc_id
+     WHERE s.project_id = $1 AND s.uc_id = a.uc_id AND s.session_id <> $2 AND u.state <> 'done'
+"""
+
+
+def valid_uc_ids(uc_ids: Any) -> bool:
+    """Una lista de 1 a 50 ids de UC. Pura."""
+    return (
+        isinstance(uc_ids, list)
+        and 1 <= len(uc_ids) <= MAX_UC_IDS
+        and all(isinstance(uc_id, str) and UC_ID.fullmatch(uc_id) for uc_id in uc_ids)
+    )
 
 
 def _invalid(message: str) -> dict[str, Any]:
@@ -85,11 +106,11 @@ def validate_decision(
     return None
 
 
-async def _scope_for(ctx: Context | None, project_id: str, dev_token: str):
+async def _scope_for(ctx: Context | None, project_id: str, dev_token: str, *, invalid_code: str = "INVALID_DECISION"):
     """(project_id, scope) o el envelope de error. Lo ajeno responde como inexistente."""
     pid = (project_id or "").strip() or await _session_project(ctx)
     if not PROJECT_ID.match(pid or ""):
-        return None, {"success": False, "code": "INVALID_DECISION", "error": "project_id no válido."}
+        return None, {"success": False, "code": invalid_code, "error": "project_id no válido."}
     try:
         scope = await resolve_caller_scope(ctx, token=dev_token)
     except UnauthenticatedError:
@@ -253,16 +274,37 @@ async def resolve_decision(
     return _invalid(f"{option!r} no es una de las opciones de {decision_id}.")
 
 
-async def take_resolved_decisions(ctx: Context, project_id: str = "", dev_token: str = "") -> dict[str, Any]:
+async def take_resolved_decisions(
+    ctx: Context,
+    project_id: str = "",
+    dev_token: str = "",
+    uc_ids: list[str] | None = None,
+    session_id: str = "",
+) -> dict[str, Any]:
     """Las decisiones resueltas que ninguna sesión había recogido; quedan como aplicadas (AC-02).
 
-    La llama el arranque de sesión (``session-start.mjs``) para tratarlas como resueltas y no volver
-    a preguntarlas. Cada decisión se entrega una sola vez.
+    Quien las recoge las trata como resueltas y no vuelve a preguntarlas. Cada una se entrega una sola
+    vez, también si dos sesiones preguntan a la vez. Cuáles, según quién llama (UC-17702):
+
+    * Con ``uc_ids`` (de 1 a 50), la sesión que lleva esas UC: solo las suyas en las que la persona
+      eligió otra opción que la de por defecto. Las demás siguen esperando.
+    * Con ``session_id`` y sin ``uc_ids``, una sesión que arranca: todas, menos las de una UC sin
+      cerrar que lleva otra sesión viva, que las recibe ella.
+    * Sin ninguno de los dos, todas: así la llaman los hooks anteriores a UC-17702.
     """
+    if uc_ids is not None and not valid_uc_ids(uc_ids):
+        return _invalid(f"uc_ids no válido: de 1 a {MAX_UC_IDS} UC, como «UC-1234».")
+    if session_id and not SESSION_ID.fullmatch(session_id):
+        return _invalid("session_id no válido.")
     found, error = await _scope_for(ctx, project_id, dev_token)
     if error is not None:
         return error
     pid, _scope = found
+    which, args = "", [pid]
+    if uc_ids is not None:
+        which, args = "AND a.uc_id = ANY($2::text[]) AND a.resolution <> a.default_option", [pid, uc_ids]
+    elif session_id:
+        which, args = f"AND NOT EXISTS ({_HELD_BY_ANOTHER})", [pid, session_id]
 
     from ..db.pool import get_pool
 
@@ -270,15 +312,15 @@ async def take_resolved_decisions(ctx: Context, project_id: str = "", dev_token:
     rows = await pool.fetch(
         f"""
         WITH tomadas AS (
-            UPDATE autopilot_decisions SET applied_at = now()
-             WHERE project_id = $1 AND resolved_at IS NOT NULL AND applied_at IS NULL
+            UPDATE autopilot_decisions a SET applied_at = now()
+             WHERE a.project_id = $1 AND a.resolved_at IS NOT NULL AND a.applied_at IS NULL {which}
             RETURNING {_COLUMNS}
         )
         SELECT t.*, d.display_name AS resolved_by_name
           FROM tomadas t LEFT JOIN developers d ON d.developer_id = t.resolved_by
          ORDER BY t.resolved_at, t.decision_id
         """,
-        pid,
+        *args,
     )
     decisiones = []
     for r in rows:
@@ -310,6 +352,8 @@ def register_autopilot_decision_tools(mcp_instance) -> None:
     mcp_instance.tool(
         description=(
             "Las decisiones resueltas que ninguna sesión había recogido, con su opción; quedan como "
-            "aplicadas para no volver a preguntarlas. La llama el arranque de sesión."
+            "aplicadas para no volver a preguntarlas. La llama el arranque de sesión, con session_id: deja "
+            "las de una UC abierta que lleva otra sesión viva. Con uc_ids, solo las de esas UC que cambian "
+            "la opción por defecto."
         )
     )(take_resolved_decisions)

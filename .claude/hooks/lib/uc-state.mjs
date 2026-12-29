@@ -6,7 +6,7 @@
  * leen spec-guard, commit-spec-guard y uc-lifecycle-guard. Funciones puras y una escritura atómica.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const MARKER_FILE = join('.quality', 'active_uc.json');
@@ -95,6 +95,18 @@ export function writeMarker(root, marker) {
   const path = join(root, MARKER_FILE);
   writeAtomic(path, `${JSON.stringify(marker, null, 2)}\n`);
   return path;
+}
+
+/**
+ * La sesión que trabaja en la UC pasa a llevarla (UC-17703): apunta su id en el marcador si es de `ucId`.
+ * Conserva la fecha del fichero, que dice a los demás hooks desde cuándo está activa. True si cambió.
+ */
+export function takeMarker(root, ucId, sessionId) {
+  const marker = readMarker(root);
+  if (!sessionId || !marker?.uc_id || marker.uc_id !== ucId || marker.session_id === sessionId) return false;
+  const { atime, mtime } = statSync(join(root, MARKER_FILE));
+  utimesSync(writeMarker(root, { ...marker, session_id: sessionId }), atime, mtime);
+  return true;
 }
 
 /** Borra el marcador si es de `ucId` (o si no dice de qué UC es). Devuelve true si lo borró. */

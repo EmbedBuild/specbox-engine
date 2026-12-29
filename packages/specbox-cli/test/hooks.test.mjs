@@ -599,6 +599,36 @@ test("AC-06: el diagnóstico de hooks avisa si falta el agente de fase y nombra 
   }
 });
 
+// ── UC-17703: la señal de espera llega a los proyectos que ya tenían hooks
+
+test("UC-17703: hooks update añade los tres registros de stop-reason-guard y lo que el proyecto tenía sigue igual", () => {
+  const out = mkdtempSync(join(tmpdir(), "specbox-pack-"));
+  const root = mkdtempSync(join(tmpdir(), "specbox-project-"));
+  const esNuevo = (h) => h.command.includes("stop-reason-guard");
+  /** Los registros sin los nuevos: los de la versión anterior. */
+  const sinNuevos = (hooks) => Object.fromEntries(Object.entries(hooks).map(([evento, grupos]) => [
+    evento,
+    grupos.map((g) => ({ ...g, hooks: g.hooks.filter((h) => !esNuevo(h)) })).filter((g) => g.hooks.length > 0),
+  ]));
+  try {
+    packHooks(join(out, "hooks"));
+    const packaged = loadPackaged(join(out, "hooks"));
+    const antes = sinNuevos(packaged.settingsHooks);
+    antes.Stop.push({ hooks: [{ type: "command", command: "node scripts/mio.mjs" }] });
+    write(root, ".claude/settings.json", JSON.stringify({ hooks: antes }, null, 2));
+
+    updateHooks({ projectRoot: root, packaged });
+    const { hooks } = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"));
+    const nuevos = Object.entries(hooks).flatMap(([evento, grupos]) =>
+      grupos.filter((g) => g.hooks.some(esNuevo)).map((g) => [evento, g.matcher || "todo"]));
+    assert.deepEqual(nuevos, [["PreToolUse", "AskUserQuestion"], ["PostToolUse", "AskUserQuestion"], ["Stop", "todo"]]);
+    assert.deepEqual(sinNuevos(hooks), antes);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ── UC-12917: hooks update realinea el `if` de un registro que publicó SpecBox ───────────────────
 
 /** La plantilla con el `if` de uc-lifecycle-guard que se le pasa (el de la 6.58 o el de la 6.59). */

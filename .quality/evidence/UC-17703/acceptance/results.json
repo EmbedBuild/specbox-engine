@@ -1,0 +1,730 @@
+{
+  "feature": "UC-17703",
+  "uc_id": "UC-17703",
+  "us_id": "US-177",
+  "timestamp": "2026-12-29T10:54:55Z",
+  "source": "node-test",
+  "stack": "python",
+  "evidence_type": "response-log",
+  "tests_total": 42,
+  "tests_passed": 42,
+  "tests_failed": 0,
+  "test_file": "tests/test_uc_17703_espera.py",
+  "results": [
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: al pararse con un motivo manda el motivo, la UC de la línea y la frase",
+      "status": "PASS",
+      "duration_ms": 274,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: los seis motivos se leen con o sin tildes, en mayúsculas, en negrita, en cita o en una viñeta",
+      "status": "PASS",
+      "duration_ms": 1967,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: otra cosa no es un motivo, y la frase no pasa de 200 caracteres",
+      "status": "PASS",
+      "duration_ms": 522,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: una pregunta con opciones espera respuesta con la UC activa, y al contestarla deja de esperar",
+      "status": "PASS",
+      "duration_ms": 264,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: otra sesión, un subagente o la inactividad del terminal no borran el motivo; que la persona escriba, sí",
+      "status": "PASS",
+      "duration_ms": 499,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post5"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "AC-01: si el tablero no responde, la señal se repite sola, y una espera que ya acabó no vuelve",
+      "status": "PASS",
+      "duration_ms": 6032,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_al_pararse_con_un_motivo_el_servidor_lo_sabe_en_menos_de_diez_segundos",
+      "status": "PASS",
+      "duration_ms": 1627,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_una_pregunta_con_opciones_espera_hasta_que_se_contesta",
+      "status": "PASS",
+      "duration_ms": 651,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_lista_de_motivos_es_la_misma_en_los_hooks_el_servidor_y_la_base",
+      "status": "PASS",
+      "duration_ms": 248,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_un_motivo_que_no_es_de_la_lista_no_entra[latido0]",
+      "status": "PASS",
+      "duration_ms": 119,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_un_motivo_que_no_es_de_la_lista_no_entra[latido1]",
+      "status": "PASS",
+      "duration_ms": 127,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_un_motivo_que_no_es_de_la_lista_no_entra[latido2]",
+      "status": "PASS",
+      "duration_ms": 136,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_un_motivo_que_no_es_de_la_lista_no_entra[latido3]",
+      "status": "PASS",
+      "duration_ms": 129,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_hora_solo_cambia_con_otro_motivo_o_con_otra_uc",
+      "status": "PASS",
+      "duration_ms": 140,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_una_frase_que_no_se_puede_guardar_no_pierde_la_espera[la contrase\\xf1a del panel es girasol]",
+      "status": "PASS",
+      "duration_ms": 134,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_una_frase_que_no_se_puede_guardar_no_pierde_la_espera[pegar la api key]",
+      "status": "PASS",
+      "duration_ms": 134,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_una_frase_que_no_se_puede_guardar_no_pierde_la_espera[\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\xf1\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2\\U0001f7e2]",
+      "status": "PASS",
+      "duration_ms": 134,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-01",
+      "scenario": "test_ac_01_la_frase_solo_la_ven_los_miembros_del_proyecto",
+      "status": "PASS",
+      "duration_ms": 151,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-01.pre1"
+        ],
+        "post": [
+          "AC-01.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_sin_dar_senales_sigue_en_espera_hasta_los_siete_dias",
+      "status": "PASS",
+      "duration_ms": 141,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[blocked]",
+      "status": "PASS",
+      "duration_ms": 134,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[criteria_approval]",
+      "status": "PASS",
+      "duration_ms": 133,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[irreversible]",
+      "status": "PASS",
+      "duration_ms": 146,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[no_reason]",
+      "status": "PASS",
+      "duration_ms": 144,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[permission]",
+      "status": "PASS",
+      "duration_ms": 154,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[person_only]",
+      "status": "PASS",
+      "duration_ms": 146,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[product_decision]",
+      "status": "PASS",
+      "duration_ms": 158,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[question]",
+      "status": "PASS",
+      "duration_ms": 148,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_al_continuar_o_cerrarse_deja_de_esperar[uc_acceptance]",
+      "status": "PASS",
+      "duration_ms": 146,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-02",
+      "scenario": "test_ac_02_pasados_los_siete_dias_se_cierra_sin_aviso",
+      "status": "PASS",
+      "duration_ms": 138,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-02.pre1"
+        ],
+        "post": [
+          "AC-02.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_una_espera_de_mas_de_un_minuto_registra_un_solo_aviso",
+      "status": "PASS",
+      "duration_ms": 148,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_una_espera_mas_corta_no_registra_ninguno",
+      "status": "PASS",
+      "duration_ms": 139,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_otra_espera_de_la_sesion_registra_su_aviso",
+      "status": "PASS",
+      "duration_ms": 167,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-03",
+      "scenario": "test_ac_03_el_tablero_mira_cada_diez_segundos_y_sin_nada_que_avisar_no_escribe",
+      "status": "PASS",
+      "duration_ms": 142,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-03.pre1"
+        ],
+        "post": [
+          "AC-03.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: con un servidor anterior, el latido entra sin los campos nuevos",
+      "status": "PASS",
+      "duration_ms": 252,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "AC-04: si Claude Code no dice cuál fue el último mensaje, pararse no registra nada, como hasta ahora",
+      "status": "PASS",
+      "duration_ms": 181,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac_04_una_sesion_con_los_hooks_anteriores_sale_como_hasta_ahora",
+      "status": "PASS",
+      "duration_ms": 137,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac_04_sin_motivo_a_los_quince_minutos_se_da_por_terminada",
+      "status": "PASS",
+      "duration_ms": 135,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post2"
+        ]
+      }
+    },
+    {
+      "id": "AC-04",
+      "scenario": "test_ac_04_con_la_base_sin_la_migracion_el_latido_se_guarda_y_se_lee_como_hasta_ahora",
+      "status": "PASS",
+      "duration_ms": 169,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-04.pre1"
+        ],
+        "post": [
+          "AC-04.post4"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: un permiso sin contestar lleva su motivo, sin el texto del aviso",
+      "status": "PASS",
+      "duration_ms": 263,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "AC-05: pararse sin motivo lo dice la sesión que lleva la UC en curso, y ninguna otra",
+      "status": "PASS",
+      "duration_ms": 777,
+      "evidence": null,
+      "error": null,
+      "file": "tests/hooks/uc-17703-senal.test.mjs",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post2",
+          "AC-05.post3"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_un_permiso_avisa_al_minuto",
+      "status": "PASS",
+      "duration_ms": 141,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post1"
+        ]
+      }
+    },
+    {
+      "id": "AC-05",
+      "scenario": "test_parada_sin_motivo_avisa_al_minuto",
+      "status": "PASS",
+      "duration_ms": 383,
+      "evidence": null,
+      "error": null,
+      "file": "tests/test_uc_17703_espera.py",
+      "contract": {
+        "pre": [
+          "AC-05.pre1"
+        ],
+        "post": [
+          "AC-05.post2"
+        ]
+      }
+    }
+  ]
+}

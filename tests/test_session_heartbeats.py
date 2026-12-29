@@ -1,7 +1,8 @@
 """US-99 / UC-9901 — el latido de cada sesión de Claude Code en el board.
 
 - **AC-01**: el latido lleva proyecto, desarrollador, UC, fase, si espera y la hora; pesa menos de
-  1 KB y no tiene dónde guardar texto de la conversación ni de las specs.
+  1 KB y no lleva texto de la conversación ni de las specs. Lo único que se escribe es lo que la
+  sesión necesita de la persona, en una línea (UC-17703, ``tests/test_uc_17703_espera.py``).
 - **AC-02**: al cerrar la sesión o a los quince minutos sin latido, el board la da por terminada.
 - **AC-04**: solo los miembros del proyecto y el SuperAdmin leen los latidos; un token revocado no
   los escribe. Sobre Postgres real.
@@ -113,14 +114,18 @@ async def _row(pool, project_id):
 
 
 @pytestmark_pg
-async def test_table_is_closed_to_roles_without_privileges_and_has_no_free_text_column():
+async def test_table_is_closed_to_roles_without_privileges_and_its_only_text_is_what_the_session_needs():
+    """La única columna de texto es ``waiting_detail``, una línea de 200 caracteres (UC-17703)."""
     pool = await _pool()
     async with pool.acquire() as conn:
         assert await conn.fetchval("SELECT relrowsecurity FROM pg_class WHERE relname = 'session_heartbeats'")
         role = f"hb_probe_{uuid.uuid4().hex[:6]}"
         await conn.execute(f"CREATE ROLE {role} NOLOGIN")
         try:
-            for objeto in ("public.session_heartbeats", "public.v_live_sessions", "public.v_project_live_sessions"):
+            for objeto in (
+                "public.session_heartbeats", "public.v_live_sessions", "public.v_project_live_sessions",
+                "public.v_waiting_sessions",
+            ):
                 for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
                     assert not await conn.fetchval(
                         "SELECT has_table_privilege($1, $2, $3)", role, objeto, privilege
@@ -135,7 +140,7 @@ async def test_table_is_closed_to_roles_without_privileges_and_has_no_free_text_
         }
     assert columnas == {
         "project_id", "session_id", "developer_id", "uc_id", "phase", "waiting", "waiting_since",
-        "started_at", "last_beat_at", "ended_at", "ended_reason",
+        "started_at", "last_beat_at", "ended_at", "ended_reason", "waiting_reason", "waiting_detail",
     }
 
 

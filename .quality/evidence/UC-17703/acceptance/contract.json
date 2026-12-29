@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17703",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        {
+          "id": "AC-01.pre1",
+          "text": "Un proyecto con tablero native, una persona del proyecto con su credencial y una sesión de Claude Code con los hooks de esta versión"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-01.post1",
+          "text": "Si el último mensaje del turno acaba con «Te espero: UC por aceptar · UC-4701 · aceptarla en el panel», en menos de 10 segundos el servidor tiene esa sesión en espera, con el motivo, la UC-4701, la frase y la hora"
+        },
+        {
+          "id": "AC-01.post2",
+          "text": "Si la sesión hace una pregunta con opciones, en menos de 10 segundos el servidor la tiene en espera con el motivo «pregunta», la UC activa y la hora; al contestarla deja de esperar"
+        },
+        {
+          "id": "AC-01.post3",
+          "text": "Los seis motivos de la lista se leen con o sin tildes, en mayúsculas, en negrita, en cita o en una viñeta; otra cosa no es un motivo"
+        },
+        {
+          "id": "AC-01.post4",
+          "text": "Mientras espera lo mismo, la hora no se mueve; con otro motivo o con otra UC, la espera cuenta desde entonces"
+        },
+        {
+          "id": "AC-01.post5",
+          "text": "Dos sesiones en la misma carpeta, el trabajo de un subagente o la señal de inactividad del terminal no borran el motivo de una sesión que espera"
+        }
+      ],
+      "undefined": [
+        "Si el tablero no responde en ese momento, la señal se repite sola unos minutos y la sesión no lo nota",
+        "Si la línea nombra una UC, vale esa; si no, la UC activa",
+        "Una frase que menciona una credencial, o que hace pasar el latido de 1 KB, no se guarda: la espera y su motivo, sí",
+        "Un motivo que no es de la lista es como no decir ninguno (AC-05)",
+        "La frase la ven los miembros del proyecto; el SuperAdmin que no lo es ve el motivo sin la frase"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        {
+          "id": "AC-02.pre1",
+          "text": "Una sesión en espera con su motivo, que no manda ninguna señal más"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-02.post1",
+          "text": "A los 6 días y 23 horas sigue en la lista de sesiones vivas, en espera, con su motivo y su hora, y el barrido de sesiones no la cierra"
+        },
+        {
+          "id": "AC-02.post2",
+          "text": "Cuando continúa deja de esperar y pierde el motivo; cuando se cierra, sale de la lista"
+        },
+        {
+          "id": "AC-02.post3",
+          "text": "Pasados los 7 días, el barrido la cierra como caducada, sin registrar un aviso de sesión parada"
+        }
+      ],
+      "undefined": [
+        "Si el equipo se apaga sin cerrar la sesión, la espera sigue en la lista hasta los 7 días",
+        "Los 7 días cuentan desde que empezó a esperar, no desde la última señal"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        {
+          "id": "AC-03.pre1",
+          "text": "Una sesión en espera con su motivo y su UC desde una hora conocida"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-03.post1",
+          "text": "Pasados 60 segundos queda un solo aviso de espera, con el motivo, la UC y la persona que lleva la sesión, por muchas veces que se mire después"
+        },
+        {
+          "id": "AC-03.post2",
+          "text": "Antes de los 60 segundos no hay ningún aviso, y si la sesión continúa antes no lo habrá"
+        },
+        {
+          "id": "AC-03.post3",
+          "text": "Otra espera de la misma sesión registra su propio aviso"
+        },
+        {
+          "id": "AC-03.post4",
+          "text": "El tablero lo mira cada 10 segundos con una sola tarea programada, y si no hay nada que avisar no escribe en la tabla de avisos"
+        }
+      ],
+      "undefined": [
+        "Dos pasadas a la vez registran un solo aviso",
+        "El aviso lleva la clave del motivo, nunca la frase"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        {
+          "id": "AC-04.pre1",
+          "text": "Una sesión con los hooks de la versión anterior, que mandan el latido sin motivo"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-04.post1",
+          "text": "La sesión sale en las vistas que lee el panel con los mismos datos que hasta ahora y sin motivo; si espera una respuesta, el aviso sale al momento"
+        },
+        {
+          "id": "AC-04.post2",
+          "text": "A los 15 minutos sin latido sale «sin señal» y el barrido la cierra, como hasta ahora"
+        },
+        {
+          "id": "AC-04.post3",
+          "text": "Con los hooks nuevos y un servidor anterior, el latido entra sin los campos nuevos"
+        },
+        {
+          "id": "AC-04.post4",
+          "text": "Con el servidor nuevo y la base sin la migración, el latido se guarda y se lee como hasta ahora"
+        }
+      ],
+      "undefined": [
+        "Una versión de Claude Code que no dice cuál fue el último mensaje no registra ninguna espera al pararse, como hasta ahora"
+      ]
+    },
+    "AC-05": {
+      "pre": [
+        {
+          "id": "AC-05.pre1",
+          "text": "Una sesión con un permiso sin contestar, o que se para sin decir un motivo con una UC en curso suya"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-05.post1",
+          "text": "Un permiso sin contestar registra un aviso a los 60 segundos, con el texto «Espera tu permiso»"
+        },
+        {
+          "id": "AC-05.post2",
+          "text": "Una parada sin motivo con una UC en curso registra un aviso a los 60 segundos, con el texto «Parada sin motivo»"
+        },
+        {
+          "id": "AC-05.post3",
+          "text": "Una sesión sin UC en curso, o con la UC en curso de otra sesión, no dice que se ha parado sin motivo"
+        }
+      ],
+      "undefined": [
+        "Con una tarea en segundo plano la sesión no está parada: no dice nada",
+        "El texto añade la UC cuando se sabe: «Espera tu permiso en UC-4701»"
+      ]
+    }
+  }
+}

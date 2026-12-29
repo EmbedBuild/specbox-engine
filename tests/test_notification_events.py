@@ -27,6 +27,8 @@ pytestmark = pytest.mark.skipif(not _PG_OK, reason=_PG_SKIP_REASON)
 
 PASA = [{"type": "test", "label": "prueba", "passed": True}]
 NO_PASA = [{"type": "test", "label": "prueba", "passed": False}]
+#: Los roles públicos de Supabase; en un Postgres suelto no existen.
+PUBLICOS = ("anon", "authenticated")
 
 
 @pytest.fixture(autouse=True)
@@ -105,9 +107,16 @@ async def test_table_is_closed_to_roles_without_privileges():
                 assert not await conn.fetchval(
                     "SELECT has_table_privilege($1, 'public.notification_events', $2)", role, privilege
                 ), privilege
-            assert not await conn.fetchval(
-                "SELECT has_function_privilege($1, 'public.notification_event_add(text,text,text,text)', 'EXECUTE')", role
-            )
+            for funcion in (
+                "notification_event_add(text,text,text,text)",
+                "notification_session_add(text,text,text,text,text,text)",
+                "notify_waiting_sessions(interval)",
+            ):
+                for quien in (role, *PUBLICOS):
+                    if await conn.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", quien):
+                        assert not await conn.fetchval(
+                            "SELECT has_function_privilege($1, $2, 'EXECUTE')", quien, f"public.{funcion}"
+                        ), (quien, funcion)
         finally:
             await conn.execute(f"DROP ROLE {role}")
 
@@ -227,7 +236,7 @@ async def test_events_are_written_with_the_change_and_carry_no_spec_text(proyect
         "SELECT column_name FROM information_schema.columns WHERE table_name = 'notification_events' ORDER BY ordinal_position"
     )
     assert [c["column_name"] for c in columnas] == [
-        "id", "project_id", "kind", "target_id", "event_key", "occurred_at", "dispatched_at",
+        "id", "project_id", "kind", "target_id", "event_key", "occurred_at", "dispatched_at", "reason", "developer_id",
     ]
 
 

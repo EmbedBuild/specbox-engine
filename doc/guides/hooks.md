@@ -169,6 +169,33 @@ Comprobado en Claude Code 2.1.322 (2026-12-11, carpeta desechable). Son los de `
   `Agent|Task`): lee `tool_input.subagent_type` y `tool_input.prompt`, y bloquea como cualquier
   PreToolUse, con `exit 2` y el motivo por stderr.
 
+## Por qué se para una sesión (US-177)
+
+Una sesión que se para porque espera a la persona acaba su mensaje con una línea:
+
+```text
+Te espero: <motivo> · UC-XXXX · <lo que necesito>
+```
+
+`stop-reason-guard.mjs` la busca al acabar el turno, en las cinco últimas líneas del mensaje, y la manda
+al tablero con el latido (`lib/parada.mjs`, `lib/heartbeat-send.mjs`). Vale con o sin tildes, en
+mayúsculas o en negrita; sin UC en la línea, es la activa. Solo manda la señal: no detiene nada ni habla.
+
+| Motivo | Cuándo vale |
+|---|---|
+| `criterios por aprobar` | la siguiente UC tiene criterios o plan sin aprobar |
+| `UC por aceptar` | no se puede fusionar sin la aceptación de la persona |
+| `decisión de producto` | lo que falta por definir cambia lo que pide un criterio aprobado |
+| `algo irreversible` | borrar datos, gastar dinero, escribir a terceros o publicar donde el autopilot no lo permite |
+| `solo lo puede hacer la persona` | una clave, un permiso o una prueba con su teléfono |
+| `bloqueo` | dos arreglos seguidos sin resultado |
+
+El hook añade por su cuenta la pregunta con opciones, el permiso sin contestar y la parada sin motivo: la
+de la sesión que lleva la UC en curso, si no dice por qué se para y no deja nada en segundo plano.
+
+**Qué ve la persona:** la espera en el tablero al momento, con su motivo, su UC y su frase, y un aviso si
+al minuto sigue en pie. Se quita cuando contesta o cuando la sesión vuelve a trabajar.
+
 ## Cómo se prueba un hook
 
 1. **El script**, con la entrada real (`tool_input`, rutas absolutas) y su código de salida. Ejemplos:

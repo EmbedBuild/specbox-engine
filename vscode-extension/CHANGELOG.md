@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.64.0] — "Timbre"
+
+- Updating your project's hooks and skills brings sessions that only stop with a reason and go on by themselves when you answer
+  in the panel: accept a UC, return it with a comment or change a decision, and there is nothing to type in the chat.
+- Nothing else changes in what the extension does.
+
 ## [6.63.0] — "Lacre"
 
 - Updating your project's hooks and skills brings signed receipts: an authorized computer repeats the CI in a clean copy of the

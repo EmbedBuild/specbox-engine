@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.64.0 — "Timbre" (sobre v6.63 "Lacre")<br/>
+  v 6.64.1 — "Linde" (sobre v6.64 "Timbre")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -37,6 +37,10 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **El tablero sabe quién espera, por qué y desde cuándo**, aunque se apague el ordenador, y avisa cuando pasa un minuto.
 
 Todo esto necesita un tablero de SpecBox Cloud. Ningún proyecto cambia de modo: la medida empieza en «warn».
+
+**v6.64.1 — "Linde"** arregla `/implement` en una carpeta que acaba en `_api`: el control de fases tomaba todos los ficheros por
+código y no dejaba escribir ninguno hasta acabar la base de datos. Ahora mira solo dentro del proyecto. Y dos arreglos de
+seguridad en el MCP alojado.
 
 ---
 
@@ -1442,7 +1446,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.64.0 — "Timbre" (over v6.63 "Lacre")
+> v 6.64.1 — "Linde" (over v6.64 "Timbre")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1468,6 +1472,10 @@ A system that turns Claude Code into a serious teammate:
 - **The board knows who waits, why and since when**, even with the computer off, and lets you know after a minute.
 
 All of this needs a SpecBox Cloud board. No project changes mode: the measure starts in «warn».
+
+**v6.64.1 — "Linde"** ("boundary") fixes `/implement` in a folder that ends in `_api`: the phase guard took every file for code
+and let none be written until the database was done. It now looks only inside the project. And two security fixes in the hosted
+MCP.
 
 ---
 

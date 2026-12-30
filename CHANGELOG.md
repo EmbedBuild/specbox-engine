@@ -4,6 +4,11 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.64.1] - 2026-12-30 — "Linde"
+
+`/implement` vuelve a funcionar en una carpeta que acaba en `_api`: el control de fases mira solo dentro del proyecto (UC-12931).
+Y dos arreglos de seguridad en el MCP alojado.
+
 ### Security
 
 Dos hallazgos de la revisión por riesgo de US-177:

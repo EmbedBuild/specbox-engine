@@ -1,8 +1,8 @@
-version: 6.64.0
-codename: "Timbre"
+version: 6.64.1
+codename: "Linde"
 brand: "SpecBox Engine"
 brand_full: "SpecBox Engine by JPS"
-release_date: 2026-12-29
+release_date: 2026-12-30
 min_claude_code: "1.0.0"
 
 stacks:
@@ -812,7 +812,17 @@ features:
   - panel-answers-wake-the-session
   - measure-stop-reason
 
+  # New (v6.64.1) — Linde
+  - phase-guard-inside-the-project
+
 changelog:
+  6.64.1:
+    date: 2026-12-30
+    codename: "Linde"
+    changes:
+      - "fix: pipeline-phase-guard reads each file's path inside the project and matches whole folder names, so in a folder that ends in _api, or below data/, the README and the UC's state can be written while the database phase is pending; .quality/ belongs to no phase, and below schema/ or prisma/ the code waits again (UC-12931, #553)"
+      - "fix: the hooks' quota on the hosted MCP only counts the tools the hooks call (UC-17702, #552)"
+      - "fix: the line with what a session needs, the published decisions and the written reasons drop more kinds of credentials, and a huge text without spaces no longer blocks the server while it looks for them (UC-17703, #552)"
   6.64.0:
     date: 2026-12-29
     codename: "Timbre"

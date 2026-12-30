@@ -8,6 +8,12 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.64.1] — "Linde"
+
+- Updating your project's hooks fixes `/implement` in a folder whose name ends in `_api`: the phase guard took every file for code
+  and let none be written until the database phase was done. It now looks only at the path inside your project.
+- Nothing else changes in what the extension does.
+
 ## [6.64.0] — "Timbre"
 
 - Updating your project's hooks and skills brings sessions that only stop with a reason and go on by themselves when you answer

@@ -16,6 +16,14 @@ Dos hallazgos de la revisión por riesgo de US-177:
   prefijos. Vale también para las decisiones que se publican y los motivos que se escriben, y `/prd` avisa si un criterio la lleva.
 - Un texto enorme sin espacios ya no para el servidor mientras se buscan en él credenciales y rutas: 200.000 letras tardaban 16 s.
 
+### Fixed
+
+- **En un proyecto cuya carpeta acaba en `_api` ya se puede escribir con la base de datos por hacer** (UC-12931, incidencia 463).
+  `pipeline-phase-guard` clasificaba cada fichero por su ruta absoluta, y en el satélite de una API todo contaba como código:
+  el README, el estado de la UC y hasta el fichero donde se apunta que esa fase ha terminado, así que tampoco se podía seguir.
+  Ahora mira la ruta dentro del proyecto y nombres de carpeta enteros, y deja fuera `.quality/`. Debajo de una carpeta `schema`
+  o `prisma` pasaba lo contrario, el código no esperaba a nada, y también queda arreglado.
+
 ## [6.64.0] - 2026-12-29 — "Timbre"
 
 Las sesiones solo se paran cuando hace falta la persona, y siguen solas cuando contesta (US-177). El tablero sabe qué sesión

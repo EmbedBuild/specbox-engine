@@ -23,6 +23,15 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
     programa (también un `claude -p` lanzado desde un chat, que hereda su nombre) recibe `PERSON_REQUIRED`. Un proyecto necesita
     los hooks de esta versión (`/actualizar`) antes de aprobar su primer bloque.
   - Solo tableros native, con la migración 0048 (`block_approvals`). Aprobar los criterios de una historia sigue igual.
+- **Los accesos de un bloque se piden antes de empezar** (UC-17802, US-178). `bloque.json` dice en `accesos` qué cuentas, claves,
+  permisos y programas hacen falta para construir y probar cada caso. La página enseña cuáles están comprobados y cuáles pendientes,
+  con el enlace o la orden para darlos. El sí se puede dar aunque falte alguno: solo esperan los casos que lo necesitan.
+  - `specbox bloque accesos <bloque>` los comprueba otra vez y cambia solo esa parte de la página. Los que ningún programa puede
+    comprobar se apuntan con `--hecho` y `--falta`. No enseña ni guarda el valor de ninguna clave, y las órdenes que lleva
+    `bloque.json` solo se enseñan: no las lanza.
+  - `specbox bloque siguiente <bloque>` dice qué caso puede empezar. Si un acceso que se veía bien deja de valer, los casos que lo
+    necesitan y no han empezado quedan aparcados, y `estado` dice cuál es y desde cuándo.
+  - Con `duracion_horas`, la página avisa si la sesión de Claude o de AWS caduca antes de que acabe el bloque.
 
 ## [6.64.1] - 2026-12-30 — "Linde"
 

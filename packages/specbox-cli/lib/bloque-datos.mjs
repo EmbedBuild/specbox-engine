@@ -12,7 +12,7 @@ import { circulos } from "./bloque-siguiente.mjs";
 export const CUBRE = ["push_branches", "open_prs", "merge_prs", "deploy_test", "reset_test_data"];
 export const NUNCA = ["spend_money", "deploy_production", "delete_real_data", "personal_data_access", "contact_third_parties"];
 
-const UC = /^UC-\d+[a-z]?$/;
+export const UC = /^UC-\d+[a-z]?$/;
 const EN_UNA_LISTA = 10; // lo primero de la página cabe siempre en 60 líneas
 
 /** Algo que arregla quien lanza la orden; `codigo` es con el que sale. */
@@ -25,11 +25,11 @@ export class Falta extends Error {
 
 // ── bloque.json ────────────────────────────────────────────────────────
 
-const lista = (v) => (Array.isArray(v) ? v : []);
-const esTexto = (v) => typeof v === "string" && v.trim() !== "";
+export const lista = (v) => (Array.isArray(v) ? v : []);
+export const esTexto = (v) => typeof v === "string" && v.trim() !== "";
 const esLista = (v, vale) => lista(v).length > 0 && v.every(vale);
 const textos = (v) => esLista(v, esTexto) && v.length <= EN_UNA_LISTA;
-const opcional = (vale) => (v) => v === undefined || vale(v);
+export const opcional = (vale) => (v) => v === undefined || vale(v);
 
 /** Cada parte de bloque.json y cómo tiene que ser. */
 const PARTES = {
@@ -47,6 +47,8 @@ const PARTES = {
   limite_semana: opcional((v) => Number.isInteger(v) && v >= 1 && v <= 100),
   fuera: opcional(Array.isArray),
   pantallas: opcional(Array.isArray),
+  accesos: opcional(Array.isArray), // cada uno lo mira bloque-accesos.mjs
+  duracion_horas: opcional((v) => typeof v === "number" && v > 0 && v <= 720),
 };
 /** Lo que no puede faltar en cada elemento de esas listas. */
 const CAMPOS = {
@@ -84,12 +86,15 @@ export function casosDe(bloque) {
 /** Los casos que se quedan fuera del bloque a propósito. */
 export const fueraDe = (bloque) => lista(bloque.fuera).filter((c) => UC.test(c?.uc));
 
+/** De esas partes, las que no son como tienen que ser. */
+export const malasPartes = (bloque, partes, t) => partes.filter((parte) => !PARTES[parte](bloque[parte])).map((parte) => t.parte(parte));
+
 /** Todo lo que falta o no encaja en bloque.json, sin mirar nada más. */
 export function validarBloque(bloque, t) {
   const casos = casosDe(bloque);
   const ucs = [...lista(bloque.casos), ...lista(bloque.fuera)].map((c) => c?.uc);
   return [
-    ...Object.keys(PARTES).filter((parte) => !PARTES[parte](bloque[parte])).map((parte) => t.parte(parte)),
+    ...malasPartes(bloque, Object.keys(PARTES), t),
     ...Object.entries(CAMPOS).flatMap(([parte, campos]) =>
       lista(bloque[parte]).flatMap((v, i) => campos.filter((campo) => !esTexto(v?.[campo])).map((campo) => t.sinCampo(parte, i + 1, campo)))),
     ...lista(bloque.pantallas).flatMap((p, i) => [

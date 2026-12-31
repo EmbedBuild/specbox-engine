@@ -1,0 +1,375 @@
+{
+ "feature": "UC-17802",
+ "uc_id": "UC-17802",
+ "us_id": "US-178",
+ "timestamp": "2026-12-31T08:01:36Z",
+ "source": "node-test",
+ "stack": "python",
+ "evidence_type": "response-log",
+ "tests_total": 21,
+ "tests_passed": 21,
+ "tests_failed": 0,
+ "test_file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+ "results": [
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: en un bloque en inglés, los accesos van en inglés",
+   "status": "PASS",
+   "duration_ms": 52,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: la página muestra cada acceso, comprobado o pendiente, y los casos que lo necesitan",
+   "status": "PASS",
+   "duration_ms": 180,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: la suscripción de Claude vale con la sesión y con su clave de larga duración, y con otra forma de entrar, no",
+   "status": "PASS",
+   "duration_ms": 150,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: un acceso mal descrito no deja hacer la página, y la orden dice qué le pasa",
+   "status": "PASS",
+   "duration_ms": 763,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "un acceso que caduca a mitad",
+   "status": "PASS",
+   "duration_ms": 112,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "un bloque sin accesos",
+   "status": "PASS",
+   "duration_ms": 139,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02, AC-03: la orden de verdad lanza los programas del equipo y no enseña lo que contestan",
+   "status": "PASS",
+   "duration_ms": 656,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: cada acceso pendiente dice cómo se da, y al darlo pasa a comprobado",
+   "status": "PASS",
+   "duration_ms": 1009,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1",
+     "AC-02.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: la orden es la del equipo de cada uno, y la de su clase de cuenta",
+   "status": "PASS",
+   "duration_ms": 385,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: lo que la persona da mientras se comprueba lo demás no se pierde",
+   "status": "PASS",
+   "duration_ms": 727,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: lo que ningún programa puede comprobar pasa a comprobado cuando la persona lo dice",
+   "status": "PASS",
+   "duration_ms": 167,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: sin página todavía, comprueba los accesos y no hace ninguna",
+   "status": "PASS",
+   "duration_ms": 15,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "la otra cuenta de github",
+   "status": "PASS",
+   "duration_ms": 51,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-02, AC-03: la orden de verdad lanza los programas del equipo y no enseña lo que contestan",
+   "status": "PASS",
+   "duration_ms": 656,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-03: el valor de una clave no sale en la salida, ni en la página, ni en lo que se guarda, ni en lo que se lanza",
+   "status": "PASS",
+   "duration_ms": 420,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-03: en Linux y en Windows se mira si la clave está sin pedir su valor",
+   "status": "PASS",
+   "duration_ms": 110,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-03: un programa que no contesta no deja la orden esperando",
+   "status": "PASS",
+   "duration_ms": 253,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: con un acceso pendiente no arranca el caso que lo necesita ni los que dependen de él, y los demás sí",
+   "status": "PASS",
+   "duration_ms": 72,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: sin el sí del bloque no arranca ninguno, y con un caso en marcha lo dice",
+   "status": "PASS",
+   "duration_ms": 124,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "AC-05: si un acceso deja de valer a mitad, su caso queda aparcado con el motivo y el acceso, y sigue otro",
+   "status": "PASS",
+   "duration_ms": 339,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "un acceso a mano que no estaba",
+   "status": "PASS",
+   "duration_ms": 260,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17802-accesos.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post2"
+    ]
+   }
+  }
+ ]
+}

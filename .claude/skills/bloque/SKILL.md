@@ -34,6 +34,7 @@ Construir el bloque no es cosa de esta skill.
 4. **El sí no cubre nunca** gastar dinero, publicar en producción, borrar datos reales, dar acceso a datos personales ni escribir
    a terceros. Si un caso lo necesita, queda fuera del bloque o se le pide aparte, en su momento.
 5. **Sin subagentes.** Lo preparas en esta sesión.
+6. **Nunca el valor de una clave.** No lo pidas ni lo escribas, ni en `bloque.json` ni en el chat.
 
 La orden es `specbox bloque …`; sin ella instalada, `npx -y specbox@latest bloque …`. Los ficheros van en `doc/bloques/<bloque>/`
 del orquestador (en un proyecto de un solo repositorio, el suyo).
@@ -50,10 +51,12 @@ Cada historia necesita su PRD (`doc/prd/`) y su plan (`doc/plans/`), con la tabl
 se hace con `/prd` y `/plan`, con lo recomendado. Dentro de un bloque, sus preguntas van a la página: los casos límite se quedan en
 «Propuesto» y los criterios, sin aprobar.
 
-## Paso 3 — El orden, las decisiones y lo que cubre el sí
+## Paso 3 — El orden, las decisiones, los accesos y lo que cubre el sí
 
-Escribe `doc/bloques/<bloque>/bloque.json`: qué se hace, para quién, qué no, cuándo está hecho, el orden, las dependencias y las
-decisiones. Cómo se decide cada cosa, con un ejemplo entero, en `reference/preparar.md`.
+Escribe `doc/bloques/<bloque>/bloque.json`: qué se hace, para quién, qué no, cuándo está hecho, el orden, las dependencias, las
+decisiones, los accesos y las horas que calculas que va a tardar. Los accesos son las cuentas, las claves, los permisos y los
+programas que hacen falta para construir y probar cada caso. Cómo se decide cada cosa, con un ejemplo entero, en
+`reference/preparar.md`.
 
 ## Paso 4 — La página
 
@@ -69,6 +72,17 @@ specbox bloque pagina EP-03
 
 Dale a la persona el enlace a la página y cuatro o cinco líneas: qué se construye, cuántos casos y criterios son, las dos o tres
 decisiones que más se notan y qué no cubre su sí. Y pídele el sí, una vez.
+
+En el mismo mensaje van los accesos pendientes, que la orden acaba de comprobar: cada uno con su enlace o su orden, como sale en la
+página, y los casos que lo necesitan. Se puede dar el sí aunque falte alguno: solo esperan esos casos. Cuando la persona diga que ha
+dado uno:
+
+```bash
+specbox bloque accesos EP-03
+```
+
+Los comprueba todos y pone al día esa parte de la página; el sí sigue valiendo. Si es de los que ningún programa puede comprobar
+(clase `a_mano`), con `--hecho <id>`, y solo cuando ella te lo haya dicho.
 
 ## Paso 5 — El sí
 
@@ -97,3 +111,11 @@ specbox bloque estado EP-03
 Dice de cada caso si está hecho, en marcha, listo o esperando a otro. Si un criterio cambia después del sí, o se añade un caso, solo
 ese queda sin aprobar, y dice cuál y por qué: haz otra vez la página, enseña solo lo que ha cambiado y pide el sí para eso. Lo demás
 sigue aprobado.
+
+Un caso tampoco arranca si no tiene un acceso que necesita, y eso solo lo puede arreglar la persona:
+
+- **Le falta un acceso** (`falta_acceso`): todavía no se ha dado. Recuérdaselo, con su enlace o su orden.
+- **Está aparcado** (`aparcado`): el acceso se veía bien y ha dejado de valer. Dile cuál es, desde cuándo y cómo se da otra vez.
+
+Los casos que no lo necesitan siguen. Cuando te diga que lo ha dado, `specbox bloque accesos EP-03`, como en el Paso 4. Si te dice
+que ha dejado de valer uno que ningún programa puede comprobar, con `--falta <id>`.

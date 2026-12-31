@@ -74,6 +74,8 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 import structlog
 
+from ..approval import criteria_fingerprint, criteria_snapshot
+from ..block import case_state, criteria_changes, id_number, same_block  # UC-17801
 from ..db.pool import get_pool
 from ..examen import (  # UC-17302, UC-17303
     SHOWN_FILES,
@@ -284,6 +286,7 @@ class NativeBackend(SpecBackend):
     STORES_SPEC_META = True  # UC-12307: acceptance_criteria.meta.verification
     STORES_EXAM_SEALS = True  # UC-17302: uc_exam_seals
     STORES_RECEIPTS = True  # UC-17401: verifiers y uc_receipts
+    STORES_BLOCKS = True  # UC-17801: block_approvals
 
     def __init__(self, project_id: str, dev_token: str) -> None:
         """Initialize the backend scoped to a project + a developer session.
@@ -1587,6 +1590,200 @@ class NativeBackend(SpecBackend):
         if row["session_id"]:
             out["session_id"] = row["session_id"]
         return out
+
+    # ── Un solo sí para un bloque de casos (UC-17801, migración 0048) ──
+
+    @staticmethod
+    async def _last_block(conn: Any, board_id: str, block_id: str) -> dict[str, Any] | None:
+        """El último sí del bloque, como lo enseña ``get_block``, o None."""
+        row = await conn.fetchrow(
+            """
+            SELECT b.approved_by, COALESCE(NULLIF(d.display_name, ''), b.approved_by) AS by_name, b.approved_at,
+                   b.covers, b.week_limit, b.page, b.cases
+            FROM block_approvals b LEFT JOIN developers d ON d.developer_id = b.approved_by
+            WHERE b.project_id = $1 AND b.block_id = $2 ORDER BY b.id DESC LIMIT 1
+            """,
+            board_id,
+            block_id,
+        )
+        if row is None:
+            return None
+        return {
+            "by": row["approved_by"],
+            "by_name": row["by_name"],
+            "at": row["approved_at"].isoformat(),
+            "covers": list(row["covers"]),
+            "week_limit": row["week_limit"],
+            "page": row["page"],
+            "cases": _from_jsonb(row["cases"]),
+        }
+
+    @staticmethod
+    async def _criteria_of(conn: Any, board_id: str, uc_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+        """Los criterios vigentes de cada UC, en orden de id."""
+        found: dict[str, list[dict[str, Any]]] = {uc_id: [] for uc_id in uc_ids}
+        for row in await conn.fetch(
+            "SELECT uc_id, ac_id, text, internal FROM acceptance_criteria "
+            "WHERE project_id = $1 AND uc_id = ANY($2::text[])",
+            board_id,
+            uc_ids,
+        ):
+            found[row["uc_id"]].append({"id": row["ac_id"], "text": row["text"], "internal": row["internal"]})
+        return {uc_id: sorted(acs, key=lambda ac: id_number(ac["id"])) for uc_id, acs in found.items()}
+
+    @staticmethod
+    async def _all_approved(conn: Any, board_id: str, prints: dict[str, str]) -> bool:
+        """Si la última aprobación de cada UC es de esos criterios: lo que miran ``get_uc`` y ``start_uc``."""
+        rows = await conn.fetch(
+            "SELECT DISTINCT ON (uc_id) uc_id, fingerprint FROM uc_criteria_approvals "
+            "WHERE project_id = $1 AND uc_id = ANY($2::text[]) ORDER BY uc_id, approved_at DESC, id DESC",
+            board_id,
+            list(prints),
+        )
+        return {r["uc_id"]: r["fingerprint"] for r in rows} == prints
+
+    async def record_block_approval(self, board_id: str, block: dict[str, Any]) -> dict[str, Any]:
+        """Una fila de ``block_approvals`` y una de ``uc_criteria_approvals`` por caso, en una transacción."""
+        dev = await self._require_membership_cached(board_id)
+        cases = {c["uc_id"]: c for c in block["cases"]}
+        ids = list(cases)
+        wanted = list(dict.fromkeys([*ids, *(uc for c in block["cases"] for uc in c["depends_on"])]))
+        pool = await self._pool()
+        async with pool.acquire() as conn, conn.transaction():
+            # Dos síes al mismo bloque van de uno en uno: el segundo ve lo que dejó el primero.
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"block:{board_id}:{block['id']}")
+            # Ninguna se borra hasta que acabe. Un criterio sí puede cambiar a la vez: es un cambio de después del sí.
+            rows = await conn.fetch(
+                "SELECT id, name FROM use_cases WHERE project_id = $1 AND id = ANY($2::text[]) "
+                "AND state <> 'archived' ORDER BY id FOR KEY SHARE",
+                board_id,
+                wanted,
+            )
+            names = {r["id"]: parse_item_id(r["name"], "UC")[1] for r in rows}
+            lost = [uc_id for uc_id in wanted if uc_id not in names]
+            if lost:
+                return {"status": "not_found", "uc_ids": lost}
+            now = {k: criteria_snapshot(v) for k, v in (await self._criteria_of(conn, board_id, ids)).items()}
+            prints = {uc_id: criteria_fingerprint(now[uc_id]) for uc_id in ids}
+            changed = [uc_id for uc_id in ids if prints[uc_id] != cases[uc_id]["fingerprint"]]
+            if changed:
+                return {"status": "criteria_changed", "changed": [
+                    {"uc_id": i, "name": names[i], "criteria": now[i], "fingerprint": prints[i]} for i in changed
+                ]}
+            empty = [uc_id for uc_id in ids if not now[uc_id]]
+            if empty:
+                return {"status": "no_criteria", "uc_ids": empty}
+            last = await self._last_block(conn, board_id, block["id"])
+            # Unos criterios que cambiaron, se aprobaron sueltos y volvieron a como estaban piden otra vez el mismo sí.
+            repeated = same_block(last, block) and await self._all_approved(conn, board_id, prints)
+            if not repeated:
+                # La hora se toma con el bloqueo ya puesto: el sí de id mayor es también el más reciente.
+                at = await conn.fetchval(
+                    """
+                    INSERT INTO block_approvals
+                        (project_id, block_id, cases, covers, week_limit, page, approved_by, session_id, approved_at)
+                    VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, clock_timestamp()) RETURNING approved_at
+                    """,
+                    board_id,
+                    block["id"],
+                    _jsonb(block["cases"]),
+                    block["covers"],
+                    block["week_limit"],
+                    block["page"],
+                    dev.developer_id,
+                    block["session_id"],
+                )
+                await conn.execute(
+                    """
+                    INSERT INTO uc_criteria_approvals
+                        (project_id, uc_id, fingerprint, criteria, approved_by, session_id, source, approved_at)
+                    SELECT $1, c.uc_id, c.fingerprint, c.criteria::jsonb, $5, $6, 'person', $7
+                    FROM unnest($2::text[], $3::text[], $4::text[]) AS c(uc_id, fingerprint, criteria)
+                    """,
+                    board_id,
+                    ids,
+                    [prints[uc_id] for uc_id in ids],
+                    [_jsonb(now[uc_id]) for uc_id in ids],
+                    dev.developer_id,
+                    block["session_id"],
+                    at,
+                )
+                last = await self._last_block(conn, board_id, block["id"])
+        said = {"by": last["by"], "at": last["at"], "session_id": block["session_id"], "source": "person"}
+        return {
+            "status": "unchanged" if repeated else "saved",
+            "block": {"id": block["id"], **last},
+            "approved": [{"uc_id": i, "fingerprint": prints[i], "criteria": now[i], **said} for i in ids],
+        }
+
+    async def get_block(
+        self, board_id: str, block_id: str, uc_ids: list[str], epic_id: str | None,
+    ) -> dict[str, Any]:
+        await self._require_read_access(board_id)
+        pool = await self._pool()
+        # Una consulta por tabla, y todas ven el mismo momento.
+        async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read", readonly=True):
+            epic = None
+            if epic_id is not None:
+                epic = await conn.fetchrow(
+                    "SELECT id, name FROM epics WHERE project_id = $1 AND id = $2", board_id, epic_id
+                )
+                if epic is None:
+                    raise EpicError(EPIC_NOT_FOUND, f"{epic_id} does not exist.")
+            approval = await self._last_block(conn, board_id, block_id)
+            agreed = {c["uc_id"]: c["fingerprint"] for c in approval["cases"]} if approval else {}
+            asked = list(dict.fromkeys([*agreed, *uc_ids]))
+            rows = await conn.fetch(
+                """
+                SELECT u.id, u.name, u.state, u.us_id, s.name AS us_name, u.meta ->> 'satellite' AS satellite,
+                       u.meta ->> 'pantallas' AS screens
+                FROM use_cases u LEFT JOIN user_stories s ON s.project_id = u.project_id AND s.id = u.us_id
+                WHERE u.project_id = $1 AND u.state <> 'archived' AND (u.id = ANY($2::text[]) OR s.epic_id = $3::text)
+                """,
+                board_id,
+                asked,
+                epic_id,
+            )
+            place = {uc_id: n for n, uc_id in enumerate(asked)}
+            rows.sort(key=lambda r: (place.get(r["id"], len(place)), id_number(r["us_id"]), id_number(r["id"])))
+            criteria = await self._criteria_of(conn, board_id, [r["id"] for r in rows])
+            prints = {uc_id: criteria_fingerprint(acs) for uc_id, acs in criteria.items()}
+            changed = [uc_id for uc_id in prints if case_state(approval, uc_id, prints[uc_id]) == "changed"]
+            copies = await conn.fetch(
+                """
+                SELECT DISTINCT ON (a.uc_id) a.uc_id, a.criteria FROM uc_criteria_approvals a
+                JOIN unnest($2::text[], $3::text[]) AS w(uc_id, fingerprint) USING (uc_id, fingerprint)
+                WHERE a.project_id = $1 ORDER BY a.uc_id, a.id DESC
+                """,
+                board_id,
+                changed,
+                [agreed[uc_id] for uc_id in changed],
+            ) if changed else []
+        approved = {r["uc_id"]: _from_jsonb(r["criteria"]) or [] for r in copies}
+        cases = []
+        for row in rows:
+            uc_id = row["id"]
+            case = {
+                "uc_id": uc_id,
+                "name": parse_item_id(row["name"], "UC")[1],
+                "us_id": row["us_id"],
+                "us_name": parse_item_id(row["us_name"] or "", "US")[1],
+                "satellite": row["satellite"] or None,
+                "status": row["state"],
+                "screens": [s.strip() for s in (row["screens"] or "").split(",") if s.strip()],
+                "criteria": criteria[uc_id],
+                "fingerprint": prints[uc_id],
+                "approval": case_state(approval, uc_id, prints[uc_id]),
+            }
+            if case["approval"] == "changed":
+                case["changes"] = criteria_changes(approved.get(uc_id, []), criteria_snapshot(criteria[uc_id]))
+            cases.append(case)
+        return {
+            "approval": approval,
+            "epic": dict(epic) if epic else None,
+            "cases": cases,
+            "missing": [uc_id for uc_id in asked if uc_id not in criteria],
+        }
 
     # ── Pasada por riesgo de la historia (UC-14902, migración 0041) ──
 

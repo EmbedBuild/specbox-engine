@@ -24,6 +24,7 @@
       "mcp__SpecBox-MCP__get_activity_dashboard",
       "mcp__SpecBox-MCP__get_agent_teams_config",
       "mcp__SpecBox-MCP__get_architecture_doc",
+      "mcp__SpecBox-MCP__get_block",
       "mcp__SpecBox-MCP__get_board_diff",
       "mcp__SpecBox-MCP__get_board_status",
       "mcp__SpecBox-MCP__get_closed_uc_files",

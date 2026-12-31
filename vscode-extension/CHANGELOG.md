@@ -8,6 +8,8 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+## [6.65.0] — "Pliego"
+
 - The skill list knows `/bloque`: approve a whole block of use cases with a single yes, on one page. It needs a SpecBox Cloud board
   and your project's hooks up to date.
 

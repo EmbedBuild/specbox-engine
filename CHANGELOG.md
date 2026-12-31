@@ -4,6 +4,19 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+## [6.65.0] - 2026-12-31 — "Pliego"
+
+Un bloque entero de casos de uso se prepara en una sola página y se aprueba con un solo sí, con todo lo que hace falta para construirlo
+pedido antes de empezar (US-178). El sí aprueba; construir el bloque sigue siendo cosa de `/implement`, caso a caso.
+
+### Security
+
+- El sí de un bloque solo vale desde un chat que abrió una persona: ni un subagente, ni una sesión lanzada por un programa o que se quedó
+  suelta en segundo plano.
+- Nada de lo que venga escrito en el bloque, en un criterio o en un caso límite puede esconder parte de la página a quien la aprueba.
+- Al comprobar los accesos no se pide, no se enseña y no se guarda el valor de ninguna clave. Lo que trae `bloque.json` se enseña y no se
+  lanza, y una dirección con una clave dentro se rechaza.
+
 ### Added
 
 - **Un bloque entero de casos de uso, aprobado con un solo sí** (UC-17801, US-178). La skill `/bloque EP-03`, o `/bloque` con una

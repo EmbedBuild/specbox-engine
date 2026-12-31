@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Programación agéntica con Claude Code, sin ceder calidad por velocidad.</strong><br/>
-  v 6.64.1 — "Linde" (sobre v6.64 "Timbre")<br/>
+  v 6.65.0 — "Pliego" (sobre v6.64 "Timbre")<br/>
   <a href="https://specbox.build">specbox.build</a> · <a href="#english-version">English version below</a>
 </p>
 
@@ -23,6 +23,21 @@ Un sistema que convierte a Claude Code en un compañero de equipo serio:
 - **Convive con tu flujo**: spec-driven con FreeForm/Trello/Plane según el cliente.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+---
+
+## Lo nuevo en v6.65
+
+**v6.65.0 — "Pliego"** reúne varios casos de uso en una sola página, y los apruebas todos con un solo sí:
+
+- **Una página y un sí**: `/bloque EP-03` prepara lo que falte de una épica y lo deja en una página: qué se hace, qué cubre tu sí, lo
+  que se ha decidido con la opción recomendada, el orden, los criterios y los casos límite. Dices que sí en el chat, una vez.
+- **Hay cosas que tu sí no cubre nunca**: gastar dinero, publicar en producción, borrar datos reales, dar acceso a datos personales y
+  escribir a terceros. Y si después cambia un criterio, solo te vuelve a preguntar por ese caso.
+- **Los accesos, antes de empezar**: la página dice qué cuentas, claves, permisos y programas hacen falta, cuáles están ya y cómo se da
+  cada uno de los que faltan. Lo comprueba sin pedir ni enseñar el valor de ninguna clave.
+
+Necesita un tablero de SpecBox Cloud y los hooks del proyecto al día (`/actualizar`). Sin bloques, todo sigue igual.
 
 ---
 
@@ -1446,7 +1461,7 @@ quieres consultoría, implantación, formación o soporte, mira [SERVICES.md](SE
 # SpecBox Engine — English version
 
 > **Agentic programming with Claude Code, without trading quality for speed.**
-> v 6.64.1 — "Linde" (over v6.64 "Timbre")
+> v 6.65.0 — "Pliego" (over v6.64 "Timbre")
 > [specbox.build/en](https://specbox.build/en/)
 
 ## What is this?
@@ -1460,6 +1475,21 @@ A system that turns Claude Code into a serious teammate:
 - **Coexists with your flow**: spec-driven with FreeForm/Trello/Plane depending on the client.
 
 > The LLM provides speed. SpecBox provides quality and traceability.
+
+## What's new in v6.65
+
+**v6.65.0 — "Pliego"** ("terms sheet") gathers several use cases on a single page, and you approve them all with one yes:
+
+- **One page, one yes**: `/bloque EP-03` prepares whatever an epic is missing and leaves it on one page: what gets done, what your yes
+  covers, what was decided with the recommended option, the order, the criteria and the edge cases. You say yes in the chat, once.
+- **Some things your yes never covers**: spending money, publishing to production, deleting real data, giving access to personal data
+  and writing to third parties. And if a criterion changes later, it only asks again about that use case.
+- **Access, before starting**: the page says which accounts, keys, permissions and programs are needed, which ones are there and how to
+  give each missing one. It checks them without asking for or showing the value of any key.
+
+It needs a SpecBox Cloud board and your project's hooks up to date (`/actualizar`). Without blocks, everything stays the same.
+
+---
 
 ## What's new in v6.64
 

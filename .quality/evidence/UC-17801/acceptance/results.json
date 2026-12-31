@@ -1,0 +1,1165 @@
+{
+ "feature": "UC-17801",
+ "uc_id": "UC-17801",
+ "us_id": "US-178",
+ "timestamp": "2026-12-31T01:25:19Z",
+ "source": "node-test+pytest",
+ "stack": "python",
+ "evidence_type": "response-log",
+ "tests_total": 67,
+ "tests_passed": 67,
+ "tests_failed": 0,
+ "test_file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+ "results": [
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: con una épica queda una sola página con todo lo que hay que aprobar",
+   "status": "PASS",
+   "duration_ms": 28,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: desde un satélite, el bloque, los planes y la página son los del orquestador",
+   "status": "PASS",
+   "duration_ms": 11,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: el orden dice de quién depende cada caso, por qué, y cuántos esperarían si se para",
+   "status": "PASS",
+   "duration_ms": 9,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: las pantallas salen con dónde verlas, y sin ninguna la página lo dice",
+   "status": "PASS",
+   "duration_ms": 17,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: lo primero cabe en 60 líneas con 20 casos, 68 criterios y 166 casos límite, y no falta ninguno",
+   "status": "PASS",
+   "duration_ms": 15,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post6",
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: si falta una parte no hay página, y la orden dice todo lo que falta de una vez",
+   "status": "PASS",
+   "duration_ms": 118,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post5"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: un texto con barras o con etiquetas sale entero y no rompe la página",
+   "status": "PASS",
+   "duration_ms": 12,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: una lista de casos, sin épica, da la misma página",
+   "status": "PASS",
+   "duration_ms": 11,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: una pantalla sin dibujo se avisa y sale igual en la página",
+   "status": "PASS",
+   "duration_ms": 8,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "AC-01: una página de antes no se toca si el bloque ha dejado de encajar",
+   "status": "PASS",
+   "duration_ms": 21,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post5"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "La página sale en inglés si el bloque lo dice, sin nada en español",
+   "status": "PASS",
+   "duration_ms": 11,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "Un servidor que todavía no registra bloques: hay página, y dice que su sí no se puede registrar",
+   "status": "PASS",
+   "duration_ms": 42,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "dependencias en circulo o de fuera",
+   "status": "PASS",
+   "duration_ms": 28,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post5"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "un bloque de 51 casos",
+   "status": "PASS",
+   "duration_ms": 17,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post5"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "un caso ya hecho no entra en el sí",
+   "status": "PASS",
+   "duration_ms": 13,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-01",
+   "scenario": "test_de_punta_a_punta",
+   "status": "PASS",
+   "duration_ms": 2308,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-01.pre1"
+    ],
+    "post": [
+     "AC-01.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: cada decisión sale numerada, con la recomendada, su motivo y qué supone cambiarla",
+   "status": "PASS",
+   "duration_ms": 26,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "AC-02: una decisión a medias no deja hacer la página, y dice qué le falta",
+   "status": "PASS",
+   "duration_ms": 32,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "La página sale en inglés si el bloque lo dice, sin nada en español",
+   "status": "PASS",
+   "duration_ms": 11,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-02",
+   "scenario": "test_de_punta_a_punta",
+   "status": "PASS",
+   "duration_ms": 2308,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-02.pre1"
+    ],
+    "post": [
+     "AC-02.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-03: la página dice qué cubre el sí y qué no cubre nunca",
+   "status": "PASS",
+   "duration_ms": 15,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "AC-03: un bloque que incluye uno de los cinco permisos, o uno que no existe, se rechaza",
+   "status": "PASS",
+   "duration_ms": 79,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "La página sale en inglés si el bloque lo dice, sin nada en español",
+   "status": "PASS",
+   "duration_ms": 11,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[contact_third_parties]",
+   "status": "PASS",
+   "duration_ms": 230,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[delete_real_data]",
+   "status": "PASS",
+   "duration_ms": 206,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[deploy_production]",
+   "status": "PASS",
+   "duration_ms": 234,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[lo_que_haga_falta]",
+   "status": "PASS",
+   "duration_ms": 225,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[personal_data_access]",
+   "status": "PASS",
+   "duration_ms": 212,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_el_servidor_rechaza_lo_que_el_si_no_cubre_nunca[spend_money]",
+   "status": "PASS",
+   "duration_ms": 217,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_ac_03_los_cinco_que_si_se_pueden_pedir",
+   "status": "PASS",
+   "duration_ms": 225,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_de_punta_a_punta",
+   "status": "PASS",
+   "duration_ms": 2308,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_la_misma_lista_en_la_pagina_en_los_hooks_y_en_el_servidor",
+   "status": "PASS",
+   "duration_ms": 84,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post1",
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-03",
+   "scenario": "test_la_tabla_esta_cerrada_y_no_admite_otro_permiso",
+   "status": "PASS",
+   "duration_ms": 218,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-03.pre1"
+    ],
+    "post": [
+     "AC-03.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: el sí es de la página que se leyó: con otros casos límite u otras decisiones, no vale para la nueva",
+   "status": "PASS",
+   "duration_ms": 113,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: los casos límite propuestos quedan aceptados en sus planes, y la página dice quién y cuándo",
+   "status": "PASS",
+   "duration_ms": 27,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: sin el sí de esa misma página no se apunta nada",
+   "status": "PASS",
+   "duration_ms": 34,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "un si con un cambio",
+   "status": "PASS",
+   "duration_ms": 47,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "un si con un caso rechazado",
+   "status": "PASS",
+   "duration_ms": 21,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: con los procesos de verdad, una sesión dentro de otra se ve",
+   "status": "PASS",
+   "duration_ms": 120,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: con un bloque, la llamada dice desde dónde se abrió la sesión, y no lo que mande el modelo",
+   "status": "PASS",
+   "duration_ms": 1119,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: sin saber desde dónde se abrió no se inventa nada, y un subagente sigue diciendo que lo es",
+   "status": "PASS",
+   "duration_ms": 344,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: una sesión lanzada desde otra lo dice, aunque herede el nombre del chat",
+   "status": "PASS",
+   "duration_ms": 346,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "AC-04: una sesión suelta, sin nadie que la abriera a la vista, tampoco pasa por un chat",
+   "status": "PASS",
+   "duration_ms": 565,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "Sin bloque, y en las demás tools, la llamada queda como antes: el servidor no conoce ahí ese campo",
+   "status": "PASS",
+   "duration_ms": 402,
+   "evidence": null,
+   "error": null,
+   "file": "tests/hooks/uc-17801-identidad.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_ac_04_o_queda_todo_o_no_queda_nada",
+   "status": "PASS",
+   "duration_ms": 220,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_ac_04_un_solo_si_registra_los_criterios_de_todos_los_casos_y_el_bloque",
+   "status": "PASS",
+   "duration_ms": 282,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_de_punta_a_punta",
+   "status": "PASS",
+   "duration_ms": 2308,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post1",
+     "AC-04.post3",
+     "AC-04.post4"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_dos_sies_a_la_vez_dejan_una_aprobacion",
+   "status": "PASS",
+   "duration_ms": 247,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_la_misma_lista_en_la_pagina_en_los_hooks_y_en_el_servidor",
+   "status": "PASS",
+   "duration_ms": 84,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_solo_un_miembro_del_proyecto_ve_el_bloque_o_da_el_si",
+   "status": "PASS",
+   "duration_ms": 340,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_un_bloque_que_no_vale_no_se_guarda",
+   "status": "PASS",
+   "duration_ms": 364,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_un_criterio_cambia_despues_de_la_pagina",
+   "status": "PASS",
+   "duration_ms": 256,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_un_tablero_que_no_es_native_y_uno_sin_la_tabla_lo_dicen",
+   "status": "PASS",
+   "duration_ms": 294,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-04",
+   "scenario": "test_una_sesion_sin_persona_no_aprueba_un_bloque",
+   "status": "PASS",
+   "duration_ms": 271,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-04.pre1"
+    ],
+    "post": [
+     "AC-04.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "AC-05: quien depende de un caso sin aprobar espera, y otro sí lo arregla",
+   "status": "PASS",
+   "duration_ms": 51,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "AC-05: si cambia un criterio, solo ese caso queda sin aprobar, y el estado dice cuál y por qué",
+   "status": "PASS",
+   "duration_ms": 82,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "AC-05: un bloque sin aprobar lo dice, y no tiene ningún caso listo",
+   "status": "PASS",
+   "duration_ms": 7,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "AC-05: un caso añadido después del sí queda sin aprobar, venga de la épica o de la lista",
+   "status": "PASS",
+   "duration_ms": 28,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post2",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "un si de hace 31 dias",
+   "status": "PASS",
+   "duration_ms": 40,
+   "evidence": null,
+   "error": null,
+   "file": "packages/specbox-cli/test/uc-17801-bloque.test.mjs",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_ac_05_si_cambia_un_criterio_solo_ese_caso_queda_sin_aprobar[added-AC-03]",
+   "status": "PASS",
+   "duration_ms": 228,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_ac_05_si_cambia_un_criterio_solo_ese_caso_queda_sin_aprobar[changed-AC-02]",
+   "status": "PASS",
+   "duration_ms": 225,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_ac_05_si_cambia_un_criterio_solo_ese_caso_queda_sin_aprobar[retired-AC-01]",
+   "status": "PASS",
+   "duration_ms": 235,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_ac_05_un_cambio_que_vuelve_a_como_estaba_vuelve_a_estar_aprobado",
+   "status": "PASS",
+   "duration_ms": 236,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_ac_05_un_caso_anadido_despues_queda_sin_aprobar",
+   "status": "PASS",
+   "duration_ms": 224,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post2"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_de_punta_a_punta",
+   "status": "PASS",
+   "duration_ms": 2308,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1",
+     "AC-05.post2",
+     "AC-05.post3"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_la_respuesta_tiene_la_forma_que_espera_la_cli",
+   "status": "PASS",
+   "duration_ms": 205,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post1"
+    ]
+   }
+  },
+  {
+   "id": "AC-05",
+   "scenario": "test_un_caso_que_ya_no_esta_en_el_tablero_sale_como_que_falta",
+   "status": "PASS",
+   "duration_ms": 248,
+   "evidence": null,
+   "error": null,
+   "file": "tests/test_uc_17801_bloque.py",
+   "contract": {
+    "pre": [
+     "AC-05.pre1"
+    ],
+    "post": [
+     "AC-05.post3"
+    ]
+   }
+  }
+ ]
+}

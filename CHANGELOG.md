@@ -11,11 +11,9 @@ pedido antes de empezar (US-178). El sí aprueba; construir el bloque sigue sien
 
 ### Security
 
-- El sí de un bloque solo vale desde un chat que abrió una persona: ni un subagente, ni una sesión lanzada por un programa o que se quedó
-  suelta en segundo plano.
-- Nada de lo que venga escrito en el bloque, en un criterio o en un caso límite puede esconder parte de la página a quien la aprueba.
-- Al comprobar los accesos no se pide, no se enseña y no se guarda el valor de ninguna clave. Lo que trae `bloque.json` se enseña y no se
-  lanza, y una dirección con una clave dentro se rechaza.
+- El sí de un bloque solo vale desde un chat que abrió una persona, no desde un programa ni un subagente.
+- Ningún texto del bloque o de un criterio puede esconder parte de la página a quien la aprueba.
+- Al comprobar los accesos no se pide, no se enseña y no se guarda el valor de ninguna clave.
 
 ### Added
 
@@ -24,27 +22,31 @@ pedido antes de empezar (US-178). El sí aprueba; construir el bloque sigue sien
   dinero, publicar en producción, borrar datos reales, dar acceso a datos personales y escribir a terceros), lo que se ha decidido
   con la opción recomendada, el orden con sus dependencias, las pantallas y, plegados, todos los criterios y casos límite. Hace
   antes el PRD y los planes que falten, y sus preguntas van a la página.
-  - `specbox bloque pagina <bloque>` la compone desde `doc/bloques/<bloque>/bloque.json`, el tablero y los planes. Si falta algo o no
-    encaja, no la hace y dice todo de una vez. `estado` dice de cada caso si está hecho, listo, esperando a otro o sin aprobar, y
-    por qué. `aprobado` pasa a «Aceptado» los casos límite propuestos en los planes y apunta quién dio el sí, con lo que pidió
-    cambiar (`--menos`, `--cambio`).
-  - `approve_criteria` admite `block`: con una sola llamada quedan aprobados los criterios de todos los casos y el bloque, o nada. Se
-    aprueba lo que se leyó: si un criterio ha cambiado desde la página, responde `CRITERIA_CHANGED_SINCE_PAGE` con lo que ha
-    cambiado. La tool nueva `get_block`, de solo lectura, dice qué sigue aprobado: si después cambia un criterio o se añade un caso,
-    solo ese queda sin aprobar.
-  - El sí de un bloque se da en un chat. `agent-identity` dice en esa llamada desde dónde se abrió la sesión, y una lanzada por un
-    programa (también un `claude -p` lanzado desde un chat, que hereda su nombre) recibe `PERSON_REQUIRED`. Un proyecto necesita
-    los hooks de esta versión (`/actualizar`) antes de aprobar su primer bloque.
-  - Solo tableros native, con la migración 0048 (`block_approvals`). Aprobar los criterios de una historia sigue igual.
 - **Los accesos de un bloque se piden antes de empezar** (UC-17802, US-178). `bloque.json` dice en `accesos` qué cuentas, claves,
   permisos y programas hacen falta para construir y probar cada caso. La página enseña cuáles están comprobados y cuáles pendientes,
   con el enlace o la orden para darlos. El sí se puede dar aunque falte alguno: solo esperan los casos que lo necesitan.
-  - `specbox bloque accesos <bloque>` los comprueba otra vez y cambia solo esa parte de la página. Los que ningún programa puede
-    comprobar se apuntan con `--hecho` y `--falta`. No enseña ni guarda el valor de ninguna clave, y las órdenes que lleva
-    `bloque.json` solo se enseñan: no las lanza.
-  - `specbox bloque siguiente <bloque>` dice qué caso puede empezar. Si un acceso que se veía bien deja de valer, los casos que lo
-    necesitan y no han empezado quedan aparcados, y `estado` dice cuál es y desde cuándo.
-  - Con `duracion_horas`, la página avisa si la sesión de Claude o de AWS caduca antes de que acabe el bloque.
+- **Si un criterio cambia después del sí, solo ese caso pide otro** (UC-17801). `approve_criteria` admite `block`: con una sola llamada
+  quedan aprobados los criterios de todos los casos y el bloque, o nada. Se aprueba lo que se leyó: si un criterio ha cambiado desde
+  la página, responde `CRITERIA_CHANGED_SINCE_PAGE`. La tool nueva `get_block`, de solo lectura, dice qué sigue aprobado.
+- **El bloque sabe qué caso puede empezar** (UC-17802). Si un acceso que se veía bien deja de valer, los casos que lo necesitan y no han
+  empezado quedan aparcados hasta que vuelve.
+
+### Las órdenes
+
+- `specbox bloque pagina <bloque>` compone la página desde `doc/bloques/<bloque>/bloque.json`, el tablero y los planes. Si falta algo o
+  no encaja, no la hace y dice todo de una vez.
+- `specbox bloque accesos <bloque>` comprueba los accesos otra vez y cambia solo esa parte de la página. Los que ningún programa puede
+  comprobar se apuntan con `--hecho` y `--falta`. Las órdenes que lleva `bloque.json` solo se enseñan, y una dirección con una clave
+  dentro se rechaza. Con `duracion_horas`, avisa si la sesión de Claude o de AWS caduca antes de que acabe el bloque.
+- `specbox bloque aprobado <bloque>` pasa a «Aceptado» los casos límite propuestos en los planes y apunta quién dio el sí, con lo que
+  pidió cambiar (`--menos`, `--cambio`).
+- `specbox bloque estado <bloque>` dice cómo está cada caso y por qué, y `specbox bloque siguiente <bloque>`, cuál puede empezar.
+
+### Compatibility
+
+- Solo tableros native, con la migración 0048 (`block_approvals`). Aprobar los criterios de una historia sigue igual.
+- Un proyecto necesita los hooks de esta versión (`/actualizar`) antes de aprobar su primer bloque: `agent-identity` dice desde dónde se
+  abrió la sesión. Una lanzada por un programa, también un `claude -p` lanzado desde un chat, recibe `PERSON_REQUIRED`.
 
 ## [6.64.1] - 2026-12-30 — "Linde"
 

@@ -4,14 +4,22 @@
  */
 import { createHash } from "node:crypto";
 import { decirDeUno } from "./bloque-accesos.mjs";
-import { CUBRE, NUNCA, huellaCorta } from "./bloque-datos.mjs";
+import { CUBRE, NUNCA, esEnlace, huellaCorta } from "./bloque-datos.mjs";
 import { pendientes, quienesEsperan } from "./bloque-siguiente.mjs";
 import { textosBloque } from "./messages.mjs";
 
 const LIMITE_SEMANA = 90;
 
-/** En una línea y sin etiquetas vivas. Lo que va entre comillas invertidas ya es texto: ahí la barra se vería. */
-const enLinea = (texto) => texto.trim().replace(/\s*[\r\n]+\s*/g, " ").replace(/(`+)[^`]+\1|</g, (trozo) => (trozo === "<" ? "\\<" : trozo));
+/**
+ * Lo que Markdown lee de una pieza, de izquierda a derecha: lo que ya va escapado, el código (una tanda de comillas invertidas
+ * que cierra otra igual de larga), una tanda que no cierra y el «<».
+ */
+const PIEZAS = /\\[\\`<]|(`+)(?!`)[^]*?[^`]\1(?!`)|`+|</g;
+/**
+ * En una línea y sin etiquetas vivas: un «<!--» que se colara escondería lo que sigue a quien aprueba la página. Lo que va en
+ * código ya es texto, y ahí la barra se vería.
+ */
+const enLinea = (texto) => texto.trim().replace(/\s*[\r\n]+\s*/g, " ").replace(PIEZAS, (pieza) => (pieza === "<" ? "\\<" : pieza));
 const enCelda = (texto) => enLinea(texto).replace(/\\*\|/g, "\\|");
 const enHtml = (texto) => texto.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const enlace = (titulo) => `[${titulo}](#${titulo.toLowerCase().replaceAll(" ", "-")})`;
@@ -117,7 +125,8 @@ const orden = ({ t, casos, hechos, fuera }) => {
 };
 
 /** La página está tres carpetas por debajo de la raíz del proyecto: un enlace a un fichero suyo sube hasta ella. */
-const dondeVerla = (donde) => (/^https?:\/\//.test(donde) ? donde : `../../../${encodeURI(donde)}`);
+const dondeVerla = (donde) =>
+  (esEnlace(donde) ? new URL(donde).href : `../../../${encodeURI(donde)}`).replaceAll("(", "%28").replaceAll(")", "%29");
 
 const pantallas = ({ t, pantallas: todas }) => [
   `## ${t.pantallas}`, "",
@@ -129,7 +138,7 @@ const pantallas = ({ t, pantallas: todas }) => [
 
 const criterios = ({ t, aprobar }) => [
   `## ${t.criterios}`, "",
-  ...aprobar.flatMap((c) => plegado(`${c.uc} · ${c.nombre} (${t.cuantas.criterios(c.criterios.length)})`, puntos(c.criterios.map((a) => `**${a.id}** ${enLinea(a.text)}`)))),
+  ...aprobar.flatMap((c) => plegado(`${c.uc} · ${c.nombre} (${t.cuantas.criterios(c.criterios.length)})`, puntos(c.criterios.map((a) => `**${enLinea(a.id)}** ${enLinea(a.text)}`)))),
 ];
 
 const limites = ({ t, aprobar, limites: todos }) => {

@@ -581,6 +581,8 @@ export function textosBloque(es) {
     sinPagina: (id, k) => l(`No hay página de ${id}: queda por arreglar ${n(k, "cosa", "cosas")}.`, `There is no page for ${id}: ${n(k, "thing", "things")} to fix.`),
     parte: (parte) => `${c(parte)}: ${partes[parte]}`,
     sinCampo: (parte, i, campo) => l(`${enLaLista[parte]}${i}: falta «${campo}».`, `${enLaLista[parte]}${i}: “${campo}” is missing.`),
+    malDonde: (i) => l(`Pantalla ${i}: «donde» es un enlace o la ruta de un fichero, en una línea.`, `Screen ${i}: “donde” is a link or the path of a file, in one line.`),
+    malosCasos: (i) => l(`Pantalla ${i}: «casos» es una lista de casos, como UC-1401, o no se pone.`, `Screen ${i}: “casos” is a list of cases, like UC-1401, or it is left out.`),
     noSeCubre: (permiso) =>
       permisos[permiso]
         ? l(`«cubre»: un sí no cubre nunca «${permisos[permiso]}» (${permiso}).`, `“cubre”: a yes never covers “${permisos[permiso]}” (${permiso}).`)

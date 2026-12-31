@@ -1,0 +1,45 @@
+{
+  "success": true,
+  "board_id": "Acme/tienda",
+  "block_id": "EP-03",
+  "approval": {
+    "by": "ana-prueba",
+    "by_name": "Ana Prueba",
+    "at": "2026-12-31T10:12:00+00:00",
+    "covers": ["push_branches", "open_prs", "merge_prs"],
+    "week_limit": 90,
+    "cases": [
+      { "uc_id": "UC-1401", "fingerprint": "0123456789abcdef0123456789abcdef", "depends_on": [] },
+      { "uc_id": "UC-1402", "fingerprint": "123456789abcdef0123456789abcdef0", "depends_on": ["UC-1401"] }
+    ]
+  },
+  "epic": { "id": "EP-03", "name": "El reparto" },
+  "cases": [
+    {
+      "uc_id": "UC-1401",
+      "name": "Repartir un pedido",
+      "us_id": "US-14",
+      "us_name": "El reparto",
+      "satellite": "api",
+      "status": "backlog",
+      "screens": ["Reparto"],
+      "criteria": [{ "id": "AC-01", "text": "La lista muestra los pedidos del día", "internal": false }],
+      "fingerprint": "0123456789abcdef0123456789abcdef",
+      "approval": "approved"
+    },
+    {
+      "uc_id": "UC-1402",
+      "name": "Cambiar quién reparte",
+      "us_id": "US-14",
+      "us_name": "El reparto",
+      "satellite": "api",
+      "status": "backlog",
+      "screens": [],
+      "criteria": [{ "id": "AC-01", "text": "Quien entra ve el pedido en menos de 10 segundos", "internal": false }],
+      "fingerprint": "23456789abcdef0123456789abcdef01",
+      "approval": "changed",
+      "changes": { "changed": ["AC-01"], "added": [], "retired": [] }
+    }
+  ],
+  "missing": []
+}

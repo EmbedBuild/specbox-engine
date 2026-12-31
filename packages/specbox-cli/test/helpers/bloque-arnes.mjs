@@ -66,7 +66,7 @@ export class Tablero {
       block_id: args.block_id,
       approval: this.aprobacion && {
         by: this.aprobacion.by, by_name: this.aprobacion.by_name, at: this.aprobacion.at,
-        covers: this.aprobacion.covers, week_limit: this.aprobacion.week_limit, cases: this.aprobacion.cases,
+        covers: this.aprobacion.covers, week_limit: this.aprobacion.week_limit, page: this.aprobacion.page, cases: this.aprobacion.cases,
       },
       epic: args.epic_id ? { id: args.epic_id, name: this.epica ?? args.epic_id } : null,
       cases: ids.filter((id) => this.casos.has(id)).map((id) => this._caso(this.casos.get(id))),

@@ -407,6 +407,36 @@ test("AC-04: sin el sí de esa misma página no se apunta nada", async () => {
   assert.deepEqual([elPlan(root), laPagina(root)], [plan1, pagina2]);
 });
 
+test("AC-04: el sí es de la página que se leyó: con otros casos límite u otras decisiones, no vale para la nueva", async () => {
+  // contract: AC-04.pre1, AC-04.post4
+  const casos = () => new Tablero({ epica: "El reparto", casos: [caso("UC-1401", EP), caso("UC-1402", EP)] });
+  const decisiones = [{ que: "Quién lo cambia", recomendada: "La tienda", porque: "Responde", si_se_cambia: "Un permiso" }];
+  const enElPlan = (...filas) => plan("US-14", { "UC-1401": [limite("Uno"), ...filas], "UC-1402": [limite("Tres")] });
+  const cambios = [
+    ["un caso límite nuevo", (root) => escribe(root, "doc/plans/us-14_plan.md", enElPlan(limite("Uno más, que nadie ha leído")))],
+    ["otro motivo", (root) => escribe(root, "doc/plans/us-14_plan.md", enElPlan().replace("Se ve antes de construir", "Se hace otra cosa"))],
+    ["otra decisión", (root) => escribe(root, "doc/bloques/EP-03/bloque.json", bloque({ decisiones: [{ ...decisiones[0], recomendada: "Cualquiera" }] }))],
+    ["otro «qué se hace»", (root) => escribe(root, "doc/bloques/EP-03/bloque.json", bloque({ decisiones, que: "Otra cosa." }))],
+  ];
+  for (const [nombre, cambiar] of cambios) {
+    const tablero = casos();
+    const root = proyecto({ datos: bloque({ decisiones }), planes: { "us-14_plan.md": enElPlan() } });
+    await specbox(["pagina", "EP-03"], { root, tablero });
+    tablero.aprobar(laPagina(root));
+    // Hacer otra vez la misma página no cambia nada: el sí sigue siendo suyo.
+    await specbox(["pagina", "EP-03"], { root, tablero });
+    assert.equal(delComentario(laPagina(root), "specbox:bloque").page, tablero.aprobacion.page, nombre);
+
+    cambiar(root);
+    assert.equal((await specbox(["pagina", "EP-03"], { root, tablero })).code, 0, nombre);
+    const [plan1, pagina1] = [elPlan(root), laPagina(root)];
+    const r = await specbox(["aprobado", "EP-03"], { root, tablero });
+    assert.equal(r.code, 1, nombre);
+    assert.match(r.salida, /no es el de esta página/);
+    assert.deepEqual([elPlan(root), laPagina(root)], [plan1, pagina1], nombre);
+  }
+});
+
 test("un si con un caso rechazado", async () => {
   // contract: AC-04.pre1, AC-04.post4
   const tablero = new Tablero({ epica: "El reparto", casos: [caso("UC-1401", EP), caso("UC-1402", EP)] });

@@ -37,6 +37,7 @@ BLOQUE = "EP-03"
 A, B, C = "UC-1401", "UC-1402", "UC-1403"
 NUEVO = "UC-1404"
 CUBRE = ["push_branches", "open_prs", "merge_prs"]
+PAGINA = "89abcdef0123456789abcdef01234567"
 NUNCA = ["spend_money", "deploy_production", "delete_real_data", "personal_data_access", "contact_third_parties"]
 CHATS = ["cli", "claude-vscode", "orca", "claude-desktop"]
 CRITERIOS = {
@@ -72,7 +73,7 @@ class Tablero:
         """El ``block`` que lleva la página: la huella de los criterios de cada caso, tal como están ahora."""
         ahora = {c["uc_id"]: c["fingerprint"] for c in (await self.lee(uc_ids=list(ucs)))["cases"]}
         casos = [{"uc_id": uc, "fingerprint": ahora[uc], "depends_on": (depende or {}).get(uc, [])} for uc in ucs]
-        return {"id": BLOQUE, "cases": casos, "covers": CUBRE, "week_limit": 90, **mas}
+        return {"id": BLOQUE, "cases": casos, "covers": CUBRE, "week_limit": 90, "page": PAGINA, **mas}
 
     async def si(self, block, **mas) -> dict:
         quien = {"client_session_id": "sesion-1", "client_entrypoint": "orca", **mas}
@@ -123,6 +124,7 @@ async def test_ac_04_un_solo_si_registra_los_criterios_de_todos_los_casos_y_el_b
     leido = (await tablero.lee())["approval"]
     assert {k: v for k, v in r["block"].items() if k != "id"} == leido and r["block"]["id"] == BLOQUE
     assert (leido["by"], leido["by_name"], leido["covers"], leido["week_limit"]) == (tablero.dev, "Ana Prueba", CUBRE, 80)
+    assert leido["page"] == PAGINA  # de qué página es el sí: la de esas decisiones y esos casos límite
     assert antes < datetime.fromisoformat(leido["at"]) < datetime.now(timezone.utc) + timedelta(seconds=5)
     assert leido["cases"] == block["cases"]
     fila = await tablero.pool.fetchrow("SELECT session_id, approved_by FROM block_approvals WHERE project_id = $1", tablero.pid)
@@ -173,9 +175,10 @@ async def test_dos_sies_a_la_vez_dejan_una_aprobacion(tablero):
     assert uno["block"] == dos["block"]
     assert await tablero.guardado() == (1, 2)
 
-    # Después, lo mismo. Con otra cosa en la página (el límite, el orden, los permisos o un caso menos), es otro sí.
+    # Después, lo mismo. Con otra página (el límite, el orden, los permisos, las decisiones o un caso menos), es otro sí.
     assert (await tablero.si(block))["already_approved"] is True
-    for otro in ({**block, "week_limit": 70}, {**block, "cases": block["cases"][::-1]}, {**block, "covers": CUBRE[:2]}, {**block, "cases": block["cases"][:1]}):
+    for otro in ({**block, "week_limit": 70}, {**block, "cases": block["cases"][::-1]}, {**block, "covers": CUBRE[:2]},
+                 {**block, "page": "0" * 32}, {**block, "cases": block["cases"][:1]}):
         r = await tablero.si(otro)
         assert (r["success"], r["already_approved"]) == (True, False), r
     leido = (await tablero.lee())["approval"]
@@ -304,6 +307,7 @@ async def test_un_bloque_que_no_vale_no_se_guarda(tablero):
         {**bueno, "cases": [{**a, "depends_on": [A]}, b]}, {**bueno, "cases": [{**a, "depends_on": [B]}, b]},
         {**bueno, "cases": [a, {**b, "depends_on": [A, A]}]}, {**bueno, "cases": [a, {**b, "depends_on": A}]},
         {**bueno, "covers": []}, {**bueno, "covers": "push_branches"}, {**bueno, "covers": ["push_branches"] * 2}, {**bueno, "covers": [3]},
+        {k: v for k, v in bueno.items() if k != "page"}, {**bueno, "page": "corta"}, {**bueno, "page": 3},
         {**bueno, "week_limit": 0}, {**bueno, "week_limit": 101}, {**bueno, "week_limit": "90"}, {**bueno, "week_limit": True}, {**bueno, "week_limit": 90.5},
     ]
     for malo in malos:
@@ -353,7 +357,7 @@ async def test_un_tablero_que_no_es_native_y_uno_sin_la_tabla_lo_dicen(tablero, 
 
     from server.backends.native_backend import NativeBackend
 
-    block = {"id": BLOQUE, "cases": [{"uc_id": "UC-701", "fingerprint": "0" * 32, "depends_on": []}], "covers": CUBRE, "week_limit": 90}
+    block = {"id": BLOQUE, "cases": [{"uc_id": "UC-701", "fingerprint": "0" * 32, "depends_on": []}], "covers": CUBRE, "week_limit": 90, "page": PAGINA}
     quien = {"client_session_id": "s", "client_entrypoint": "orca"}
     r = await approve_criteria("ff", CTX_FREEFORM, block=block, items_content=tablero_freeform(), **quien)
     assert (r["success"], r["code"]) == (False, "BLOCKS_NOT_SUPPORTED"), r
@@ -378,9 +382,11 @@ async def test_la_tabla_esta_cerrada_y_no_admite_otro_permiso(tablero):
     assert await tablero.pool.fetchval("SELECT relrowsecurity FROM pg_class WHERE oid = 'public.block_approvals'::regclass")
     publico = "SELECT count(*) FROM information_schema.role_table_grants WHERE table_name = 'block_approvals' AND grantee IN ('PUBLIC', 'anon', 'authenticated')"
     assert await tablero.pool.fetchval(publico) == 0
-    fila = "INSERT INTO block_approvals (project_id, block_id, cases, covers, week_limit, approved_by, session_id) VALUES ($1, $2, $3::jsonb, $4, $5, $6, 's')"
+    fila = "INSERT INTO block_approvals (project_id, block_id, cases, covers, week_limit, page, approved_by, session_id) VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, 's')"
     caso = json.dumps([{"uc_id": A, "fingerprint": "0" * 32, "depends_on": []}])
-    for malo in ((BLOQUE, caso, ["spend_money"], 90), (BLOQUE, caso, [], 90), (BLOQUE, caso, CUBRE, 0), (BLOQUE, "[]", CUBRE, 90), ("../fuera", caso, CUBRE, 90)):
+    bien = (BLOQUE, caso, CUBRE, 90, PAGINA)
+    for i, valor in ((2, ["spend_money"]), (2, []), (3, 0), (1, "[]"), (0, "../fuera"), (4, "corta")):
+        malo = (*bien[:i], valor, *bien[i + 1:])
         with pytest.raises(asyncpg.CheckViolationError):
             await tablero.pool.execute(fila, tablero.pid, *malo, tablero.dev)
 

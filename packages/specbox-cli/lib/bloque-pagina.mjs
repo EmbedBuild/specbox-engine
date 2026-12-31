@@ -3,6 +3,7 @@
  * Markdown. Delante, lo que hace falta para decidir; los criterios y los casos límite, enteros y plegados detrás.
  */
 import { createHash } from "node:crypto";
+import { decirDeUno } from "./bloque-accesos.mjs";
 import { CUBRE, NUNCA, huellaCorta } from "./bloque-datos.mjs";
 import { pendientes, quienesEsperan } from "./bloque-siguiente.mjs";
 import { textosBloque } from "./messages.mjs";
@@ -31,12 +32,13 @@ export function delComentario(pagina, nombre) {
 
 /**
  * `datos`: { id, idioma, bloque, registra, casos, hechos, fuera, pantallas, limites }. `casos` son los del bloque en su orden, con
- * lo que dice el tablero y su `depende_de`; los que llevan `situacion` no entran en el sí. `hechos`: los UC terminados.
+ * lo que dice el tablero y su `depende_de`; los que llevan `situacion` no entran en el sí. `hechos`: los UC terminados. `accesos`:
+ * los del bloque, ya mirados; sin ellos, el bloque no dice nada de accesos.
  */
 export function componerPagina(datos) {
   const t = textosBloque(datos.idioma === "es").pagina;
   const d = { ...datos, t, aprobar: datos.casos.filter((c) => !c.situacion) };
-  const partes = [cabecera, loQueSeHace, loQueCubre, decisiones, orden, pantallas, criterios, limites, comentarios];
+  const partes = [cabecera, loQueSeHace, loQueCubre, decisiones, losAccesos, orden, pantallas, criterios, limites, comentarios];
   return `${partes.flatMap((parte) => parte(d)).join("\n")}\n`;
 }
 
@@ -49,14 +51,15 @@ const loQueSeHace = ({ t, bloque }) => [
   `**${t.queNo}**`, "", ...puntos(bloque.no_se_hace.map(enLinea)), `**${t.hechoCuando}**`, "", ...puntos(bloque.hecho_cuando.map(enLinea)),
 ];
 
-const loQueCubre = ({ t, bloque, aprobar, pantallas: todas, limites: suyos }) => {
+const loQueCubre = ({ t, bloque, aprobar, accesos, pantallas: todas, limites: suyos }) => {
   const cubre = CUBRE.filter((permiso) => bloque.cubre.includes(permiso));
   const criteriosEnTotal = aprobar.flatMap((c) => c.criterios).length;
   return [
     `## ${t.cubre}`, "", ...tabla(t.columnasCubre, NUNCA.map((nunca, i) => [t.permisos[cubre[i]] ?? "", t.permisos[nunca]])),
     t.semana(bloque.limite_semana ?? LIMITE_SEMANA), "", `**${t.detras}**`, "",
     ...puntos([
-      `${enlace(t.decisiones)}: ${t.cuantas.decisiones(bloque.decisiones.length)}`, `${enlace(t.orden)}: ${t.cuantas.casos(aprobar.length)}`,
+      `${enlace(t.decisiones)}: ${t.cuantas.decisiones(bloque.decisiones.length)}`,
+      `${enlace(t.accesos)}: ${accesos ? t.cuantas.accesos(accesos.length) : t.sinDecir}`, `${enlace(t.orden)}: ${t.cuantas.casos(aprobar.length)}`,
       `${enlace(t.pantallas)}: ${t.cuantas.pantallas(todas.length)}`, `${enlace(t.criterios)}: ${t.cuantas.criterios(criteriosEnTotal)}`,
       `${enlace(t.limites)}: ${t.cuantas.limites(suyos.flatMap((l) => l.filas).length)}`,
     ]),
@@ -69,6 +72,34 @@ const decisiones = ({ t, bloque }) => [
     ? tabla(t.columnasDecisiones, bloque.decisiones.map((d, i) => [`D${i + 1}`, ...[d.que, d.recomendada, d.porque, d.si_se_cambia].map(enCelda)]))
     : [t.sinDecisiones, ""]),
 ];
+
+/** Una orden tal cual: entre más comillas invertidas que las que lleve dentro, y con la barra escapada, que partiría la celda. */
+const enCodigo = (orden) => {
+  const comillas = "`".repeat(Math.max(0, ...(orden.match(/`+/g) ?? []).map((seguidas) => seguidas.length)) + 1);
+  const hueco = /^`|`$/.test(orden) ? " " : "";
+  return `${comillas}${hueco}${orden.replaceAll("|", "\\|")}${hueco}${comillas}`;
+};
+const unPaso = (como) => (/^https?:\/\/[^\s<>]+$/i.test(como) ? `<${como.replaceAll("|", "%7C")}>` : enCodigo(como));
+
+const losAccesos = ({ t, accesos }) => {
+  const suyos = accesos ?? [];
+  const comoSeDa = (a) => (a.dicho ? enCelda(t.deAccesos.loDijo(a.dicho)) : a.pasos?.map(unPaso).join(t.deAccesos.despues) ?? "—");
+  const avisos = suyos.map((a) => [a.nombre, decirDeUno(a, t.deAccesos).aviso]).filter(([, aviso]) => aviso);
+  const deUno = (a) => [enCelda(a.nombre), t.deAccesos.estados[a.estado], a.casos === "todos" ? t.todos : a.casos.join(", "), comoSeDa(a)];
+  return [
+    `## ${t.accesos}`, "", ...(suyos.length ? tabla(t.columnasAccesos, suyos.map(deUno)) : [accesos ? t.sinAccesos : t.deAccesos.noDice, ""]),
+    ...(avisos.length ? puntos(avisos.map(([nombre, aviso]) => t.deAccesos.de(enLinea(nombre), aviso))) : []),
+  ];
+};
+
+/** La página con los accesos como están ahora, y el resto tal cual. Sin esa parte (una página de antes), undefined. */
+export function conLosAccesos(pagina, accesos, idioma) {
+  const t = textosBloque(idioma === "es").pagina;
+  const partes = pagina.split(/^(?=## )/m);
+  const cual = partes.findIndex((parte, i) => parte.startsWith(`## ${t.accesos}`) && partes[i + 1]?.startsWith(`## ${t.orden}`));
+  if (cual < 0) return undefined;
+  return partes.map((parte, i) => (i === cual ? `${losAccesos({ t, accesos }).join("\n")}\n` : parte)).join("");
+}
 
 const orden = ({ t, casos, hechos, fuera }) => {
   const esperan = quienesEsperan(casos.filter((c) => !hechos.has(c.uc)));

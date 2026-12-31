@@ -6,10 +6,14 @@
 /** Lo que un caso espera todavía, de su `depende_de`. `hechos`: los UC terminados, también los de fuera del bloque. */
 export const pendientes = (caso, hechos) => (hechos.has(caso.uc) ? [] : caso.depende_de.filter((d) => !hechos.has(d.uc)));
 
-/** Los casos que pueden arrancar ya, en su orden: aprobados, sin empezar (los demás llevan `situacion`) y sin nada que esperar. */
-export const casosListos = (casos, hechos) => casos.filter((c) => c.aprobado && !c.situacion && !pendientes(c, hechos).length);
+/**
+ * Los casos que pueden arrancar ya, en su orden: aprobados, sin empezar (los demás llevan `situacion`), sin nada que esperar y con
+ * sus accesos. `faltan`: Map(uc → sus accesos pendientes), solo con los casos a los que les falta alguno.
+ */
+export const casosListos = (casos, hechos, faltan) =>
+  casos.filter((c) => c.aprobado && !c.situacion && !pendientes(c, hechos).length && !faltan.has(c.uc));
 
-/** Quiénes esperarían si cada caso se para:los que dependen de él, directamente o por otro. Map(uc → Set). */
+/** Quiénes esperarían si cada caso se para: los que dependen de él, directamente o por otro. Map(uc → Set). */
 export function quienesEsperan(casos) {
   const directos = new Map(casos.map(({ uc }) => [uc, casos.filter((c) => c.uc !== uc && c.depende_de.some((d) => d.uc === uc)).map((c) => c.uc)]));
   return new Map(casos.map(({ uc }) => {

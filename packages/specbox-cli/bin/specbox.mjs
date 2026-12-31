@@ -15,8 +15,9 @@
  *                    proyecto, la guarda en el llavero y pide permiso: la autoriza una persona en el panel (UC-17401)
  *   specbox recibo UC-XXXXX [--base <rama>]   repite el CI entero de la UC en una copia limpia del commit, firma el
  *                    resultado de cada criterio y lo envía (UC-17403); «specbox recibo enviar» manda los que no llegaron
- *   specbox bloque pagina|aprobado|estado <bloque>   la página con la que una persona aprueba un bloque de casos con un
- *                    solo sí, el sí apuntado en los planes y en ella, y cómo está cada caso (UC-17801)
+ *   specbox bloque pagina|accesos|aprobado|estado|siguiente <bloque>   la página con la que una persona aprueba un bloque
+ *                    de casos con un solo sí, los accesos que necesita (UC-17802), el sí apuntado en los planes y en
+ *                    ella, cómo está cada caso (UC-17801) y cuál puede arrancar ya (UC-17802)
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red. UC-15801:
  *                    bloqueos de cada hook, compactaciones, contexto de hooks y lecturas de código
@@ -93,6 +94,9 @@ export function parseArgs(argv) {
     else if (arg === "--nombre" || arg === "--name") opts.nombre = argv[(i += 1)];
     else if (arg === "--menos" || arg === "--except") opts.menos.push(argv[(i += 1)] ?? "");
     else if (arg === "--cambio" || arg === "--change") opts.cambio.push(argv[(i += 1)] ?? "");
+    // UC-17802: sin su valor no se callan: la orden dice que ese acceso no existe.
+    else if (arg === "--hecho" || arg === "--done") opts.hecho = argv[(i += 1)] ?? "";
+    else if (arg === "--falta" || arg === "--missing") opts.falta = argv[(i += 1)] ?? "";
     else if (arg === "--proyecto" || arg === "--project-name") {
       // UC-15002: varios proyectos, con comas o repitiendo la opción.
       const names = String(argv[(i += 1)] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -418,8 +422,11 @@ export async function run(argv, deps = {}) {
       // UC-17801: un bloque entero de casos, aprobado con un solo sí.
       const root = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
       return runBloque(
-        { action: opts.args[0], bloque: opts.args[1], menos: opts.menos, cambio: opts.cambio, json: opts.json, root, mcpUrl: config.mcpUrl },
-        { print, printErr, t: t.bloque, env, fetchImpl, headersFor },
+        {
+          action: opts.args[0], bloque: opts.args[1], menos: opts.menos, cambio: opts.cambio, hecho: opts.hecho, falta: opts.falta,
+          json: opts.json, root, mcpUrl: config.mcpUrl,
+        },
+        { print, printErr, t: t.bloque, env, fetchImpl, headersFor, ejecutar: deps.ejecutar, platform: deps.platform, topeMs: deps.topeMs },
       );
     }
     case "mutar":

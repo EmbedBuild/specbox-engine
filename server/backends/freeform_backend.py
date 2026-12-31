@@ -750,6 +750,14 @@ class FreeformBackend(SpecBackend):
         for item in items:
             if field_name in ("us_id", "uc_id", "ac_id"):
                 prefix = field_name[:2].upper()
+                # The id in meta counts too, as in spec_driven._get_us_id: a board that
+                # numbers by phase (US-F3-02) has a name parse_item_id cannot read. A
+                # UC's meta also carries its story's us_id, so the item has to be of
+                # the kind looked for (its label or its meta tipo).
+                meta = item.get("meta") or {}
+                is_kind = prefix in item.get("labels", []) or meta.get("tipo") == prefix
+                if is_kind and meta.get(field_name) == value:
+                    return self._dict_to_dto(item)
                 parsed_id, _ = parse_item_id(item.get("name", ""), prefix)
                 if parsed_id == value:
                     return self._dict_to_dto(item)

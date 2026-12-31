@@ -314,3 +314,45 @@ async def test_setup_board_disk_mode_unchanged(tmp_path):
     assert "items_content" not in res
     assert json.loads((tmp_path / "tracking" / "items.json").read_text()) == []
     assert (tmp_path / "tracking" / "labels.json").exists()
+
+
+# ── A story id that is not just a number (US-F3-02) ───────────────────
+
+
+@pytest.mark.asyncio
+async def test_add_uc_finds_a_story_whose_id_is_not_numeric(monkeypatch, tmp_path):
+    """Boards that number their stories by phase (US-F3-02) keep the id in meta.
+
+    The name does not match US-\\d+, so a lookup that only parses the name
+    answered US_NOT_FOUND although the story was on the board. The id in meta
+    is the one that counts, as in spec_driven._get_us_id.
+    """
+    monkeypatch.setenv("SPECBOX_ENGINE_MCP_URL", "https://mcp.example.com/mcp")
+    ctx = FakeCtx(root_path=str(tmp_path / "never_used"))
+    board = _board_with_us("US-F3-02")
+
+    res = await add_uc(
+        board_id="ff",
+        us_id="US-F3-02",
+        name="Foto de una factura",
+        description="d",
+        acceptance_criteria=["AC uno debe pasar"],
+        ctx=ctx,
+        items_content=board,
+    )
+
+    assert "error" not in res, res
+    mutated = json.loads(res["items_content"])
+    uc = next(i for i in mutated if "UC" in i.get("labels", []))
+    assert uc["parent_id"] == "item-us1"
+    assert uc["meta"]["us_id"] == "US-F3-02"
+
+
+@pytest.mark.asyncio
+async def test_find_item_by_field_reads_meta_before_the_name():
+    backend = FreeformBackend(items_content=_board_with_us("US-F3-02"))
+    found = await backend.find_item_by_field("ff", "us_id", "US-F3-02")
+    assert found is not None and found.id == "item-us1"
+    # A numeric id in the name keeps working as before.
+    backend = FreeformBackend(items_content=_board_with_us("US-50"))
+    assert (await backend.find_item_by_field("ff", "us_id", "US-50")).id == "item-us1"

@@ -81,8 +81,10 @@ test("AC-01: un acceso mal descrito no deja hacer la página, y la orden dice qu
     [[{ ...programa, programa: "ffmpeg; rm -rf /" }], /ffmpeg.*«programa»/i],
     [[{ ...web, url: "https://ana:clave@pruebas.tienda.test/" }], /web.*«url»/i],
     [[{ ...web, url: "file:///etc/passwd" }], /web.*«url»/i],
+    [[{ ...web, url: "https://pruebas.tienda.test/salud?token=ana:clave" }], /web.*«url»/i],
     ...[variable, programa, a_mano].map((a) => [[{ ...a, como: undefined }], new RegExp(`${a.id}.*«como»`, "i")]),
     [[{ ...a_mano, como: "https://ana:clave@developer.apple.com/account" }], /apple.*«como»/i],
+    [[{ ...a_mano, como: "curl https://avisos.test/alta?tab=1&API_Key=ana:clave" }], /apple.*«como»/i],
     [[{ ...aws, clase: "orden_libre" }], /aws.*orden_libre/i],
     [[{ ...aws, comando: "aws s3 rm" }], /aws.*«comando»/i],
     [[{ ...aws, casos: ["UC-1499"] }], /aws.*UC-1499/i],
@@ -102,6 +104,8 @@ test("AC-01: un acceso mal descrito no deja hacer la página, y la orden dice qu
     assert.ok(!r.salida.includes("ana:clave"), "enseña la contraseña de la dirección");
   };
   for (const [accesos, aviso] of malos) await sinPagina({ accesos }, aviso);
+  // El nombre de un apartado no es una clave.
+  await preparado({ accesos: [{ ...a_mano, casos: ["UC-1401"], como: "https://avisos.test/cuenta?seccion=token&tab=keys#key" }] });
   for (const duracion_horas of [0, "26"]) await sinPagina({ accesos: [], duracion_horas }, /«duracion_horas»/);
 });
 

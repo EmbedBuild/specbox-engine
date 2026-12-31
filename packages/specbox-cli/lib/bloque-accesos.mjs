@@ -19,9 +19,11 @@ const TOPE_MS = 20_000; // para cada acceso, lance los programas que lance
 const es = (patron) => (v) => typeof v === "string" && patron.test(v);
 /** Con un salto de línea o un carácter de control no cabe en una tabla ni se puede citar para una terminal. */
 const enLinea = (v) => esTexto(v) && !/[\p{Cc}\u2028\u2029]/u.test(v);
-/** Un enlace o una orden. Con usuario o contraseña en una dirección, no: se verían en la página. */
+/** Un parámetro con nombre de clave y algo dentro: `?token=…`, `&api_key=…`. */
+const CLAVE_EN_LA_CONSULTA = /[?&#]([\w.-]*[_.-])?(token|key|apikey|secret|password|passwd|pwd|clave|signature|sig)=[^&#\s]/i;
+/** Un enlace o una orden. Con un usuario, una contraseña o una clave en una dirección, no: se verían en la página. */
 const sinClave = (v) => {
-  if (!enLinea(v) || /:[\\/]+[^\s\\/?#]*@/.test(v)) return false;
+  if (!enLinea(v) || /:[\\/]+[^\s\\/?#]*@/.test(v) || CLAVE_EN_LA_CONSULTA.test(v)) return false;
   const { username, password } = URL.canParse(v) ? new URL(v) : {};
   return !username && !password;
 };

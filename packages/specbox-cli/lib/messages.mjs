@@ -477,8 +477,8 @@ export function textosBloque(es) {
     perfil: l("es el nombre de un perfil de AWS, o no se pone.", "it is the name of an AWS profile, or it is left out."),
     dura_horas: l("son las horas que dura la sesión, de 1 a 36; sin él, 12.", "it is how many hours the session lasts, from 1 to 36; without it, 12."),
     programa: l("es el nombre de un programa, sin ruta ni opciones.", "it is the name of a program, with no path or options."),
-    url: l("es una dirección http o https, sin usuario ni contraseña.", "it is an http or https address, with no user or password."),
-    como: l("es cómo se da: un enlace o una orden, en una línea y sin usuario ni contraseña.", "it is how to give it: a link or a command, in one line and with no user or password."),
+    url: l("es una dirección http o https, sin usuario, contraseña ni clave.", "it is an http or https address, with no user, password or key."),
+    como: l("es cómo se da: un enlace o una orden, en una línea y sin usuario, contraseña ni clave en la dirección.", "it is how to give it: a link or a command, in one line and with no user, password or key in the address."),
   };
   /** UC-17802: los accesos, en la terminal y en la página. */
   const deAccesos = {

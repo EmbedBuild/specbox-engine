@@ -105,7 +105,7 @@ Cada uno lleva `id` (hasta 64 letras sin tilde, números, puntos y guiones, sin 
   en `"todos"`, no arranca ninguno.
 - **`como` es un enlace o una orden** que se le enseña a la persona y nunca se lanza. En las clases que no lo piden, `specbox` ya sabe
   cómo se da el acceso.
-- **Nunca el valor de una clave**, en ningún campo. Una dirección con usuario o contraseña no vale.
+- **Nunca el valor de una clave**, en ningún campo. Una dirección con usuario, contraseña o una clave (`?token=…`) no vale.
 - **Si no hace falta ninguno**, `"accesos": []`. Sin `accesos`, la página avisa de que el bloque no dice cuáles necesita.
 
 `duracion_horas` es lo que calculas que va a tardar el bloque entero, como mucho 720. Con ella, la página avisa solo de la sesión de

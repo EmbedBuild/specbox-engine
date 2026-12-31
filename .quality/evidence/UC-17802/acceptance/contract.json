@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17802",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        { "id": "AC-01.pre1", "text": "Un bloque que dice qué accesos necesita, de qué clase es cada uno y qué casos lo necesitan" }
+      ],
+      "post": [
+        { "id": "AC-01.post1", "text": "La página incluye cada acceso con uno de dos estados, «comprobado» o «pendiente», según lo que hay en el equipo en ese momento, y los casos que lo necesitan" },
+        { "id": "AC-01.post2", "text": "Si un acceso caduca antes de que acabe el bloque, la página muestra a qué hora" }
+      ],
+      "undefined": [
+        "Un bloque que no necesita ninguno lo dice con una frase; uno que no lo ha dicho, también, y se avisa",
+        "Una descripción que no vale, o una clase que no es de las nueve, no deja hacer la página",
+        "Una sesión de AWS no dice cuándo caduca: se cuentan 12 horas desde la primera vez que se vio",
+        "La suscripción de Claude vale con la sesión y con su clave de larga duración; con una clave de API en el entorno, no"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        { "id": "AC-02.pre1", "text": "Un acceso pendiente de cada una de las nueve clases" }
+      ],
+      "post": [
+        { "id": "AC-02.post1", "text": "Cada uno muestra el enlace o la orden exacta con la que la persona lo da en su equipo" },
+        { "id": "AC-02.post2", "text": "Al darlo y volver a comprobar, pasa a «comprobado» en la página, sin que cambie nada más de ella ni del sí que registra; uno que ningún programa puede comprobar pasa cuando la persona lo dice, con su nombre y la hora" }
+      ],
+      "undefined": [
+        "Con otra cuenta de GitHub activa, dice cuál está puesta y cuál hace falta",
+        "Ninguna orden que venga escrita en el bloque se ejecuta: solo se enseña",
+        "Lo que la persona da mientras se comprueba lo demás no se pierde",
+        "Sin página todavía, se comprueba igual y no se hace ninguna"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        { "id": "AC-03.pre1", "text": "Un equipo con claves conocidas en su llavero, en su entorno y en lo que contestan sus programas" }
+      ],
+      "post": [
+        { "id": "AC-03.post1", "text": "Ninguna de esas claves aparece en la salida, en la página, en lo que se guarda ni en los argumentos de lo que se lanza, con los accesos bien y con ellos mal" }
+      ],
+      "undefined": [
+        "Al llavero solo se le pregunta si la entrada está, también en Linux y en Windows: nunca se le pide el valor",
+        "Un programa que no contesta en 20 segundos cuenta como pendiente"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        { "id": "AC-04.pre1", "text": "Un bloque aprobado de seis casos con un acceso pendiente que necesita uno de ellos" }
+      ],
+      "post": [
+        { "id": "AC-04.post1", "text": "El estado muestra sin arrancar ese caso, con el nombre del acceso, y los que dependen de él, y los demás salen como listos y se dan a quien pide el siguiente" }
+      ],
+      "undefined": [
+        "Sin el sí del bloque no sale ningún caso para arrancar"
+      ]
+    },
+    "AC-05": {
+      "pre": [
+        { "id": "AC-05.pre1", "text": "Un bloque aprobado que un lanzador simulado recorre, con un acceso que estaba comprobado y deja de valer a mitad" }
+      ],
+      "post": [
+        { "id": "AC-05.post1", "text": "El caso que lo necesita queda aparcado con el motivo «solo lo puede hacer la persona», el nombre del acceso y la hora, y sale el siguiente que no lo necesita" },
+        { "id": "AC-05.post2", "text": "Cuando el acceso vuelve, el caso deja de estar aparcado y continúa el bloque" }
+      ],
+      "undefined": [
+        "Un acceso que la persona dio por hecho y no estaba aparca su caso al primer intento",
+        "Lo aparcado se guarda en el equipo hasta que la US-179 lo lleve al servidor"
+      ]
+    }
+  }
+}

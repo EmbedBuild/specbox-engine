@@ -25,6 +25,8 @@ const ID_RE = /^[A-Za-z0-9_.:@/-]{1,128}$/;
 const SESSION_RE = /(^|\/)claude(\.exe)?$/;
 /** El primer proceso del sistema, que recoge a los que pierden a su padre. Un chat cuelga de su aplicación o de su terminal. */
 const INIT_RE = /(^|\/)(launchd|systemd|init|tini|docker-init|dumb-init)$/;
+/** Lo que queda en medio al lanzar una orden: una terminal o un programa que solo lanza otro. Ninguno es la aplicación de un chat. */
+const BETWEEN_RE = /(^|\/)-?((ba|z|da|k|tc|c|a|fi)?sh|nohup|env|nice|time|timeout|setsid|caffeinate)$/;
 
 /** `{ client_session_id, client_agent_id?, client_agent_type? }` de la entrada del hook ({} si no hay). */
 export function identityFields(payload) {
@@ -40,37 +42,44 @@ export function identityFields(payload) {
   return out;
 }
 
+const ps = (...args) => spawnSync('ps', args, { encoding: 'utf8', timeout: 2000 }).stdout ?? '';
+
 /**
- * Si a esta sesión la lanzó un programa: hacia arriba, el primer `claude` es ella, y por encima hay otro, o no queda nadie
- * (`nohup claude -p … &`). Solo mira cómo se llama cada ejecutable, nunca sus argumentos. Sin `ps` (Windows), o si no
- * contesta a tiempo, dice que no.
+ * Si a esta sesión la lanzó un programa. Hacia arriba, el primer `claude` es ella. No es un chat si por encima hay otro, si
+ * cuelga del primer proceso (`nohup claude -p … &`), si se abrió con -p, o si le falta lo que tiene el chat que dice ser
+ * (`from`): la terminal, en uno de terminal; en los demás, la aplicación, y no solo terminales. De los demás procesos mira cómo
+ * se llaman; de la orden de la sesión, solo si lleva -p. Sin `ps` (Windows), o si no contesta a tiempo, dice que no.
  */
-function launchedByAProgram() {
+function launchedByAProgram(from) {
   // Una opción por columna: así lo entiende también el `ps` de Alpine.
-  const { stdout } = spawnSync('ps', ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'comm='], { encoding: 'utf8', timeout: 2000 });
   const processes = new Map();
-  for (const line of (stdout ?? '').split('\n')) {
-    const [, pid, parent, name] = /^\s*(\d+)\s+(\d+)\s+(.*\S)/.exec(line) ?? [];
-    if (pid) processes.set(pid, { parent, name });
+  for (const line of ps('-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'tty=', '-o', 'comm=').split('\n')) {
+    const [, pid, parent, tty, name] = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*\S)/.exec(line) ?? [];
+    if (pid) processes.set(pid, { pid, parent, tty, name });
   }
-  const names = [];
+  const chain = [];
   let pid = String(process.pid);
   while (processes.has(pid)) {
-    const { parent, name } = processes.get(pid);
+    const found = processes.get(pid);
     processes.delete(pid); // cada uno, una vez: una lista con un círculo no lo deja dando vueltas
-    names.push(name);
-    pid = parent;
+    chain.push(found);
+    pid = found.parent;
   }
-  const session = names.findIndex((name) => SESSION_RE.test(name));
-  const above = session < 0 ? [] : names.slice(session + 1);
-  return INIT_RE.test(above[0] ?? '') || above.some((name) => SESSION_RE.test(name));
+  const at = chain.findIndex(({ name }) => SESSION_RE.test(name));
+  if (at < 0) return false;
+  const session = chain[at];
+  const above = chain.slice(at + 1).map(({ name }) => name);
+  if (INIT_RE.test(above[0] ?? '') || above.some((name) => SESSION_RE.test(name))) return true;
+  const onlyShells = above.length > 0 && above.every((name) => INIT_RE.test(name) || BETWEEN_RE.test(name));
+  if (from === 'cli' ? /^[?-]+$/.test(session.tty) : onlyShells) return true;
+  return /(^|\s)(-p|--print)(\s|$)/.test(ps('-p', session.pid, '-o', 'args='));
 }
 
 /** `{ client_entrypoint }`: desde dónde se abrió la sesión, `child:<eso>` si la lanzó un programa, o {} si no se sabe. */
 function entrypointField() {
   const from = process.env.CLAUDE_CODE_ENTRYPOINT ?? '';
   if (!ID_RE.test(from)) return {};
-  return { client_entrypoint: launchedByAProgram() ? `child:${from}` : from };
+  return { client_entrypoint: launchedByAProgram(from) ? `child:${from}` : from };
 }
 
 /**

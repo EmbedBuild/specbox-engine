@@ -55,6 +55,10 @@ const CAMPOS = {
   pantallas: ["nombre", "donde"],
 };
 
+/** Dónde ver una pantalla: un enlace o la ruta de un fichero del proyecto, en una línea. */
+export const esEnlace = (donde) => /^https?:/i.test(donde);
+const seVe = (donde) => !/[\p{Cc}\u2028\u2029]/u.test(donde) && (!esEnlace(donde) || URL.canParse(donde));
+
 /** El bloque.json de ese bloque. `ruta`, desde `root`. */
 export function leerBloque(root, ruta, id, t) {
   const fichero = join(root, ruta);
@@ -88,6 +92,10 @@ export function validarBloque(bloque, t) {
     ...Object.keys(PARTES).filter((parte) => !PARTES[parte](bloque[parte])).map((parte) => t.parte(parte)),
     ...Object.entries(CAMPOS).flatMap(([parte, campos]) =>
       lista(bloque[parte]).flatMap((v, i) => campos.filter((campo) => !esTexto(v?.[campo])).map((campo) => t.sinCampo(parte, i + 1, campo)))),
+    ...lista(bloque.pantallas).flatMap((p, i) => [
+      esTexto(p?.donde) && !seVe(p.donde) && t.malDonde(i + 1),
+      p?.casos !== undefined && !(Array.isArray(p.casos) && p.casos.every((uc) => UC.test(uc))) && t.malosCasos(i + 1),
+    ].filter(Boolean)),
     ...lista(bloque.cubre).filter((permiso) => !CUBRE.includes(permiso)).map((permiso) => t.noSeCubre(permiso)),
     ...new Set(ucs.filter((uc, i) => UC.test(uc) && ucs.indexOf(uc) !== i).map((uc) => t.repetido(uc))),
     ...lista(bloque.casos).filter((c) => c?.depende_de !== undefined && !(Array.isArray(c.depende_de) && c.depende_de.every((d) => UC.test(d?.uc)))).map((c) => t.malaDependencia(c.uc)),

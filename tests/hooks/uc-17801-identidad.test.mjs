@@ -3,115 +3,122 @@
  *
  * El hook agent-identity dice en la llamada desde dónde se abrió la sesión (`client_entrypoint`) y el servidor solo acepta un
  * chat (tests/test_uc_17801_bloque.py). `CLAUDE_CODE_ENTRYPOINT` no basta: un `claude -p` lanzado con Bash desde un chat lo
- * hereda y dice lo mismo que el chat. Por eso el hook mira también si por encima de la sesión hay otra.
+ * hereda y dice lo mismo que el chat. Por eso el hook mira también qué procesos hay por encima de la sesión.
  *
- * Cada caso corre en una cadena de procesos propia, sin nada por encima: quien pasa las pruebas puede ser otra sesión.
+ * El árbol de procesos es de mentira (un `ps` que contesta lo que dice la prueba), menos en la última, que usa el de verdad.
  * Ejecutar: node --test tests/hooks/uc-17801-identidad.test.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { setTimeout as pausa } from 'node:timers/promises';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HOOK = join(resolve(fileURLToPath(import.meta.url), '../../..'), '.claude/hooks/agent-identity.mjs');
 const BLOQUE = { id: 'EP-03', cases: [{ uc_id: 'UC-1401', fingerprint: '0'.repeat(32), depends_on: [] }], covers: ['push_branches'], week_limit: 90 };
-
-const ESLABON = `
-import { spawnSync } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-const [salida, hook, entrada, ...dentro] = process.argv.slice(2);
-if (dentro.length) {
-  spawnSync(dentro[0], [process.argv[1], salida, hook, entrada, ...dentro.slice(1)], { stdio: 'ignore' });
-} else {
-  const r = spawnSync(process.execPath, [hook], { input: readFileSync(entrada, 'utf8'), encoding: 'utf8' });
-  writeFileSync(salida + '.tmp', JSON.stringify({ code: r.status, stdout: r.stdout, stderr: r.stderr }));
-  renameSync(salida + '.tmp', salida);
-}
-`;
+const conBloque = { board_id: 'b', block: BLOQUE };
+const ORCA = ['/sbin/launchd', '/Applications/Orca.app/Contents/MacOS/Orca Agents', 'orca-provider-exec', '/Users/ana/.local/bin/claude'];
 
 /**
- * Pasa la llamada por el hook dentro de esos procesos, el de fuera primero, y devuelve lo que llega a la tool. Cada nombre es
- * un ejecutable con ese nombre: `claude` es una sesión de Claude Code, y `Claude`, la aplicación de escritorio.
+ * Pasa la llamada por el hook y devuelve lo que llega a la tool. `arbol` son los procesos que hay por encima del hook, el
+ * primero arriba del todo; null deja el `ps` de verdad. `por` lanza el hook con otra orden.
  */
-async function llega(procesos, { tool = 'approve_criteria', input, env = {}, agente } = {}) {
+function llega(arbol, { tool = 'approve_criteria', input = conBloque, env = {}, agente, por } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'uc-17801-hook-'));
   try {
     mkdirSync(join(dir, '.claude'));
+    mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, '.claude/settings.local.json'), JSON.stringify({ specbox: { backend_type: 'native' } }));
-    const ejecutables = procesos.map((nombre, i) => {
-      mkdirSync(join(dir, `p${i}`));
-      symlinkSync(process.execPath, join(dir, `p${i}`, nombre));
-      return join(dir, `p${i}`, nombre);
-    });
-    const [salida, entrada, eslabon] = ['salida.json', 'entrada.json', 'eslabon.mjs'].map((f) => join(dir, f));
-    writeFileSync(eslabon, ESLABON);
-    writeFileSync(entrada, JSON.stringify({
+    if (arbol) {
+      // El padre de `ps` es el hook. Los de encima van del 1, el de arriba, hacia abajo.
+      const filas = arbol.map((nombre, i) => `${i + 1} ${i} ${nombre}`);
+      writeFileSync(join(dir, 'bin/ps'), `#!/bin/sh\ncat <<FIN\n${filas.join('\n')}\n$PPID ${arbol.length} node\nFIN\n`);
+      chmodSync(join(dir, 'bin/ps'), 0o755);
+    }
+    const payload = {
       hook_event_name: 'PreToolUse', tool_name: `mcp__SpecBox-MCP__${tool}`, tool_input: input, cwd: dir, session_id: 'sesion-1',
       ...(agente && { agent_id: agente, agent_type: 'general-purpose' }),
-    }));
-    // En segundo plano y con el que la lanza ya acabado: por encima no queda ningún proceso de quien pasa las pruebas.
-    const [primero, ...dentro] = ejecutables.length ? ejecutables : [process.execPath];
+    };
     const { CLAUDE_CODE_ENTRYPOINT: _, ...limpio } = process.env;
-    const r = spawnSync('/bin/sh', ['-c', '("$@" </dev/null >/dev/null 2>&1 &)', 'sh', primero, eslabon, salida, HOOK, entrada, ...dentro],
-      { cwd: dir, env: { ...limpio, ...env }, encoding: 'utf8' });
+    const [orden, ...args] = por?.(dir) ?? [process.execPath, HOOK];
+    const r = spawnSync(orden, args, {
+      cwd: dir, input: JSON.stringify(payload), encoding: 'utf8', timeout: 20_000,
+      env: { ...limpio, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, ...env },
+    });
     assert.equal(r.status, 0, r.stderr);
-    for (let i = 0; i < 200 && !existsSync(salida); i += 1) await pausa(50);
-    const { code, stdout, stderr } = JSON.parse(readFileSync(salida, 'utf8'));
-    assert.equal(code, 0, stderr);
-    return JSON.parse(stdout).hookSpecificOutput.updatedInput;
+    return JSON.parse(r.stdout).hookSpecificOutput.updatedInput;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const conBloque = { board_id: 'b', block: BLOQUE };
-
-test('AC-04: con un bloque, la llamada dice desde dónde se abrió la sesión, y no lo que mande el modelo', async () => {
+test('AC-04: con un bloque, la llamada dice desde dónde se abrió la sesión, y no lo que mande el modelo', () => {
   // contract: AC-04.pre1, AC-04.post3
-  for (const donde of ['cli', 'claude-vscode', 'orca', 'claude-desktop', 'sdk-cli']) {
-    const out = await llega(['claude'], { input: { ...conBloque, client_entrypoint: 'inventado' }, env: { CLAUDE_CODE_ENTRYPOINT: donde } });
-    assert.deepEqual(out, { ...conBloque, client_session_id: 'sesion-1', client_entrypoint: donde });
+  const chats = [
+    ['orca', ORCA],
+    ['cli', ['/sbin/launchd', 'Terminal', 'login', '-zsh', 'claude']],
+    ['claude-vscode', ['/sbin/launchd', 'Code Helper (Plugin)', '/opt/anthropic.claude-code/native-binary/claude']],
+    // La aplicación de escritorio se llama «Claude», con mayúscula: no es otra sesión.
+    ['claude-desktop', ['/sbin/launchd', '/Applications/Claude.app/Contents/MacOS/Claude', 'claude']],
+    // En un contenedor, el proceso 1 es la terminal; en WSL, la terminal cuelga de init.
+    ['cli', ['bash', 'claude']],
+    ['cli', ['init', 'bash', 'claude']],
+    ['sdk-cli', ['/sbin/launchd', 'node', 'caffeinate', 'claude']],
+  ];
+  for (const [donde, arbol] of chats) {
+    const out = llega(arbol, { input: { ...conBloque, client_entrypoint: 'inventado' }, env: { CLAUDE_CODE_ENTRYPOINT: donde } });
+    assert.deepEqual(out, { ...conBloque, client_session_id: 'sesion-1', client_entrypoint: donde }, arbol.join(' → '));
   }
 });
 
-test('AC-04: una sesión lanzada desde otra lo dice, aunque herede el nombre del chat', async () => {
+test('AC-04: una sesión lanzada desde otra lo dice, aunque herede el nombre del chat', () => {
   // contract: AC-04.pre1, AC-04.post3
-  const env = { CLAUDE_CODE_ENTRYPOINT: 'orca' };
-  for (const procesos of [['claude', 'claude'], ['claude', 'caffeinate', 'claude'], ['claude', 'guion', 'otro', 'claude']]) {
-    assert.equal((await llega(procesos, { input: conBloque, env })).client_entrypoint, 'child:orca', procesos.join(' → '));
+  for (const entre of [['/bin/zsh'], ['zsh', 'caffeinate', '-i'], ['zsh', 'node', 'otro']]) {
+    const arbol = [...ORCA, ...entre, 'claude'];
+    assert.equal(llega(arbol, { env: { CLAUDE_CODE_ENTRYPOINT: 'orca' } }).client_entrypoint, 'child:orca', arbol.join(' → '));
   }
 });
 
-test('AC-04: la aplicación de escritorio por encima de la sesión no es otra sesión', async () => {
+test('AC-04: una sesión suelta, sin nadie que la abriera a la vista, tampoco pasa por un chat', () => {
   // contract: AC-04.pre1, AC-04.post3
-  const env = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' };
-  assert.equal((await llega(['Claude', 'claude'], { input: conBloque, env })).client_entrypoint, 'claude-desktop');
-  assert.equal((await llega(['Orca Agents', 'orca-provider-exec', 'claude'], { input: conBloque, env })).client_entrypoint, 'claude-desktop');
+  // Es lo que queda de `nohup claude -p … &`: su padre ha acabado y la recoge el primer proceso del sistema.
+  for (const arbol of [['/sbin/launchd', 'claude'], ['systemd', 'claude'], ['systemd', '/usr/lib/systemd/systemd', 'claude'], ['tini', 'claude'], ['init', 'claude']]) {
+    assert.equal(llega(arbol, { env: { CLAUDE_CODE_ENTRYPOINT: 'orca' } }).client_entrypoint, 'child:orca', arbol.join(' → '));
+  }
 });
 
-test('AC-04: sin saber desde dónde se abrió no se inventa nada, y un subagente sigue diciendo que lo es', async () => {
+test('AC-04: sin saber desde dónde se abrió no se inventa nada, y un subagente sigue diciendo que lo es', () => {
   // contract: AC-04.pre1, AC-04.post3
-  assert.deepEqual(await llega(['claude'], { input: { ...conBloque, client_entrypoint: 'orca' } }), { ...conBloque, client_session_id: 'sesion-1' });
-  const raro = await llega(['claude'], { input: conBloque, env: { CLAUDE_CODE_ENTRYPOINT: 'con espacios\ny saltos' } });
-  assert.equal('client_entrypoint' in raro, false);
-  const sub = await llega(['claude'], { input: conBloque, env: { CLAUDE_CODE_ENTRYPOINT: 'orca' }, agente: 'agente-9' });
+  assert.deepEqual(llega(ORCA, { input: { ...conBloque, client_entrypoint: 'orca' } }), { ...conBloque, client_session_id: 'sesion-1' });
+  assert.equal('client_entrypoint' in llega(ORCA, { env: { CLAUDE_CODE_ENTRYPOINT: 'con espacios\ny saltos' } }), false);
+  const sub = llega(ORCA, { env: { CLAUDE_CODE_ENTRYPOINT: 'orca' }, agente: 'agente-9' });
   assert.deepEqual([sub.client_agent_id, sub.client_entrypoint], ['agente-9', 'orca']);
   // Sin `ps` (Windows) vale lo que dice el entorno.
-  const sinPs = await llega(['claude', 'claude'], { input: conBloque, env: { CLAUDE_CODE_ENTRYPOINT: 'orca', PATH: '/no-hay-nada' } });
-  assert.equal(sinPs.client_entrypoint, 'orca');
+  assert.equal(llega(null, { env: { CLAUDE_CODE_ENTRYPOINT: 'orca', PATH: '/no-hay-nada' } }).client_entrypoint, 'orca');
 });
 
-test('Sin bloque, y en las demás tools, la llamada queda como antes: el servidor no conoce ahí ese campo', async () => {
+test('Sin bloque, y en las demás tools, la llamada queda como antes: el servidor no conoce ahí ese campo', () => {
   // contract: AC-04.pre1, AC-04.post3
   const env = { CLAUDE_CODE_ENTRYPOINT: 'orca' };
   const suelta = { board_id: 'b', us_id: 'US-14' };
-  assert.deepEqual(await llega(['claude'], { input: { ...suelta, client_entrypoint: 'orca' }, env }), { ...suelta, client_session_id: 'sesion-1' });
+  assert.deepEqual(llega(ORCA, { input: { ...suelta, client_entrypoint: 'orca' }, env }), { ...suelta, client_session_id: 'sesion-1' });
   for (const tool of ['start_uc', 'record_review_verdict', 'skip_enforcement', 'record_story_risk']) {
-    const out = await llega(['claude'], { tool, input: { board_id: 'b', block: 1, client_entrypoint: 'orca' }, env });
+    const out = llega(ORCA, { tool, input: { board_id: 'b', block: 1, client_entrypoint: 'orca' }, env });
     assert.deepEqual(out, { board_id: 'b', block: 1, client_session_id: 'sesion-1' }, tool);
   }
+});
+
+test('AC-04: con los procesos de verdad, una sesión dentro de otra se ve', () => {
+  // contract: AC-04.pre1, AC-04.post3
+  // Dos ejecutables que se llaman claude, uno dentro de otro, y el hook dentro del segundo.
+  const por = (dir) => {
+    const claude = join(dir, 'bin/claude');
+    symlinkSync('/bin/sh', claude);
+    writeFileSync(join(dir, 'uno.sh'), '"$1" "$2" "$3" "$4"\nexit $?\n');
+    writeFileSync(join(dir, 'dos.sh'), '"$1" "$2"\nexit $?\n');
+    return [claude, join(dir, 'uno.sh'), claude, join(dir, 'dos.sh'), process.execPath, HOOK];
+  };
+  assert.equal(llega(null, { por, env: { CLAUDE_CODE_ENTRYPOINT: 'orca' } }).client_entrypoint, 'child:orca');
 });

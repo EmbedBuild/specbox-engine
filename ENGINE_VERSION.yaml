@@ -824,11 +824,10 @@ changelog:
     date: 2026-12-31
     codename: "Pliego"
     changes:
-      - "feat: /bloque puts a whole epic, or a list of up to 50 use cases, on one page and a single yes in the chat approves the criteria of all of them; what a yes never covers (money, production, real data, personal data, third parties) is rejected by the CLI and by the server (UC-17801, #564)"
-      - "feat: approve_criteria takes block, and the read-only get_block says what is still approved: if a criterion changes or a use case is added after the yes, only that one needs another yes; native boards only (UC-17801, #564)"
-      - "feat: the yes of a block only counts from a chat a person opened; a session a program launched is told PERSON_REQUIRED (UC-17801, #564)"
-      - "feat: specbox bloque accesos checks the accounts, keys, permissions and programs a block needs before it starts, without asking for or showing the value of any key, and the page says how to give each pending one (UC-17802, #565)"
-      - "feat: specbox bloque siguiente says which use case can start now; if an access stops working, the use cases that need it are parked until it is back (UC-17802, #565)"
+      - "feat: /bloque puts an epic, or up to 50 use cases, on one page and a single yes in the chat approves them all; a yes never covers money, production, real or personal data, or third parties (UC-17801, #564)"
+      - "feat: get_block says what is still approved: a criterion changed or a use case added after the yes needs another one (UC-17801, #564)"
+      - "feat: specbox bloque accesos checks the accounts, keys, permissions and programs a block needs, without showing any key (UC-17802, #565)"
+      - "feat: specbox bloque siguiente says which use case can start, and parks the ones whose access stops working (UC-17802, #565)"
   6.64.1:
     date: 2026-12-30
     codename: "Linde"

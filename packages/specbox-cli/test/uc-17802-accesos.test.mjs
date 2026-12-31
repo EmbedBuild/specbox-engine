@@ -32,10 +32,10 @@ const situaciones = (r) => Object.fromEntries(r.json.casos.map((c) => [c.uc, c.s
 const nombreDe = (programa) => programa.split(/[\\/]/).at(-1);
 const haceNada = (cuando) => Math.abs(Date.now() - new Date(cuando)) < 60_000;
 
-/** Un bloque con esos casos y accesos, su página hecha y, si se pide, el sí de la persona. */
+/** Un bloque con esos casos y accesos (con null, sin decir nada de ellos), su página hecha y, si se pide, el sí de la persona. */
 async function preparado({ accesos = ACCESOS, casos = [{ uc: "UC-1401" }, { uc: "UC-1402" }], equipo = new Equipo(), si = false, ...mas } = {}) {
   const tablero = new Tablero({ epica: "El reparto", casos: casos.map((c) => caso(c.uc, EP)) });
-  const root = proyecto({ datos: bloque({ casos, accesos, ...mas }) });
+  const root = proyecto({ datos: bloque({ casos, accesos: accesos ?? undefined, ...mas }) });
   const orden = (...args) => desde(equipo, args, { root, tablero });
   const r = await orden("pagina", "EP-03");
   assert.equal(r.code, 0, r.salida);
@@ -66,7 +66,7 @@ test("un bloque sin accesos", async () => {
   assert.match(parte(laPagina(root), "Accesos"), /No hace falta ninguno/);
   assert.deepEqual(filas(parte(laPagina(root), "Accesos")), []);
   // Si nadie ha dicho nada de los accesos, no se da por hecho que no hagan falta.
-  const { root: otro, orden } = await preparado({ accesos: undefined });
+  const { root: otro, orden } = await preparado({ accesos: null });
   assert.match(parte(laPagina(otro), "Accesos"), /no dice qué accesos necesita/);
   assert.match((await orden("pagina", "EP-03")).salida, /no dice qué accesos necesita/);
 });

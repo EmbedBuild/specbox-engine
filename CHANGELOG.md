@@ -55,15 +55,14 @@ Y dos arreglos de seguridad en el MCP alojado.
 
 ### Security
 
-Dos hallazgos de la revisión por riesgo de US-177:
+Dos hallazgos de la revisión por riesgo de US-177. Los tipos de credencial son las claves de Anthropic, OpenAI, OpenRouter, GitHub,
+GitLab, AWS, Google, Slack, Stripe, Resend y Supabase, una URL con contraseña, una clave privada, una clave o un PIN con su valor y 32
+letras y cifras al azar; `/prd` avisa si un criterio lleva alguna.
 
-- **El cupo de los hooks solo vale para lo que llaman los hooks** (UC-17702). Bastaba con usar su nombre de cliente para tener
-  40.000 llamadas al día en cualquier tool del MCP alojado, en vez de 5.000. Ahora las demás cuentan en el cupo de la persona.
-- **La línea con la que una sesión dice lo que necesita se descarta con más tipos de credencial** (UC-17703): las claves de
-  Anthropic, OpenAI, OpenRouter, GitHub, GitLab, AWS, Google, Slack, Stripe, Resend y Supabase, una URL con contraseña, una clave
-  privada, una clave o un PIN con su valor y 32 letras y cifras al azar. Antes hacía falta la palabra «contraseña» o uno de siete
-  prefijos. Vale también para las decisiones que se publican y los motivos que se escriben, y `/prd` avisa si un criterio la lleva.
-- Un texto enorme sin espacios ya no para el servidor mientras se buscan en él credenciales y rutas: 200.000 letras tardaban 16 s.
+- **El cupo de los hooks solo vale para lo que llaman los hooks** (UC-17702). Las demás llamadas cuentan en el cupo de la persona.
+- **Lo que una sesión dice que necesita se descarta si lleva una credencial, de más tipos que antes** (UC-17703). También las
+  decisiones que se publican y los motivos que se escriben.
+- Un texto enorme sin espacios ya no para el servidor mientras se buscan en él credenciales y rutas.
 
 ### Fixed
 

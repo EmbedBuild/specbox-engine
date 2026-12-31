@@ -56,7 +56,7 @@ import {
 } from './lib/freeform-fragment.mjs';
 import { readHookInput } from './lib/utils.mjs';
 import { projectRoot } from './lib/project-root.mjs';
-import { IDENTITY_TOOLS, identityFields } from './lib/agent-identity.mjs';
+import { IDENTITY_TOOLS, withIdentity } from './lib/agent-identity.mjs';
 
 /**
  * The tools whose measures read the board's policy and may record a block (UC-12301, UC-12401);
@@ -125,12 +125,16 @@ function prePolicy() {
   const author = gitAuthor();
   if (author && !toolInput.actor) updatedInput.actor = author.slice(0, 80);
   // UC-12606: skip_enforcement needs the context too (a subagent cannot approve impact_radius).
-  if (IDENTITY_TOOLS.has(parsed.tool)) {
-    delete updatedInput.client_session_id;
-    delete updatedInput.client_agent_id;
-    delete updatedInput.client_agent_type;
-    Object.assign(updatedInput, identityFields(payload));
-  }
+  writeCall(updatedInput);
+}
+
+/**
+ * The call, with the Claude Code context instead of what the model sent in those fields (UC-12402: this hook
+ * owns the call; agent-identity steps aside). FreeForm has no blocks, but the yes to one still says where the
+ * session was opened (UC-17801): the server then answers that blocks are not supported, not that a person is missing.
+ */
+function writeCall(input) {
+  const updatedInput = IDENTITY_TOOLS.has(parsed.tool) ? withIdentity(input, payload, parsed.tool) : input;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput } }));
 }
 
@@ -222,14 +226,7 @@ function pre() {
     const author = gitAuthor();
     if (author) updatedInput[authorArg] = author.slice(0, 100);
   }
-  // UC-12402: the Claude Code context that calls (this hook owns the call; agent-identity steps aside).
-  if (IDENTITY_TOOLS.has(parsed.tool)) {
-    delete updatedInput.client_session_id;
-    delete updatedInput.client_agent_id;
-    delete updatedInput.client_agent_type;
-    Object.assign(updatedInput, identityFields(payload));
-  }
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput } }));
+  writeCall(updatedInput);
 }
 
 /**

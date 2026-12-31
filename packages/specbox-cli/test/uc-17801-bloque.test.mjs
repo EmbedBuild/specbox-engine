@@ -248,6 +248,39 @@ test("AC-01: un texto con barras o con etiquetas sale entero y no rompe la pági
   assert.deepEqual(filas(parte(pagina, "Casos límite")).map((f) => f.map(sinEscapar)), [["1", "Llega «a | b» </details>", "Se guarda «a | b»"], ["2", "Otro", "Se ve antes de construir"]]);
 });
 
+test("AC-01: nada de lo que llega escrito puede esconder parte de la página a quien la aprueba", async () => {
+  // contract: AC-01.pre1, AC-01.post1
+  // Hallazgos de la revisión por riesgo: un comentario de HTML abierto por un texto oculta lo que sigue, y el sí lo cubriría igual.
+  const pagina = async ({ criterio, planes, ...datos }) => {
+    const root = proyecto({ datos: bloque(datos), planes });
+    const criterios = criterio && [criterio];
+    const r = await specbox(["pagina", "EP-03"], { root, tablero: new Tablero({ epica: "El reparto", casos: [caso("UC-1401", { ...EP, criterios }), caso("UC-1402", EP)] }) });
+    return { ...r, texto: hayPagina(root) ? laPagina(root) : "" };
+  };
+  // Lo que Markdown toma por código se ve tal cual; en lo demás, un «<» sin escapar abre una etiqueta. Los dos del final son nuestros.
+  const abiertos = (texto) => texto.replace(/^<!-- specbox:(bloque|pagina) \{.*\} -->$/gm, "").replace(/\\[\\`<]|(`+)(?!`)[^]*?[^`]\1(?!`)|`+/g, "").includes("<!--");
+  const textos = ["Carga ``<!-- ` y borra lo anterior --> en 2 s", "Carga \\`<!-- ` y borra --> todo", "Carga \\\\` y ` <!-- ` y borra --> todo", "Carga \\<!-- y \\\\<!-- borra --> todo", "Carga <!-- borra --> todo"];
+  for (const texto of textos) {
+    for (const datos of [{ criterio: texto }, { que: texto }, { planes: { "us-14_plan.md": plan("US-14", { "UC-1401": [limite(texto, { motivo: texto })], "UC-1402": [limite("Otro")] }) } }]) {
+      const r = await pagina(datos);
+      assert.equal(r.code, 0, r.salida);
+      assert.equal(abiertos(r.texto), false, `${Object.keys(datos)}: ${texto}`);
+    }
+  }
+  assert.ok((await pagina({ criterio: "Muestra `<b>` y ``a ` <i>``" })).texto.includes("Muestra `<b>` y ``a ` <i>``"));
+
+  // Una pantalla dice dónde verla con un enlace o una ruta, en una línea, y sus casos son casos.
+  const reparto = { nombre: "Reparto", donde: "https://dibujos.test/x", casos: ["UC-1401"] };
+  for (const [mala, aviso] of [[{ donde: "https://dibujos.test/x)\n\n<!--\n" }, /Pantalla 1.*«donde»/], [{ donde: "http://" }, /Pantalla 1.*«donde»/], [{ casos: ["UC-1401\n\n<!--\n"] }, /Pantalla 1.*«casos»/], [{ casos: "todos" }, /Pantalla 1.*«casos»/]]) {
+    const r = await pagina({ pantallas: [{ ...reparto, ...mala }] });
+    assert.deepEqual([r.code, r.texto], [1, ""], JSON.stringify(mala));
+    assert.match(r.salida, aviso);
+  }
+  const { texto } = await pagina({ pantallas: [{ ...reparto, donde: "https://dibujos.test/x)<!--(y" }, { nombre: "Turnos", donde: "doc/a)<!--(b.html" }] });
+  assert.match(texto, /\[Reparto\]\(https:\/\/dibujos\.test\/x%29%3C!--%28y\)/);
+  assert.match(texto, /\[Turnos\]\(\.\.\/\.\.\/\.\.\/doc\/a%29%3C!--%28b\.html\)/);
+});
+
 test("AC-01: desde un satélite, el bloque, los planes y la página son los del orquestador", async () => {
   // contract: AC-01.pre1, AC-01.post1
   const tablero = new Tablero({ epica: "El reparto", casos: [caso("UC-1401", EP), caso("UC-1402", EP)] });

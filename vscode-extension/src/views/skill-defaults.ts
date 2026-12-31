@@ -31,6 +31,16 @@ export const SKILL_DEFAULTS: Record<string, SkillDefaults> = {
 		command: '/plan <US-XX | feature_name>',
 		example: '/plan US-VSCODE-DISCOVERABILITY',
 	},
+	bloque: {
+		whatItDoes: 'Prepares a group of use cases as a single page (scope, decisions, order, screens, criteria and edge cases), writing the missing PRDs and plans first, so that one yes from you in the chat approves them all. Needs a native board.',
+		whenToUse: [
+			'When you want to approve a whole epic, or several use cases, once instead of one by one.',
+			'Before /implement, to see in one place what gets built, in which order and what your yes covers.',
+			'After your yes, to see which use cases are ready, waiting or need a new one.',
+		],
+		command: '/bloque <EP-XX | UC-XXX UC-XXX …>',
+		example: '/bloque EP-03',
+	},
 	implement: {
 		whatItDoes: 'Autopilot end-to-end implementation: creates a feature branch, executes all phases of a plan, runs QA + acceptance gates, and opens a PR.',
 		whenToUse: [

@@ -12,12 +12,14 @@ Un plan sin tabla sigue valiendo lo mismo que antes: `ok` y `contract_version` n
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from server.plan_contract import EDGE_CASE_CLASSES, edge_case_report
+from server.plan_contract import EDGE_CASE_CLASSES, _decision, edge_case_report, parse_edge_case_tables
 from server.tools.plan_contract import check_plan_contract
 from tests._skill_text import skill_text
 
@@ -190,6 +192,44 @@ def test_with_a_single_uc_a_table_without_it_is_that_uc():
     report = _report(plan, ["UC-801"], default_uc="UC-801")
     assert report["missing"] == []
     assert {c["uc_id"] for c in report["accepted"]} == {"UC-801"}
+
+
+# ── La CLI lee los mismos casos (UC-17801) ────────────────────────────
+
+
+def _rows_in_the_cli(plans: list[str]) -> list[list[list[str | None]]]:
+    """``tablasDeLimites`` de ``specbox bloque``: de cada plan, [UC, caso, decisión, motivo] de cada fila."""
+    script = f"""
+      import {{ readFileSync }} from "node:fs";
+      const {{ tablasDeLimites, decisionDe }} = await import({json.dumps((ROOT / "packages/specbox-cli/lib/bloque-datos.mjs").as_uri())});
+      const filas = (texto) => tablasDeLimites(texto).flatMap((t) => t.filas.map((f) => [t.uc ?? null, f.caso, decisionDe(f.decision), f.motivo]));
+      console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).map(filas)));
+    """
+    out = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(plans), capture_output=True, text=True,
+                         check=True, timeout=60)
+    return json.loads(out.stdout)
+
+
+def test_the_block_page_reads_the_same_edge_cases_as_the_plan_gate():
+    """La página de un bloque enseña lo que lee ``check_plan_contract``: dos lectores con reglas distintas aprobarían otra cosa."""
+    names = {"accepted": "aceptado", "rejected": "rechazado", "undecided": "sin_decidir"}
+    row = "| {} | Vacíos y límites | {} | {} | |\n"
+    head = "| Caso | Clase | Decisión | Motivo | Escenario |\n|---|:---:|---|---|---|\n"
+    odd = (
+        "# Plan\n## Fase 1: UC-801 · x\n### Casos límite\nAntes de la tabla.\n\n" + head
+        + row.format("Llega «a \\| b»", "**Acept\u0301ado**", "Entra `a \\| b`") + row.format("Uno", "¿?", "") + row.format("Dos", "Sí", "Va")
+        + row.format("Tres", "NO", "No va") + "| Fila corta | Navegador | Propuesto |\n\n| Otra | tabla | que | no | cuenta |\n"
+        + "~~~\n" + head + row.format("De ejemplo", "Aceptado", "x") + "~~~\n#### Casos límite · uc-802a\n" + head.replace("Motivo", "MOTIVO")
+        + row.format("Cuatro", "accepted", "Va") + "## Notas\n" + head + row.format("Fuera de sitio", "Aceptado", "x")
+        + "### Edge cases (UC-803)\n| Decisión | Caso | Motivo |\n|---|---|---|\n| Rechazado | Al revés | No |\n"
+    )
+    plans = [PLAN, odd, odd.replace("\n", "\r\n"), PLAN.replace(TABLE_801, f"```markdown\n{TABLE_801}```\n"), "", "# Plan sin tabla\n"]
+    in_python = [
+        [[t.uc, r.get("case", ""), names[_decision(r.get("decision", ""))], r.get("reason", "")] for t in parse_edge_case_tables(plan) for r in t.rows]
+        for plan in plans
+    ]
+    assert len(in_python[0]) == 7 and len(in_python[1]) == 7  # las dos primeras traen algo que comparar
+    assert _rows_in_the_cli(plans) == in_python
 
 
 # ── check_plan_contract: un campo más, sin cambiar lo de antes ───────

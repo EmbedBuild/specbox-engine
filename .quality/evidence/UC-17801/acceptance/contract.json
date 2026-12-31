@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "uc_id": "UC-17801",
+  "criteria": {
+    "AC-01": {
+      "pre": [
+        {
+          "id": "AC-01.pre1",
+          "text": "Un proyecto con tablero native, los planes de sus historias con sus casos límite, y un bloque.json que dice qué se hace, para quién, qué no, cuándo está hecho, el orden, las dependencias con su motivo y las decisiones"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-01.post1",
+          "text": "Con una épica queda un solo fichero, pagina.md, que incluye qué se hace, para quién, qué no se hace y cuándo está hecho, y todos los criterios y casos límite de sus casos, copiados sin que falte ni cambie ninguno"
+        },
+        {
+          "id": "AC-01.post2",
+          "text": "Con una lista de casos y sin épica aparece la misma página, con las mismas partes"
+        },
+        {
+          "id": "AC-01.post3",
+          "text": "El orden de los casos muestra de cuáles depende cada uno, por qué, y cuántos esperarían si ese se para"
+        },
+        {
+          "id": "AC-01.post4",
+          "text": "Las pantallas de los casos aparecen con dónde verlas; si el bloque no tiene ninguna, la página lo dice"
+        },
+        {
+          "id": "AC-01.post5",
+          "text": "Si falta una de esas partes, o las dependencias no encajan, no hay página, y la orden muestra todo lo que falta de una vez"
+        },
+        {
+          "id": "AC-01.post6",
+          "text": "Con 20 casos, 68 criterios y 166 casos límite, qué se hace y qué cubre el sí caben en las primeras 60 líneas, y los criterios y los casos límite van plegados detrás"
+        }
+      ],
+      "undefined": [
+        "Un caso ya hecho o en marcha sale en el orden, y sus criterios no entran en el sí",
+        "Un caso de la épica que no está en el bloque tiene que decir por qué se queda fuera",
+        "Con un servidor que todavía no registra bloques hay página, y dice que su sí no se puede registrar",
+        "La página va en español o en inglés, según el bloque"
+      ]
+    },
+    "AC-02": {
+      "pre": [
+        {
+          "id": "AC-02.pre1",
+          "text": "Un bloque con decisiones que la sesión ha tomado con la opción recomendada"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-02.post1",
+          "text": "Una tabla muestra cada decisión, numerada, con lo que había que decidir, la opción recomendada, su motivo y qué supone cambiarla"
+        },
+        {
+          "id": "AC-02.post2",
+          "text": "Una decisión a la que le falta una de esas cuatro cosas no deja hacer la página, y la orden dice cuál"
+        }
+      ],
+      "undefined": [
+        "Sin ninguna decisión tomada, la página lo dice en vez de enseñar una tabla vacía"
+      ]
+    },
+    "AC-03": {
+      "pre": [
+        {
+          "id": "AC-03.pre1",
+          "text": "Un bloque que dice qué permisos cubre su sí"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-03.post1",
+          "text": "La página muestra lo que cubre el sí y las cinco cosas que no cubre nunca: gastar dinero, publicar en producción, borrar datos reales, dar acceso a datos personales y escribir a terceros"
+        },
+        {
+          "id": "AC-03.post2",
+          "text": "Un bloque que incluye uno de esos cinco permisos, o uno que no está en la lista, se queda sin página, y la orden dice cuál es"
+        },
+        {
+          "id": "AC-03.post3",
+          "text": "El servidor rechaza ese mismo bloque aunque le llegue sin pasar por la página, y no guarda nada"
+        }
+      ],
+      "undefined": [
+        "La lista es la misma en la página y en el servidor"
+      ]
+    },
+    "AC-04": {
+      "pre": [
+        {
+          "id": "AC-04.pre1",
+          "text": "Una página hecha con los criterios de ahora, y la persona que dice que sí en su chat"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-04.post1",
+          "text": "Con una sola llamada quedan registradas la aprobación de los criterios de todos los casos y la del bloque, con quién, cuándo, qué cubre, el límite de la semana y las dependencias"
+        },
+        {
+          "id": "AC-04.post2",
+          "text": "O queda todo o no queda nada: si un caso ya no está o sus criterios han cambiado, no se registra ninguno"
+        },
+        {
+          "id": "AC-04.post3",
+          "text": "Una sesión sin nadie en el chat no puede dar el sí: ni un subagente, ni una lanzada por un programa, ni una que no dice desde dónde se abrió"
+        },
+        {
+          "id": "AC-04.post4",
+          "text": "Después del sí, los casos límite propuestos quedan aceptados en sus planes, y la página muestra quién la aprobó y cuándo"
+        }
+      ],
+      "undefined": [
+        "Aprobar los criterios de una historia sin bloque sigue igual que antes",
+        "Un sí con un caso rechazado o con un cambio vale para lo demás, y queda apuntado con las palabras de la persona",
+        "Un tablero que no es native no registra bloques, y lo dice"
+      ]
+    },
+    "AC-05": {
+      "pre": [
+        {
+          "id": "AC-05.pre1",
+          "text": "Un bloque aprobado, con todos sus casos por empezar"
+        }
+      ],
+      "post": [
+        {
+          "id": "AC-05.post1",
+          "text": "Al cambiar, añadir o retirar un criterio de un caso, solo ese caso queda sin aprobar, y el estado del bloque muestra cuál es y qué criterio ha cambiado"
+        },
+        {
+          "id": "AC-05.post2",
+          "text": "Al añadir un caso a la épica o a la lista, solo ese caso queda sin aprobar, y el estado del bloque dice que se añadió después del sí"
+        },
+        {
+          "id": "AC-05.post3",
+          "text": "Un caso sin aprobar no sale como listo para lanzar; los demás siguen aprobados y listos"
+        }
+      ],
+      "undefined": [
+        "Con otro sí del bloque, el caso vuelve a estar aprobado",
+        "Un caso que depende del que se ha quedado sin aprobar espera a que ese acabe",
+        "El sí no caduca: si pasan 30 días sin empezar nada, el estado lo recuerda"
+      ]
+    }
+  }
+}

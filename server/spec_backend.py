@@ -319,6 +319,8 @@ class SpecBackend(ABC):
     STORES_EXAM_SEALS: bool = False
     #: Si el tablero guarda las claves de los equipos y los recibos que firman (UC-17401). Solo native, por lo mismo.
     STORES_RECEIPTS: bool = False
+    #: Si el tablero guarda el sí de una persona a un bloque de casos (UC-17801). Solo native, por lo mismo.
+    STORES_BLOCKS: bool = False
 
     # ── Auth ──────────────────────────────────────────────────────
 
@@ -587,6 +589,27 @@ class SpecBackend(ABC):
         nadie aceptó la UC, «seen» si quien la aceptó vio estos cambios y «unseen» si no.
         """
         raise NotImplementedError("this board does not keep exam checks")
+
+    # ── Un solo sí para un bloque de casos (UC-17801) ────────────
+    # Solo native lo guarda (STORES_BLOCKS), en su tabla (migración 0048).
+
+    async def record_block_approval(self, board_id: str, block: dict[str, Any]) -> dict[str, Any]:
+        """Guarda el sí a ``block``: lo que da ``read_block`` más ``session_id``. O queda todo o no queda nada.
+
+        ``status`` dice qué pasó: «saved», «unchanged» (el último sí ya era a esto mismo), «not_found» (con ``uc_ids``),
+        «no_criteria» (con ``uc_ids``) o «criteria_changed» (con ``changed``). Las dos primeras llevan ``block``, como lo
+        enseña ``get_block`` más su id, y ``approved``: la aprobación de los criterios de cada caso.
+        """
+        raise NotImplementedError("this board does not keep approved blocks")
+
+    async def get_block(
+        self, board_id: str, block_id: str, uc_ids: list[str], epic_id: str | None,
+    ) -> dict[str, Any]:
+        """``{approval, epic, cases, missing}``: el último sí del bloque y cómo está ahora cada caso.
+
+        Los casos del sí, los de ``uc_ids`` y los de la épica, en ese orden. :class:`EpicError` si la épica no existe.
+        """
+        raise NotImplementedError("this board does not keep approved blocks")
 
     # ── Las claves de los equipos y sus recibos (UC-17401) ───────
     # Solo native los guarda (STORES_RECEIPTS), en sus tablas (migración 0046).

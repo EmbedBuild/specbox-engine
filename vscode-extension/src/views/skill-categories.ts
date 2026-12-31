@@ -35,6 +35,7 @@ const SKILL_TO_CATEGORY: Record<string, SkillCategory> = {
 	// Pipeline
 	prd: 'pipeline',
 	plan: 'pipeline',
+	bloque: 'pipeline',
 	implement: 'pipeline',
 	feedback: 'pipeline',
 	fix: 'pipeline',

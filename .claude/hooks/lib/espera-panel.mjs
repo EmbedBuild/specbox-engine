@@ -19,7 +19,7 @@ import {
 } from './parada-estado.mjs';
 
 /** Cómo se lanzó Claude Code cuando hay un chat abierto. Con `claude -p`, el programa se quedaría esperando a este hook. */
-const CHATS = ['cli', 'claude-vscode', 'orca', 'claude-desktop'];
+export const CHATS = ['cli', 'claude-vscode', 'orca', 'claude-desktop'];
 /** Un Claude Code anterior lo trataría como un hook normal y dejaría la sesión parada 24 horas. */
 const MINIMA = [2, 1, 333];
 const COLA = 64 * 1024;

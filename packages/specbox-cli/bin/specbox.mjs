@@ -15,6 +15,8 @@
  *                    proyecto, la guarda en el llavero y pide permiso: la autoriza una persona en el panel (UC-17401)
  *   specbox recibo UC-XXXXX [--base <rama>]   repite el CI entero de la UC en una copia limpia del commit, firma el
  *                    resultado de cada criterio y lo envía (UC-17403); «specbox recibo enviar» manda los que no llegaron
+ *   specbox bloque pagina|aprobado|estado <bloque>   la página con la que una persona aprueba un bloque de casos con un
+ *                    solo sí, el sí apuntado en los planes y en ella, y cómo está cada caso (UC-17801)
  *   specbox ritmo    el ritmo por semana, leído de los registros de esta máquina (UC-15001):
  *                    UC entregadas, llamadas y subagentes por UC y contexto medio; sin red. UC-15801:
  *                    bloqueos de cada hook, compactaciones, contexto de hooks y lecturas de código
@@ -38,6 +40,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runBloque } from "../lib/bloque.mjs";
 import { claudeUsesHelper, configureClaudeCode, helperCommand, stableNodePath } from "../lib/claude.mjs";
 import { CLIENT, HOW_TO_CONNECT_URL, accountFor, resolveConfig, specboxHome } from "../lib/config.mjs";
 import { deviceId, hostLabel } from "../lib/device.mjs";
@@ -61,7 +64,7 @@ export function parseArgs(argv) {
     command: null, server: null, cloud: null, browser: true, args: [], project: null, overwrite: [],
     base: null, json: false, summary: null,
     dir: null, workers: null, weeks: null, since: null, until: null, projectName: null,
-    uc: null, listOnly: false, coverage: null,
+    uc: null, listOnly: false, coverage: null, menos: [], cambio: [],
     comprobar: false, satelites: false, todos: false, rama: false, desdeExtension: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -88,6 +91,8 @@ export function parseArgs(argv) {
     else if (arg === "--desde" || arg === "--since") opts.since = argv[(i += 1)];
     else if (arg === "--hasta" || arg === "--until") opts.until = argv[(i += 1)];
     else if (arg === "--nombre" || arg === "--name") opts.nombre = argv[(i += 1)];
+    else if (arg === "--menos" || arg === "--except") opts.menos.push(argv[(i += 1)] ?? "");
+    else if (arg === "--cambio" || arg === "--change") opts.cambio.push(argv[(i += 1)] ?? "");
     else if (arg === "--proyecto" || arg === "--project-name") {
       // UC-15002: varios proyectos, con comas o repitiendo la opción.
       const names = String(argv[(i += 1)] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -406,6 +411,15 @@ export async function run(argv, deps = {}) {
           mcpUrl: config.mcpUrl,
         },
         { print, printErr, t: t.recibo, env, home, fetchImpl, headersFor, host: deps.host, almacen, turno: deps.turno, salidaCi: deps.salidaCi },
+      );
+    }
+    case "bloque":
+    case "block": {
+      // UC-17801: un bloque entero de casos, aprobado con un solo sí.
+      const root = projectRootOf(resolve(opts.project ?? deps.cwd ?? process.cwd()));
+      return runBloque(
+        { action: opts.args[0], bloque: opts.args[1], menos: opts.menos, cambio: opts.cambio, json: opts.json, root, mcpUrl: config.mcpUrl },
+        { print, printErr, t: t.bloque, env, fetchImpl, headersFor },
       );
     }
     case "mutar":

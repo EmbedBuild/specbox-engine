@@ -139,6 +139,10 @@ async def _snapshot(pool, project_id: str) -> dict:
                     project_id,
                 )
             ],
+            "aprobaciones": [  # las de los criterios (UC-12502) y las de un bloque (UC-17801)
+                await conn.fetchval(f"SELECT count(*) FROM {tabla} WHERE project_id=$1", project_id)
+                for tabla in ("uc_criteria_approvals", "block_approvals")
+            ],
             "proyecto_meta": await conn.fetchval(
                 "SELECT meta::text FROM projects WHERE project_id=$1", project_id
             ),
@@ -156,6 +160,19 @@ def _backend(project_id: str, token: str):
     from server.backends.native_backend import NativeBackend
 
     return NativeBackend(project_id=project_id, dev_token=token)
+
+
+async def _block_approval(b, p):
+    """El sí de un bloque (UC-17801), con la huella de verdad de sus criterios: sin ella no llegaría a la escritura."""
+    from server.approval import criteria_fingerprint
+
+    criteria = await (await b._pool()).fetch(
+        "SELECT ac_id AS id, text FROM acceptance_criteria WHERE project_id=$1 AND uc_id='UC-001'", p
+    )
+    case = {"uc_id": "UC-001", "fingerprint": criteria_fingerprint([dict(c) for c in criteria]), "depends_on": []}
+    return await b.record_block_approval(p, {
+        "id": "EP-01", "cases": [case], "covers": ["push_branches"], "week_limit": 90, "page": "0" * 32, "session_id": "intruso",
+    })
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -232,6 +249,9 @@ MUTATORS = [
         {"repo": "Acme/tienda", "commit": "0" * 40, "body": "{}", "signature": "x", "verifier": "0" * 64,
          "result": "green", "started_at": datetime.now(timezone.utc), "duration_s": 1, "version": "1",
          "blocks": [], "criteria": [], "neighbors": [], "exam": None})),
+    # US-178 / UC-17801: el sí de una persona a un bloque de casos de uso. Con la huella de verdad de sus criterios, para que
+    # llegue a escribir.
+    ("record_block_approval", _block_approval),
 ]
 
 #: Métodos que reciben `board_id` y llevan verbo de escritura en el nombre pero
@@ -457,6 +477,8 @@ READERS = [
     ("get_verifier", lambda b, p: b.get_verifier(p, "0" * 64)),
     # US-174 / UC-17404: qué criterios de una UC firmó un equipo.
     ("get_machine_receipts", lambda b, p: b.get_machine_receipts(p, SimpleNamespace(id="UC-001", meta={}))),
+    # US-178 / UC-17801: qué está aprobado de un bloque de casos de uso.
+    ("get_block", lambda b, p: b.get_block(p, "EP-01", ["UC-001"], None)),
 ]
 
 #: Devuelven constantes del flujo sin consultar la base: nada que aislar.

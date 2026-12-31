@@ -76,6 +76,11 @@ class DualBackendWrapper(SpecBackend):
         """UC-17401: las claves y los recibos se guardan en el primario."""
         return bool(getattr(self.primary, "STORES_RECEIPTS", False))
 
+    @property
+    def STORES_BLOCKS(self) -> bool:  # type: ignore[override]  # noqa: N802
+        """UC-17801: el sí de un bloque se guarda en el primario."""
+        return bool(getattr(self.primary, "STORES_BLOCKS", False))
+
     # ── Mirror guard (the critical guarantee) ─────────────────────
 
     async def _guarded_mirror(
@@ -417,16 +422,31 @@ class DualBackendWrapper(SpecBackend):
         self, board_id: str, uc_item: Any, record: dict[str, Any],
     ) -> dict[str, Any]:
         saved = await self.primary.record_criteria_approval(board_id, uc_item, record)
+        await self._mirror_criteria_approval(board_id, uc_item.id, saved)
+        return saved
 
+    async def _mirror_criteria_approval(self, board_id: str, uc_item_id: str, saved: dict[str, Any]) -> None:
         async def _mirror() -> None:
-            mirror_id = await self._resolve_mirror_id(board_id, uc_item.id)
+            mirror_id = await self._resolve_mirror_id(board_id, uc_item_id)
             if mirror_id is None:
                 return
             mirror_item = await self.mirror.get_item(self.mirror_board_id, mirror_id)
             await self.mirror.import_criteria_approval(self.mirror_board_id, mirror_item, saved)
 
         await self._guarded_mirror("record_criteria_approval", _mirror)
+
+    # UC-17801: el sí de un bloque vive en el primario; al espejo van, como siempre, las aprobaciones de criterios.
+    async def record_block_approval(self, board_id: str, block: dict[str, Any]) -> dict[str, Any]:
+        saved = await self.primary.record_block_approval(board_id, block)
+        if saved["status"] == "saved":
+            for record in saved["approved"]:
+                await self._mirror_criteria_approval(board_id, record["uc_id"], record)
         return saved
+
+    async def get_block(
+        self, board_id: str, block_id: str, uc_ids: list[str], epic_id: str | None,
+    ) -> dict[str, Any]:
+        return await self.primary.get_block(board_id, block_id, uc_ids, epic_id)
 
     async def get_criteria_approval(self, board_id: str, uc_item: Any) -> dict[str, Any] | None:
         return await self.primary.get_criteria_approval(board_id, uc_item)

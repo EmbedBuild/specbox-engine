@@ -49,6 +49,7 @@ from .tools.approval import register_approval_tools  # US-125 UC-12502
 from .tools.audit import register_audit_tools
 from .tools.autopilot_decisions import register_autopilot_decision_tools  # US-99 UC-9902
 from .tools.benchmark import register_benchmark_tools
+from .tools.block import register_block_tools  # US-178 UC-17801
 from .tools.board_operations import register_board_operations_tools
 from .tools.coordination import register_coordination_tools
 from .tools.discovery import register_product_discovery_tools  # v6.0 (UC-D001/D002)
@@ -247,6 +248,8 @@ register_review_tools(mcp)
 
 # UC-12502 — approve_criteria: una persona aprueba los criterios antes de implementar.
 register_approval_tools(mcp)
+# UC-17801 — get_block: qué está aprobado de un bloque de casos y qué ha cambiado desde su sí.
+register_block_tools(mcp)
 register_riesgo_historia_tools(mcp)
 
 # UC-17302 — seal_exam: las huellas del examen de una UC, guardadas antes de programar.

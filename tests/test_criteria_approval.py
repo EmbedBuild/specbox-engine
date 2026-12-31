@@ -343,3 +343,29 @@ async def test_a_freeform_approval_travels_to_native(monkeypatch, tmp_path):
         assert state["state"] == "approved" and state["by"] == "Ana"
     finally:
         await _cleanup(pool, pid, dev)
+
+
+@pg
+async def test_the_same_yes_to_a_block_approves_again_criteria_that_changed_and_came_back(monkeypatch, tmp_path):
+    """UC-17801: unos criterios aprobados sueltos por el camino dejan el caso sin aprobar; repetir el sí lo arregla."""
+    from server.tools.block import get_block
+    from server.tools.spec_mutations import update_ac
+
+    pool, pid, dev, token, ctx = await _native_board(monkeypatch, tmp_path, criteria={"UC-01": ["El cobro queda registrado"]})
+    try:
+        [case] = (await get_block(pid, "EP-01", ctx, uc_ids=["UC-01"]))["cases"]
+        block = {"id": "EP-01", "cases": [{"uc_id": "UC-01", "fingerprint": case["fingerprint"], "depends_on": []}],
+                 "covers": ["push_branches"], "week_limit": 90, "page": "0" * 32}
+        yes = {"block": block, "client_session_id": "sess-1", "client_entrypoint": "cli"}
+        assert (await approve_criteria(pid, ctx, **yes))["already_approved"] is False
+        assert (await approve_criteria(pid, ctx, **yes))["already_approved"] is True
+
+        await update_ac(pid, "UC-01", "AC-01", ctx, text="El cobro queda registrado con su recibo")
+        await approve_criteria(pid, ctx, uc_ids=["UC-01"], client_session_id="sess-1")
+        await update_ac(pid, "UC-01", "AC-01", ctx, text="El cobro queda registrado")
+        assert (await get_uc(pid, "UC-01", ctx))["criteria_approval"]["state"] == "stale"
+
+        assert (await approve_criteria(pid, ctx, **yes))["already_approved"] is False
+        assert (await get_uc(pid, "UC-01", ctx))["criteria_approval"]["state"] == "approved"
+    finally:
+        await _cleanup(pool, pid, dev)

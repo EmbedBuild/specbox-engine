@@ -55,6 +55,9 @@ Usar `plane:create_work_item`:
 
 ## Paso 3.5: Pedir la aprobación de los criterios (UC-12502)
 
+**Dentro de un bloque** (`/bloque`) no la pidas aquí: los criterios de todas sus historias se aprueban juntos, con un solo
+sí, en la página del bloque.
+
 Cuando la siembra termina (native o FreeForm), una persona aprueba los criterios antes de que nadie
 implemente. Pregúntalo una vez por PRD con `AskUserQuestion` (`decision_key` `criteria_approval`,
 «ask» en todos los niveles de autopilot: aprobar es el acto de una persona, nunca del agente):

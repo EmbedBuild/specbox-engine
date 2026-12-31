@@ -4,6 +4,26 @@ All notable changes to SpecBox Engine (formerly SDD-JPS Engine) are documented h
 
 ## [Unreleased]
 
+### Added
+
+- **Un bloque entero de casos de uso, aprobado con un solo sí** (UC-17801, US-178). La skill `/bloque EP-03`, o `/bloque` con una
+  lista de casos, prepara una sola página: qué se hace y qué no, qué cubre el sí y las cinco cosas que no cubre nunca (gastar
+  dinero, publicar en producción, borrar datos reales, dar acceso a datos personales y escribir a terceros), lo que se ha decidido
+  con la opción recomendada, el orden con sus dependencias, las pantallas y, plegados, todos los criterios y casos límite. Hace
+  antes el PRD y los planes que falten, y sus preguntas van a la página.
+  - `specbox bloque pagina <bloque>` la compone desde `doc/bloques/<bloque>/bloque.json`, el tablero y los planes. Si falta algo o no
+    encaja, no la hace y dice todo de una vez. `estado` dice de cada caso si está hecho, listo, esperando a otro o sin aprobar, y
+    por qué. `aprobado` pasa a «Aceptado» los casos límite propuestos en los planes y apunta quién dio el sí, con lo que pidió
+    cambiar (`--menos`, `--cambio`).
+  - `approve_criteria` admite `block`: con una sola llamada quedan aprobados los criterios de todos los casos y el bloque, o nada. Se
+    aprueba lo que se leyó: si un criterio ha cambiado desde la página, responde `CRITERIA_CHANGED_SINCE_PAGE` con lo que ha
+    cambiado. La tool nueva `get_block`, de solo lectura, dice qué sigue aprobado: si después cambia un criterio o se añade un caso,
+    solo ese queda sin aprobar.
+  - El sí de un bloque se da en un chat. `agent-identity` dice en esa llamada desde dónde se abrió la sesión, y una lanzada por un
+    programa (también un `claude -p` lanzado desde un chat, que hereda su nombre) recibe `PERSON_REQUIRED`. Un proyecto necesita
+    los hooks de esta versión (`/actualizar`) antes de aprobar su primer bloque.
+  - Solo tableros native, con la migración 0048 (`block_approvals`). Aprobar los criterios de una historia sigue igual.
+
 ## [6.64.1] - 2026-12-30 — "Linde"
 
 `/implement` vuelve a funcionar en una carpeta que acaba en `_api`: el control de fases mira solo dentro del proyecto (UC-12931).

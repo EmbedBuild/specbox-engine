@@ -8,6 +8,9 @@ in lockstep with the SpecBox Engine itself (`extension.version === engine.versio
 
 ## [Unreleased]
 
+- The skill list knows `/bloque`: approve a whole block of use cases with a single yes, on one page. It needs a SpecBox Cloud board
+  and your project's hooks up to date.
+
 ## [6.64.1] — "Linde"
 
 - Updating your project's hooks fixes `/implement` in a folder whose name ends in `_api`: the phase guard took every file for code

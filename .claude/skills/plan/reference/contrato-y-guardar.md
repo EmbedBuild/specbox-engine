@@ -26,6 +26,11 @@ debe dar 0 subagentes en la sesión del plan.
    (`decision_key` `edge_case_review`: siempre `ask`, en todos los niveles de autopilot). Usa
    `AskUserQuestion` con varias opciones por UC, o una lista numerada si son muchos. **El agente
    propone y la persona decide**: nunca rellenes la columna Decisión por tu cuenta.
+
+   **Dentro de un bloque** (`/bloque`) no preguntes aquí: deja cada caso en «Propuesto», con su motivo y su escenario. La
+   pregunta es la página del bloque, una vez para todas sus historias. Con el sí, `specbox bloque aprobado` los pasa a
+   «Aceptado».
+
 4. Escribe la tabla de cada UC en el plan, bajo `#### Casos límite · UC-XXXX`:
 
    | Caso | Clase | Decisión | Motivo | Escenario |

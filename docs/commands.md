@@ -21,6 +21,7 @@ Instala:
 | /prd | direct | Genera PRDs estructurados con Definition Quality Gate |
 | /visual-setup | direct | Brand Kit + Stitch DS + VEG + Multi-Form-Factor |
 | /plan | direct | Planes tecnicos con UI analysis, VEG y Stitch |
+| /bloque | direct | Prepara en una sola página los casos de uso de una épica, o los de una lista, y los aprueba todos con un solo sí de la persona en el chat. Hace antes el PRD y los planes que falten; `/bloque EP-03 estado` dice cómo va cada caso. Necesita un tablero native. Guía: [bloques](../doc/guides/bloques.md) (US-178) |
 | /implement | direct | Autopilot end-to-end con checkpoint/resume + AG-09 |
 | /adapt-ui | fork:Explore | Mapeo de componentes UI (read-only) |
 | /optimize-agents | fork:Explore | Auditoria del sistema agentico (read-only) |

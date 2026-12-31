@@ -41,6 +41,11 @@ export function messages(lang) {
           "           proyecto y la guarda en el llavero del sistema; la autoriza una persona en el panel",
           "  recibo UC-XXXXX   repite el CI entero de la UC en una copia limpia del commit, firma el resultado de",
           "           cada criterio y lo envía; «recibo enviar» manda los que no llegaron",
+          "  bloque pagina <bloque>   compone la página con la que una persona aprueba un bloque entero de casos",
+          "           con un solo sí, en doc/bloques/<bloque>/pagina.md; si falta algo, lo dice todo de una vez (--json)",
+          "  bloque aprobado <bloque>   después del sí, lo apunta en los planes y en la página (--menos \"12=<palabras>\"",
+          "           rechaza un caso límite; --cambio \"7=<palabras>\" apunta lo que pidió la persona)",
+          "  bloque estado <bloque>   cómo está cada caso del bloque y qué le falta (--json)",
           "  ritmo    el ritmo por semana con los registros de esta máquina, sin red: UC entregadas,",
           "           llamadas y subagentes por UC, la mediana de llamadas por UC de los proyectos,",
           "           contexto medio (--semanas N, --desde/--hasta <fecha>, --proyecto <nombre>[,<nombre>],",
@@ -93,6 +98,11 @@ export function messages(lang) {
           "           project and keeps it in the system keychain; a person authorizes it in the panel",
           "  recibo UC-XXXXX   repeats the UC's whole CI in a clean copy of the commit, signs the result of each",
           "           criterion and sends it; «recibo enviar» sends the ones that did not arrive",
+          "  block pagina <block>   builds the page a person approves a whole block of cases with, in a single yes,",
+          "           in doc/bloques/<block>/pagina.md; when something is missing, it says all of it at once (--json)",
+          "  block aprobado <block>   after the yes, notes it in the plans and on the page (--except \"12=<words>\"",
+          "           rejects an edge case; --change \"7=<words>\" notes what the person asked for)",
+          "  block estado <block>   how each case of the block is and what it is missing (--json)",
           "  ritmo    weekly pace from this computer's logs, offline: UCs delivered, calls and",
           "           subagents per UC, the median of calls per UC across projects, average context",
           "           (--weeks N, --since/--until <date>, --project-name <name>[,<name>], --by-project,",
@@ -433,6 +443,193 @@ export function messages(lang) {
         : `✓ Device disconnected: “${name}”.${remote ? "" : "\n  ⚠ The panel could not be told: disconnect it also in Profile → Connected devices."}\n  Claude Code stays configured and connects without an account until you run specbox login again.`,
     actualizar: textosActualizar(es),
     recibo: textosRecibo(es),
+    bloque: textosBloque(es),
+  };
+}
+
+/** UC-17801 — los textos de `specbox bloque` y, en `pagina`, los de la página que lee la persona. */
+export function textosBloque(es) {
+  const l = (enEspanol, enIngles) => (es ? enEspanol : enIngles);
+  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  const y = (cosas) => new Intl.ListFormat(l("es", "en")).format(cosas);
+  const c = (nombre) => l(`«${nombre}»`, `“${nombre}”`);
+  const cuantas = {
+    casos: (k) => l(n(k, "caso", "casos"), n(k, "case", "cases")),
+    criterios: (k) => l(n(k, "criterio", "criterios"), n(k, "criterion", "criteria")),
+    limites: (k) => l(n(k, "caso límite", "casos límite"), n(k, "edge case", "edge cases")),
+    decisiones: (k) => l(n(k, "decisión", "decisiones"), n(k, "decision", "decisions")),
+    pantallas: (k) => l(n(k, "pantalla", "pantallas"), n(k, "screen", "screens")),
+  };
+  const permisos = {
+    push_branches: l("Subir ramas", "Push branches"),
+    open_prs: l("Abrir PR", "Open PRs"),
+    merge_prs: l("Fusionarlas", "Merge them"),
+    deploy_test: l("Publicar en el entorno de pruebas", "Publish to the test environment"),
+    reset_test_data: l("Rehacer los datos de ejemplo del entorno de pruebas", "Rebuild the sample data of the test environment"),
+    spend_money: l("Gastar dinero", "Spend money"),
+    deploy_production: l("Publicar en producción", "Publish to production"),
+    delete_real_data: l("Borrar datos reales", "Delete real data"),
+    personal_data_access: l("Dar acceso a datos personales", "Give access to personal data"),
+    contact_third_parties: l("Escribir a terceros", "Write to third parties"),
+  };
+  const partes = {
+    formato: l("tiene que ser 1.", "it has to be 1."),
+    titulo: l("falta el título.", "the title is missing."),
+    que: l("falta decir qué se hace.", "what gets done is missing."),
+    para_quien: l("falta decir para quién es.", "who it is for is missing."),
+    no_se_hace: l("falta lo que no se hace, en una lista de 1 a 10.", "what does not get done is missing, as a list of 1 to 10."),
+    hecho_cuando: l("falta cuándo está hecho, en una lista de 1 a 10.", "when it is done is missing, as a list of 1 to 10."),
+    cubre: l("falta la lista de permisos.", "the list of permissions is missing."),
+    casos: l("falta la lista de casos, cada uno con su «uc» (UC-1401).", "the list of cases is missing, each with its “uc” (UC-1401)."),
+    decisiones: l("falta la lista de lo que has decidido tú; sin nada, va vacía.", "the list of what you decided is missing; with nothing, leave it empty."),
+    idioma: l("es «es» o «en», o no se pone.", "it is “es” or “en”, or it is left out."),
+    epica: l("es una épica (EP-03), o no se pone.", "it is an epic (EP-03), or it is left out."),
+    limite_semana: l("es un entero de 1 a 100; sin él, 90.", "it is a whole number from 1 to 100; without it, 90."),
+    fuera: l("es una lista de casos con su motivo.", "it is a list of cases with their reason."),
+    pantallas: l("es una lista de pantallas.", "it is a list of screens."),
+  };
+  const enLaLista = { decisiones: "D", fuera: l("Fuera, ", "Left out, "), pantallas: l("Pantalla ", "Screen ") };
+  const noRegistra = l(
+    "Este servidor todavía no registra bloques: la página se puede leer, pero su sí no se puede guardar hasta ponerlo al día. Tampoco se ha podido mirar si la épica tiene más casos.",
+    "This server does not register blocks yet: the page can be read, but its yes cannot be saved until it is updated. Nor could it be checked whether the epic has more cases.",
+  );
+  return {
+    uso: l(
+      "Uso: specbox bloque pagina <bloque> [--json]\n  Compone doc/bloques/<bloque>/pagina.md, con la que una persona aprueba el bloque entero con un solo sí. Si falta algo, no la escribe y lo dice todo de una vez.\n     specbox bloque aprobado <bloque> [--menos \"12=<palabras>\"] [--cambio \"7=<palabras>\"]\n  Después del sí: acepta en los planes los casos límite de la página y apunta en ella quién la aprobó y cuándo. --menos rechaza uno con las palabras de la persona; --cambio apunta lo que pidió de un caso límite (7), una decisión (D3) o un criterio (UC-1402/AC-01).\n     specbox bloque estado <bloque> [--json]\n  Dice de cada caso si está hecho, en marcha, listo, en espera o sin aprobar, y qué le falta.",
+      "Usage: specbox bloque pagina <block> [--json]\n  Builds doc/bloques/<block>/pagina.md, for a person to approve the whole block with a single yes. When something is missing, it says all of it at once.\n     specbox bloque aprobado <block> [--except \"12=<words>\"] [--change \"7=<words>\"]\n  After the yes: accepts the page's edge cases in the plans and notes on the page who approved it and when. --except rejects one with the person's words; --change notes what they asked for in an edge case (7), a decision (D3) or a criterion (UC-1402/AC-01).\n     specbox bloque estado <block> [--json]\n  Says whether each case is done, under way, ready, waiting or not approved, and what it is missing.",
+    ),
+    malNombre: (id) => l(`«${id}» no es un nombre de bloque, como EP-03.`, `“${id}” is not a block name, like EP-03.`),
+    sinTablero: l("Los bloques necesitan un tablero native, y este proyecto no lo tiene.", "Blocks need a native board, and this project has none."),
+    sinCredencial: l("Este equipo no está conectado a SpecBox: se conecta con specbox login.", "This computer is not connected to SpecBox: specbox login connects it."),
+    sinRespuesta: (motivo) => l(`No se ha podido leer el tablero: ${motivo}`, `The board could not be read: ${motivo}`),
+    sinBloque: (ruta) => l(`No existe ${ruta}, donde se dice qué se aprueba.`, `${ruta}, which says what gets approved, does not exist.`),
+    noEsJson: (ruta, motivo) => l(`${ruta} no es un JSON válido: ${motivo}`, `${ruta} is not valid JSON: ${motivo}`),
+    otroBloque: (ruta, id, otro) => l(`${ruta}: en «bloque» tiene que poner ${id}, y pone ${otro ?? "nada"}.`, `${ruta}: “bloque” has to say ${id}, and it says ${otro ?? "nothing"}.`),
+    sinPagina: (id, k) => l(`No hay página de ${id}: queda por arreglar ${n(k, "cosa", "cosas")}.`, `There is no page for ${id}: ${n(k, "thing", "things")} to fix.`),
+    parte: (parte) => `${c(parte)}: ${partes[parte]}`,
+    sinCampo: (parte, i, campo) => l(`${enLaLista[parte]}${i}: falta «${campo}».`, `${enLaLista[parte]}${i}: “${campo}” is missing.`),
+    noSeCubre: (permiso) =>
+      permisos[permiso]
+        ? l(`«cubre»: un sí no cubre nunca «${permisos[permiso]}» (${permiso}).`, `“cubre”: a yes never covers “${permisos[permiso]}” (${permiso}).`)
+        : l(`«cubre»: «${permiso}» no es un permiso de la lista.`, `“cubre”: “${permiso}” is not a permission on the list.`),
+    repetido: (uc) => l(`${uc} sale más de una vez entre «casos» y «fuera».`, `${uc} shows up more than once between “casos” and “fuera”.`),
+    malaDependencia: (uc) => l(`${uc}: en «depende_de», cada caso va con su «uc» y su «porque».`, `${uc}: in “depende_de”, each case goes with its “uc” and its “porque”.`),
+    sinPorque: (uc, otro) => l(`${uc} espera a ${otro} y no dice por qué.`, `${uc} waits for ${otro} and does not say why.`),
+    deSiMismo: (uc) => l(`${uc} se espera a sí mismo.`, `${uc} waits for itself.`),
+    vaDespues: (uc, otro) => l(`${uc} espera a ${otro}, que va después en el orden.`, `${uc} waits for ${otro}, which comes later in the order.`),
+    circulo: (ucs) => l(`${y(ucs)} se esperan en círculo.`, `${y(ucs)} wait for each other in a circle.`),
+    noEsta: (uc) => l(`${uc} no está en el tablero.`, `${uc} is not on the board.`),
+    sinCriterios: (uc) => l(`${uc} no tiene ningún criterio.`, `${uc} has no criteria.`),
+    esperaFuera: (uc, otro) => l(`${uc} espera a ${otro}, que no está en el bloque y sigue sin terminar.`, `${uc} waits for ${otro}, which is not in the block and is not finished.`),
+    esperaANadie: (uc, otro) => l(`${uc} espera a ${otro}, que no está en el tablero.`, `${uc} waits for ${otro}, which is not on the board.`),
+    deMas: (uc) => l(`${uc} es de la épica: ponlo en «casos» o, con su motivo, en «fuera».`, `${uc} belongs to the epic: put it in “casos” or, with its reason, in “fuera”.`),
+    susPlanes: (uc, planes) =>
+      planes.length
+        ? l(`${uc} tiene su tabla de casos límite en varios planes: ${y(planes)}.`, `${uc} has its table of edge cases in several plans: ${y(planes)}.`)
+        : l(`${uc} no tiene su tabla de casos límite en ningún plan.`, `${uc} has no table of edge cases in any plan.`),
+    nadaPorAprobar: l("No queda ningún caso por aprobar.", "There is no case left to approve."),
+    demasiados: ({ hay, tope, acaba, empieza, cruces }) =>
+      l(
+        `Quedan ${hay} casos por aprobar y en un sí caben ${tope}. Pártelo: uno acaba en ${acaba} y el otro empieza en ${empieza}, con ${n(cruces, "dependencia", "dependencias")} entre los dos.`,
+        `There are ${hay} cases to approve and a yes fits ${tope}. Split it: one ends at ${acaba} and the other starts at ${empieza}, with ${n(cruces, "dependency", "dependencies")} between them.`,
+      ),
+    noRegistra,
+    sinBloques: l("Este servidor todavía no registra bloques: hasta ponerlo al día no hay ningún sí que mirar.", "This server does not register blocks yet: until it is updated there is no yes to look at."),
+    noHayPagina: (ruta, id) => l(`No existe ${ruta}: se hace con specbox bloque pagina ${id}.`, `${ruta} does not exist: specbox bloque pagina ${id} builds it.`),
+    sinDatos: (ruta, id) => l(`${ruta} no lleva al final los datos del bloque. Hazla otra vez: specbox bloque pagina ${id}`, `${ruta} does not have the block's data at the end. Build it again: specbox bloque pagina ${id}`),
+    sinSi: (id) => l(`${id} todavía no tiene el sí en el tablero: lo da la persona en el chat. No se ha apuntado nada.`, `${id} does not have the yes on the board yet: the person gives it in the chat. Nothing was noted.`),
+    otroSi: (id, ucs) =>
+      l(
+        `El sí de ${id} no es el de esta página: ${ucs.length ? `cambia ${y(ucs)}` : "han cambiado las decisiones, los casos límite, el orden o lo que cubre"}. Enséñasela a la persona y pídele el sí. No se ha apuntado nada.`,
+        `The yes of ${id} is not for this page: ${ucs.length ? y(ucs) : "the decisions, the edge cases, the order or what it covers"} changed. Show it to the person and ask for the yes. Nothing was noted.`,
+      ),
+    sinApuntar: (id, k) => l(`No se ha apuntado nada de ${id}: queda por arreglar ${n(k, "cosa", "cosas")}.`, `Nothing was noted for ${id}: ${n(k, "thing", "things")} to fix.`),
+    sinPalabras: (texto) => l(`«${texto}»: van el número, un igual y las palabras de la persona, como 12=ese no hace falta.`, `“${texto}”: it takes the number, an equals sign and the person's words, like 12=not that one.`),
+    dosVeces: (clave) => l(`${clave} sale dos veces: junta sus palabras en una.`, `${clave} shows up twice: put its words together.`),
+    noEsDeLaPagina: ({ clave, menos }, k) =>
+      menos
+        ? l(`--menos ${clave}: no es el número de un caso límite de la página, que tiene ${k}.`, `--except ${clave}: it is not the number of an edge case on the page, which has ${k}.`)
+        : l(`--cambio ${clave}: no es un caso límite de la página (tiene ${k}), ni una decisión (D3), ni un criterio (UC-1402/AC-01).`, `--change ${clave}: it is not an edge case on the page (it has ${k}), nor a decision (D3), nor a criterion (UC-1402/AC-01).`),
+    yaNoEsta: (uc, k, plan) => l(`${uc}: el caso límite ${k} de la página ya no está igual en ${plan}.`, `${uc}: edge case ${k} of the page is no longer the same in ${plan}.`),
+    noEstaba: (uc, caso, plan) => l(`${uc}: «${caso}» está sin decidir en ${plan} y no salía en la página.`, `${uc}: “${caso}” is undecided in ${plan} and was not on the page.`),
+    nota: ({ por, cuando }, palabras) => `${por}, ${day(cuando, l("es", "en"))}: ${c(palabras)}`,
+    apuntado: ({ por, cuando }, rutas) =>
+      rutas.length
+        ? [l(`✓ Apuntado el sí de ${por}, del ${day(cuando, "es")}, en:`, `✓ Noted the yes of ${por}, from ${day(cuando, "en")}, in:`), ...rutas.map((ruta) => `  - ${ruta}`)].join("\n")
+        : l(`✓ El sí de ${por}, del ${day(cuando, "es")}, ya estaba apuntado.`, `✓ The yes of ${por}, from ${day(cuando, "en")}, was already noted.`),
+    motivos: {
+      espera: ({ espera_a }) => l(`espera a ${y(espera_a)}`, `waits for ${y(espera_a)}`),
+      retirado: () => l("no está en el tablero", "it is not on the board"),
+      sin_aprobar: ({ aprobacion, cambios }) => {
+        if (!cambios) return aprobacion === "added" ? l("se añadió después del sí", "added after the yes") : l("el bloque todavía no tiene el sí", "the block does not have the yes yet");
+        const verbos = { changed: l(["cambió", "cambiaron"], ["changed", "changed"]), added: l(["se añadió", "se añadieron"], ["added", "added"]), retired: l(["se quitó", "se quitaron"], ["removed", "removed"]) };
+        const dichos = Object.keys(verbos).filter((k) => cambios[k].length).map((k) => `${verbos[k][cambios[k].length === 1 ? 0 : 1]} ${y(cambios[k])}`);
+        return `${y(dichos)} ${l("después del sí", "after the yes")}`;
+      },
+    },
+    estado: ({ bloque, titulo, aprobado, recordatorio, casos }) => {
+      const situacion = {
+        hecho: l("hecho", "done"), en_marcha: l("en marcha", "under way"), listo: l("listo", "ready"), espera: l("en espera", "waiting"),
+        sin_aprobar: l("sin aprobar", "not approved"), retirado: l("retirado", "removed"),
+      };
+      const ancho = Math.max(...Object.values(situacion).map((texto) => texto.length));
+      const elSi = aprobado
+        ? l(`Aprobado por ${aprobado.por} el ${day(aprobado.cuando, "es")}.`, `Approved by ${aprobado.por} on ${day(aprobado.cuando, "en")}.`)
+        : l("Todavía no tiene el sí.", "It does not have the yes yet.");
+      const dias = Math.floor((Date.now() - Date.parse(aprobado?.cuando)) / 86_400_000);
+      const aviso = l(`El sí sigue valiendo, pero han pasado ${dias} días y no ha empezado ningún caso.`, `The yes still holds, but ${dias} days have gone by and no case has started.`);
+      return [
+        [bloque, titulo].filter(Boolean).join(" · "), recordatorio ? `${elSi} ${aviso}` : elSi, "",
+        // Sin el sí, el motivo de los que están sin aprobar es el de arriba.
+        ...casos.map((k) => `  ${k.uc}  ${situacion[k.situacion].padEnd(ancho)}  ${[k.nombre, (aprobado || k.situacion !== "sin_aprobar") && k.motivo].filter(Boolean).join(" · ")}`),
+      ].join("\n");
+    },
+    sinDibujo: (nombre, ucs) => l(`La pantalla «${nombre}» (${y(ucs)}) sale sin dibujo: no dice dónde verla.`, `The screen “${nombre}” (${y(ucs)}) has no drawing: it does not say where to see it.`),
+    hecha: (ruta, k) =>
+      `${l("✓ Página hecha", "✓ Page built")}: ${ruta}\n  ${y([cuantas.casos(k.casos), cuantas.criterios(k.criterios), cuantas.limites(k.casos_limite), cuantas.decisiones(k.decisiones)])}`,
+    pagina: {
+      cuantas, permisos, noRegistra,
+      aprobada: (por, cuando) => l(`Aprobada por ${por} el ${day(cuando, "es")}.`, `Approved by ${por} on ${day(cuando, "en")}.`),
+      pidio: l("Al dar el sí pidió:", "With the yes, they asked for:"),
+      pedido: ({ clave, menos, palabras }) =>
+        `${/^\d/.test(clave) ? l("Caso límite ", "Edge case ") : ""}${clave}${menos ? l(", rechazado", ", rejected") : ""}: ${c(palabras)}`,
+      bloque: l("Bloque", "Block"),
+      unSi: (k) =>
+        l(
+          `Con un solo sí apruebas ${k === 1 ? "el caso" : `los ${k} casos`} de esta página: criterios, casos límite, lo que he decidido yo y lo que puedo hacer sin volver a preguntarte.`,
+          `A single yes approves the ${k === 1 ? "case" : `${k} cases`} on this page: criteria, edge cases, what I decided and what I can do without asking again.`,
+        ),
+      comoSeDa: l(
+        "Contesta «sí» en el chat. Si algo no te convence, di su número: «sí, menos el 12» o «sí, pero el D3 de otra forma». Si después cambia un criterio, solo te pregunto otra vez por ese caso.",
+        "Answer “yes” in the chat. If something does not convince you, say its number: “yes, except 12” or “yes, but D3 another way”. If a criterion changes later, I only ask again about that case.",
+      ),
+      que: l("Qué se hace", "What gets done"),
+      paraQuien: l("Para quién:", "Who it is for:"),
+      queNo: l("Qué no se hace:", "What does not get done:"),
+      hechoCuando: l("Estará hecho cuando:", "It will be done when:"),
+      cubre: l("Qué cubre tu sí", "What your yes covers"),
+      columnasCubre: l(["Sí cubre", "No cubre nunca"], ["It covers", "It never covers"]),
+      semana: (k) => l(`Al llegar al ${k} % del uso de la semana, acabo el caso en marcha y no empiezo otro.`, `At ${k}% of the week's usage, I finish the case under way and start no other.`),
+      detras: l("Lo que va detrás:", "What comes next:"),
+      decisiones: l("Lo que he decidido yo", "What I decided"),
+      columnasDecisiones: l(["Nº", "Qué había que decidir", "Lo que recomiendo", "Por qué", "Si lo cambias"], ["No.", "What had to be decided", "What I recommend", "Why", "If you change it"]),
+      sinDecisiones: l("No he tenido que tomar ninguna decisión por ti.", "I did not have to decide anything for you."),
+      orden: l("Orden de los casos", "Order of the cases"),
+      columnasOrden: l(["Nº", "Caso", "Espera a", "Si se para, esperan"], ["No.", "Case", "Waits for", "If it stops, how many wait"]),
+      situacion: { hecho: l("ya hecho", "already done"), en_marcha: l("en marcha", "under way") },
+      noEntran: l("Los ya hechos o en marcha no entran en tu sí.", "The ones already done or under way are not part of your yes."),
+      porQueEspera: l("Por qué espera cada uno", "Why each one waits"),
+      espera: (uc, otro, porque) => l(`${uc} espera a ${otro}: ${porque}`, `${uc} waits for ${otro}: ${porque}`),
+      fuera: l("Los que se quedan fuera, y por qué", "The ones left out, and why"),
+      pantallas: l("Pantallas", "Screens"),
+      sinPantallas: l("Este bloque no tiene pantallas.", "This block has no screens."),
+      sinDibujo: l("sin dibujo", "no drawing"),
+      criterios: l("Criterios", "Criteria"),
+      limites: l("Casos límite", "Edge cases"),
+      comoLeerLimites: l("Lo que se sale de lo normal, y qué se hace entonces.", "What goes out of the ordinary, and what is done then."),
+      columnasLimites: l(["Nº", "Si pasa esto", "Qué se hace y por qué"], ["No.", "If this happens", "What we do, and why"]),
+      sinLimites: l("ninguno.", "none."),
+    },
   };
 }
 

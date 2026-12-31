@@ -74,6 +74,9 @@ test("parseArgs entiende la orden y las opciones", () => {
     uc: null,
     listOnly: false,
     coverage: null,
+    // UC-17801: lo que la persona pide al dar el sí de un bloque.
+    menos: [],
+    cambio: [],
     // US-160: las opciones de `specbox actualizar`.
     comprobar: false,
     satelites: false,
